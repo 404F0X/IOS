@@ -6,7 +6,8 @@ This repository contains target inspection tools and executable reconstructions 
 
 | Area | Current work |
 |---|---|
-| XNU | BootCpuData/startup joins plus target qsort and comparator; genuine 2782-entry startup table sorted; next trace-service boundary identified |
+| VM/VFS/UPL | Existing public-source model migrated into the repository: finite resident UPL, submaps/COW, contiguous I/O, completion and abort |
+| XNU | Target qsort sorts the genuine 2782-entry table; early trace writes its buffer and startup reaches the first initializer at 8730e98 |
 | SPTM | Explicit SYS interface, diagnostic wrapper and real kind-19 callback joined to the owner; five finite checks across two increments |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
 | ANE | H16 inspection, IPC validation and endpoint state reconstruction; 676-instruction handler window; six fragment and four new state checks |

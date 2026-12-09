@@ -5,10 +5,13 @@
 - 用户于2026-12-09授权并行继续，并创建 https://github.com/404F0X/IOS。
 - 本文件是唯一当前状态；旧长状态归档至 P/notes/legacy-status-20261206.md。旧证据以P为基准，新代码以仓库为基准。
 - 仓库首批代码9e155bc已推送origin/main；原始固件和生成输出作为本地输入。
+- 四线第二批增量eaa2c57已推送work/m4-state-continuation，草稿PR为 https://github.com/404F0X/IOS/pull/1。
 - 目标内核10063.142.1~1／T8132，公开基线10063.141.1。证据：P/firmware-and-sources.zh-CN.md:120。
 - VM/VFS/UPL已有公开C对照模型及目标局部实现。证据：P/vm-vfs-upl/README.zh-CN.md。
+- VM/VFS/UPL原有5个Python模块与两份contig源码已原样迁入仓库；迁移示例errno0、offset512/resid0、abort[1]。证据：research/vm_vfs_upl/README.md、runs/vm-migration/stdout.json。
 - XNU新实现137条指令，4项有限检查通过；X23来自静态BootCpuData ab4c630；TPIDR发布先于阶段3/4；allocator表项属阶段7。证据：research/xnu_bootstrap/README.md、checks.json。
 - qsort与实际比较器1474条指令已接通；真实2782项startup表排序完成，下一边界841b92c；新增2例通过。证据：research/xnu_qsort/README.md、runs/xnu-qsort/checks.json。
+- early trace 47条指令已接通，实际写早期buffer，真实startup抵达首个initializer 8730e98(X0=ab24e30)；新增1例通过。证据：research/xnu_trace/README.md、runs/xnu-trace/checks.json。
 - SPTM已有合成owner路径到ERET_PENDING。证据：P/reconstruction/monitors/sptm-owner-aux-r183/README.md。
 - 86eb0是SYS指令；新显式SYS接口和94a84 wrapper的3项检查通过。证据：research/sptm/README.md、runs/sptm/original-20261209/checks-result.json。
 - 真实kind19表项调用8b818 callback（28指令），写frame+4后返回owner，推进至869fc权限边界；新增2例通过。证据：research/sptm/callbacks.py、runs/sptm-callback/20261209T194426.496565Z/checks.json。
@@ -24,7 +27,7 @@
 
 ## 当前假设与下一个实验
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
-- XNU：实现trace841b92c的实际可达路径，推进到首个initializer；不跳过目标控制条件。
+- XNU：首个initializer 8730e98待实现；线程/CPU地址已有目标生产片段，拓扑和时钟仍需显式上下文。
 - SPTM：追869fc权限边界的实际来源；若为架构权威则补callback非法flags的94a64本地服务。
 - ANE：从SendBufMsg最近caller或manager初始化写者还原一个状态生产者，减少合成入口字段。
 
