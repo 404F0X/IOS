@@ -65,9 +65,11 @@ def architectural(frame):
 
 class Original:
     """Unmodified normal words; only explicit system-register slots are hooked."""
-    def __init__(self, bus, arch, frame, boundary):
+    def __init__(self, bus, arch, frame, boundary, *, cpu_model=None):
         self.bus, self.arch, self.frame, self.boundary = bus, arch, frame, boundary
         self.u = unicorn.Uc(unicorn.UC_ARCH_ARM64, unicorn.UC_MODE_ARM)
+        if cpu_model is not None:
+            self.u.ctl_set_cpu_model(cpu_model)
         self.u.ctl_set_tcg_buffer_size(16 * 1024**2)
         pages = {a & ~0xfff for a in (*bus.memory, *bus.code)}
         pages.add(boundary & ~0xfff)

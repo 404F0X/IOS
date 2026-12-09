@@ -152,21 +152,7 @@ class Event5Arch:
     def authenticate_action(self, pc, target, modifier, state):
         if pc != B + 0x8ec5c or state is not self.state:
             self._stop(pc, 'NEED_TARGET_EVENT5_BRAA_SITE_AND_FRAME')
-        c = self._bound(pc); a = self.key_a
-        if not isinstance(a, dict) or a.get('key_name') != 'APIA' or 'enia' not in a or 'enib' in a:
-            self._stop(pc, 'NEED_EXPLICIT_EVENT5_APIA_CONTEXT')
-        # The enabled-key/trap/VA/feature admission rules are shared with APIB;
-        # the effective APIA key remains independent and authentication uses it.
-        converted = dict(a, key_name='APIB', enib=a['enia']); del converted['enia']
-        if converted.get('key_scope') == 'caller-supplied-effective-APIA-for-selected-world':
-            converted['key_scope'] = 'caller-supplied-effective-APIB-for-selected-world'
-        conf = OwnerPACArch(None, self.memory, self.state, config=converted)._context(pc)
-        if conf['el'] != c['current_el'] or (conf['el'] == 2 and conf['guarded'] != c['guarded']):
-            self._stop(pc, 'NEED_EVENT5_APIA_CURRENT_WORLD')
-        common = ('algorithm', 'version', 'va_bits', 'tbi', 'el', 'el2_enabled', 'hcr_api',
-                  'el3_present', 'scr_api', 'fpac', 'fpaccombined', 'bti', 'gcs', 'pauth_lr', 'guarded')
-        if any(conf.get(k) != self.caller.config.get(k) for k in common):
-            self._stop(pc, 'NEED_SAME_EVENT5_APIA_CPU_CONTEXT')
+        a = self._apia_context(pc)
         if self.memory.read(pc, pc, 4) != WORDS[0x8ec5c].to_bytes(4, 'little'):
             self._stop(pc, 'NEED_TARGET_EVENT5_BRAA_WORD')
         try:
@@ -188,6 +174,25 @@ class Event5Arch:
             pc, None, 8, signed_pointer=target, modifier=modifier, target=result, key_name='APIA',
             algorithm=a['algorithm'], version=a['version'], key_material_logged=False))
         return result
+
+    def _apia_context(self, pc):
+        """Shared finite APIA CPU/key admission; each instruction binds its own site."""
+        c = self._bound(pc); a = self.key_a
+        if not isinstance(a, dict) or a.get('key_name') != 'APIA' or 'enia' not in a or 'enib' in a:
+            self._stop(pc, 'NEED_EXPLICIT_EVENT5_APIA_CONTEXT')
+        # The enabled-key/trap/VA/feature admission rules are shared with APIB;
+        # the effective APIA key remains independent and authentication uses it.
+        converted = dict(a, key_name='APIB', enib=a['enia']); del converted['enia']
+        if converted.get('key_scope') == 'caller-supplied-effective-APIA-for-selected-world':
+            converted['key_scope'] = 'caller-supplied-effective-APIB-for-selected-world'
+        conf = OwnerPACArch(None, self.memory, self.state, config=converted)._context(pc)
+        if conf['el'] != c['current_el'] or (conf['el'] == 2 and conf['guarded'] != c['guarded']):
+            self._stop(pc, 'NEED_EVENT5_APIA_CURRENT_WORLD')
+        common = ('algorithm', 'version', 'va_bits', 'tbi', 'el', 'el2_enabled', 'hcr_api',
+                  'el3_present', 'scr_api', 'fpac', 'fpaccombined', 'bti', 'gcs', 'pauth_lr', 'guarded')
+        if any(conf.get(k) != self.caller.config.get(k) for k in common):
+            self._stop(pc, 'NEED_SAME_EVENT5_APIA_CPU_CONTEXT')
+        return a
 
 
 def _word(r, pc, token):

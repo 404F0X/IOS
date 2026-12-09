@@ -29,6 +29,7 @@ class StartupArch(event5.Event5Arch):
         self.window = False; self.last_dsb = 0; self.completed_requests = []
         self.first_avail_range=first_avail_range
         self.pending_rmw=[]
+        self.code_words=WORDS
 
     def admit_75cc8_entry(self, pc):
         bound=self.first_avail_range;value=self.state['x'][0]
@@ -58,7 +59,7 @@ class StartupArch(event5.Event5Arch):
             epoch=self.local_epoch, code_image=token['code_image'], compiled_dispatch=token['compiled_dispatch'])
 
     def set_sp(self, pc, value):
-        if pc - B not in WORDS:
+        if pc - B not in self.code_words:
             return super().set_sp(pc, value)
         if type(value) is not int or not 0 <= value <= M or value % 16:
             self._stop(pc, 'NEED_ALIGNED_STARTUP_SP')
@@ -70,13 +71,13 @@ class StartupArch(event5.Event5Arch):
                 before=old, after=value, bank=bank)
 
     def pac(self, pc, state, operation):
-        if pc - B not in WORDS or WORDS[pc - B][1] != 'pacibsp':
+        if pc - B not in self.code_words or self.code_words[pc - B][1] != 'pacibsp':
             return super().pac(pc, state, operation)
         self._bound(pc)
         if self.key_b != self.caller.config or operation != 'PACIBSP':
             self._stop(pc, 'NEED_SAME_STARTUP_APIB_CONTEXT')
         signer = OwnerPACArch(self.provider, self.memory, self.state, config=self.key_b)
-        signer.SIGN_PC = pc; signer.SITES = {pc: WORDS[pc - B][0]}
+        signer.SIGN_PC = pc; signer.SITES = {pc: self.code_words[pc - B][0]}
         signer.pac(pc, state, operation)
         self.local_signers.setdefault(pc, []).append(signer)
 
@@ -196,7 +197,8 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
     """Execute actual bounded local function words, preserving every live reg."""
     s, x, arch = r.s, r.x, r.a
     pc = entry
-    functions = (0x76300, 0x884c8, 0x87b68, 0x877a8, 0x87100, 0x6be10, 0x86c4c, 0x8c08c, 0x8b044, 0x75cc8)
+    words=arch.code_words
+    functions = getattr(arch, 'function_entries', (0x76300, 0x884c8, 0x87b68, 0x877a8, 0x87100, 0x6be10, 0x86c4c, 0x8c08c, 0x8b044, 0x75cc8))
     def val(t):
         t = t.strip()
         if t.startswith('#'): return int(t[1:], 0) & M
@@ -218,11 +220,11 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
     def operand(args, index):
         v = val(args[index])
         if len(args) > index + 1:
-            mode, amount = args[index+1].split(' '); amount = int(amount.lstrip('#'), 0)
+            mode, _, amount = args[index+1].partition(' '); amount = int(amount.lstrip('#'), 0) if amount else 0
             if mode == 'lsl': v <<= amount
             elif mode == 'lsr': v >>= amount
             elif mode == 'uxtw': v = (v & 0xffffffff) << amount
-            elif mode == 'uxtb': v &= 255
+            elif mode == 'uxtb': v = (v & 255) << amount
             else: raise ValueError('unsupported extend ' + mode)
         return v & M
     def address(t):
@@ -234,8 +236,8 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
         s['pc'] = B + pc
         if return_pc is not None and s['pc'] == return_pc: return dict(status='RETURNED', pc=s['pc'])
         if pc in (0x94a44, 0x94a84): return event5._diagnostic(r, token, pc)
-        if pc not in WORDS: r.stop(pc, 'NEED_STARTUP_LOCAL_BODY_' + format(pc, 'X'))
-        word, text = WORDS[pc]
+        if pc not in words: r.stop(pc, 'NEED_STARTUP_LOCAL_BODY_' + format(pc, 'X'))
+        word, text = words[pc]
         arch.admit_compiled_fetch(B + pc, token, s)
         if r.m.read(B + pc, B + pc, 4) != word.to_bytes(4, 'little'): r.stop(pc, 'NEED_TARGET_STARTUP_WORD')
         parts = text.split(' ', 1); op = parts[0]
@@ -252,6 +254,11 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                 if op == 'bl': x[30] = B + pc + 4
                 nxt = val(args[0]) - B
             elif op == 'br': nxt = val(args[0]) - B
+            elif op == 'blraaz':
+                target=arch.authenticated_callback(B+pc,word,val(args[0]),s)
+                x[30]=B+pc+4;nxt=target-B
+            elif op == 'braa':
+                nxt=arch.authenticate_action(B+pc,val(args[0]),val(args[1]),s)-B
             elif op.startswith('b.'):
                 if cond(op[2:]): nxt = val(args[0]) - B
             elif op in ('cbz', 'cbnz'):
@@ -302,8 +309,13 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
             elif op == 'bfi':
                 shift,width=val(args[2]),val(args[3]);mask=((1<<width)-1)<<shift
                 put(args[0],(val(args[0])&~mask)|((val(args[1])<<shift)&mask))
-            elif op in ('umaddl','madd'):put(args[0],val(args[1])*val(args[2])+val(args[3]))
+            elif op in ('umaddl','smaddl','madd'):
+                a,b=val(args[1]),val(args[2])
+                if op=='smaddl':
+                    a=(a&0x7fffffff)-(a&0x80000000);b=(b&0x7fffffff)-(b&0x80000000)
+                put(args[0],a*b+val(args[3]))
             elif op == 'csel':put(args[0],val(args[1] if cond(args[3]) else args[2]))
+            elif op == 'cset':put(args[0],int(cond(args[1])))
             elif op.startswith(('ldr','ldur','str','stur')) or op in ('ldp','stp'):
                 load=op.startswith(('ldr','ldur','ldp')); pair=op in ('ldp','stp'); index=2 if pair else 1
                 width=16 if args[0][0]=='q' else 4 if args[0][0]=='w' else 8
@@ -326,7 +338,11 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                 if len(args)>index+1:put(base,val(base)+val(args[index+1]))
             elif op=='ldapr':put(args[0],r.acquire_read(B+pc,address(args[1])[0],4 if args[0][0]=='w' else 8))
             elif op=='ldsetl':put(args[1],arch.rmw_release(B+pc,address(args[2])[0],val(args[0])))
+            elif op=='ldseth':put(args[1],arch.atomic_set_half(B+pc,word,address(args[2])[0],val(args[0])))
             elif op=='mrs':
+                handler=getattr(arch,'target_mrs',None)
+                if callable(handler):
+                    put(args[0],handler(B+pc,word,args[1]));pc=nxt;continue
                 if args[1] not in ('s3_6_c15_c8_0','s3_6_c15_c11_1','tpidr_el2'):
                     r.stop(pc,'NEED_STARTUP_ARCH_REGISTER_'+args[1])
                 # Same explicit current-world CPU inputs already admitted at entry.
@@ -338,11 +354,16 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                 value=k['mode'] if args[1]=='s3_6_c15_c8_0' else c['cpu_data_pointer'] if args[1]=='s3_6_c15_c11_1' else k['tpidr_el2']
                 if type(value) is not int or not 0<=value<=M:r.stop(pc,'NEED_EXPLICIT_STARTUP_REGISTER_VALUE')
                 put(args[0],value)
+            elif op=='msr':
+                handler=getattr(arch,'target_msr',None)
+                if not callable(handler):r.stop(pc,'NEED_STARTUP_ARCH_WRITE_'+args[0])
+                handler(B+pc,word,args[0],val(args[1]))
             elif op in ('dsb','isb'):arch.barrier_at(B+pc,text)
             elif op=='tlbi':arch.standard_tlbi(B+pc,word)
             elif op=='sys':
                 # The actual frozen decoder carries the exact standard TLBI fields.
                 operation=adapter.system_instruction(word,s);arch.system_instruction(B+pc,operation,s)
+            elif op=='eret':arch.exception_return(B+pc,word,s)
             else:r.stop(pc,'NEED_STARTUP_INSTRUCTION_'+op)
         except ValueError as exc:r.stop(pc,str(exc))
         pc=nxt

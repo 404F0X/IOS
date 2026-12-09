@@ -29,8 +29,8 @@ class WorkerMemory(Memory):
         self.atomic_active=False
 
     def emit(self,row):
-        assert row[0]=='event' and row[2] in (3,4),row
-        if row[2]==4:
+        assert row[0]=='event' and row[2] in (3,4,5),row
+        if row[2] in (4,5):
             assert self.atomic_active
             self.atomic_end()
         self.events.append(row)
@@ -52,7 +52,8 @@ def checkpoint(frame,arch,bus):
     return result
 
 
-def check(payload,source_checkpoint,artifact_root,map_directory,output):
+def check(payload,source_checkpoint,artifact_root,map_directory,output,
+          prepare_owner=None,return_after_construct=False):
     raw=payload.read_bytes()
     parsed=macho(raw)
     saved=json.loads(source_checkpoint.read_text())
@@ -148,6 +149,10 @@ def check(payload,source_checkpoint,artifact_root,map_directory,output):
     # Real ready insertion also produces the initial creator's queue links/mask.
     frame.pc,frame.x[0],frame.x[1],frame.x[30]=0x9B66C,creator,63,0x400100
     resume(0x400100,'real upstream creator ready insertion')
+    owner_produced={}
+    if prepare_owner is not None:
+        owner_produced=prepare_owner(bus,arch,frame,resume)
+        pool=owner_produced['pool']
     frame.pc,frame.x[19],frame.x[20],frame.x[24],frame.x[8]=0x23A94,manager,0x100,holder,0
     factory_marker=len(bus.accesses)
     resume(0x23AC4,'manager thread publication after full factory/wrapper/thread construction')
@@ -160,10 +165,14 @@ def check(payload,source_checkpoint,artifact_root,map_directory,output):
     assert get(context,8)==wrapper and get(context+8,8)==0x38738
     assert get(context+0xF8,8)==worker_stack+worker_stack_size
     assert get(context+0x100,8)==0x9C254 and get(context+0x108,4)==4
-    assert get(thread+0x28,1)==5 and get(0x50A5A8,8)==(1<<63)|(1<<5)
-    assert get(0x50A5B0,4)==2
+    assert get(thread+0x28,1)==5 and get(0x50A5A8,8)==((1<<63)|(1<<5)|owner_produced.get('extra_ready_mask',0))
+    assert get(0x50A5B0,4)==2+owner_produced.get('extra_ready_count',0)
     constructor_writes=[r for r in bus.accesses[factory_marker:] if r[0]=='w']
     (output/'constructed-checkpoint.json').write_text(json.dumps(checkpoint(frame,arch,bus),indent=2)+'\n')
+    if return_after_construct:
+        return dict(frame=frame,bus=bus,arch=arch,wrapper=wrapper,thread=thread,
+                    context=context,owner=owner,owner_produced=owner_produced,
+                    observations=observations,inputs=inputs,resume=resume)
     # A new explicit full wait-service invocation on a distinct unsignalled event.
     # Its actual lock/CAS/wait-descriptor writer supplies all lower-helper arguments.
     frame.pc,frame.x[0],frame.x[30]=0x9AB1C,creator_wait,0x400200

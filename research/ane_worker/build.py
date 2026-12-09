@@ -66,6 +66,9 @@ def build(payload, artifact_root, base_directory, output):
                 body = 'unsigned sum=0;for(unsigned n=0;n<8;n++)sum+=s->q[0][n];memset(s->q[0],0,16);s->q[0][0]=sum&255;s->q[0][1]=sum>>8;break;'
             elif (instruction.mnemonic,op) == ('mneg','w9, w9, w11'):
                 body = 's->x[9]=(uint32_t)(0u-(uint32_t)s->x[9]*(uint32_t)s->x[11]);break;'
+            elif instruction.mnemonic == 'movi' and op in ('v0.16b, #1','v0.8b, #1'):
+                width = 16 if '.16b' in op else 8
+                body = f'memset(s->q[0],1,{width});' + ('memset(s->q[0]+8,0,8);' if width == 8 else '') + 'break;'
             else:
                 ordinary.append(instruction)
                 continue

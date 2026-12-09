@@ -26,14 +26,15 @@
 
 原始payload的callback slot `fffffff02705b938` 为authenticated fixup `8010000000072300`，
 image base=`fffffff027004000`，目标76300、APIA selector0/diversity0。
-启动调度器到该callback的实际调用现场仍未知；检查使用完整函数调用边界。
+本页原有检查使用完整函数调用边界。后续[真实请求调度增量](dispatch-README.md)已经执行
+8efc8选择该槽、602cc加载实际调用现场和60320 BLRAAZ认证，再接入同一76300发布者。
 
 ## 实验输入和执行边界
 
 复用已通过的owner/caller检查构造函数作为新路径的前缀，旧套件结果直接采信。
 `caller_after_owner`增加可选602b0检查点，位于保存owner结果、恢复caller/SP之后、实际MOV/ADR事件参数之前。
 76300实验函数调用在同一Frame/backing上执行，RETAB回到该检查点；随后真实602b0..602bc产生event5参数。
-这是显式实验调用边界，尚未执行启动调度器的callback认证与调度代码。
+这是本页原有检查的显式实验调用边界；新增dispatch路径执行真实callback认证与调度代码。
 
 明确输入包括EL1 guarded、有效QARMA5/base实验APIA/APIB、完整PSTATE/SP双bank、CPU指针/mode，
 动态TXM-rx/AVAILABLE区域表、匹配kind33 metadata页、三层页表及有限TLB/旧访问清单。

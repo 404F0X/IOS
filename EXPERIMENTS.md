@@ -115,3 +115,13 @@
 - 边界：UPL下一80fb0a4需要真实kernel_map/UPL服务；SPTM原owner返回VA与物理first_avail分开保留，独立物理入口到bit11诊断；ANE下一38088需要owner registry；TXM分阶段下一61008，连续硬件异常投递仍停5805c SVC。目标硬件上下文未以实验配置替换。
 - 过程：panic有序域最初把16B LDP作为单事件而Unicorn分两拍，改为统一8B访问拍；resume最初误按二元行解析四元receipt，改取前两项。新增公共入口改变后只重跑对应页表例；旧案例/旧算法不重跑。
 - 审查修复：一次限定diff审查提出初始已失效条目仍带未完成XS1的候选；既有_validate接受此初态且不要求旧request存在，确认普通TLBI的DSB会遗漏该访问。已按完整old_all_accesses等待，仅新增1个回归：修前复现提前通过，修后停87840且bit14未发布，显式完成后恢复DSB/ISB/LDSETL到4100。其余限定diff无P1/P2。最终13个新增行为/回归例通过，旧结果复用。
+
+## 2026-12-09：UPL 获取、worker 注册与启动后继
+- 假设：真实UPL创建、owner/pool注册和SPTM区域表发布可以继续既有状态；panic接收后继可以从保存现场生产诊断记录与实际dispatch参数。
+- 判据：使用实际调用/返回、同一Frame/RAM生产字段并供消费者读取；不替换callee返回值，不跳过未知输入门限。只检查新增行为，复用已过结果。
+- 已得结果：真实vm_map_create_upl/vm_object_iopl_request生产UPL/页信息，再经完整vnode_pageout与VNOP参数块派发到已注册APFS a74492c；两项新例对上原机器字与可读C。SPTM实际8efc8请求选择与602cc调用现场认证/执行76300、恢复返回，3新例减少host选择callback/参数/DAIF/返回现场。Panic后继实际切栈/写诊断记录/16位CASH选owner/分派event9或11到8e918，4新例通过原字/翻译/C对照。
+- 取舍与过程：一次Claude事实咨询讨论CASH失败同值写，采纳显式限定backend行为；Unicorn(MAX)确实在失败时写回旧值，Bus将observed-value/none作为明确profile，保留写权限/故障和锁内RMW，没有通用写轨迹过滤。XPACI公式直接对照固定QEMU v9.2 pauth_strip/pauth_original_ptr；Arm页面直达链接404，未引用其内容。原字执行需在Unicorn首次内存映射前选CPU模型，已仅对新driver增加可选参数；默认旧路径不变。
+- 新增认证/原子状态diff限定审查无P1/P2；旧算法与旧检查直接采信。CPU+438经目标8ec48在event0时由表项0→2，60ab8/FE接收不写它；实际CPU对象构造与manager握手继续实现。
+- 最终结果：89d5c在真实CPU地址9c030初始化状态0，event0发布2并到60b60 ERET，3新例；新增staged集成恢复该RAM/原TXM SVC Frame，以同一native Frame/RAM/domain执行FE/转换/panic，再由8e944实际读2、8ec48写15、APIA/BRAA到612c8，1新例。重叠checkpoint字节必须相等，新增region/record/CPU-id/loader签名输入逐项记来源，未把旧180000对象搬到真实CPU。硬件投递仍为stage。
+- ANE结果：37680真实owner保留TASKTERMINATOR slot0，在slot1构造worker并经真实handle查回manager，1新例；完整23564产生独立startup gate/reply/queue-ready并完成creator握手。经两次明确queue API交接原node后，真实worker loop消费command-5、应答原sender，queue1/1、history-5、reply owner0、sender state0；接入1例及MOVI两编码联合回归1例。未把startup acknowledgement当barrier完成，sender完整context恢复仍待接。
+- 结论：本轮16个新增行为/回归例通过；UPL到APFS真实入口、ANE原barrier消费应答、真实CPU状态生产消费均已接通。下一APFS操作体、sender context与612c8 action，以及真实GXF/完整启动继续开放。旧已过输入/算法不重跑。

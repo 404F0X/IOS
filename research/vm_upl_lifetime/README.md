@@ -382,3 +382,184 @@ timeout 90s "$PY" -B research/vm_upl_lifetime/io_caller_check.py --artifact-root
 ```
 
 Use the same researcher venv and60CPU-second/2GiB limits documented above.
+
+## Continuous real map acquisition and resident UPL (2026-12-09)
+
+`build.py --acquisition` now includes the **complete** target
+`vm_map_create_upl` (`80fb0a4..80fbb78`,693 words) and
+`vm_object_iopl_request` (`80fbb78..80fd628`,1708 words), plus existing R26
+local dependency windows: **3472 additional target words** in total. Address
+ranges are half open with prefix `fffffe000`. Every word is reread from the
+original21G101 image; `acquisition-reuse.json` records the complete ranges.
+The existing translator adds the halfword LDSETH variant with a2-byte atomic
+and2-byte alignment. That variant is compiled but unexercised by this case.
+
+The new case runs one Frame/Bus, continuously from the original context
+writer through the already accepted swap-put caller, with these new steps:
+
+```text
+vm_swapfile_io@8500bd0
+  BL vm_map_create_upl@80fb0a4
+    real shared map lock -> real map tree lookup@80e5878
+    compressed entry object decode -> object true-share/reference transition
+    BL vm_object_iopl_request@80fbb78
+      real work-context allocation (0x210 zone element)
+      real upl_create -> typed header/bitmap allocation (0xa0/0x10 elements)
+      real resident-page lookup -> busy/bitmap/internal-page-info production
+      object unlock -> work context zero and magazine free
+    real vm_object_deallocate -> normal vm_map_create_upl return
+  real UPL I/O context publication
+  BL vnode_pageout@84fbd4c -> next unsupported service boundary
+```
+
+The returned UPL is now **produced by target stores from initially zero free
+allocator elements**, selected by actual magazine pops. Its request is0x98
+bytes, zone element0xa0. Header at0x50000 contains flags0x10310, references1,
+map_object0xfffffe0000040000, object offset0, size0x4000, bitmap pointer0x58000,
+highest physical page0x1234 and one internal page-info record at+0x90 with
+physical page0x1234/flags0. The bitmap changes0->1; the resident vm_page gains
+busy bit0; object activity0->1. Caller flags output becomes0, returned UPL
+pointer becomes0x50000, and actual `vm_swapfile_io` stores0x55028 at UPL+0x50.
+Object references return7, map shared readers return0, map references stay3,
+and thread preemption returns3. The real work context is zeroed and returned
+to its free magazine (count1); header/bitmap allocation magazines become0.
+
+The actual continuous boundary is `fffffe00084fbd4c`, SP0x33f10,
+LR`fffffe0008500c8c`:
+
+```text
+X0=0xb0000  X1=0x50000  X2=0  X3=0x80000  X4=0x4000  X5=0
+```
+
+That is `vnode_pageout(vnode,upl,0,file_offset,size,0)`. No callee return or
+finished UPL is supplied to target execution.
+
+The new explicit initial state replaces the old opaque map argument: map
+0x17000 has a single tree entry0xc1000 covering logical buffer
+0x80000..0x84000, a normal pagerless object0xfffffe0000040000 of size0x4000,
+and one resident vm_page0xc2000. Physical-page metadata specifies0x1234.
+Buffer storage, map/entry/object/page prestate and three initialized magazine
+resources are synthetic inputs. Their upstream map/buffer/zone bootstrap and
+physical-memory alias construction remain outside this case. No completed
+UPL is in those inputs. Existing software architecture inputs remain explicit.
+
+`acquisition_layout.h` gives target-sized map/entry/UPL projections with
+compile-time offset assertions. `acquisition_readable.c` is an independent
+finite C oracle for the exercised ordinary direct one-page internal-list
+branch, reusing and adapting the established R22 size-class/magazine code.
+It executes its own map lookup, compressed pointer decode, allocation,
+resident acquisition, object references, and work free. Its unsupported
+states return explicit boundaries. It is not registered as a guest callback;
+full target instruction coverage and the finite readable-oracle domain are
+reported separately.
+
+The complete public baseline remains **10063.141.1** at
+`runs/vm-upl-lifetime/public/osfmk/vm/vm_pageout.c`: `vm_map_create_upl` at6642,
+`vm_object_iopl_request` at9150, and internal-list allocation at9280. The
+baseline's bytes match the retained d8b80295 source. Its concepts explain the
+map/object/I/O API; **target10063.142.1~1 instructions determine the actual
+parameters, bitfields, offsets and branches**. `public-source.json` binds that
+baseline independently; no whole-version equivalence is asserted.
+
+The new continuous case passes all GPR/SIMD/PC/SP/NZCV, declared memory
+including stack, image overlay, and ordered memory-beat comparisons against
+independently reread original target instructions. The readable C matches
+persistent map/object/page/UPL/bitmap/work/magazine/stat/group/thread state.
+Only this new behavior ran. Result and full final state:
+`runs/vm-upl-acquisition/result.json`, `continuous-acquisition.json`;
+`boundary.json`, `source-receipt.json`, `target.asm` retain the exact boundary
+and target words. Both shared libraries compile successfully.
+
+```sh
+timeout 90s "$PY" -B research/vm_upl_lifetime/build.py --acquisition --artifact-root "$P" --run-root runs/vm-upl-acquisition
+timeout 90s "$PY" -B research/vm_upl_lifetime/acquisition_check.py --artifact-root "$P" --run-root runs/vm-upl-acquisition
+```
+
+Use the same researcher venv and60CPU-second/2GiB limits as above. Next real
+service is `vnode_pageout`; acquisition no longer needs the previous manual
+post-create entry. Runtime map/buffer provenance and nonresident/fault/pmap,
+submap/COW/device/contended branches remain outside this exercised case.
+
+## Resumed vnode pageout and actual filesystem dispatch (2026-12-09)
+
+`build.py --pageout` adds **597 original words**: complete `vnode_pageout`
+(`84fbd4c..84fc60c`,560 words) and checked `vfs_context_current`
+(`8090af4..8090b88`,37 words). The default-pager path includes the target's
+inlined `VNOP_PAGEOUT` argument construction and authenticated vector call.
+
+`pageout_check.py` starts directly from the saved
+`runs/vm-upl-acquisition/continuous-acquisition.json` Frame and memory. It
+replays saved write beats into backing storage to restore the image overlay;
+it does **not execute the earlier acquisition chain**. Software PAC metadata
+for the outstanding caller frames and SOC callback is restored using the
+same deterministic fixture profile. The prior single CNTVCTSS read leaves
+the software counter100024. This continuation itself never reads that clock.
+
+New input required by pageout is explicit: vnode0xb0000 is VREG with an
+authenticated UBC-presence pointer0xd1000; thread+0x3e0 references RO context
+0xd0040, whose first field points back to thread0x60000. Context validation
+executes actual arena,96-byte element alignment (offset0x40), zone3 and
+thread-owner checks. The real pageout code obtains its additional vnode
+I/O reference3->4 and returns mutex/preemption to0/3 through the reused real
+unlock implementation.
+
+The vnode operation vector is **an existing actual target registration
+output**, retained in R77:
+
+```text
+reconstruction/firmware-runtime/apfs-vnode-pagein-r77/
+  checks/1796476372690973393/native.json.gz
+```
+
+Only its produced vector at`fffffe0000080400`, descriptor ordinal, and
+software pointer-authentication identities are imported. Vector signatures
+are rebound to this case's software PAC keys. Descriptor
+`fffffe000ab316e8` (`vnop_pageout_desc`) has target-produced ordinal47;
+its actual registered entry is`fffffe000a74492c`. The target loads that slot
+and executes BLRAA with modifier0x307a. No filesystem result is supplied.
+
+Execution now stops **at the real registered APFS operation's first
+instruction**, PC`fffffe000a74492c`, LR`fffffe00084fbe6c`, SP0x33e10.
+X0 points to the target-produced64-byte `vnop_pageout_args` at0x33e68:
+
+| Field | Produced value |
+| --- | --- |
+| descriptor | fffffe000ab316e8 |
+| vnode / UPL | 0xb0000 / 0x50000 |
+| UPL offset / file offset | 0 / 0x80000 |
+| size / flags | 0x4000 / 0 |
+| context | 0xd0040 |
+
+The acquired UPL header, bitmap and page-info remain exactly those produced
+by the preceding acquisition. No APFS vnode-private object, filesystem mount
+or live filesystem state is declared; the operation body is the next scope.
+
+`pageout_readable.c` retains the **complete original public10063.141.1
+vnode_pageout function**, including error, UBC-absent, vnode-pager, trimming,
+page scanning, invalidation, commit/abort and dirty-run branches. Its
+normalized primitives stop explicitly through the wrapper, leaving the
+function's result untouched when a service is unavailable. The checked
+public path is context -> extra vnode reference -> filesystem dispatch
+boundary. That model's persistent vnode/UPL/thread state and full64-byte
+operation argument block equal the target result. Other public branches are
+present and compiled but unexercised. `pageout_layout.h` supplies the
+independently target-bound VNOP ABI and compile-time offsets.
+
+The new behavior passes original-word GPR/SIMD/PC/SP/NZCV, declared-memory,
+image-overlay and ordered-memory-beat comparison. Outputs:
+`runs/vm-upl-pageout/result.json`, `continued-pageout.json`, `boundary.json`,
+`source-receipt.json`, `target.asm`. `pageout-state.json` additionally saves
+Frame, declared memory, image overlay, software PAC registry and architecture
+inputs for a later continuation. The two compiled shared libraries succeed.
+The public source and headers extracted from the already retained archive
+are under this run's `public/`; target142.1 layouts and branch decisions
+still come from the original machine words.
+
+```sh
+timeout 90s "$PY" -B research/vm_upl_lifetime/build.py --pageout --artifact-root "$P" --run-root runs/vm-upl-pageout
+timeout 90s "$PY" -B research/vm_upl_lifetime/pageout_check.py --artifact-root "$P" --run-root runs/vm-upl-pageout
+```
+
+Use the same researcher venv and60CPU-second/2GiB limits. This round ends at
+the registered filesystem operation; its implementation and FS initial state
+remain unresolved.
