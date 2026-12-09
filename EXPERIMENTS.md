@@ -49,3 +49,11 @@
 - 结论：XNU空BootArgs是明确fixture、全局指针由目标写者发布；ANE真实消息字段进入handler；SPTM已将acquire本地读做实，barrier为下一边界；TXM局部context路径使用目标内嵌数据返回40，完整constructor/跨域往返仍待实现。
 - 过程：TXM首次真实输入暴露memcmp/memchr veneers与本地库函数缺口，补齐目标代码及REV/UXTB、byte DUP/SUB翻译后通过。一次SPTM diff审查发现memoryview按元素数检查宽度，修为先转bytes再查长度；新增1例64字节view用于8字节读的回归通过，原2例复用。本实验共9个新增case。
 - Claude取舍：采纳单backing/显式domain、失败不记completed-acquire、等值不推断reads-from；准确记录有限串行执行子集，未采用其不一致的多副本表述。
+
+## 2026-12-09：DeviceTree、屏障与可读实现
+- 假设：DT initializer、显式串行barrier与ANE935b4服务能推进真实状态链；TXM260ac可写成可读实现并与目标指令执行作独立差分。
+- 预期与判据：以目标原始指令、同Frame/Bus和明确输入推进；可读模型比较完整输出、返回码与调用顺序；旧结果复用。
+- 结果：DT initializer94条接入同目标R81，1例完成57项；再补14条callback，另1例自然完成161项，下一872ce18。ANE填充99条及索引/计数服务51条，2项case到22c64。SPTM同步完成代理与DSB ISHST新增2例到86eb0 SYS。TXM可读C caller与原始caller执行差分8例通过。本实验共14个新增case。
+- 结论：XNU无DT分支/空命令行仍为明确fixture，非空模板树来源继续开放；ANE状态1/零buffer及counter/mode等输入明确；SPTM只在同步串行store完成契约下推进；TXM可读caller覆盖输出/调用协议，CPU细节与callee复用原始指令实现。
+- 取舍：Claude确认DSB完成性独立于RLock排序，store-only门限不应被read fault永久阻止；实现保留未决部分写。读取Arm官方ACLE的ISHST选项和DSB完成性说明作概念对照。一次新排序diff审查无发现；旧检查均复用。
+- 来源推进：SMR回调已定位官方10063.141.1 smr_cpu_checkin_init_min_interval_us及两个字段；固定m1n1和Arm DDI0601编码表确认d50893a9为标准TLBI VALE1ISNXS，校正此前“Apple私有SYS”称谓。nXS的XS1失效策略为实现特定，目标regime/VMID/TLB状态等尚缺。Arm内容API正文另存runs/sptm-isa-source/（base64 content解码），未重跑模型。

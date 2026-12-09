@@ -176,3 +176,53 @@ These cases reuse old source-binding/PASS evidence. The new native-fragment
 check additionally requires the existing external
 `sptm-init-r41-a2/map.so` and selected cases in `lifted.inc`; it does not build
 the library. Outputs default to local `runs/sptm-order/<UTC timestamp>/`.
+
+## DSB ISHST in the serial execution subset
+
+Target `86b38` is word `d5033a9f`, `DSB ISHST`: stores, inner-shareable scope
+(`P/reconstruction/monitors/sptm-complete.asm:39631`). The existing architecture
+ABI is `barrier(pc, "DSB_ISHST", same_complete_state)`.
+The primary [Arm ACLE memory-barrier description](https://raw.githubusercontent.com/ARM-software/acle/main/main/acle.md)
+defines `__dsb` completion by the selected access type and lists option10 as ISHST.
+`ordered_arch.py` implements exactly this operation at this PC for the explicit
+serial domain. It takes the same domain lock, requires completed synchronous
+backing calls, then records one `completed-barrier` position before subsequent
+domain accesses. It preserves every field of the supplied Frame.
+
+`CompletionMemory` tracks pending read/write/atomic/acquire calls through the
+existing ordered Bus, retaining its backing object. The caller explicitly opts
+into the `synchronous-return` backing contract. Missing domain/contract, pending
+stores/RMW, unresolved write failures or an unsupported scope stop the barrier.
+The gate concerns stores/RMW: failed ordinary/acquire reads record faults and
+do not permanently block a store-only barrier. Failed writes retain an unresolved
+partial-write record, without assuming whether their effects were cleanly rejected.
+The completion contract covers calls through this proxy/domain; asynchronous device work needs
+its own completion provider. Other architecture methods use the existing
+provider, and exact other `(pc, operation)` barrier pairs can be explicitly
+selected for forwarding with `forward_barriers`.
+
+```python
+ordered = api.ordered_memory.OrderedMemory(backing_memory, domain, actor="owner")
+memory = api.ordered_arch.CompletionMemory(ordered, completion_contract="synchronous-return")
+arch = api.ordered_arch.OrderedArch(existing_arch, memory, state)
+route = api.Route(memory, arch, state)
+```
+
+```sh
+python3 -S -B research/sptm/barrier_checks.py --artifact-root "$APPLE_RESEARCH_ROOT"
+```
+
+Two new cases passed as uid1001/gid1002:
+[`runs/sptm-barrier/20261209T201908.990567Z/checks.json`](../../runs/sptm-barrier/20261209T201908.990567Z/checks.json).
+The normal owner/callback path reads the current shared word at `869fc`, writes
+the PTE at `86b08` (domain event119), completes `86b38` (event120), and performs
+the following `86b3c` load (event121). The Frame is identical across the barrier
+call. Execution then reaches `86eb0` and stops for the missing SYS provider:
+word `d50893a9`, `SYS #0,C9,C3,#5,X9`, current X9=`00000fffff0270a8`.
+`adapter.py` records that exact tuple/operand at the required-operation boundary.
+The fault case requests `DSB_SY` at `86b38` and receives a scope fault with
+the Frame preserved and no completed-barrier event for that request. It then
+confirms that an ordinary read fault permits the store barrier, while an
+unresolved failed write blocks it. These cases retain the
+explicit owner/CAS/PAC fixture inputs and reuse all earlier check results.
+Outputs default to local `runs/sptm-barrier/<UTC timestamp>/`.

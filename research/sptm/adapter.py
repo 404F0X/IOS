@@ -55,6 +55,7 @@ def load_artifacts(artifact_root=None):
     callbacks = load('sptm_target_owner_callbacks', pathlib.Path(__file__).with_name('callbacks.py'))
     authority = load('sptm_metadata_authority', pathlib.Path(__file__).with_name('authority.py'))
     ordered_memory = load('sptm_ordered_memory', pathlib.Path(__file__).with_name('ordered_memory.py'))
+    ordered_arch = load('sptm_ordered_arch', pathlib.Path(__file__).with_name('ordered_arch.py'))
     operations = dict(base.base.tlbi.OPS)
     operations[0x6b910] = 0xd50b7e20
 
@@ -67,13 +68,18 @@ def load_artifacts(artifact_root=None):
 
         def need_arch(self, method, pc, *args):
             if method != 'opaque' or pc not in operations:
-                return super().need_arch(method, pc, *args)
+                try:
+                    return super().need_arch(method, pc, *args)
+                except ordered_arch.OrderedArchError as exc:
+                    self.stop(pc, str(exc))
             word, state = args
             if word != operations[pc] or state is not self.s:
                 raise ValueError('wrong target SYS word or different state')
             self.s['pc'] = B + pc
             operation = system_instruction(word, state)
             if not callable(getattr(self.a, 'system_instruction', None)):
+                self.trace.append(dict(kind='system-instruction-authority-required',
+                                       pc=hex(B + pc), operation=operation._asdict()))
                 self.stop(pc, 'NEED_ARCH_AUTHORITY system_instruction')
             return self.a.system_instruction(B + pc, operation, state)
 
@@ -107,6 +113,7 @@ def load_artifacts(artifact_root=None):
 
     return SimpleNamespace(Route=BoundRoute, B=B, TARGET_SYS=operations, base=base,
                            callbacks=callbacks, authority=authority, ordered_memory=ordered_memory,
+                           ordered_arch=ordered_arch,
                            artifact_root=root, monitors=monitors,
                            production_admission=base.base.production_admission)
 

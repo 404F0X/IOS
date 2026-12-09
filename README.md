@@ -7,11 +7,11 @@ This repository contains target inspection tools and executable reconstructions 
 | Area | Current work |
 |---|---|
 | VM/VFS/UPL | Existing public-source model migrated into the repository: finite resident UPL, submaps/COW, contiguous I/O, completion and abort |
-| XNU | Genuine table sorting, early trace and BootArgs publication; three tunable initializers complete with an explicit empty command line; next DT initializer at 8730d20 |
-| SPTM | Real kind-19 callback and explicit serial acquire path; PTE write reached, next architecture barrier at 86b38 |
-| TXM | Target context caller executes the embedded 299-byte DER through existing parser/evaluator maps; local return status 0x40 |
+| XNU | Table sorting, trace and BootArgs/DT publication; 161 initializers complete under explicit empty-command-line/no-DT inputs; next CPU callback at 872ce18 |
+| SPTM | Callback, acquire, PTE write and DSB ISHST in the synchronous serial subset; next standard Arm TLBI VALE1ISNXS at 86eb0 |
+| TXM | Embedded-DER execution plus a readable C caller, with eight differential cases against the target caller |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | H16 message caller, vtable dispatch, switch, state writer and handler connected; transport and runtime manager inputs remain explicit |
+| ANE | Message dispatch, state writer, 1024-byte fill and counter update connected; next resource service at 22c64 |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 
