@@ -80,7 +80,8 @@ Arm 同页说明16KB粒度忽略地址字段低2位、64KB粒度忽略低4位。
 尚有旧XS0访问时 request 为 `issued-pending-old-accesses`；provider返回表示发行，
 并不报告维护完成。调用者显式更新旧访问的完成位后，`observe_completions()` 可独立观察
 完成，保留原访问绑定且不修改CPU Frame。前置 `86b38 DSB ISHST` 继续只处理其同步
-backing store/RMW完成契约。后继 `86b5c DSB ISHNXS` 尚未实现，照原目标控制流停止。
+backing store/RMW完成契约。该TLBI增量当时在后继 `86b5c DSB ISHNXS` 停止；
+后续屏障的有限等待/恢复实现见 [dsb-nxs-source.md](dsb-nxs-source.md)。
 
 新增检查由普通WSL用户执行：
 

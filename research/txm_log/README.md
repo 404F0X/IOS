@@ -1,0 +1,94 @@
+# TXM target logging and constructor continuation
+
+Target UUID `fa924a54-3f38-3e38-9ffc-b8eb6fcc9f34`, image base
+`B=fffffff017000000`.
+
+`build.py` adds 1189 target instructions: the complete logger
+`1cd24..1ce98`, formatter `23b30..24060`, formatting helpers and wrappers
+`241cc..248e0`, bounded string/fill/copy dependencies, and two upstream
+instructions `207e8..207f0`. The format dispatch table remains target data.
+All formatting and byte copies execute target words. There is no host printf
+or injected logger return.
+
+## Observed state
+
+| State | Use |
+|---|---|
+| u64 `10440` / `10448` | log backing base / size |
+| u32 `5c364` | slot allocation counter, updated by LDADD at `1cd64` |
+| u32 `5c368` | successful log publication counter, updated by LDADDL at `1cdf8` |
+| `base + ((old_allocation & 255) << 7)` | selected 128-byte slot |
+
+The logger validates the entire slot against backing bounds, formats
+`TXM [Log]: `, formats the actual caller text into the remaining space, then
+publishes the completion counter. Failed slot validation retains the earlier
+allocation counter change and leaves the publication counter unchanged.
+
+`serial_log.py` implements just these two u32 atomics. The builder routes
+their original word, PC, address and register addend through the existing
+architecture callback. The hook validates the instruction binding, holds the
+same bus lock across read/write, wraps at 32 bits, and returns the **old** value
+for the target W register. LDADDL records release publication after prior bus
+writes have returned. The backing contract is explicitly
+`serial-synchronous`; ordinary operations also use that lock. This model
+contains no asynchronous device traffic or cross-domain propagation claim.
+
+The log backing, counters and identity stack PAC are explicit inputs.
+Their actual boot initialization remains open.
+
+## New cases
+
+`runs/txm-log/checks.json` contains four new executions:
+
+- Constructor entry reads DT and writes device type, then produces two real
+  log messages; it reaches restore predicate `18470`.
+- DT publisher initializes context and ready byte, logs, returns to actual
+  caller `207e8`, and naturally calls bootargs publisher `18438`. Both globals
+  are produced in one Frame/Bus; next PC is `207f0`, before perCPU setup.
+- Allocation and publication counters `ffffffff` wrap to zero. The old
+  allocation value selects slot 255 and target formatting writes its text.
+- A 64-byte backing limit reaches the target error wrapper `20cec`. The
+  allocation counter increments, the publication counter stays unchanged,
+  and slot bytes retain their initial value.
+
+The connected publisher case uses an explicit handoff object and caller's
+X19 value. It starts at DT publisher entry with the actual caller return
+address; the earlier upstream bootstrap has not been executed.
+
+## Restore predicate and next constructor state
+
+`../txm_constructor/restore_build.py` adds another 117 target instructions:
+complete `18470..1862c` restore predicate and its six-word whitespace helper.
+It reuses target string functions from the existing constructor map.
+
+One new case in `runs/txm-restore/checks.json` executes the constructor with
+an explicit iPad DT, `amfi-only-platform-code=1`, and an empty bootargs string.
+Target code selects and copies the 64-byte iPad policy from `10ad8`, sets its
+byte 4 and global `1042b` to 1, publishes pointers `10590→10550` and
+`105a0→10470`, and formats both device and platform-policy logs. Execution
+stops at the first **PACIA**, PC `1b378`, target X16=`B+1b1c8`, modifier
+X17=`a51f`, before the signed pointer store. The actual key/result remains an
+external architecture input. Later UDID/DER constructor work still awaits it.
+
+## Run
+
+Use the established WSL analysis Python; `P` is the external artifact root.
+The existing constructor and context maps are required.
+
+```sh
+python research/txm_log/build.py \
+  --payload "$P/firmware/txm.iphoneos.release.im4p.payload" \
+  --artifact-root "$P" --output runs/txm-log/map
+python research/txm_log/check.py \
+  --payload "$P/firmware/txm.iphoneos.release.im4p.payload" \
+  --artifact-root "$P" --context-map runs/txm-context/map \
+  --constructor-map runs/txm-constructor/map --directory runs/txm-log
+python research/txm_constructor/restore_build.py \
+  --payload "$P/firmware/txm.iphoneos.release.im4p.payload" \
+  --artifact-root "$P" --output runs/txm-restore/map
+python research/txm_constructor/restore_check.py \
+  --payload "$P/firmware/txm.iphoneos.release.im4p.payload" \
+  --artifact-root "$P" --context-map runs/txm-context/map \
+  --constructor-map runs/txm-constructor/map --log-map runs/txm-log/map \
+  --directory runs/txm-restore
+```

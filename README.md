@@ -7,11 +7,11 @@ This repository contains target inspection tools and executable reconstructions 
 | Area | Current work |
 |---|---|
 | VM/VFS/UPL | Existing public-source model migrated into the repository: finite resident UPL, submaps/COW, contiguous I/O, completion and abort |
-| XNU | 197 initializers complete under explicit empty-command-line/no-DT inputs; perCPU adjustment, 16 KiB stack setup and target UUID formatting; next 87324fc |
-| SPTM | Callback, acquire, PTE write, DSB ISHST and finite VALE1ISNXS state; next DSB ISHNXS at 86b5c, with real CPU/TLB inputs still open |
-| TXM | Embedded-DER execution, readable C caller, target constructor prefix and DT/bootargs publishers; next formatted logger 1cd24 |
+| XNU | 205 initializers complete under explicit empty-command-line/no-DT inputs; zone/SFI state registered; next sk_bootstrapped read at 872d324 needs the SPTMArgs object |
+| SPTM | Finite TLBI, DSB ISHNXS wait/resume and ISB fetch synchronization return to owner; next lock release STLRH at 8fbd0; real CPU/TLB inputs remain open |
+| TXM | Target logs, connected DT/bootargs publishers, restore parsing and constructor policy writes; next PACIA 1b378; embedded-DER execution and readable C caller retained |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | Message dispatch, state/index pool and outbound ring connected; actual 212-byte message written and write offset published; next doorbell MMIO at 267cc |
+| ANE | Full ring constructor and finite heap/lock path produce shared state; message dispatch writes 212 bytes and publishes offset; next unbound notification write at 267cc |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 

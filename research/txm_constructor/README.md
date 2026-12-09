@@ -85,6 +85,11 @@ The handoff object itself and identity AUTIBSP remain explicit inputs.
 `state.h` also describes this observed handoff prefix without assigning types
 to its unknown fields.
 
+The later [logging/restore increment](../txm_log/README.md) executes the real
+logger, connects both publishers through the actual caller, and advances a
+constructor case through policy-table writes to PACIA `1b378`. The earlier
+cases here retain their original map and precise pre-increment boundaries.
+
 ## Run
 
 With the existing WSL analysis Python, set `P` to the artifact directory and

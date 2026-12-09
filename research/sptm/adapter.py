@@ -58,10 +58,16 @@ def load_artifacts(artifact_root=None):
     ordered_memory = load('sptm_ordered_memory', pathlib.Path(__file__).with_name('ordered_memory.py'))
     ordered_arch = load('sptm_ordered_arch', pathlib.Path(__file__).with_name('ordered_arch.py'))
     tlbi_va = load('sptm_finite_tlbi_va', pathlib.Path(__file__).with_name('tlbi_va.py'))
+    dsb_nxs = load('sptm_successor_dsb_nxs', pathlib.Path(__file__).with_name('dsb_nxs.py'))
+    isb_sync = load('sptm_isb_context_sync', pathlib.Path(__file__).with_name('isb_sync.py'))
+    owner_successor = load('sptm_owner_after_metadata', pathlib.Path(__file__).with_name('owner_after_metadata.py'))
     operations = dict(base.base.tlbi.OPS)
     operations[0x6b910] = 0xd50b7e20
 
     class BoundRoute(base.Route):
+        def base_owner_diagnostic(self, pc):
+            base.base.base.owner.diagnostic(self, pc)
+
         def acquire_read(self, pc, address, width):
             try:
                 return super().acquire_read(pc, address, width)
@@ -72,7 +78,7 @@ def load_artifacts(artifact_root=None):
             if method != 'opaque' or pc not in operations:
                 try:
                     return super().need_arch(method, pc, *args)
-                except ordered_arch.OrderedArchError as exc:
+                except (ordered_arch.OrderedArchError, dsb_nxs.NXSBarrierError, isb_sync.ISBError) as exc:
                     self.stop(pc, str(exc))
             word, state = args
             if word != operations[pc] or state is not self.s:
@@ -120,6 +126,8 @@ def load_artifacts(artifact_root=None):
                            callbacks=callbacks, authority=authority, ordered_memory=ordered_memory,
                            ordered_arch=ordered_arch,
                            tlbi_va=tlbi_va,
+                           dsb_nxs=dsb_nxs,
+                           isb_sync=isb_sync, owner_successor=owner_successor,
                            artifact_root=root, monitors=monitors,
                            production_admission=base.base.production_admission)
 

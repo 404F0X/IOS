@@ -65,3 +65,12 @@
 - 结果：XNU新增201条（perCPU、stack_init、panic_init和两个小函数），3例自然完成197项，下一87324fc；ANE新增631条，2例完成索引池/消息复制/ring发布，下一267cc doorbell；SPTM有限TLBI新增5例到86b5c DSB ISHNXS，一次diff审查无发现；TXM新增1081条，6例覆盖constructor/DT输入与两个实际publisher，均停真实日志或错误边界，C guest布局断言通过。本实验共16个新增case，旧通过结果复用。
 - 结论：目标代码实际写出XNU栈与UUID状态、ANE索引/序号/共享写指针、TXM研究标记/设备类型/DT context/bootargs；SPTM TLBI在明确实验上下文中修改有限叶项，旧XS0完成状态独立记录。真实设备/跨域/中断与MMIO状态继续开放。
 - 取舍与过程：Claude就TLBI输入完整性和请求/完成分离提供一次咨询，DSB措辞按Arm原文修正。TXM首次C构建暴露switch case临时变量作用域冲突，局部加花括号后编译通过；输入publisher额外82条加入时只运行其新增3例，原constructor3例及旧组件检查复用。DT publisher已找到且单独执行，完整上游因日志未返回仍待串联。
+
+## 2026-12-09：日志、后继屏障与通知来源
+- 假设：XNU下一initializer、SPTM后继DSB和ANE对象字段生产者能推进现有状态链；TXM日志可由目标格式化实现实际写缓冲并返回。
+- 预期与判据：新增目标代码或准确生产者接线、明确架构输入/等待条件；只执行新增行为的检查，旧结果直接复用。
+
+- 结果：XNU新增94条、2例，完成205项initializer并确认SPTMArgs对象发布来源；ANE新增721条、1例，完整constructor通过4次CAS与实际有限堆分配生产ring字段/共享头；TXM新增1306条、5例，真实日志返回后连接DT→caller→bootargs，constructor写64B策略到PACIA；SPTM新增4例完成DSB等待/恢复及ISB取指同步，到8fbd0 STLRH。本实验共2121条新增目标指令和12个新增case；原通过案例复用。
+- 结论：下一处分别为XNU完整SPTMArgs对象、TXM PACIA key/result、SPTM release_store及ANE通知设备绑定；都保留具体原PC和已提交状态。SPTM同一次PTE/TLBI未重放，ISB epoch由实际后续取指准入消费；ANE malloc返回与TXM日志返回均由真实目标代码产生。
+- 取舍与过程：向Claude咨询一次DSB输入完备性和TXM原子hook边界，采纳精确u32旧值/回绕与单backing完成性；nXS依Arm原文限定。TXM构建补齐SXTB/DUP.2d和实际copy依赖后正常路径通过；restore第二条日志从已保存写轨迹离线确认，未重跑目标。XNU新负向case准确停未发布SPTMArgs的c0读，没有给对象字段补值。
+- 审查修复：一次集中diff审查发现ISB把第二轮最新PTE与历史首条TLBI比较，导致正常重复同步被拒绝。已改为本轮PTE之后/DSB之前的TLBI窗口；仅新增1个回归验证两轮epoch1→2、缺第二轮TLBI/乱序/旧token拒绝。最终本轮13个新增case通过；旧例未重跑。
