@@ -1,0 +1,149 @@
+{
+  "handoff": {
+    "result": {
+      "stop": [
+        "strict",
+        [
+          "test: architecture absent"
+        ]
+      ],
+      "returned": false,
+      "handoffs": [
+        {
+          "map": "xnu_bootstrap",
+          "entry": "0xfffffe000a8c4088",
+          "exit": "0xfffffe000814f68c",
+          "error": 2,
+          "detail": "0xfffffe000814f68c",
+          "stop": [
+            "pc",
+            18446741874821887628
+          ],
+          "sp": "0x34000",
+          "lr": "0x60000"
+        },
+        {
+          "map": "locator-repair-r1",
+          "entry": "0xfffffe000814f68c",
+          "exit": "0xfffffe000814f68c",
+          "error": 3,
+          "detail": "0xd503237f",
+          "stop": [
+            "strict",
+            [
+              "test: architecture absent"
+            ]
+          ],
+          "sp": "0x34000",
+          "lr": "0x60000"
+        }
+      ]
+    },
+    "x0": "0x40000",
+    "x1": "0x50000"
+  },
+  "bootstrap_sort_boundary": {
+    "result": {
+      "stop": [
+        "unimplemented_local_pc",
+        18446741874825648048
+      ],
+      "returned": false,
+      "handoffs": [
+        {
+          "map": "xnu_bootstrap",
+          "entry": "0xfffffe0008730bb0",
+          "exit": "0xfffffe00084e57b0",
+          "error": 2,
+          "detail": "0xfffffe00084e57b0",
+          "stop": [
+            "pc",
+            18446741874825648048
+          ],
+          "sp": "0x33fd0",
+          "lr": "0xfffffe0008730c20"
+        }
+      ]
+    },
+    "table": "0xfffffe000ac6f258",
+    "count": 2782,
+    "width": 24,
+    "comparator": "0xfffffe0008730f10"
+  },
+  "isolated_actual_table_edge": {
+    "result": {
+      "stop": null,
+      "returned": true,
+      "handoffs": [
+        {
+          "map": "xnu_bootstrap",
+          "entry": "0xfffffe0008730ce8",
+          "exit": "0xfffffe000872d778",
+          "error": 0,
+          "detail": "0x0",
+          "stop": null,
+          "sp": "0x34000",
+          "lr": "0xfffffe0008730cf4"
+        }
+      ]
+    },
+    "arg": "0x0",
+    "lr": "0xfffffe0008730cf4",
+    "table_entry": "0xfffffe000ac6fe58",
+    "prestate": "isolated callback window; earlier initializers not run"
+  },
+  "unsorted_image_dispatcher_boundary": {
+    "result": {
+      "stop": [
+        "unimplemented_local_pc",
+        18446741874824821036
+      ],
+      "returned": false,
+      "handoffs": [
+        {
+          "map": "xnu_bootstrap",
+          "entry": "0xfffffe0008730c94",
+          "exit": "0xfffffe0008126370",
+          "error": 2,
+          "detail": "0xfffffe0008126370",
+          "stop": [
+            "pc",
+            18446741874821718896
+          ],
+          "sp": "0x33f70",
+          "lr": "0xfffffe0008053470"
+        },
+        {
+          "map": "apfs-vnode-pagein-r77",
+          "entry": "0xfffffe0008126370",
+          "exit": "0xfffffe0008053470",
+          "error": 2,
+          "detail": "0xfffffe0008053470",
+          "stop": [
+            "pc",
+            18446741874820854896
+          ],
+          "sp": "0x33f70",
+          "lr": "0x8cc630e9decb45e5"
+        },
+        {
+          "map": "xnu_bootstrap",
+          "entry": "0xfffffe0008053470",
+          "exit": "0xfffffe000841b92c",
+          "error": 2,
+          "detail": "0xfffffe000841b92c",
+          "stop": [
+            "pc",
+            18446741874824821036
+          ],
+          "sp": "0x33f70",
+          "lr": "0xfffffe0008053484"
+        }
+      ]
+    },
+    "pc": "0xfffffe000841b92c",
+    "cursor": "0xfffffe000ac6f258",
+    "phase": 2,
+    "note": "raw image table is unsorted; production requires qsort execution"
+  }
+}

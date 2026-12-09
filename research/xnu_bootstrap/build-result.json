@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "cc",
+    "-shared",
+    "-fPIC",
+    "-O0",
+    "-o",
+    "/mnt/f/QQ\u4e0b\u8f7d/zz/research_artifacts/apple-m4-ipados-17.6.1-20261202/reconstruction/firmware-runtime/bootstrap-entry/map.so",
+    "/mnt/f/QQ\u4e0b\u8f7d/zz/research_artifacts/apple-m4-ipados-17.6.1-20261202/reconstruction/firmware-runtime/bootstrap-entry/map.c"
+  ],
+  "returncode": 0,
+  "stdout": "",
+  "stderr": "",
+  "words": 137,
+  "unsupported": []
+}

@@ -1,0 +1,863 @@
+{
+  "functions": [
+    {
+      "entry": "0xfffffe0008730bb0",
+      "end": "0xfffffe0008730c94",
+      "sha256": "3537121b530937c9bec5625a31753782b74c8282dbf2fcdb045730c8cdeda62e",
+      "words": [
+        [
+          "0xfffffe0008730bb0",
+          "7f2303d5",
+          "pacibsp",
+          ""
+        ],
+        [
+          "0xfffffe0008730bb4",
+          "ffc300d1",
+          "sub",
+          "sp, sp, #0x30"
+        ],
+        [
+          "0xfffffe0008730bb8",
+          "fd7b02a9",
+          "stp",
+          "x29, x30, [sp, #0x20]"
+        ],
+        [
+          "0xfffffe0008730bbc",
+          "fd830091",
+          "add",
+          "x29, sp, #0x20"
+        ],
+        [
+          "0xfffffe0008730bc0",
+          "e02901f0",
+          "adrp",
+          "x0, #0xfffffe000ac6f000"
+        ],
+        [
+          "0xfffffe0008730bc4",
+          "00600991",
+          "add",
+          "x0, x0, #0x258"
+        ],
+        [
+          "0xfffffe0008730bc8",
+          "682a01f0",
+          "adrp",
+          "x8, #0xfffffe000ac7f000"
+        ],
+        [
+          "0xfffffe0008730bcc",
+          "08a11c91",
+          "add",
+          "x8, x8, #0x728"
+        ],
+        [
+          "0xfffffe0008730bd0",
+          "080100eb",
+          "subs",
+          "x8, x8, x0"
+        ],
+        [
+          "0xfffffe0008730bd4",
+          "00030054",
+          "b.eq",
+          "#0xfffffe0008730c34"
+        ],
+        [
+          "0xfffffe0008730bd8",
+          "e9f301b2",
+          "mov",
+          "x9, #-0x5555555555555556"
+        ],
+        [
+          "0xfffffe0008730bdc",
+          "695595f2",
+          "movk",
+          "x9, #0xaaab"
+        ],
+        [
+          "0xfffffe0008730be0",
+          "0a7d099b",
+          "mul",
+          "x10, x8, x9"
+        ],
+        [
+          "0xfffffe0008730be4",
+          "4a0dca93",
+          "ror",
+          "x10, x10, #3"
+        ],
+        [
+          "0xfffffe0008730be8",
+          "ebf301b2",
+          "mov",
+          "x11, #-0x5555555555555556"
+        ],
+        [
+          "0xfffffe0008730bec",
+          "6b5595f2",
+          "movk",
+          "x11, #0xaaab"
+        ],
+        [
+          "0xfffffe0008730bf0",
+          "4b55e1f2",
+          "movk",
+          "x11, #0xaaa, lsl #48"
+        ],
+        [
+          "0xfffffe0008730bf4",
+          "5f010beb",
+          "cmp",
+          "x10, x11"
+        ],
+        [
+          "0xfffffe0008730bf8",
+          "62030054",
+          "b.hs",
+          "#0xfffffe0008730c64"
+        ],
+        [
+          "0xfffffe0008730bfc",
+          "08fd4393",
+          "asr",
+          "x8, x8, #3"
+        ],
+        [
+          "0xfffffe0008730c00",
+          "017d099b",
+          "mul",
+          "x1, x8, x9"
+        ],
+        [
+          "0xfffffe0008730c04",
+          "10000090",
+          "adrp",
+          "x16, #0xfffffe0008730000"
+        ],
+        [
+          "0xfffffe0008730c08",
+          "10423c91",
+          "add",
+          "x16, x16, #0xf10"
+        ],
+        [
+          "0xfffffe0008730c0c",
+          "d19f9cd2",
+          "mov",
+          "x17, #0xe4fe"
+        ],
+        [
+          "0xfffffe0008730c10",
+          "3002c1da",
+          "pacia",
+          "x16, x17"
+        ],
+        [
+          "0xfffffe0008730c14",
+          "e30310aa",
+          "mov",
+          "x3, x16"
+        ],
+        [
+          "0xfffffe0008730c18",
+          "02038052",
+          "mov",
+          "w2, #0x18"
+        ],
+        [
+          "0xfffffe0008730c1c",
+          "e5d2f697",
+          "bl",
+          "#0xfffffe00084e57b0"
+        ],
+        [
+          "0xfffffe0008730c20",
+          "60008052",
+          "mov",
+          "w0, #3"
+        ],
+        [
+          "0xfffffe0008730c24",
+          "fd7b42a9",
+          "ldp",
+          "x29, x30, [sp, #0x20]"
+        ],
+        [
+          "0xfffffe0008730c28",
+          "ffc30091",
+          "add",
+          "sp, sp, #0x30"
+        ],
+        [
+          "0xfffffe0008730c2c",
+          "ff2303d5",
+          "autibsp",
+          ""
+        ],
+        [
+          "0xfffffe0008730c30",
+          "19000014",
+          "b",
+          "#0xfffffe0008730c94"
+        ],
+        [
+          "0xfffffe0008730c34",
+          "0849ff90",
+          "adrp",
+          "x8, #0xfffffe0007050000"
+        ],
+        [
+          "0xfffffe0008730c38",
+          "08c90d91",
+          "add",
+          "x8, x8, #0x372"
+        ],
+        [
+          "0xfffffe0008730c3c",
+          "29228052",
+          "mov",
+          "w9, #0x111"
+        ],
+        [
+          "0xfffffe0008730c40",
+          "0a49ff90",
+          "adrp",
+          "x10, #0xfffffe0007050000"
+        ],
+        [
+          "0xfffffe0008730c44",
+          "4a850d91",
+          "add",
+          "x10, x10, #0x361"
+        ],
+        [
+          "0xfffffe0008730c48",
+          "4b49fff0",
+          "adrp",
+          "x11, #0xfffffe000705b000"
+        ],
+        [
+          "0xfffffe0008730c4c",
+          "6be92191",
+          "add",
+          "x11, x11, #0x87a"
+        ],
+        [
+          "0xfffffe0008730c50",
+          "e82701a9",
+          "stp",
+          "x8, x9, [sp, #0x10]"
+        ],
+        [
+          "0xfffffe0008730c54",
+          "eb2b00a9",
+          "stp",
+          "x11, x10, [sp]"
+        ],
+        [
+          "0xfffffe0008730c58",
+          "0049ff90",
+          "adrp",
+          "x0, #0xfffffe0007050000"
+        ],
+        [
+          "0xfffffe0008730c5c",
+          "00100d91",
+          "add",
+          "x0, x0, #0x344"
+        ],
+        [
+          "0xfffffe0008730c60",
+          "06f1ff97",
+          "bl",
+          "#0xfffffe000872d078"
+        ],
+        [
+          "0xfffffe0008730c64",
+          "0849ff90",
+          "adrp",
+          "x8, #0xfffffe0007050000"
+        ],
+        [
+          "0xfffffe0008730c68",
+          "08c90d91",
+          "add",
+          "x8, x8, #0x372"
+        ],
+        [
+          "0xfffffe0008730c6c",
+          "c9228052",
+          "mov",
+          "w9, #0x116"
+        ],
+        [
+          "0xfffffe0008730c70",
+          "0a49ff90",
+          "adrp",
+          "x10, #0xfffffe0007050000"
+        ],
+        [
+          "0xfffffe0008730c74",
+          "4a850d91",
+          "add",
+          "x10, x10, #0x361"
+        ],
+        [
+          "0xfffffe0008730c78",
+          "4b49fff0",
+          "adrp",
+          "x11, #0xfffffe000705b000"
+        ],
+        [
+          "0xfffffe0008730c7c",
+          "6be92191",
+          "add",
+          "x11, x11, #0x87a"
+        ],
+        [
+          "0xfffffe0008730c80",
+          "e82701a9",
+          "stp",
+          "x8, x9, [sp, #0x10]"
+        ],
+        [
+          "0xfffffe0008730c84",
+          "eb2b00a9",
+          "stp",
+          "x11, x10, [sp]"
+        ],
+        [
+          "0xfffffe0008730c88",
+          "0049ff90",
+          "adrp",
+          "x0, #0xfffffe0007050000"
+        ],
+        [
+          "0xfffffe0008730c8c",
+          "00f00d91",
+          "add",
+          "x0, x0, #0x37c"
+        ],
+        [
+          "0xfffffe0008730c90",
+          "faf0ff97",
+          "bl",
+          "#0xfffffe000872d078"
+        ]
+      ]
+    },
+    {
+      "entry": "0xfffffe0008730c94",
+      "end": "0xfffffe0008730d20",
+      "sha256": "1ac5a7ce4a20d9b3443fce022efa21556ec4e8f6899c63d98e2360ae07c83843",
+      "words": [
+        [
+          "0xfffffe0008730c94",
+          "7f2303d5",
+          "pacibsp",
+          ""
+        ],
+        [
+          "0xfffffe0008730c98",
+          "f85fbca9",
+          "stp",
+          "x24, x23, [sp, #-0x40]!"
+        ],
+        [
+          "0xfffffe0008730c9c",
+          "f65701a9",
+          "stp",
+          "x22, x21, [sp, #0x10]"
+        ],
+        [
+          "0xfffffe0008730ca0",
+          "f44f02a9",
+          "stp",
+          "x20, x19, [sp, #0x20]"
+        ],
+        [
+          "0xfffffe0008730ca4",
+          "fd7b03a9",
+          "stp",
+          "x29, x30, [sp, #0x30]"
+        ],
+        [
+          "0xfffffe0008730ca8",
+          "fdc30091",
+          "add",
+          "x29, sp, #0x30"
+        ],
+        [
+          "0xfffffe0008730cac",
+          "f30300aa",
+          "mov",
+          "x19, x0"
+        ],
+        [
+          "0xfffffe0008730cb0",
+          "352701b0",
+          "adrp",
+          "x21, #0xfffffe000ac15000"
+        ],
+        [
+          "0xfffffe0008730cb4",
+          "b68e45f9",
+          "ldr",
+          "x22, [x21, #0xb18]"
+        ],
+        [
+          "0xfffffe0008730cb8",
+          "772a01f0",
+          "adrp",
+          "x23, #0xfffffe000ac7f000"
+        ],
+        [
+          "0xfffffe0008730cbc",
+          "f7a21c91",
+          "add",
+          "x23, x23, #0x728"
+        ],
+        [
+          "0xfffffe0008730cc0",
+          "149bffd0",
+          "adrp",
+          "x20, #0xfffffe0007a92000"
+        ],
+        [
+          "0xfffffe0008730cc4",
+          "df0217eb",
+          "cmp",
+          "x22, x23"
+        ],
+        [
+          "0xfffffe0008730cc8",
+          "c2010054",
+          "b.hs",
+          "#0xfffffe0008730d00"
+        ],
+        [
+          "0xfffffe0008730ccc",
+          "c80240b9",
+          "ldr",
+          "w8, [x22]"
+        ],
+        [
+          "0xfffffe0008730cd0",
+          "1f01136b",
+          "cmp",
+          "w8, w19"
+        ],
+        [
+          "0xfffffe0008730cd4",
+          "68010054",
+          "b.hi",
+          "#0xfffffe0008730d00"
+        ],
+        [
+          "0xfffffe0008730cd8",
+          "08050051",
+          "sub",
+          "w8, w8, #1"
+        ],
+        [
+          "0xfffffe0008730cdc",
+          "88060eb9",
+          "str",
+          "w8, [x20, #0xe04]"
+        ],
+        [
+          "0xfffffe0008730ce0",
+          "c00240b9",
+          "ldr",
+          "w0, [x22]"
+        ],
+        [
+          "0xfffffe0008730ce4",
+          "ca89e497",
+          "bl",
+          "#0xfffffe000805340c"
+        ],
+        [
+          "0xfffffe0008730ce8",
+          "c88240a9",
+          "ldp",
+          "x8, x0, [x22, #8]"
+        ],
+        [
+          "0xfffffe0008730cec",
+          "d15785d2",
+          "mov",
+          "x17, #0x2abe"
+        ],
+        [
+          "0xfffffe0008730cf0",
+          "11093fd7",
+          "blraa",
+          "x8, x17"
+        ],
+        [
+          "0xfffffe0008730cf4",
+          "d6620091",
+          "add",
+          "x22, x22, #0x18"
+        ],
+        [
+          "0xfffffe0008730cf8",
+          "b68e05f9",
+          "str",
+          "x22, [x21, #0xb18]"
+        ],
+        [
+          "0xfffffe0008730cfc",
+          "f2ffff17",
+          "b",
+          "#0xfffffe0008730cc4"
+        ],
+        [
+          "0xfffffe0008730d00",
+          "e00313aa",
+          "mov",
+          "x0, x19"
+        ],
+        [
+          "0xfffffe0008730d04",
+          "c289e497",
+          "bl",
+          "#0xfffffe000805340c"
+        ],
+        [
+          "0xfffffe0008730d08",
+          "93060eb9",
+          "str",
+          "w19, [x20, #0xe04]"
+        ],
+        [
+          "0xfffffe0008730d0c",
+          "fd7b43a9",
+          "ldp",
+          "x29, x30, [sp, #0x30]"
+        ],
+        [
+          "0xfffffe0008730d10",
+          "f44f42a9",
+          "ldp",
+          "x20, x19, [sp, #0x20]"
+        ],
+        [
+          "0xfffffe0008730d14",
+          "f65741a9",
+          "ldp",
+          "x22, x21, [sp, #0x10]"
+        ],
+        [
+          "0xfffffe0008730d18",
+          "f85fc4a8",
+          "ldp",
+          "x24, x23, [sp], #0x40"
+        ],
+        [
+          "0xfffffe0008730d1c",
+          "ff0f5fd6",
+          "retab",
+          ""
+        ]
+      ]
+    },
+    {
+      "entry": "0xfffffe000805340c",
+      "end": "0xfffffe00080534b4",
+      "sha256": "d7eb1af582ff671cbc27c4e137091205a28172716df2d7ad6e5187a2bffa9e19",
+      "words": [
+        [
+          "0xfffffe000805340c",
+          "7f2303d5",
+          "pacibsp",
+          ""
+        ],
+        [
+          "0xfffffe0008053410",
+          "ff4301d1",
+          "sub",
+          "sp, sp, #0x50"
+        ],
+        [
+          "0xfffffe0008053414",
+          "f44f03a9",
+          "stp",
+          "x20, x19, [sp, #0x30]"
+        ],
+        [
+          "0xfffffe0008053418",
+          "fd7b04a9",
+          "stp",
+          "x29, x30, [sp, #0x40]"
+        ],
+        [
+          "0xfffffe000805341c",
+          "fd030191",
+          "add",
+          "x29, sp, #0x40"
+        ],
+        [
+          "0xfffffe0008053420",
+          "c85701d0",
+          "adrp",
+          "x8, #0xfffffe000ab4d000"
+        ],
+        [
+          "0xfffffe0008053424",
+          "08010091",
+          "add",
+          "x8, x8, #0"
+        ],
+        [
+          "0xfffffe0008053428",
+          "080140f9",
+          "ldr",
+          "x8, [x8]"
+        ],
+        [
+          "0xfffffe000805342c",
+          "a8831ef8",
+          "stur",
+          "x8, [x29, #-0x18]"
+        ],
+        [
+          "0xfffffe0008053430",
+          "b45b01b0",
+          "adrp",
+          "x20, #0xfffffe000abc8000"
+        ],
+        [
+          "0xfffffe0008053434",
+          "882241b9",
+          "ldr",
+          "w8, [x20, #0x120]"
+        ],
+        [
+          "0xfffffe0008053438",
+          "1f01006b",
+          "cmp",
+          "w8, w0"
+        ],
+        [
+          "0xfffffe000805343c",
+          "62020054",
+          "b.hs",
+          "#0xfffffe0008053488"
+        ],
+        [
+          "0xfffffe0008053440",
+          "f30300aa",
+          "mov",
+          "x19, x0"
+        ],
+        [
+          "0xfffffe0008053444",
+          "1f400071",
+          "cmp",
+          "w0, #0x10"
+        ],
+        [
+          "0xfffffe0008053448",
+          "e8010054",
+          "b.hi",
+          "#0xfffffe0008053484"
+        ],
+        [
+          "0xfffffe000805344c",
+          "e8cbfff0",
+          "adrp",
+          "x8, #0xfffffe00079d2000"
+        ],
+        [
+          "0xfffffe0008053450",
+          "08613e91",
+          "add",
+          "x8, x8, #0xf98"
+        ],
+        [
+          "0xfffffe0008053454",
+          "015973f8",
+          "ldr",
+          "x1, [x8, w19, uxtw #3]"
+        ],
+        [
+          "0xfffffe0008053458",
+          "00e4006f",
+          "movi",
+          "v0.2d, #0000000000000000"
+        ],
+        [
+          "0xfffffe000805345c",
+          "e00300ad",
+          "stp",
+          "q0, q0, [sp]"
+        ],
+        [
+          "0xfffffe0008053460",
+          "e0030091",
+          "mov",
+          "x0, sp"
+        ],
+        [
+          "0xfffffe0008053464",
+          "02048052",
+          "mov",
+          "w2, #0x20"
+        ],
+        [
+          "0xfffffe0008053468",
+          "03048052",
+          "mov",
+          "w3, #0x20"
+        ],
+        [
+          "0xfffffe000805346c",
+          "c14b0394",
+          "bl",
+          "#0xfffffe0008126370"
+        ],
+        [
+          "0xfffffe0008053470",
+          "e10b40a9",
+          "ldp",
+          "x1, x2, [sp]"
+        ],
+        [
+          "0xfffffe0008053474",
+          "e31341a9",
+          "ldp",
+          "x3, x4, [sp, #0x10]"
+        ],
+        [
+          "0xfffffe0008053478",
+          "00028052",
+          "mov",
+          "w0, #0x10"
+        ],
+        [
+          "0xfffffe000805347c",
+          "40e0a072",
+          "movk",
+          "w0, #0x702, lsl #16"
+        ],
+        [
+          "0xfffffe0008053480",
+          "2b210f94",
+          "bl",
+          "#0xfffffe000841b92c"
+        ],
+        [
+          "0xfffffe0008053484",
+          "932201b9",
+          "str",
+          "w19, [x20, #0x120]"
+        ],
+        [
+          "0xfffffe0008053488",
+          "a8835ef8",
+          "ldur",
+          "x8, [x29, #-0x18]"
+        ],
+        [
+          "0xfffffe000805348c",
+          "c95701d0",
+          "adrp",
+          "x9, #0xfffffe000ab4d000"
+        ],
+        [
+          "0xfffffe0008053490",
+          "29010091",
+          "add",
+          "x9, x9, #0"
+        ],
+        [
+          "0xfffffe0008053494",
+          "290140f9",
+          "ldr",
+          "x9, [x9]"
+        ],
+        [
+          "0xfffffe0008053498",
+          "3f0108eb",
+          "cmp",
+          "x9, x8"
+        ],
+        [
+          "0xfffffe000805349c",
+          "a1000054",
+          "b.ne",
+          "#0xfffffe00080534b0"
+        ],
+        [
+          "0xfffffe00080534a0",
+          "fd7b44a9",
+          "ldp",
+          "x29, x30, [sp, #0x40]"
+        ],
+        [
+          "0xfffffe00080534a4",
+          "f44f43a9",
+          "ldp",
+          "x20, x19, [sp, #0x30]"
+        ],
+        [
+          "0xfffffe00080534a8",
+          "ff430191",
+          "add",
+          "sp, sp, #0x50"
+        ],
+        [
+          "0xfffffe00080534ac",
+          "ff0f5fd6",
+          "retab",
+          ""
+        ],
+        [
+          "0xfffffe00080534b0",
+          "6fd3fd97",
+          "bl",
+          "#0xfffffe0007fc826c"
+        ]
+      ]
+    },
+    {
+      "entry": "0xfffffe000a8c4088",
+      "end": "0xfffffe000a8c4094",
+      "sha256": "0e177c104ea2e1a8cecb91ca0c55fbb910235e268692e40eec93c5576df16bb2",
+      "words": [
+        [
+          "0xfffffe000a8c4088",
+          "e0031aaa",
+          "mov",
+          "x0, x26"
+        ],
+        [
+          "0xfffffe000a8c408c",
+          "e1031baa",
+          "mov",
+          "x1, x27"
+        ],
+        [
+          "0xfffffe000a8c4090",
+          "7f2d6217",
+          "b",
+          "#0xfffffe000814f68c"
+        ]
+      ]
+    }
+  ],
+  "unsupported": [],
+  "unresolved_direct_destinations": [
+    "0xfffffe0007fc826c",
+    "0xfffffe0008126370",
+    "0xfffffe000814f68c",
+    "0xfffffe000841b92c",
+    "0xfffffe00084e57b0",
+    "0xfffffe000872d078"
+  ]
+}
