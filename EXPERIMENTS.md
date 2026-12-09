@@ -74,3 +74,11 @@
 - 结论：下一处分别为XNU完整SPTMArgs对象、TXM PACIA key/result、SPTM release_store及ANE通知设备绑定；都保留具体原PC和已提交状态。SPTM同一次PTE/TLBI未重放，ISB epoch由实际后续取指准入消费；ANE malloc返回与TXM日志返回均由真实目标代码产生。
 - 取舍与过程：向Claude咨询一次DSB输入完备性和TXM原子hook边界，采纳精确u32旧值/回绕与单backing完成性；nXS依Arm原文限定。TXM构建补齐SXTB/DUP.2d和实际copy依赖后正常路径通过；restore第二条日志从已保存写轨迹离线确认，未重跑目标。XNU新负向case准确停未发布SPTMArgs的c0读，没有给对象字段补值。
 - 审查修复：一次集中diff审查发现ISB把第二轮最新PTE与历史首条TLBI比较，导致正常重复同步被拒绝。已改为本轮PTE之后/DSB之前的TLBI窗口；仅新增1个回归验证两轮epoch1→2、缺第二轮TLBI/乱序/旧token拒绝。最终本轮13个新增case通过；旧例未重跑。
+
+## 2026-12-09：参数、release 与 PACIA
+- 假设：SPTM参数真实写者、owner release及ANE上游caller能减少当前人工字段；TXM显式PAC算法/密钥/VA配置可跨首个PACIA继续目标constructor。
+- 预期与判据：参数和状态由实际目标代码生产；PAC实现与独立原始算法对照且拒绝未知架构配置；只验证新增行为。
+- 结果：新增提升849条目标指令（SPTMArgs274、ANE setup351、AP通知地址选择81、TXM UDID143）。SPTM release新增2例，实际锁1→0及尾声恢复/部分写保留；另4个目标行为案例覆盖CL4-entry真实查询停止、双ring真实分配发布、AP地址选择及实验PAC下完整TXM constructor返回，共6例通过。PAC软件另与独立编译QEMU原始C做16次primitive/32次AddPAC比较全部一致，未知配置拒绝。旧通过结果直接复用。
+- 结论：SPTM下一8fbec RETAB需真实PAC权威；XNU保留205项与872d324停止，完整对象依赖动态CL4/BootKC/TXM值和60eb0真实handoff。ANE setup实际6次分配/12次CAS生产两个ring及state1；AP SET2 opcode2a/长度30与固件legacy setup尚未转换，通知设备身份开放。TXM在公开实验配置下真实写9个签名callback、格式化UDID并完成内嵌DER初始化；默认未绑定M4算法/key/寄存器时仍停PACIA。
+- 取舍与过程：向Claude作一次PAC配置边界咨询，选择显式算法/key/VA/TBI/版本/EL与trap控制，拒绝用QEMU的implementation-defined xxhash冒充Apple算法。oracle保留原C函数体，仅其原有uint64_t与-1比较的编译警告按QEMU语境抑制；新constructor检查纠正UDID零填充长度和STP成对写的断言后通过，目标实现未改变。只运行新增行为。
+- 审查：对本批release/PACIA、双ring分配发布、AP地址选择及SPTMArgs边界作一次限定diff审查，无发现；CCMN的加法语义从已有translator的sub集合排除关系确认，未新增重跑。

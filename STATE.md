@@ -5,7 +5,7 @@
 - 用户于2026-12-09授权并行继续，并创建 https://github.com/404F0X/IOS。
 - 本文件是唯一当前状态；旧长状态归档至 P/notes/legacy-status-20261206.md。旧证据以P为基准，新代码以仓库为基准。
 - 仓库首批代码9e155bc已推送origin/main；原始固件和生成输出作为本地输入。
-- 四线第二批增量eaa2c57已推送work/m4-state-continuation，草稿PR为 https://github.com/404F0X/IOS/pull/1。
+- 四线增量发布在work/m4-state-continuation，草稿PR为 https://github.com/404F0X/IOS/pull/1。
 - 目标内核10063.142.1~1／T8132，公开基线10063.141.1。证据：P/firmware-and-sources.zh-CN.md:120。
 - VM/VFS/UPL已有公开C对照模型及目标局部实现。证据：P/vm-vfs-upl/README.zh-CN.md。
 - VM/VFS/UPL原有5个Python模块与两份contig源码已原样迁入仓库；迁移示例errno0、offset512/resid0、abort[1]。证据：research/vm_vfs_upl/README.md、runs/vm-migration/stdout.json。
@@ -16,6 +16,7 @@
 - DT initializer新增94条，复用同目标R81；再补14条SMR check-in间隔回调后，无DT/空命令行fixture自然完成161项，cursor=ac70170，下一872ce18。SMR字段对应公开smr.c/rtclock换算。证据：research/xnu_startup_next/README.md、runs/xnu-startup-next/checks.json。
 - perCPU/stack_init/panic_init及两个格式化小函数共新增201条，3例自然完成197项initializer；目标写16KiB栈大小/掩码及LC_UUID字符串，下一87324fc。证据：research/xnu_percpu/README.md、research/xnu_stack_init/SOURCE.md、research/xnu_panic_init/SOURCE.md、runs/xnu-panic-init/checks.json。
 - zone/SFI与exclaves_check_sk新增94条、2例，已完成205项；7ad54b0为SPTMArgs，下一872d324读取sk_bootstrapped(+c0)时因未发布对象停在地址c0。真实发布者为814f714，之前复制0x188B。证据：research/xnu_tunable_tail/README.md、research/xnu_sk_bootstrap/README.md、runs/xnu-sk-bootstrap/checks.json。
+- SPTMArgs真实对象a5018由75e14完整210词constructor生产；sk_bootstrapped来自58220及CL4地址算术。新增274词，1例停必需CL4-entry查询72858，XNU205项结果复用；跨monitor60eb0字00201420仍缺。证据：research/sptm_boot_args/README.md、runs/sptm-boot-args/checks.json。
 - SPTM已有合成owner路径到ERET_PENDING。证据：P/reconstruction/monitors/sptm-owner-aux-r183/README.md。
 - 86eb0是SYS指令；新显式SYS接口和94a84 wrapper的3项检查通过。证据：research/sptm/README.md、runs/sptm/original-20261209/checks-result.json。
 - 真实kind19表项调用8b818 callback（28指令），写frame+4后返回owner，推进至869fc acquire边界；新增2例通过。证据：research/sptm/callbacks.py、runs/sptm-callback/20261209T194426.496565Z/checks.json。
@@ -25,11 +26,13 @@
 - 86eb0字d50893a9是标准Arm TLBI VALE1ISNXS（FEAT_XS），并非Apple私有SYS；编码、ASID/TTL/VA字段及nXS副作用已对上固定m1n1和Arm官方文档。证据：research/sptm/sys93a9-source.md。
 - 有限TLBI provider接真实X9，按显式regime/VMID/PE/ASID/XS状态失效叶项，旧XS0访问完成独立记录；5例通过，自然到86b5c DSB ISHNXS，新增diff审查无发现。证据：research/sptm/tlbi_va.py、runs/sptm-tlbi/20261209T204001.968177Z/checks.json。
 - DSB/ISB新增5例含一次审查后的窗口回归：原PC等待/恢复、epoch由取指消费、连续两轮按各自PTE/TLBI/DSB关联成功；自然返回owner到8fbd0 STLRH，锁仍1。证据：research/sptm/dsb_nxs.py、isb_sync.py、runs/sptm-isb/20261209T210020.549274Z/checks.json、runs/sptm-isb-window/20261209T210645.271845Z/checks.json。
+- 8fbd0实际X19同域STLRH释放已接，正常锁1→0并恢复寄存器/SP，下一8fbec RETAB；2例含部分写故障保留unresolved且不恢复。证据：research/sptm/release-source.md、runs/sptm-release/20261209T211152.940962Z/checks.json。
 - TXM R173/R174连接TXM内部模块；跨monitor真实往返待实现。证据：P/reconstruction/runtime/txm-context-parser-r173/integration-r1/integration.py。
 - TXM新增260ac调用者/库函数197条，同Frame/Bus执行实际内嵌299字节DER经parser/evaluator返回40；空DER清输出返回12c40，2例通过。证据：research/txm_context/README.md、runs/txm-context/checks.json。
 - TXM260ac已补可读C实现；8例与目标caller差分，比较完整输出/状态/调用顺序，含fresh sentinel与部分写故障；callee仍复用原始指令实现。证据：research/txm_context/context.c、runs/txm-context-readable/checks.json。
 - TXM constructor/DT/字符串/输入发布者新增1081条；6例覆盖research/device状态、目标错误分支、DT context/ready与bootargs真实写者；C guest布局偏移断言通过，日志1cd24待接。证据：research/txm_constructor/README.md、state.h、runs/txm-constructor/checks.json、publisher-checks.json。
 - TXM日志/formatter/copy与restore新增1306条、5例；同状态DT publisher→真实caller→bootargs已接，constructor实际写64B iPad policy及指针，下一1b378 PACIA(target1b1c8/modifier a51f)。证据：research/txm_log/README.md、runs/txm-log/checks.json、runs/txm-restore/checks.json。
+- TXM显式实验PACIA与原始QEMU C的16次primitive/32次AddPAC一致；新增UDID143词，1例完整constructor返回，9个签名指针/UDID/DER状态由目标写入。真实M4算法/key/控制寄存器未绑定，默认仍停PACIA。证据：research/txm_pacia/README.md、runs/txm-pacia-{oracle,constructor}/checks.json。
 - SEP正文仍加密，AP侧代码单列进度。证据：P/reconstruction/firmware-runtime/sep-container-evidence-r129.zh-CN.md。
 - ANE目标固件名h16；载荷4,980,736B明文ARM64 Mach-O，UUID ccdf9835-1b7b-3e14-b2f9-a57ed24f0167，RTKit 2419.140.12.release。证据：P/runs/2026-12-09-ane/inspection.json。
 - ANE IPC六指令片段已实现；bufNbr允许0..8，6项边界/顺序检查通过。证据：research/ane/README.md、runs/ane-ipc/checks.json。
@@ -39,6 +42,8 @@
 - ANE填充服务新增99条，明确64B ZVA输入下实际清零1024B并装配消息；计数/索引服务新增51条，counter41→42后到22c64(resource)，两项接入case通过。证据：research/ane_services/README.md、research/ane_sequence/README.md、runs/ane-sequence/checks.json。
 - ANE索引池64条与ring/copy/cache wrappers567条接入；2例实际回收节点、产index5/seq42、写212B消息并发布write offset 0→100，停267cc doorbell写。证据：research/ane_index_pool/semantics.zh-CN.md、research/ane_ring/semantics.zh-CN.md、runs/ane-ring/checks.json。
 - ANE完整ring constructor与实际分配/锁依赖新增721条、1例；4次CAS消耗两个有限空闲块，真实产生writer字段和size/version共享头后接消息链，下一仍267cc通知写。证据：research/ane_ring_producer/semantics.zh-CN.md、runs/ane-ring-producer/checks.json。
+- ANE完整setup caller/reader reset新增351词、1例，6次真实分配/12次CAS生产并发布两个ring、configured=1/state1，再写212B消息。证据：research/ane_ring_setup/semantics.zh-CN.md、runs/ane-ring-setup/checks.json。
+- ANE AP通知地址选择新增81词、1例，真实分支按显式driver字段e0/200算出401660000；SET2长度30与固件setup布局转换未接，设备身份未绑定。证据：research/ane_ap_notify/semantics.zh-CN.md、runs/ane-ap-notify/checks.json。
 - AVD已定位10份静态有界Cortex-M/Thumb固件，共403,844B；定位6项、selector新增5项检查通过。13种revision映射已实现，归档DT的0x198经运行MMIO细化后对应两份候选。证据：research/avd/README.zh-CN.md、SELECTOR.zh-CN.md。
 - AVD accessor还原this→map→descriptor与锁行为，按真实ABI调用descriptor+98物理段服务；新增2例通过；descriptor实际vptr和运行MMIO待取。证据：research/avd/ACCESSOR.zh-CN.md、runs/avd-accessor/checks.json。
 - m1n1新源码仍为外部参考。证据：P/notes/community-materials-20261209/README.zh-CN.md。
@@ -46,10 +51,10 @@
 
 ## 当前假设与下一个实验
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
-- XNU：下一872d324需完整SPTMArgs；已知发布路径814f6a8→copy79d8e68(188B)→814f714，当前前态/对象待接；完整PE/拓扑/时钟及非空DT仍缺。
-- SPTM：下一8fbd0 release_store(pc,x19,2,0)，当前fixture锁仍1；真实regime/TLB/在途访问、PAC及完整发布者上下文仍缺。
-- ANE：下一267cc doorbell写；字段已由完整constructor生产，输入command/heap/lock初态/cache开关仍为fixture，通知设备身份待绑定。
-- TXM：下一1b378 PACIA需要key/result；日志缓冲和handoff输入/完整上游、后续UDID/DER初始化及跨monitor状态仍待接。
+- XNU：需动态CL4/BootKC/TXM属性和75e14前monitor上下文生产完整188B，再接60eb0真实handoff；startup保持872d324，完整PE/拓扑/时钟及非空DT仍缺。
+- SPTM：下一8fbec owner RETAB需PAC authority；真实regime/TLB/在途访问、PAC及完整发布者上下文仍缺。
+- ANE：下一267cc通知写；需driver硬件类型生产者、AP SET2到固件setup转换和通知设备身份；heap/cache初态仍为明确输入。
+- TXM：真实M4 PAC算法/key/寄存器与栈认证、日志/handoff完整上游及跨monitor状态待接；实验配置下constructor/UDID/DER已连通。
 
 ## 待办
 - 旧模型依赖继续作为本地输入，尚未整体迁入仓库；当前增量在work/m4-state-continuation分支。

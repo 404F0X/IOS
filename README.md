@@ -7,11 +7,11 @@ This repository contains target inspection tools and executable reconstructions 
 | Area | Current work |
 |---|---|
 | VM/VFS/UPL | Existing public-source model migrated into the repository: finite resident UPL, submaps/COW, contiguous I/O, completion and abort |
-| XNU | 205 initializers complete under explicit empty-command-line/no-DT inputs; zone/SFI state registered; next sk_bootstrapped read at 872d324 needs the SPTMArgs object |
-| SPTM | Finite TLBI, DSB ISHNXS wait/resume and ISB fetch synchronization return to owner; next lock release STLRH at 8fbd0; real CPU/TLB inputs remain open |
-| TXM | Target logs, connected DT/bootargs publishers, restore parsing and constructor policy writes; next PACIA 1b378; embedded-DER execution and readable C caller retained |
+| XNU | 205 initializers complete; complete SPTMArgs constructor and CL4-based byte producer located and lifted; missing runtime DT/monitor handoff keeps startup at 872d324 |
+| SPTM | Finite TLBI, DSB wait/resume and ISB reach actual release store and register restoration; lock becomes zero, next RETAB at 8fbec requires PAC authority |
+| TXM | Constructor returns with nine signed callback stores, actual UDID formatting and embedded-DER initialization under explicit experimental PAC configuration; real M4 PAC inputs remain open |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | Full ring constructor and finite heap/lock path produce shared state; message dispatch writes 212 bytes and publishes offset; next unbound notification write at 267cc |
+| ANE | Full setup caller allocates/publishes both rings and enables endpoint state; message writes 212 bytes; AP address-selection producer implemented, protocol/device binding remains open at 267cc |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 

@@ -69,6 +69,42 @@ class CompletionMemory:
     def acquire_read(self, pc, address, width):
         return self._call('acquire_read', pc, address, width)
 
+    def release_store(self, pc, address, width, value):
+        """Exact owner STLRH, with a same-domain synchronous backing write.
+
+        The release event orders this write after earlier calls in this serial
+        domain. It neither completes a DSB nor establishes cross-domain edges.
+        A failed backing write retains _call's unresolved-partial-write record.
+        """
+        domain = self.domain
+        if domain is None or domain.backing is not self.backing:
+            raise OrderedArchError('NEED_RELEASE_STORE_ORDER_DOMAIN')
+        with domain.serial_section():
+            def stop(reason):
+                domain._record(self.actor, 'release-store-fault', pc, address, width,
+                               reason=reason, completed=False)
+                raise OrderedArchError(reason)
+            if (type(pc) is not int or pc != B + 0x8fbd0 or
+                type(width) is not int or width != 2 or type(value) is not int or value != 0):
+                stop('UNSUPPORTED_RELEASE_STORE: only owner STLRH WZR is implemented')
+            if type(address) is not int or not 0 <= address <= (1 << 64) - width or address % width:
+                stop('NEED_ALIGNED_RELEASE_STORE_ADDRESS')
+            if self.completion_contract != 'synchronous-return':
+                stop('NEED_SYNCHRONOUS_RELEASE_STORE_BACKING')
+            if self.pending or self.unresolved:
+                stop('NEED_RELEASE_STORE_MEMORY_COMPLETION')
+            prior = len(domain.events)
+            domain._record(self.actor, 'release-store-attempt', pc, address, width,
+                           word=0x489ffe7f, value=value, order='release', prior_domain_sequence=prior)
+            try:
+                result = self._call('write', pc, address, value.to_bytes(width, 'little'))
+            except BaseException as exc:
+                stop('NEED_RELEASE_STORE_COMPLETION: ' + type(exc).__name__)
+            domain._record(self.actor, 'completed-release-store', pc, address, width,
+                           word=0x489ffe7f, value=value, order='release', prior_domain_sequence=prior,
+                           completion_contract='same-proxy synchronous-return')
+            return result
+
 
 class OrderedArch:
     """Exact barrier ABI: barrier(pc, operation_name, same_complete_state).

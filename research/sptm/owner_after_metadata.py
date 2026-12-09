@@ -79,11 +79,19 @@ def run(r, token):
             x[8] = (x[20] - x[8]) & M; x[0] = (x[8] + x[9]) & M
         x[1] = 0x4000; x[2] = M; call(0x8fbc8, B + 0x6dcbc, 0x8fbcc)
     write(0x8fbcc, x[19] + 2, x[21], 1)
+    release_and_return(r, token)
+
+
+def release_and_return(r, token):
+    """Resume at the actual release and epilogue without replaying owner work."""
+    x, s = r.x, r.s
+    def fetch(pc): r.a.admit_compiled_fetch(B + pc, token, s)
     fetch(0x8fbd0)
     if not callable(getattr(r.m, 'release_store', None)):
         r.stop(0x8fbd0, 'NEED_RELEASE_STORE_AUTHORITY: STLRH')
-    r.m.release_store(B + 0x8fbd0, x[19], 2, 0)
+    r.release_store(0x8fbd0, x[19], 2, 0)
     for pc, off, i, j in ((0x8fbd4, 0xb0, 29, 30), (0x8fbd8, 0xa0, 20, 19),
                           (0x8fbdc, 0x90, 22, 21), (0x8fbe0, 0x80, 24, 23), (0x8fbe4, 0x70, 26, 25)):
         fetch(pc); x[i], x[j] = r.restore(pc, s['sp'] + off)
-    s['sp'] += 0xc0; fetch(0x8fbec); r.need_arch('pac', 0x8fbec, s, 'RETAB'); s['pc'] = x[30]
+    fetch(0x8fbe8); s['sp'] += 0xc0
+    fetch(0x8fbec); r.need_arch('pac', 0x8fbec, s, 'RETAB'); s['pc'] = x[30]

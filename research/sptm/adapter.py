@@ -74,6 +74,12 @@ def load_artifacts(artifact_root=None):
             except ordered_memory.OrderedMemoryError as exc:
                 self.stop(pc - B, str(exc))
 
+        def release_store(self, pc, address, width, value):
+            try:
+                return self.m.release_store(B + pc, address, width, value)
+            except ordered_arch.OrderedArchError as exc:
+                self.stop(pc, str(exc))
+
         def need_arch(self, method, pc, *args):
             if method != 'opaque' or pc not in operations:
                 try:
