@@ -57,3 +57,11 @@
 - 结论：XNU无DT分支/空命令行仍为明确fixture，非空模板树来源继续开放；ANE状态1/零buffer及counter/mode等输入明确；SPTM只在同步串行store完成契约下推进；TXM可读caller覆盖输出/调用协议，CPU细节与callee复用原始指令实现。
 - 取舍：Claude确认DSB完成性独立于RLock排序，store-only门限不应被read fault永久阻止；实现保留未决部分写。读取Arm官方ACLE的ISHST选项和DSB完成性说明作概念对照。一次新排序diff审查无发现；旧检查均复用。
 - 来源推进：SMR回调已定位官方10063.141.1 smr_cpu_checkin_init_min_interval_us及两个字段；固定m1n1和Arm DDI0601编码表确认d50893a9为标准TLBI VALE1ISNXS，校正此前“Apple私有SYS”称谓。nXS的XS1失效策略为实现特定，目标regime/VMID/TLB状态等尚缺。Arm内容API正文另存runs/sptm-isa-source/（base64 content解码），未重跑模型。
+
+## 2026-12-09：CPU 回调、TLBI 与上游构造器
+- 假设：XNU 下一 CPU 回调、ANE resource-index 操作与明确架构输入的标准 TLBI 能继续当前同状态链；TXM 实际 constructor 可复用已有 parser/caller。
+- 预期与判据：补齐下一段原始目标代码、记录真实状态写入和下一边界；输入来源逐项明确，既有结果复用。
+
+- 结果：XNU新增201条（perCPU、stack_init、panic_init和两个小函数），3例自然完成197项，下一87324fc；ANE新增631条，2例完成索引池/消息复制/ring发布，下一267cc doorbell；SPTM有限TLBI新增5例到86b5c DSB ISHNXS，一次diff审查无发现；TXM新增1081条，6例覆盖constructor/DT输入与两个实际publisher，均停真实日志或错误边界，C guest布局断言通过。本实验共16个新增case，旧通过结果复用。
+- 结论：目标代码实际写出XNU栈与UUID状态、ANE索引/序号/共享写指针、TXM研究标记/设备类型/DT context/bootargs；SPTM TLBI在明确实验上下文中修改有限叶项，旧XS0完成状态独立记录。真实设备/跨域/中断与MMIO状态继续开放。
+- 取舍与过程：Claude就TLBI输入完整性和请求/完成分离提供一次咨询，DSB措辞按Arm原文修正。TXM首次C构建暴露switch case临时变量作用域冲突，局部加花括号后编译通过；输入publisher额外82条加入时只运行其新增3例，原constructor3例及旧组件检查复用。DT publisher已找到且单独执行，完整上游因日志未返回仍待串联。

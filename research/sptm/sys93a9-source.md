@@ -2,7 +2,7 @@
 
 **结论：该编码有公开的 Arm 架构名称 `TLBI VALE1ISNXS, X9`，属于
 FEAT_XS；“Apple 私有 SYS”的前提应修正。** 判定依据是字段编码逐项匹配，
-与操作数是否像虚拟地址无关。本轮只研究来源，现有执行仍停在缺 SYS provider。
+与操作数是否像虚拟地址无关。来源核对与下述有限模型分列，真实目标的 TLB 运行状态仍需提供。
 
 ## 名称与确切来源
 
@@ -55,4 +55,44 @@ Arm 同页说明16KB粒度忽略地址字段低2位、64KB粒度忽略低4位。
 
 读取既有社区 README 中固定的 m1n1 引用，以及该提交的 `hv_sprr.c` 相关函数、
 `hv_sprr.h`、`proxyclient/m1n1/hv/__init__.py` 的相关名称检索；随后按编码核对
-上述 Arm 官方单条指令说明。没有扩大到全网搜索，也没有修改模型或执行旧检查。
+上述 Arm 官方单条指令说明。该来源核对阶段没有扩大到全网搜索或修改模型。
+
+## 有限模型增量
+
+[`tlbi_va.py`](tlbi_va.py) 的 `FiniteTLBIArch` 接入现有 `system_instruction`
+接口；其他架构操作仍由显式原 provider 提供。`adapter.py` 暴露模块并将其输入拒绝转为
+原 Route stop。输入及限制如下：
+
+- 明确 EL1、EL2启用、非secure EL1&0、8位VMID、8/16位ASID、48位canonical IA、
+  无TBI、16KB granule/页条目，以及 issuer PE→inner-shareable domain 成员表。
+- 明确 AA64/XS/TTL 特性、关闭 RME/FGT/NV3/D128、SCR.NS、HCR.E2H/TGE、
+  HCR.TTLB/TTLBIS。只支持所列上下文；已置位 TTLB/TTLBIS 时报告 EL2 trap 边界。
+- 调用者明确声明有限 TLB inventory 完整，提供非空条目及旧翻译访问列表。
+  条目含 regime/VMID/security/PE、stage/leaf、16K页基址、ASID/global、XS/valid；
+  访问含原条目绑定、XS及完成位。未知输入先拒绝，随后才修改任何 valid 位或 request。
+- TTL只支持0；16K地址字段低2位忽略。匹配时包含同域其他PE，global项忽略ASID；
+  不同VA/VMID/security/regime/domain、非叶和stage2兄弟保持原值。
+  该最小边界要求实际选中非空失效集合；不以空TLB/零效果进入成功路径。
+- XS1必须选择 `retain` 或 `invalidate` 策略。两者都不等待XS1访问完成；范围外XS0访问
+  也不阻塞本请求。发行时记录失效集合及匹配旧XS0访问，二者均来自输入状态。
+
+**发行、旧访问完成、DSB等待分开：** SYS发行修改选中条目并保留 request。
+尚有旧XS0访问时 request 为 `issued-pending-old-accesses`；provider返回表示发行，
+并不报告维护完成。调用者显式更新旧访问的完成位后，`observe_completions()` 可独立观察
+完成，保留原访问绑定且不修改CPU Frame。前置 `86b38 DSB ISHST` 继续只处理其同步
+backing store/RMW完成契约。后继 `86b5c DSB ISHNXS` 尚未实现，照原目标控制流停止。
+
+新增检查由普通WSL用户执行：
+
+```sh
+python3 -S -B research/sptm/tlbi_checks.py --artifact-root "$APPLE_RESEARCH_ROOT"
+```
+
+[5例PASS，uid1001/gid1002](../../runs/sptm-tlbi/20261209T204001.968177Z/checks.json)：
+真实owner→callback→acquire→PTE→DSB→86eb0传递原始operand=`00000fffff0270a8`，
+修改匹配的本PE及广播global叶项，保留XS0 pending，随后停在 `86b5c`。
+另验证XS1另一策略、16K低2位忽略、范围外条目/访问，以及缺策略、EL2 trap、最后一个
+条目未知时的整次拒绝。模型另行观察显式旧XS0完成，不消费后继DSB停止条件。
+
+这些 EL/EL2、控制寄存器、TLB/XS条目均为实验输入；目标实机绑定继续未知。
+本增量沿用缓存的 Arm JSON/HTML 和此前通过证据，旧检查直接复用。

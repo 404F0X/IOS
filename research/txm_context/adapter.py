@@ -16,13 +16,13 @@ def load_abi(artifact_root):
     return module
 
 
-def run(bus, arch, frame, return_pc, *, artifact_root, map_directory, max_handoffs=128):
+def run(bus, arch, frame, return_pc, *, artifact_root, map_directory, max_handoffs=128, extra_maps=()):
     """Resume at caller's PC; missing target code, memory and PAC remain stops."""
     root = Path(artifact_root)
     abi = load_abi(root)
     shared = abi.Frame.from_buffer(frame)
     assert ctypes.addressof(shared) == ctypes.addressof(frame)
-    paths = (Path(map_directory),
+    paths = (*map(Path, extra_maps), Path(map_directory),
              root / 'reconstruction/runtime/txm-context-parser-r173/integration-r1',
              root / 'reconstruction/runtime/txm-entitlements-evaluator-r174')
     engines = []

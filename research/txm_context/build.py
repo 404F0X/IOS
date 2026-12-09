@@ -1,4 +1,4 @@
-"""Compile only 260ac with the established target-word translator."""
+"""Compile selected TXM spans, defaulting to 260ac and its local dependencies."""
 import argparse
 import ast
 import json
@@ -10,7 +10,7 @@ from capstone.arm64 import *
 from discover import B, ENTRY, END, target, read_va
 
 
-def build(payload, artifact_root, output):
+def build(payload, artifact_root, output, *, spans=None, translation_extension=None):
     raw_image, parsed = target(payload)
     old = artifact_root / 'reconstruction/firmware-runtime/apfs-vnode-pagein-r77'
     lift = artifact_root / 'vm-vfs-upl/evidence/target/r40-upl-fault-return/lift.py'
@@ -21,11 +21,15 @@ def build(payload, artifact_root, output):
     translate = textwrap.dedent(ast.get_source_segment(source, loop))
     translate = translate.replace("if i.mnemonic in ('ldp','ldnp')", "if i.mnemonic=='rev' and i.op_str.startswith('x'):\n                    code=ns['target'](i.reg_name(i.operands[0].reg),'__builtin_bswap64('+ns['val'](i,i.operands[1])+')')\n                elif i.mnemonic=='uxtb':\n                    code=ns['target'](i.reg_name(i.operands[0].reg),'(uint8_t)('+ns['val'](i,i.operands[1])+')')\n                elif i.mnemonic in ('ldp','ldnp')", 1)
     translate = translate.replace("if i.mnemonic=='rev'", "if i.mnemonic=='dup' and i.op_str.startswith('v'):\n                    dst=int(i.reg_name(i.operands[0].reg)[1:]);value=ns['val'](i,i.operands[1]);assert '.16b' in i.op_str\n                    code=f'for(unsigned j=0;j<16;j++)s->q[{dst}][j]=(uint8_t)({value});'\n                elif i.mnemonic=='sub' and i.op_str.startswith('v'):\n                    assert i.op_str.count('.16b')==3\n                    dst,left,right=[int(i.reg_name(o.reg)[1:]) for o in i.operands]\n                    code=f'for(unsigned j=0;j<16;j++)s->q[{dst}][j]=(uint8_t)(s->q[{left}][j]-s->q[{right}][j]);'\n                elif i.mnemonic=='rev'", 1)
+    if translation_extension is not None:
+        translate = translation_extension(translate)
     cs = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
     cs.detail = True
     context = dict(globals(), ns=ns, cases=[], unsupported=[], calls=set(), emitted=set())
     receipt_functions = []
-    for start, end in ((ENTRY, END), (B + 0x24b60, B + 0x24b70), (B + 0x23250, B + 0x23370), (B + 0x23140, B + 0x23230), (B + 0x2c1b0, B + 0x2c1bc)):
+    if spans is None:
+        spans = ((ENTRY, END), (B + 0x24b60, B + 0x24b70), (B + 0x23250, B + 0x23370), (B + 0x23140, B + 0x23230), (B + 0x2c1b0, B + 0x2c1bc))
+    for start, end in spans:
         raw = read_va(raw_image, parsed, start, end - start)
         decoded = list(cs.disasm(raw, start))
         assert len(decoded) * 4 == len(raw)

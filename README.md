@@ -7,11 +7,11 @@ This repository contains target inspection tools and executable reconstructions 
 | Area | Current work |
 |---|---|
 | VM/VFS/UPL | Existing public-source model migrated into the repository: finite resident UPL, submaps/COW, contiguous I/O, completion and abort |
-| XNU | Table sorting, trace and BootArgs/DT publication; 161 initializers complete under explicit empty-command-line/no-DT inputs; next CPU callback at 872ce18 |
-| SPTM | Callback, acquire, PTE write and DSB ISHST in the synchronous serial subset; next standard Arm TLBI VALE1ISNXS at 86eb0 |
-| TXM | Embedded-DER execution plus a readable C caller, with eight differential cases against the target caller |
+| XNU | 197 initializers complete under explicit empty-command-line/no-DT inputs; perCPU adjustment, 16 KiB stack setup and target UUID formatting; next 87324fc |
+| SPTM | Callback, acquire, PTE write, DSB ISHST and finite VALE1ISNXS state; next DSB ISHNXS at 86b5c, with real CPU/TLB inputs still open |
+| TXM | Embedded-DER execution, readable C caller, target constructor prefix and DT/bootargs publishers; next formatted logger 1cd24 |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | Message dispatch, state writer, 1024-byte fill and counter update connected; next resource service at 22c64 |
+| ANE | Message dispatch, state/index pool and outbound ring connected; actual 212-byte message written and write offset published; next doorbell MMIO at 267cc |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 

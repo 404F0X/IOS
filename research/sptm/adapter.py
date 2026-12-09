@@ -3,8 +3,9 @@
 86eb0 is SYS #0,C9,C3,#5,X9 inside 86c4c, not a function.
 Keep the frozen operand construction/dispatch; expose the exact SYS tuple and
 current operand to a required system_instruction(pc, operation, same_state).
-Returning from that provider fulfils its obligation; this module implements no
-TLB/cache hardware effect. No fallback to an architecture's opaque() exists for
+The finite TLBI provider returns after issue and keeps maintenance completion
+in explicit requests. This module implements no TLB/cache hardware effect.
+No fallback to an architecture's opaque() exists for
 these operations. Other opaque operations retain the frozen strict boundary.
 
 Mac m1n1 hv_sprr.c is background on instruction trapping, not target CPU state
@@ -56,6 +57,7 @@ def load_artifacts(artifact_root=None):
     authority = load('sptm_metadata_authority', pathlib.Path(__file__).with_name('authority.py'))
     ordered_memory = load('sptm_ordered_memory', pathlib.Path(__file__).with_name('ordered_memory.py'))
     ordered_arch = load('sptm_ordered_arch', pathlib.Path(__file__).with_name('ordered_arch.py'))
+    tlbi_va = load('sptm_finite_tlbi_va', pathlib.Path(__file__).with_name('tlbi_va.py'))
     operations = dict(base.base.tlbi.OPS)
     operations[0x6b910] = 0xd50b7e20
 
@@ -81,7 +83,10 @@ def load_artifacts(artifact_root=None):
                 self.trace.append(dict(kind='system-instruction-authority-required',
                                        pc=hex(B + pc), operation=operation._asdict()))
                 self.stop(pc, 'NEED_ARCH_AUTHORITY system_instruction')
-            return self.a.system_instruction(B + pc, operation, state)
+            try:
+                return self.a.system_instruction(B + pc, operation, state)
+            except tlbi_va.TLBIError as exc:
+                self.stop(pc, str(exc))
 
         def invoke(self, pc, target, continuation):
             if target == authority.ENTRY:
@@ -114,6 +119,7 @@ def load_artifacts(artifact_root=None):
     return SimpleNamespace(Route=BoundRoute, B=B, TARGET_SYS=operations, base=base,
                            callbacks=callbacks, authority=authority, ordered_memory=ordered_memory,
                            ordered_arch=ordered_arch,
+                           tlbi_va=tlbi_va,
                            artifact_root=root, monitors=monitors,
                            production_admission=base.base.production_admission)
 
