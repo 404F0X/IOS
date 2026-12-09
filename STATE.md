@@ -8,24 +8,27 @@
 - 目标内核10063.142.1~1／T8132，公开基线10063.141.1。证据：P/firmware-and-sources.zh-CN.md:120。
 - VM/VFS/UPL已有公开C对照模型及目标局部实现。证据：P/vm-vfs-upl/README.zh-CN.md。
 - XNU新实现137条指令，4项有限检查通过；X23来自静态BootCpuData ab4c630；TPIDR发布先于阶段3/4；allocator表项属阶段7。证据：research/xnu_bootstrap/README.md、checks.json。
+- qsort与实际比较器1474条指令已接通；真实2782项startup表排序完成，下一边界841b92c；新增2例通过。证据：research/xnu_qsort/README.md、runs/xnu-qsort/checks.json。
 - SPTM已有合成owner路径到ERET_PENDING。证据：P/reconstruction/monitors/sptm-owner-aux-r183/README.md。
 - 86eb0是SYS指令；新显式SYS接口和94a84 wrapper的3项检查通过。证据：research/sptm/README.md、runs/sptm/original-20261209/checks-result.json。
+- 真实kind19表项调用8b818 callback（28指令），写frame+4后返回owner，推进至869fc权限边界；新增2例通过。证据：research/sptm/callbacks.py、runs/sptm-callback/20261209T194426.496565Z/checks.json。
 - TXM R173/R174连接TXM内部模块；跨monitor真实往返待实现。证据：P/reconstruction/runtime/txm-context-parser-r173/integration-r1/integration.py。
 - SEP正文仍加密，AP侧代码单列进度。证据：P/reconstruction/firmware-runtime/sep-container-evidence-r129.zh-CN.md。
 - ANE目标固件名h16；载荷4,980,736B明文ARM64 Mach-O，UUID ccdf9835-1b7b-3e14-b2f9-a57ed24f0167，RTKit 2419.140.12.release。证据：P/runs/2026-12-09-ane/inspection.json。
 - ANE IPC六指令片段已实现；bufNbr允许0..8，6项边界/顺序检查通过。证据：research/ane/README.md、runs/ane-ipc/checks.json。
+- ANE首索引为endPointId；状态/计数器/ring规则已实现，676指令handler窗口运行，4例与可读模型的访问顺序对齐，正常到935b4；输入仍为合成manager/command。证据：research/ane/send_buffer_state.py、runs/ane-send-buffer/checks.json。
 - AVD已定位10份静态有界Cortex-M/Thumb固件，共403,844B；定位6项、selector新增5项检查通过。13种revision映射已实现，归档DT的0x198经运行MMIO细化后对应两份候选。证据：research/avd/README.zh-CN.md、SELECTOR.zh-CN.md。
+- AVD accessor还原this→map→descriptor与锁行为，按真实ABI调用descriptor+98物理段服务；新增2例通过；descriptor实际vptr和运行MMIO待取。证据：research/avd/ACCESSOR.zh-CN.md、runs/avd-accessor/checks.json。
 - m1n1新源码仍为外部参考。证据：P/notes/community-materials-20261209/README.zh-CN.md。
-- 本轮咨询Claude三次，采纳本地服务/IPC优先和下一步qsort；其静态推定真实寄存器和PC=0无效的意见未采纳。
 - WSL使用Codex-AppleResearch/researcher，保留Docker和已有环境。
 
 ## 当前假设与下一个实验
-- AVD：selector已完成；需要实际mapped-base+0x1100000的u32，特定分支另需accessor的X25返回，随后选定目标固件。
-- XNU：当前停止点为qsort84e57b0和trace841b92c，后续用公开源码对照继续阶段调用链。
-- SPTM：后续优先非空callback；SYS/PAC硬件语义保留明确接口。
-- ANE：后续沿真实IPC命令扩展状态；首索引字段含义待命名。
+- AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
+- XNU：实现trace841b92c的实际可达路径，推进到首个initializer；不跳过目标控制条件。
+- SPTM：追869fc权限边界的实际来源；若为架构权威则补callback非法flags的94a64本地服务。
+- ANE：从SendBufMsg最近caller或manager初始化写者还原一个状态生产者，减少合成入口字段。
 
 ## 待办
-- 下一轮先补qsort84e57b0，以公开实现对照目标差异；旧模型依赖继续作为本地输入，尚未整体迁入仓库。
+- 旧模型依赖继续作为本地输入，尚未整体迁入仓库；当前增量在work/m4-state-continuation分支。
 - 检查仅覆盖新增行为，已有有效结果直接复用。
 - 完整启动、真实架构操作、跨monitor调用、SEP明文与完整驱动仍待完成。

@@ -52,6 +52,7 @@ def load_artifacts(artifact_root=None):
     root = resolve_artifact_root(artifact_root)
     monitors = root / 'reconstruction/monitors'
     base = load('sptm_tlbi_local_r183', monitors / 'sptm-owner-aux-r183/adapter.py')
+    callbacks = load('sptm_target_owner_callbacks', pathlib.Path(__file__).with_name('callbacks.py'))
     operations = dict(base.base.tlbi.OPS)
     operations[0x6b910] = 0xd50b7e20
 
@@ -69,6 +70,16 @@ def load_artifacts(artifact_root=None):
             return self.a.system_instruction(B + pc, operation, state)
 
         def invoke(self, pc, target, continuation):
+            if target == callbacks.ENTRY:
+                self.trace.append(dict(kind='owner-callback-local-call', pc=hex(B + pc),
+                                       target=hex(target), continuation=hex(B + continuation),
+                                       arguments=list(self.x[:8])))
+                self.x[30] = B + continuation
+                self.s['pc'] = target
+                callbacks.run(self)
+                if self.s['pc'] != B + continuation:
+                    self.stop(pc, 'callback did not return through actual LR')
+                return
             if target != B + 0x94a84:
                 return super().invoke(pc, target, continuation)
             self.trace.append(dict(kind='fullstate-local-call', pc=hex(B + pc),
@@ -79,6 +90,7 @@ def load_artifacts(artifact_root=None):
             diagnostic_94a84(self)
 
     return SimpleNamespace(Route=BoundRoute, B=B, TARGET_SYS=operations, base=base,
+                           callbacks=callbacks,
                            artifact_root=root, monitors=monitors,
                            production_admission=base.base.production_admission)
 

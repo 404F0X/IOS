@@ -6,10 +6,10 @@ This repository contains target inspection tools and executable reconstructions 
 
 | Area | Current work |
 |---|---|
-| XNU | 137 new target instructions; BootCpuData origin and startup phases identified; four finite checks |
-| SPTM | Explicit SYS encoding/operand interface and diagnostic wrapper; three finite checks |
-| AVD | Ten Cortex-M/Thumb payloads (403,844 bytes); 13-revision selector; six locator and five selector checks |
-| ANE | H16 IM4P/Mach-O inspection and target-bound IPC validation fragment; six finite checks |
+| XNU | BootCpuData/startup joins plus target qsort and comparator; genuine 2782-entry startup table sorted; next trace-service boundary identified |
+| SPTM | Explicit SYS interface, diagnostic wrapper and real kind-19 callback joined to the owner; five finite checks across two increments |
+| AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
+| ANE | H16 inspection, IPC validation and endpoint state reconstruction; 676-instruction handler window; six fragment and four new state checks |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 
