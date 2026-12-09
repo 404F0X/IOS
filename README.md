@@ -7,11 +7,11 @@ This repository contains target inspection tools and executable reconstructions 
 | Area | Current work |
 |---|---|
 | VM/VFS/UPL | Existing public-source model migrated into the repository: finite resident UPL, submaps/COW, contiguous I/O, completion and abort |
-| XNU | 205 initializers complete; complete SPTMArgs constructor and CL4-based byte producer located and lifted; missing runtime DT/monitor handoff keeps startup at 872d324 |
-| SPTM | Finite TLBI, DSB wait/resume and ISB reach actual release store and register restoration; lock becomes zero, next RETAB at 8fbec requires PAC authority |
-| TXM | Constructor returns with nine signed callback stores, actual UDID formatting and embedded-DER initialization under explicit experimental PAC configuration; real M4 PAC inputs remain open |
+| XNU | 205 initializers complete; actual SPTM BootArgs relocation/DT publication and required-property lookup implemented; dynamic CL4 values and monitor handoff keep startup at 872d324 |
+| SPTM | Finite TLBI/synchronization plus explicit experimental APIB/SP authentication returns owner to DAIFSet at 60324; actual M4 CPU/key context remains open |
+| TXM | Readable C constructor/UDID matches target state/calls/stops in nine cases; normal input returns with nine signed callbacks and DER initialization under explicit experimental PAC configuration |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | Full setup caller allocates/publishes both rings and enables endpoint state; message writes 212 bytes; AP address-selection producer implemented, protocol/device binding remains open at 267cc |
+| ANE | SET2 reception reaches actual barrier queueing/thread blocking at scheduler 9b6c0; internal dispatch2 conversion separately executed; ring setup/message publication retained, device notification unbound |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 

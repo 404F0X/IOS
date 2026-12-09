@@ -94,4 +94,5 @@ def release_and_return(r, token):
                           (0x8fbdc, 0x90, 22, 21), (0x8fbe0, 0x80, 24, 23), (0x8fbe4, 0x70, 26, 25)):
         fetch(pc); x[i], x[j] = r.restore(pc, s['sp'] + off)
     fetch(0x8fbe8); s['sp'] += 0xc0
-    fetch(0x8fbec); r.need_arch('pac', 0x8fbec, s, 'RETAB'); s['pc'] = x[30]
+    fetch(0x8fbec); target = r.need_arch('pac', 0x8fbec, s, 'RETAB')
+    s['pc'] = x[30] if target is None else target

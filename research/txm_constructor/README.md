@@ -4,6 +4,14 @@ Target: `txm.iphoneos.release.im4p.payload`, UUID
 `fa924a54-3f38-3e38-9ffc-b8eb6fcc9f34`. Addresses below are offsets from
 `B = fffffff017000000`.
 
+The complete constructor and UDID now also have a readable C implementation:
+[constructor.c](constructor.c), [interface](constructor.h), and
+[semantic comparison/results](SEMANTICS.md). Nine new differential cases compare
+state writes, external calls, PACIA and stops. Normal constructor execution
+returns under the explicit experimental PAC configuration in
+[txm_pacia](../txm_pacia/README.md). The prefix cases below are retained evidence
+from before logging and later dependencies were connected.
+
 The map contains 1081 actual target instructions. It includes the complete
 constructor `1b214..1b4d0`, model/flag helpers `20e64..21254`, bounded DeviceTree
 lookup/property/traversal `41834..41e04`, target strcmp/strncmp/strlen/strstr and
@@ -23,8 +31,8 @@ assembly are retained in generated `source-receipt.json`.
 fields, opaque gaps and signed guest address bits. C11 offset assertions pass
 with strict C11 syntax checking (`-Wall -Wextra -Werror`). The compile result
 is saved in `runs/txm-constructor/layout-check.json`. Field names describe observed use; unknown
-bytes stay opaque. Later constructor stores are identified from the target
-body and remain outside the executed prefix below.
+bytes stay opaque. The earlier executed prefix below covers a subset of the
+subsequently connected full constructor.
 
 ## Executed constructor prefix
 
@@ -57,10 +65,10 @@ target instructions. No host callback returns their values.
 The DT bytes are explicit finite input. In these three prefix cases, context
 `10458={base,size}` and ready byte `10468` are supplied. The
 stack, SIMD read padding and identity PACIBSP/RETAB behavior are explicit
-fixtures. The actual logger, later restore/UDID helpers, real PAC keys and
-constructor-to-boot integration remain open. The existing `260ac` parser chain
-is available on the same adapter, but this entry-to-logger run has not yet
-reached it. The complete constructor map is separate from the executed prefix.
+fixtures. The logger, restore/UDID helpers and normal embedded-DER path were
+subsequently connected; see [semantic implementation](SEMANTICS.md). Real M4
+PAC keys and complete constructor-to-boot integration remain open. The earlier
+prefix run itself stops at the logger as recorded above.
 
 ## Actual boot-input publishers
 

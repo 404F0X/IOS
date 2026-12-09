@@ -82,3 +82,11 @@
 - 结论：SPTM下一8fbec RETAB需真实PAC权威；XNU保留205项与872d324停止，完整对象依赖动态CL4/BootKC/TXM值和60eb0真实handoff。ANE setup实际6次分配/12次CAS生产两个ring及state1；AP SET2 opcode2a/长度30与固件legacy setup尚未转换，通知设备身份开放。TXM在公开实验配置下真实写9个签名callback、格式化UDID并完成内嵌DER初始化；默认未绑定M4算法/key/寄存器时仍停PACIA。
 - 取舍与过程：向Claude作一次PAC配置边界咨询，选择显式算法/key/VA/TBI/版本/EL与trap控制，拒绝用QEMU的implementation-defined xxhash冒充Apple算法。oracle保留原C函数体，仅其原有uint64_t与-1比较的编译警告按QEMU语境抑制；新constructor检查纠正UDID零填充长度和STP成对写的断言后通过，目标实现未改变。只运行新增行为。
 - 审查：对本批release/PACIA、双ring分配发布、AP地址选择及SPTMArgs边界作一次限定diff审查，无发现；CCMN的加法语义从已有translator的sub集合排除关系确认，未新增重跑。
+
+## 2026-12-09：可读 constructor、返回认证与协议生产者
+- 假设：完整constructor/UDID可还原成可读C并复用真实目标callee；一致的显式key-B上下文可执行owner入口签名和RETAB认证；ANE SET2与动态DT还有可接的真实生产/接收函数。
+- 预期与判据：可读代码的状态副作用、外部调用和停止与目标指令对齐；签名/认证保持同一key和真实SP；协议/属性不从不匹配布局或不完整对象拼接。仅运行新增行为。
+- 结果：可读完整constructor/UDID新增9个差分例，状态写入、全局/日志/计数、外部调用及原PC停止对齐。SPTM owner新增2整链例及12次QEMU原C认证对照，正常实际返回60324，损坏签名停8fbec；另1个guarded EL2入口/尾声组件例和配置拒绝通过，完整链仍为原EL1实验。DT新增683词的一条扩展链实际重定位/复制BootArgs/发布DT，然后独立required查询真实缺CL4-entry。ANE SET2新增319词/2例，队列和线程依赖另668词/1例，连续路径实际阻塞至9b6c0 scheduler。最终16个新增行为例、12次独立auth比较通过；新增提升1670词，已有constructor/UDID318词观察构建不重复计数。
+- 结论：AP SET2确经固件转换成内部dispatch2；连续接收当前仍在前置barrier等待，独立转换写者没有冒充连续成功。XNU原205项结果复用，动态CL4/BootKC/TXM数据、完整monitor上下文和60eb0真实切换仍开放。TXM损坏DER停50e84的BLRAA日志callback认证；SPTM实验认证仍缺实机key/运行EL/guarded绑定和调用者DAIF，未当作真实M4认证成功。
+- 过程：向Claude就完整可读C与services边界咨询一次；依赖继续实际执行目标代码，snprintf没有改用宿主libc。首次BL观察发现旧helper map含原caller，返回后漏采四次调用；新helper-map排除caller后九例通过。EL2支持按QEMU trap中的el<2/el<3条件修正，固定m1n1说明guarded/APCTL key近似处理，实际有效key保持未知；原通过案例不重跑。
+- 审查：本批按冻结的constructor/DT、SET2/队列、owner认证三个互不重叠部分完成同一次限定diff审查，均无发现；已通过结果直接用于提交。
