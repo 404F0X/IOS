@@ -116,5 +116,63 @@ frame/CAS/PAC inputs, checks the seven packed diagnostic arguments and va_list
 cursor, and stops at `94948 NEED_FULL_STATE_SERVICE from ...94a80`.
 Thirteen selected target words (acquire/address/publisher/wrapper) were bound
 directly to payload bytes. The previous five cases are reused without rerunning;
-no acquire provider was introduced. Outputs default to fresh local
+That check used no acquire provider. Outputs default to fresh local
 `runs/sptm-authority/<UTC timestamp>/`, separate from external artifact inputs.
+
+## Explicit serial order domain
+
+`ordered_memory.py` adds an explicit serial execution subset: ordered memory
+reads plus RCpc events. A caller supplies one domain for one existing backing
+memory object and selects the actor/interleaving. Its shared reentrant lock
+serializes all accesses through that domain. The underlying object owns the
+bytes and existing atomic effects; the wrapper caches no read value. All
+accesses during this execution must use the supplied domain.
+
+The existing Bus protocol is `read(pc,address,width)->bytes`,
+`write(pc,address,bytes)` and
+`atomic(pc,op,address,width,expected,desired,order)->old_integer`.
+The wrapper forwards those operations and records their completed order.
+`acquire_read(pc,address,width)` reads the backing's current exact-width bytes
+under that same lock, then records `completed-acquire` with order `RCpc-acquire`.
+A missing domain or absent/short backing value stops clearly; failed reads
+produce a fault without a value or completed-acquire. The route uses the same
+Frame and converts this missing-input condition to its normal stop interface.
+
+```python
+api = adapter.load_artifacts(P)
+domain = api.ordered_memory.SerialOrderDomain(backing_memory, name="caller-schedule")
+memory = api.ordered_memory.OrderedMemory(backing_memory, domain, actor="owner")
+route = api.Route(memory, arch, state)
+assert route.m.backing is backing_memory and route.s is state
+```
+
+The event model records this explicit serial schedule. It assigns no reads-from
+relationship from equal values and creates no propagation edges across domains.
+Hardware PAC, architectural barriers and full Arm consistency remain separate
+interfaces; this is a complete implementation of neither RCpc nor hardware.
+
+```sh
+python3 -S -B research/sptm/order_checks.py --artifact-root "$APPLE_RESEARCH_ROOT"
+```
+
+Two new cases passed as uid1001/gid1002 in Codex-AppleResearch:
+[`runs/sptm-order/20261209T200335.877385Z/checks.json`](../../runs/sptm-order/20261209T200335.877385Z/checks.json).
+The first runs the existing R41a2 `map.so` from `89098 MOV W8,#100` through
+`8909c LDSETL`, with explicit entry x21 equal to the address produced by
+`8902c ADR`. Native read/write callbacks share the owner's backing/domain;
+the whole bounded native fragment holds the domain lock. The existing input
+already contains `a53f8=0x100`, so the actual release RMW retains that value and
+the actual duplicate-publication branch stops at the next required Bus input
+`89d18` (publisher x29/stack context absent). Its complete resulting Frame and
+preceding memory effects are saved. This executes the publication fragment,
+not the initializer prefix or a first publication of bit8.
+
+The owner then calls the real kind19 callback, returns to metadata, reads the
+current `0x100` at `869fc`, writes its PTE at `86b08`, and stops at
+`86b38 NEED_ARCH_AUTHORITY barrier`. The second case supplies a short backing
+read at `869fc` and stops there with a value-free fault, no completed-acquire
+and no PTE write. Frame/flags/CAS/PAC inputs remain explicit software fixtures.
+These cases reuse old source-binding/PASS evidence. The new native-fragment
+check additionally requires the existing external
+`sptm-init-r41-a2/map.so` and selected cases in `lifted.inc`; it does not build
+the library. Outputs default to local `runs/sptm-order/<UTC timestamp>/`.

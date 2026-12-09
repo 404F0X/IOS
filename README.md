@@ -7,10 +7,11 @@ This repository contains target inspection tools and executable reconstructions 
 | Area | Current work |
 |---|---|
 | VM/VFS/UPL | Existing public-source model migrated into the repository: finite resident UPL, submaps/COW, contiguous I/O, completion and abort |
-| XNU | Target qsort sorts the genuine 2782-entry table; early trace writes its buffer and startup reaches the first initializer at 8730e98 |
-| SPTM | Explicit SYS interface, diagnostic wrappers and real kind-19 callback; metadata acquire source/publisher identified; six finite checks |
+| XNU | Genuine table sorting, early trace and BootArgs publication; three tunable initializers complete with an explicit empty command line; next DT initializer at 8730d20 |
+| SPTM | Real kind-19 callback and explicit serial acquire path; PTE write reached, next architecture barrier at 86b38 |
+| TXM | Target context caller executes the embedded 299-byte DER through existing parser/evaluator maps; local return status 0x40 |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | H16 IPC/endpoint state and 46-instruction state writer; shared-state producer/handler join; runtime command and manager inputs remain explicit |
+| ANE | H16 message caller, vtable dispatch, switch, state writer and handler connected; transport and runtime manager inputs remain explicit |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 

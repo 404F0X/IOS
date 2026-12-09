@@ -54,10 +54,17 @@ def load_artifacts(artifact_root=None):
     base = load('sptm_tlbi_local_r183', monitors / 'sptm-owner-aux-r183/adapter.py')
     callbacks = load('sptm_target_owner_callbacks', pathlib.Path(__file__).with_name('callbacks.py'))
     authority = load('sptm_metadata_authority', pathlib.Path(__file__).with_name('authority.py'))
+    ordered_memory = load('sptm_ordered_memory', pathlib.Path(__file__).with_name('ordered_memory.py'))
     operations = dict(base.base.tlbi.OPS)
     operations[0x6b910] = 0xd50b7e20
 
     class BoundRoute(base.Route):
+        def acquire_read(self, pc, address, width):
+            try:
+                return super().acquire_read(pc, address, width)
+            except ordered_memory.OrderedMemoryError as exc:
+                self.stop(pc - B, str(exc))
+
         def need_arch(self, method, pc, *args):
             if method != 'opaque' or pc not in operations:
                 return super().need_arch(method, pc, *args)
@@ -99,7 +106,7 @@ def load_artifacts(artifact_root=None):
             diagnostic_94a84(self)
 
     return SimpleNamespace(Route=BoundRoute, B=B, TARGET_SYS=operations, base=base,
-                           callbacks=callbacks, authority=authority,
+                           callbacks=callbacks, authority=authority, ordered_memory=ordered_memory,
                            artifact_root=root, monitors=monitors,
                            production_admission=base.base.production_admission)
 

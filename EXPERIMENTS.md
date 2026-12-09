@@ -41,3 +41,11 @@
 - 结果：单次迁移示例运行exit0，errno0、offset512、resid0、abort[1]，输出保存runs/vm-migration/stdout.json。
 - 结论：仓库现可直接运行既有有限VM→UPL→I/O→wait→abort；这是实现迁移，目标二进制覆盖没有据此增加。
 - 过程：复制完成后的中文路径打印遇控制台cp1252编码错误；文件复制已全部完成，随后CLI运行成功。
+
+## 2026-12-09：首initializer、派发与顺序内存
+- 假设：首initializer的本地目标行为、ANE真实dispatch和显式串行acquire接口能把已有实现推进至更后边界；TXM最近parser调用者可提供下一段目标参数生产。
+- 预期与判据：新增同状态接线，值来自目标指令或明确外部输入；旧检查复用，只跑新增行为。
+- 结果：XNU新增295条initializer/parser与257条PE_state.bootArgs发布者，3个新增case依次到缺命令行、首项返回、自然完成3项后到DT initializer8730d20；ANE新增276条消息caller/dispatch，1例到935b4；SPTM串行domain新增2例跨acquire写PTE到86b38及短读停止；TXM新增197条caller/库函数，实际内嵌299字节DER与空DER共2例通过。
+- 结论：XNU空BootArgs是明确fixture、全局指针由目标写者发布；ANE真实消息字段进入handler；SPTM已将acquire本地读做实，barrier为下一边界；TXM局部context路径使用目标内嵌数据返回40，完整constructor/跨域往返仍待实现。
+- 过程：TXM首次真实输入暴露memcmp/memchr veneers与本地库函数缺口，补齐目标代码及REV/UXTB、byte DUP/SUB翻译后通过。一次SPTM diff审查发现memoryview按元素数检查宽度，修为先转bytes再查长度；新增1例64字节view用于8字节读的回归通过，原2例复用。本实验共9个新增case。
+- Claude取舍：采纳单backing/显式domain、失败不记completed-acquire、等值不推断reads-from；准确记录有限串行执行子集，未采用其不一致的多副本表述。
