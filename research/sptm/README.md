@@ -1,7 +1,8 @@
 # Target SPTM local SYS interface
 
 21G101/T8132 executable reconstruction: explicit SYS encoding/operand obligations,
-plus the complete local `94a84` diagnostic wrapper. `86eb0` is an instruction
+plus the complete local `94a84`/`94a64` diagnostic wrappers and owner callback.
+`86eb0` is an instruction
 inside `86c4c`, not another function. Hardware effects remain external.
 
 Importing `adapter.py` does not load research artifacts. Set `APPLE_RESEARCH_ROOT`
@@ -58,8 +59,8 @@ Actual owner instructions `8f9a4..8f9c0` load the new-kind row's `+0x28` pointer
 and issue `BLRAA`: x0=frame metadata, w1=new kind, x2=caller flags, x3=stack
 output pointer. The callback tests `x2 & 0xfc`; zero stores its low byte at
 `frame+4` then returns through the real LR. A nonzero test packs the original
-diagnostic arguments and calls `94a64`, which remains an explicit local service
-boundary. The runtime flags, frame and PAC authority must come from the caller.
+diagnostic arguments and calls the local `94a64` wrapper described below.
+The runtime flags, frame and PAC authority must come from the caller.
 
 ```sh
 python3 -S -B research/sptm/callback_checks.py --artifact-root "$APPLE_RESEARCH_ROOT"
@@ -76,3 +77,44 @@ live frame/flags/PAC inputs and start at the owner, rather than rerunning the
 save/event/exception-return chain or the old three cases. Source binding reads
 only Mach-O load commands, the callback slot, body and caller bytes. The earlier
 fixture-definition import failure is retained in the preceding timestamped run.
+
+## Metadata acquire source and invalid-flags diagnostic
+
+`869fc NEED_ACQUIRE_READ_AUTHORITY` corresponds to target word `f8bfc108`,
+`LDAPR X8,[X8]`: an eight-byte RCpc-acquire memory read at `fffffff0270a53f8`,
+whose address comes from `869f4 ADR X8`. It is an ordering obligation on the
+existing Bus's `acquire_read(pc,address,width)`, rather than an access-permission
+check, system-register read or missing callee. The actual call path is
+`8f7a8` owner → `8f9e4 BL 86990` metadata → `869fc`. The R178 adapter stops
+there when the Bus lacks that method (`sptm-metadata-fullstate-r178/adapter.py:24`).
+
+The matching static bit8 publisher is `8902c ADR X21,a53f8` → `89098 MOV
+W8,#100` → `8909c LDSETL X8,X8,[X21]`, a release atomic OR of `0x100`.
+That target producer is already lifted in external
+`sptm-init-r41-a2/lifted.inc:5021,5048,5049`; adding its local body would repeat
+existing code. Static target bytes do not supply the current shared word or
+the runtime read/order authority. `authority.py` records the exact operation,
+address and publisher; the existing missing-acquire stop remains required.
+Target disassembly evidence is `sptm-complete.asm:39550,41996,42023` under
+`P/reconstruction/monitors/`.
+
+The bounded fallback reconstructs all eight words `94a64..94a80` in
+`authority.py`, connected by `adapter.py` to the same Frame/Bus. Invalid callback
+flags reach `8b884 BL 94a64`; the wrapper requires PACIBSP, saves FP/LR,
+preserves x0=1/x1=diagnostic format, and produces x2 pointing to the callback's
+packed stack arguments. Its `94a80 BL 94948` reaches the next explicit missing
+local service. The adjacent `94a84` is a separate wrapper, not its epilogue.
+
+```sh
+python3 -S -B research/sptm/authority_checks.py --artifact-root "$APPLE_RESEARCH_ROOT"
+```
+
+The one new invalid-flags case passed as uid1001 in Codex-AppleResearch:
+[`runs/sptm-authority/20261209T195450.292528Z/checks.json`](../../runs/sptm-authority/20261209T195450.292528Z/checks.json).
+It uses the existing table's kind19 callback and synthetic live flags=4,
+frame/CAS/PAC inputs, checks the seven packed diagnostic arguments and va_list
+cursor, and stops at `94948 NEED_FULL_STATE_SERVICE from ...94a80`.
+Thirteen selected target words (acquire/address/publisher/wrapper) were bound
+directly to payload bytes. The previous five cases are reused without rerunning;
+no acquire provider was introduced. Outputs default to fresh local
+`runs/sptm-authority/<UTC timestamp>/`, separate from external artifact inputs.

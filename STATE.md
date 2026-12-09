@@ -14,12 +14,14 @@
 - early trace 47条指令已接通，实际写早期buffer，真实startup抵达首个initializer 8730e98(X0=ab24e30)；新增1例通过。证据：research/xnu_trace/README.md、runs/xnu-trace/checks.json。
 - SPTM已有合成owner路径到ERET_PENDING。证据：P/reconstruction/monitors/sptm-owner-aux-r183/README.md。
 - 86eb0是SYS指令；新显式SYS接口和94a84 wrapper的3项检查通过。证据：research/sptm/README.md、runs/sptm/original-20261209/checks-result.json。
-- 真实kind19表项调用8b818 callback（28指令），写frame+4后返回owner，推进至869fc权限边界；新增2例通过。证据：research/sptm/callbacks.py、runs/sptm-callback/20261209T194426.496565Z/checks.json。
+- 真实kind19表项调用8b818 callback（28指令），写frame+4后返回owner，推进至869fc acquire边界；新增2例通过。证据：research/sptm/callbacks.py、runs/sptm-callback/20261209T194426.496565Z/checks.json。
+- 869fc是a53f8上的RCpc acquire读，发布者8909c用LDSETL置bit8；非法flags的94a64已实现，新增1例到94948。证据：research/sptm/authority.py、runs/sptm-authority/20261209T195450.292528Z/checks.json。
 - TXM R173/R174连接TXM内部模块；跨monitor真实往返待实现。证据：P/reconstruction/runtime/txm-context-parser-r173/integration-r1/integration.py。
 - SEP正文仍加密，AP侧代码单列进度。证据：P/reconstruction/firmware-runtime/sep-container-evidence-r129.zh-CN.md。
 - ANE目标固件名h16；载荷4,980,736B明文ARM64 Mach-O，UUID ccdf9835-1b7b-3e14-b2f9-a57ed24f0167，RTKit 2419.140.12.release。证据：P/runs/2026-12-09-ane/inspection.json。
 - ANE IPC六指令片段已实现；bufNbr允许0..8，6项边界/顺序检查通过。证据：research/ane/README.md、runs/ane-ipc/checks.json。
 - ANE首索引为endPointId；状态/计数器/ring规则已实现，676指令handler窗口运行，4例与可读模型的访问顺序对齐，正常到935b4；输入仍为合成manager/command。证据：research/ane/send_buffer_state.py、runs/ane-send-buffer/checks.json。
+- ANE状态写者1a554的46条指令已接入同Frame/Bus；新增1例写state2并更新计数后供handler读取。state2为显式参数，已观察到的直接caller 199b8传0。证据：research/ane_producer/README.md、runs/ane-producer/checks.json。
 - AVD已定位10份静态有界Cortex-M/Thumb固件，共403,844B；定位6项、selector新增5项检查通过。13种revision映射已实现，归档DT的0x198经运行MMIO细化后对应两份候选。证据：research/avd/README.zh-CN.md、SELECTOR.zh-CN.md。
 - AVD accessor还原this→map→descriptor与锁行为，按真实ABI调用descriptor+98物理段服务；新增2例通过；descriptor实际vptr和运行MMIO待取。证据：research/avd/ACCESSOR.zh-CN.md、runs/avd-accessor/checks.json。
 - m1n1新源码仍为外部参考。证据：P/notes/community-materials-20261209/README.zh-CN.md。
@@ -28,8 +30,8 @@
 ## 当前假设与下一个实验
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
 - XNU：首个initializer 8730e98待实现；线程/CPU地址已有目标生产片段，拓扑和时钟仍需显式上下文。
-- SPTM：追869fc权限边界的实际来源；若为架构权威则补callback非法flags的94a64本地服务。
-- ANE：从SendBufMsg最近caller或manager初始化写者还原一个状态生产者，减少合成入口字段。
+- SPTM：共享字运行值和Bus.acquire_read顺序待接入；诊断下一服务94948。869fc是顺序接口，不是页权限检查。
+- ANE：已定位dispatch 17330→1917c；继续还原实际命令/manager来源及真实状态切换，下一服务935b4。
 
 ## 待办
 - 旧模型依赖继续作为本地输入，尚未整体迁入仓库；当前增量在work/m4-state-continuation分支。

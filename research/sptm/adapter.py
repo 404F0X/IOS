@@ -1,4 +1,4 @@
-"""Target 21G101 SYS obligations and one R180 diagnostic callee.
+"""Target 21G101 SYS obligations, owner callback and local diagnostics.
 
 86eb0 is SYS #0,C9,C3,#5,X9 inside 86c4c, not a function.
 Keep the frozen operand construction/dispatch; expose the exact SYS tuple and
@@ -53,6 +53,7 @@ def load_artifacts(artifact_root=None):
     monitors = root / 'reconstruction/monitors'
     base = load('sptm_tlbi_local_r183', monitors / 'sptm-owner-aux-r183/adapter.py')
     callbacks = load('sptm_target_owner_callbacks', pathlib.Path(__file__).with_name('callbacks.py'))
+    authority = load('sptm_metadata_authority', pathlib.Path(__file__).with_name('authority.py'))
     operations = dict(base.base.tlbi.OPS)
     operations[0x6b910] = 0xd50b7e20
 
@@ -70,6 +71,14 @@ def load_artifacts(artifact_root=None):
             return self.a.system_instruction(B + pc, operation, state)
 
         def invoke(self, pc, target, continuation):
+            if target == authority.ENTRY:
+                self.trace.append(dict(kind='callback-diagnostic-local-call', pc=hex(B + pc),
+                                       target=hex(target), continuation=hex(B + continuation),
+                                       arguments=list(self.x[:8])))
+                self.x[30] = B + continuation
+                self.s['pc'] = target
+                authority.diagnostic_94a64(self)
+                return
             if target == callbacks.ENTRY:
                 self.trace.append(dict(kind='owner-callback-local-call', pc=hex(B + pc),
                                        target=hex(target), continuation=hex(B + continuation),
@@ -90,7 +99,7 @@ def load_artifacts(artifact_root=None):
             diagnostic_94a84(self)
 
     return SimpleNamespace(Route=BoundRoute, B=B, TARGET_SYS=operations, base=base,
-                           callbacks=callbacks,
+                           callbacks=callbacks, authority=authority,
                            artifact_root=root, monitors=monitors,
                            production_admission=base.base.production_admission)
 
