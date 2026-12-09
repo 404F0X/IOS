@@ -6,12 +6,12 @@ This repository contains target inspection tools and executable reconstructions 
 
 | Area | Current work |
 |---|---|
-| VM/VFS/UPL | Existing public-source model migrated into the repository: finite resident UPL, submaps/COW, contiguous I/O, completion and abort |
+| VM/VFS/UPL | Public-source models plus target last-reference completion dispatch; readable C and original-word Unicorn execution agree in two new cases |
 | XNU | 205 initializers complete; actual SPTM BootArgs relocation/DT publication and required-property lookup implemented; dynamic CL4 values and monitor handoff keep startup at 872d324 |
-| SPTM | Finite TLBI/synchronization plus explicit experimental APIB/SP authentication returns owner to DAIFSet at 60324; actual M4 CPU/key context remains open |
-| TXM | Readable C constructor/UDID matches target state/calls/stops in nine cases; normal input returns with nine signed callbacks and DER initialization under explicit experimental PAC configuration |
+| SPTM | Owner returns through DAIFSet, signed caller stack and explicit SPSel banks to the next handler at 8e918; actual M4 CPU/key context remains open |
+| TXM | Readable C constructor/UDID retained; actual relocator processes 1179 entries (573 signed), authenticates the error callback and reaches the panic SVC under explicit experimental PAC configuration |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | SET2 reception reaches actual barrier queueing/thread blocking at scheduler 9b6c0; internal dispatch2 conversion separately executed; ring setup/message publication retained, device notification unbound |
+| ANE | SET2 reception queues its barrier and blocks; bounded SVC delivery executes the actual context-save vector to thread selection at 947ec; worker-ready state and device notification remain open |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 

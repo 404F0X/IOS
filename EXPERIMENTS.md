@@ -90,3 +90,11 @@
 - 结论：AP SET2确经固件转换成内部dispatch2；连续接收当前仍在前置barrier等待，独立转换写者没有冒充连续成功。XNU原205项结果复用，动态CL4/BootKC/TXM数据、完整monitor上下文和60eb0真实切换仍开放。TXM损坏DER停50e84的BLRAA日志callback认证；SPTM实验认证仍缺实机key/运行EL/guarded绑定和调用者DAIF，未当作真实M4认证成功。
 - 过程：向Claude就完整可读C与services边界咨询一次；依赖继续实际执行目标代码，snprintf没有改用宿主libc。首次BL观察发现旧helper map含原caller，返回后漏采四次调用；新helper-map排除caller后九例通过。EL2支持按QEMU trap中的el<2/el<3条件修正，固定m1n1说明guarded/APCTL key近似处理，实际有效key保持未知；原通过案例不重跑。
 - 审查：本批按冻结的constructor/DT、SET2/队列、owner认证三个互不重叠部分完成同一次限定diff审查，均无发现；已通过结果直接用于提交。
+
+## 2026-12-09：真实重定位、调用者上下文与线程调度
+- 假设：TXM真实链式重定位签名可生产错误日志callback并供BLRAA认证；SPTM调用者DAIF、ANE调度与VM/VFS/UPL下一段能继续既有目标状态。
+- 预期与判据：原始编码由目标代码解码/签名/写回，同Bus实际读取认证；缺上下文或错误key原PC停止；其他线只用真实函数和完整显式输入推进，旧有效检查复用。
+- 结果：TXM实际重定位函数处理1179项/573签名，3例完成同Bus错误callback认证/实际日志、错误key及缺上下文停止；保存checkpoint另1例经真实fatal格式化到5805c SVC。SPTM caller新增4例执行DAIFSet、真实寄存器保存、签名栈返回与显式SPSel到8e918。ANE scheduler新增103词/1例到SVC，保存现场后另79词/2例实现有界EL1t异常及实际向量到947ec。VM/UPL完整99词与可读C新增2例，同Unicorn原始机器字的寄存器/内存/访问序对齐，覆盖最后引用callback分派和保留引用返回。加审查回归最终14个新增case通过。
+- 结论：10488原值为format7重定位编码，运行签名现在由目标54000函数生产；实际M4 PAC上下文仍待绑定。TXM停在SVC异常路由，ANE停在线程选择且reply待signal，SPTM停在下一handler PACIBSP，UPL停在显式callback。跨monitor、worker执行和callback真实上游继续开放。
+- 取舍与过程：向Claude以事实摘要咨询一次重定位/签名/认证连接，采纳同backing、保留原始next字段与checkpoint分叉三个判据。独立检查复用既有R16原始记录和已验证QARMA原语；旧loader/算法与旧组件case未重跑。TXM初次日志断言误用completed counter，改读allocation counter；panic断言按目标格式化的十进制328000修正。目标实际代码保持来源绑定。
+- 审查修复：一次限定diff审查发现caller尾声SP写入没有同步已绑定活动bank，以及成功SPSel后PC未前进。修正活动bank同步，并从60278继续/故障恢复；仅新增1个联合回归，验证完整bank从60324输入、60278读故障后恢复且SPSel总计一次，最终到8e918。其余已通过例直接复用。

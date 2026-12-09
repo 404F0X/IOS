@@ -56,6 +56,9 @@ class OwnerPACArch:
     The enclosing execution must explicitly provide other callee PAC semantics.
     No signing stack or saved unsigned-LR comparison authenticates the owner.
     """
+    SITES = WORDS
+    SIGN_PC = SIGN
+
     def __init__(self, provider, memory, state, *, config=None):
         self.provider, self.memory, self.state = provider, memory, state
         self.config = config
@@ -101,12 +104,12 @@ class OwnerPACArch:
         return c
 
     def pac(self, pc, state, operation):
-        if pc not in WORDS:
+        if pc not in self.SITES:
             return self.provider.pac(pc, state, operation)
-        if state is not self.state or operation != ('PACIBSP' if pc == SIGN else 'RETAB'):
+        if state is not self.state or operation != ('PACIBSP' if pc == self.SIGN_PC else 'RETAB'):
             self._stop(pc, 'NEED_BOUND_OWNER_PAC_SITE_AND_FRAME')
         c = self._context(pc)
-        if self.memory.read(pc, pc, 4) != WORDS[pc].to_bytes(4, 'little'):
+        if self.memory.read(pc, pc, 4) != self.SITES[pc].to_bytes(4, 'little'):
             self._stop(pc, 'NEED_TARGET_OWNER_PAC_WORD')
         pointer, modifier = state['x'][30], state['sp']
         try:
@@ -114,7 +117,7 @@ class OwnerPACArch:
             if modifier % 16:
                 raise ValueError('SP must be aligned to 16 bytes in this subset')
             args = dict(algorithm=c['algorithm'], version=c['version'])
-            if pc == SIGN:
+            if pc == self.SIGN_PC:
                 result = qarma.sign_canonical48(pointer, modifier, c['key_lo'], c['key_hi'], **args)
             else:
                 if self.active_context is None or c != self.active_context:
@@ -125,20 +128,20 @@ class OwnerPACArch:
                                qemu_auth_result=result, modifier=modifier, signed_pointer=pointer)
         except ValueError as exc:
             self._stop(pc, 'UNSUPPORTED_OWNER_PAC_INPUT: ' + str(exc))
-        if pc == SIGN:
+        if pc == self.SIGN_PC:
             state['x'][30] = result
             self.active_context = copy.deepcopy(c)
         else:
             self.active_context = None
-        self.events.append(dict(kind='owner-pac-signed' if pc == SIGN else 'owner-pac-authenticated',
-                                pc=pc, word=WORDS[pc], pointer=pointer, modifier=modifier, result=result,
+        self.events.append(dict(kind='owner-pac-signed' if pc == self.SIGN_PC else 'owner-pac-authenticated',
+                                pc=pc, word=self.SITES[pc], pointer=pointer, modifier=modifier, result=result,
                                 algorithm=c['algorithm'], version=c['version'], key_name='APIB',
                                 el=c['el'], guarded=c.get('guarded'),
                                 key_scope=c.get('key_scope', 'explicit-EL1-experiment'),
                                 key_material_logged=False))
         # Combined RETAB authenticates a branch destination, preserving signed
         # X30. The owner continuation consumes this returned target.
-        return None if pc == SIGN else result
+        return None if pc == self.SIGN_PC else result
 
     def write(self, pc, name, value):
         if pc == B + 0x60324:
