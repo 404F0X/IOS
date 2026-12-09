@@ -6,20 +6,21 @@ This repository contains target inspection tools and executable reconstructions 
 
 | Area | Current work |
 |---|---|
-| VM/VFS/UPL | Target code produces swapout completion context and executes its callback; the running path unlocks, destroys UPL mutex/group state and reaches bitmap free. I/O handoffs and allocator execution remain open |
+| VM/VFS/UPL | Actual vm_swap_put selects a free slot, acquires its vnode and produces the I/O arguments. Completion callback, mutex/group destruction and bitmap/header free return through the actual allocator. UPL acquisition and vnode_pageout remain open |
 | XNU | 205 initializers complete; actual SPTM BootArgs relocation/DT publication and required-property lookup implemented; dynamic CL4 values and monitor handoff keep startup at 872d324 |
-| SPTM | Owner metadata/synchronization, signed caller return and event5 dispatch execute; the current state reaches the actual TXM-not-fixed-up diagnostic. Runtime context and fixup publication remain open |
-| TXM | Readable constructor/DER implementation and actual relocation/signing reach the panic SVC. A staged SPTM receiver restores the target-produced environment and publishes the same panic pointer; hardware exception delivery remains open |
+| SPTM | Owner metadata/synchronization, signed caller return and event5 dispatch execute. The actual fixup publisher changes a matching page/PTE, completes TLBI/barriers and releases bit14. Runtime context and the physical first-avail caller remain explicit inputs |
+| TXM | Readable constructor/DER, actual relocation/signing and panic SVC. Staged reception restores the target-produced environment; actual VA translation and three-level table walking write the converted panic pointer back into its record. Hardware exception delivery remains open |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | SET2 queues its barrier and blocks; exception/save, empty-ready selection and register restoration execute through the ERET boundary. Worker construction, reply delivery and device notification remain open |
+| ANE | Actual allocation produces the worker stack/thread/context and schedules it through SVC/ERET. The worker reads accounting ticks, consumes its target-produced startup signal and enters the callback. Owner registry lookup, barrier/reply delivery and device notification remain open |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 
 Current functional implementations and explicit entry contracts are documented in
 [UPL lifetime](research/vm_upl_lifetime/README.md),
 [TXM/SPTM panic reception](research/txm_sptm_panic/README.md),
+[panic address translation](research/txm_panic_translation/README.md),
 [SPTM event5](research/sptm/event5-source.md), and
-[ANE thread selection](research/ane_thread_switch/semantics.zh-CN.md).
+[ANE worker lifecycle](research/ane_worker/semantics.zh-CN.md).
 Readable C, generated target instruction maps and fixture/check drivers are identified separately in each module.
 
 For example, inspect the H16 ANE member using an existing Apple research directory:

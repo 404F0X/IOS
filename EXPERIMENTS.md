@@ -107,3 +107,11 @@
 - 来源与取舍：Claude一次咨询建议先接真实FE消费者并显式保留异常边界，采纳；固定m1n1 cpu_regs.h直接对上SPSR/ESR/ELR_GL1、TPIDR_GL2及5字段编码，目标60af0写SPSR_GL1=13c0。其mode0与旧PAC的EL1实验配置分别标明。根初次新对照driver修正Capstone对象不可deepcopy、Unicorn写回有符号值和边界页映射后通过；原固件代码未变。VM continuation按新到达的锁校验将线程owner改为合法28位输入，旧案例结论复用。
 - 审查修复：一次限定diff审查发现ANE checkpoint的SIMD memcpy缺长度校验；已严格要求512B，新增1个联合回归验证511/513在memmove前拒绝，旧目标链不重跑。其余新增范围无发现。
 - 路线调整：后续进度以完整函数、真实生产者/消费者、对象生命周期和可运行入口衡量；减少按指令数/测试数组织主线，收敛正式实现、分析工具与外部旧依赖。
+
+## 2026-12-09：释放、worker 构造与真实发布者
+- 假设：UPL allocator、ANE worker构造、SPTM fixup发布及panic地址转换能减少当前状态链的人工输入。
+- 判据：实际函数生产/消费同一状态并运行到下一真实服务；补可读实现与必要的新行为对照，已确认结果直接复用。
+- 结果：UPL实际allocator释放bitmap/header并返回；完整vm_swap_put实际扫描槽、获取vnode引用并生成I/O参数到vm_map_create_upl，两条新链对上原机器字/可读C。SPTM76300匹配kind33→5/PTE变更，经普通VALE1IS/DSB/ISB后真实发布bit14，3例含等待/恢复与独立物理first_avail入口。ANE真实worker构造、ready发布、SVC/ERET调度和统计tick换算接通，消费目标产生的startup signal后进入23c84，2新例。TXM panic的完整87a74转换函数及dense metadata/三层页表路径写回同一record+38并恢复SP，5新例通过原机器字、翻译实现和可读C对照，公共resume入口复用该现场。
+- 边界：UPL下一80fb0a4需要真实kernel_map/UPL服务；SPTM原owner返回VA与物理first_avail分开保留，独立物理入口到bit11诊断；ANE下一38088需要owner registry；TXM分阶段下一61008，连续硬件异常投递仍停5805c SVC。目标硬件上下文未以实验配置替换。
+- 过程：panic有序域最初把16B LDP作为单事件而Unicorn分两拍，改为统一8B访问拍；resume最初误按二元行解析四元receipt，改取前两项。新增公共入口改变后只重跑对应页表例；旧案例/旧算法不重跑。
+- 审查修复：一次限定diff审查提出初始已失效条目仍带未完成XS1的候选；既有_validate接受此初态且不要求旧request存在，确认普通TLBI的DSB会遗漏该访问。已按完整old_all_accesses等待，仅新增1个回归：修前复现提前通过，修后停87840且bit14未发布，显式完成后恢复DSB/ISB/LDSETL到4100。其余限定diff无P1/P2。最终13个新增行为/回归例通过，旧结果复用。

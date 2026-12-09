@@ -209,3 +209,176 @@ Resource limits remain60 CPU seconds /2GiB per process,16MiB TCG buffer.
 Running=0 wakeup, contended interlock/waiter/AST services, allocated lock-group
 destruction, acquisition/I/O handoffs and allocator-zone execution remain
 outside this new case. The next actual service is the bitmap allocator free.
+
+## Bitmap and header allocator lifecycle completed
+
+`--allocator-lifetime` now connects that actual `kfree_ext@80271b4` to the
+established target small-zone free implementation. It adds247 instruction
+words in17 windows to the prior577 mapped words. `allocator_spans.py` starts
+at the real allocator entry and follows accepted direct control-flow edges
+through the R26 target-span input; it reuses the existing translator. Every
+selected word is checked against the same target image, and the original-word
+engine independently reads the image again. Conditional branches crossing the
+assembly bzero/memset LC_FUNCTION_STARTS boundary are retained. Uncovered
+branches still stop at their actual PC, rather than becoming success paths.
+
+The reused target coverage includes `kfree_ext@80271b4`,
+`kfree_zone@80272f0`, `zone_element_size@808c2dc`,
+`zfree_ext@808838c` and the real bzero/memset instruction paths at
+`7fc0c00/7fc0c80`. The reachable spans and original source input are recorded in
+`runs/vm-upl-allocator/allocator-reuse.json`; the full mapped words are in
+`source-receipt.json` and `target.asm` there.
+
+The public10063.141.1 concepts remain
+[`kfree_ext` / `kfree_zone`](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/kalloc.c#L2690):
+resolve zone/element size, check requested size and heap identity, zero the
+whole zone element, then free it via
+[`zfree_ext`](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/zalloc.c#L6048).
+That updates the per-CPU freed-byte statistic and the free-magazine element
+array/count. Original public files with their license headers are retained in
+the new run's `public/` directory. Target142.1 offsets, exact control flow,
+zeroing granule operations and typed-view ABI come from target words; no
+semantic difference is observed in this finite branch.
+
+The one new `allocator_check.py` case reuses the prior context/publication
+setup as necessary prefix, then executes uninterrupted release → actual
+callback → actual unlock → UPL destructor → bitmap free → header free →
+authenticated caller return. Its observed final state is:
+
+| State | Actual result |
+|---|---|
+| Caller | PC=`0x90000`, SP=`0x34000`, native error0; X19..X29 preserved |
+| Bitmap zone element |16 bytes at0x58000 zeroed; free-magazine count0→1; slot=0x58000 |
+| UPL header zone element |160 bytes at0x50000 zeroed; free-magazine count0→1; slot=0x50000 |
+| Per-CPU freed-byte statistics | bitmap0→16, header0→160 |
+| Preemption / spin mutex | count restored to3; lock remains zero |
+
+The8-byte bitmap request releases its16-byte zone element. The internal UPL
+header request is0x98 bytes and releases its0xa0-byte zone element. Actual
+zeroing instructions execute, including DC ZVA on the header; target
+instructions perform both magazine insertions. `readable.c` also provides a
+separate complete projection of the exercised small-zone, aligned-element,
+nonfull-magazine branch, with explicit unsupported-state returns. Its
+normalized inputs are address, requested bytes, selected heap identity,
+stats and thread. Its metadata/heap/alignment checks, full-element zeroing,
+counter updates and slot insertion match the native result. This C projection
+is an independent oracle and is not registered as a guest allocator service.
+
+The case passes all GPR/SIMD/PC/SP/NZCV, declared memory including stack,
+image overlay and ordered memory-beat comparisons against original target
+instructions. Only this new lifecycle case was run. Results are
+`runs/vm-upl-allocator/result.json` and `allocator-*.json`. The retained
+`boundary-discovery-missing-dczva.json` records the earlier missing architecture
+input, before the case explicitly supplied it.
+
+Allocator inputs remain explicit: accepted R26 initial global pages from
+`cases/matrix-2-0-0-False/fixture-a2.json` are reused as a fixture template;
+existing callback/group globals are preserved. Dynamic allocator resources
+are rebound to header/bitmap zone IDs101/102, heap identities1/2, sizes160/16,
+zero element offsets and reciprocal1. Metadata table=0xa0000; valid address
+arena0x10000..0x100000. Header/bitmap caches=0x94000/0x94100,
+stats=0x95000/0x95100, slots=0x96000/0x96100; both free counts start0 and
+capacity=8. Thread+0x1a0 points to CPU input0x97000 with CPU index0.
+**DC-ZVA granule64 is an explicit software architecture input**, not an inferred
+device register snapshot. Zone provenance/bootstrap is outside this case.
+
+```sh
+timeout 90s "$PY" -B research/vm_upl_lifetime/build.py --allocator-lifetime --artifact-root "$P" --run-root runs/vm-upl-allocator
+timeout 90s "$PY" -B research/vm_upl_lifetime/allocator_check.py --artifact-root "$P" --run-root runs/vm-upl-allocator
+```
+
+The finite release API now completes. Remaining gaps are the three earlier
+I/O/acquisition handoffs, real runtime allocator/CPU inputs, full/uncached
+magazines, large allocations and general concurrent allocator operation.
+They remain explicit boundaries; no additional caller is pursued here.
+
+## Real swap-put caller connection (2026-12-09)
+
+`build.py --io-caller` adds **504 original target words**, covering the complete
+`vm_swap_put`315-word function at`80b72c0..80b77ac`, the41-word
+`vnode_getwithref`/inlined`vget_internal` at`81a50d4..81a5178`, and
+`vnode_getiocount`148 words at`819df64..819e1b4`. Address ranges are half open;
+all addresses have kernel prefix`fffffe000`. Existing unlock and
+`vm_swapfile_io` implementations are reused.
+
+The new single case starts at the original context writer`80b8d48` and uses
+one Frame/Bus throughout. Its real call sequence is:
+
+```text
+80b8d7c BL vm_swap_put@80b72c0
+  80b7704 BL vnode_getwithref@81a50d4
+    BL vnode_getiocount@819df64 -> RETAB
+    BL lck_mtx_unlock_contended@802ca00 -> RETAB
+  RETAB to80b7708
+  80b7738 BL vm_swapfile_io@8500bd0
+    8500c50 BL vm_map_create_upl@80fb0a4 -> unsupported service boundary
+```
+
+This removes the opaque `vm_swap_put` handoff. The target now produces the
+slot choice, encoded swap offset, SOC size/c_seg/swapfile fields, obtains a
+real vnode I/O reference and passes the six`vm_swapfile_io`arguments through
+the actual BL. The previous post-`vm_map_create_upl` entry and the completed
+I/O release API entry remain separate accepted cases; this new case does
+not supply either callee's return.
+
+Public10063.141.1 sources establish the concepts:
+[`vm_swap_put`](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/vm/vm_compressor_backing_store.c#L1702),
+[`vget_internal`](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L2296),
+[`vnode_getwithref`](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6333),
+[`vnode_getiocount`](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6632), and
+[`struct vnode`](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/sys/vnode_internal.h#L158).
+The target142.1 address/field bindings and control flow come from original
+words, not assumed public layouts. Its swap-device shift is33; page shift14;
+the delayed-create check is elapsed seconds>=16, matching the public`>15`.
+The target inlines the spin lock and `vget_internal` wrapper into
+`vnode_getwithref`. No semantic difference is observed in the exercised path.
+
+`io_caller_readable.c` supplies readable `vm_swap_put`, including no-slot
+wakeup/wait/block/retry, optional SOC, vnode-error and synchronous-finish
+paths. Locks, time and calls are explicit normalized services. A nonzero
+service status propagates a boundary, and never becomes a kernel success
+return. The one exercised service sequence is lock, clock, unlock,
+get-reference, stop at I/O. Its selected vnode projection validates the
+no-drain/no-list-removal input before changing references and iocount. The
+readable producer's persistent fields match target execution. Its clock
+seconds value is unused because spare capacity exceeds high water; the
+native and original target still execute the actual CNTVCTSS read. Other
+readable service branches are implemented but remain untested. This C
+comparison implementation is not installed as a guest callback.
+
+The explicit input is one READY swapfile at`0xb1000`, vnode`0xb0000`, bitmap
+`0xb2000`, c_seg array`0xb3000`,8 slots, free hint1, slot1 occupied, swapfile
+index1 and chunk size`0x40000`. Target scanning chooses slot2, bitmap2→6,
+swapfile used1→2, outstanding I/O0→1, global used/max1→2; csegs[2]=`0x75000`.
+SOC at`0x55000` receives offset`0x200080000`, size`0x4000`, c_seg`0x75000`
+and swapfile`0xb1000`. Vnode iocount2→3 and reference age0→1; mutexes return
+to zero and thread preemption count returns3. Global allocated slots8,
+highwater1, current/configured files1/2 are fixture configuration.
+**CNTVCTSS_EL0=100000 and CPU timebase0 are explicit architecture inputs.**
+
+The final actual boundary is`fffffe00080fb0a4`, LR`fffffe0008500c54`,
+SP`0x33f10`, with:
+
+```text
+X0=0x17000  X1=0x80000  X2=0x33f2c  X3=0x33f40
+X4=0        X5=0x33f3c X6=0x33f30  X7=1
+*X2(u32)=0x4000; *X3(u64)=0; *X5(u32)=0; *X6(u64)=0x441
+```
+
+`kernel_map=0x17000` is an explicit **opaque next-service argument** read
+from`7ad2798`; this case does not declare a map body or claim a working map
+or resident buffer. That backing/provenance and the actual
+`vm_map_create_upl` service are the next input/implementation gap.
+
+The new case compares all GPR/SIMD/PC/SP/NZCV, declared memory, image
+overlay and ordered memory beats against independently reread original
+target instructions. Results:`runs/vm-upl-io-caller/result.json`,
+`continuous-io-caller.json`, `source-receipt.json`, `target.asm`.
+Only this new case ran; accepted release checks were reused.
+
+```sh
+timeout 90s "$PY" -B research/vm_upl_lifetime/build.py --io-caller --artifact-root "$P" --run-root runs/vm-upl-io-caller
+timeout 90s "$PY" -B research/vm_upl_lifetime/io_caller_check.py --artifact-root "$P" --run-root runs/vm-upl-io-caller
+```
+
+Use the same researcher venv and60CPU-second/2GiB limits documented above.

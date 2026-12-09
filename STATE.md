@@ -10,7 +10,7 @@
 - VM/VFS/UPL已有公开C对照模型及目标局部实现。证据：P/vm-vfs-upl/README.zh-CN.md。
 - VM/VFS/UPL原有5个Python模块与两份contig源码已原样迁入仓库；迁移示例errno0、offset512/resid0、abort[1]。证据：research/vm_vfs_upl/README.md、runs/vm-migration/stdout.json。
 - 普通UPL最后引用的完成回调新增99词及可读C；2例与Unicorn原机器字的寄存器/内存/访问序对齐，ref1→0先解锁再认证分派到显式callback90000，ref2→1直接返回。证据：research/vm_upl_target/README.md、runs/vm-upl-target/result.json。
-- UPL真实写者产生swapout context/PAC callback，内联set_iodone发布后执行实际callback；running1从释放入口连续解锁/返回/销毁mutex/group到80271b4 kfree_ext，3新例与原机器字及可读C对齐。前三入口I/O衔接为显式handoff。证据：research/vm_upl_lifetime/README.md、runs/vm-upl-{lifetime,unlock-destroy}/result.json。
+- UPL真实写者/内联发布/实际callback已接；释放入口连续解锁/销毁mutex/group，再执行真实kfree_ext清零bitmap16B/header160B、插入magazine并返回90000/SP34000，新增allocator例与原机器字/可读C对齐。前三入口I/O衔接为显式handoff。证据：research/vm_upl_lifetime/README.md、runs/vm-upl-allocator/result.json。
 - XNU新实现137条指令，4项有限检查通过；X23来自静态BootCpuData ab4c630；TPIDR发布先于阶段3/4；allocator表项属阶段7。证据：research/xnu_bootstrap/README.md、checks.json。
 - qsort与实际比较器1474条指令已接通；真实2782项startup表排序完成，下一边界841b92c；新增2例通过。证据：research/xnu_qsort/README.md、runs/xnu-qsort/checks.json。
 - early trace 47条指令已接通，实际写早期buffer，真实startup抵达首个initializer 8730e98(X0=ab24e30)；新增1例通过。证据：research/xnu_trace/README.md、runs/xnu-trace/checks.json。
@@ -32,7 +32,8 @@
 - 8fbd0实际X19同域STLRH释放已接，正常锁1→0并恢复寄存器/SP，下一8fbec RETAB；2例含部分写故障保留unresolved且不恢复。证据：research/sptm/release-source.md、runs/sptm-release/20261209T211152.940962Z/checks.json。
 - owner显式APIB/SP签名认证新增2整链例及12次原QEMU C auth对照，真实栈保存/恢复后返回60324 DAIFSet边界；另1例支持guarded EL2有效key配置，EL2不套EL1的HCR.API trap。真实M4 EL/key未知。证据：research/sptm/owner-pac-source.md、runs/sptm-owner-pac/20261209T212800.665835Z/checks.json、runs/sptm-owner-pac-el2/20261209T214056.601881Z/checks.json。
 - caller DAIFSet/实际保存X0..X7/签名栈返回和SPSel已接；4例及1个审查回归在显式世界/SP bank下DAIF80→3c0、切栈/恢复上下文并到8e918 PACIBSP；活动bank随SP写入同步，60278故障恢复不重放SPSel。证据：research/sptm/caller-source.md、runs/sptm-caller-stack-regression/20261209T220114.554643Z/checks.json。
-- SPTM event5实际按状态2选择60eb4，APIA认证后恢复X0..X7及SP bank，沿75cc8真实bit14-clear诊断到947d4；3新例。slot签名为明确实验loader输入，bit14发布者7633c尚未执行。证据：research/sptm/event5-source.md、runs/sptm-event5/20261209T221412.720172Z/checks.json。
+- SPTM event5旧clear分支实际按状态2选择60eb4，APIA认证后恢复X0..X7及SP bank，沿75cc8真实诊断到947d4；3例。slot签名为明确实验loader输入。证据：research/sptm/event5-source.md、runs/sptm-event5/20261209T221412.720172Z/checks.json。
+- SPTM76300匹配kind33→5/PTE2000ff→2000a3，经VALE1IS/DSB/ISB后7633c发布100→4100并RETAB；3新例及1个审查回归通过，普通TLBI等待完整old_all_accesses（含初始已失效页的XS1）。证据：research/sptm/startup-README.md、runs/sptm-startup-old-xs1-regression/20261209T225429.166029Z/checks.json。
 - TXM R173/R174连接TXM内部模块；跨monitor真实往返待实现。证据：P/reconstruction/runtime/txm-context-parser-r173/integration-r1/integration.py。
 - TXM新增260ac调用者/库函数197条，同Frame/Bus执行实际内嵌299字节DER经parser/evaluator返回40；空DER清输出返回12c40，2例通过。证据：research/txm_context/README.md、runs/txm-context/checks.json。
 - TXM260ac已补可读C实现；8例与目标caller差分，比较完整输出/状态/调用顺序，含fresh sentinel与部分写故障；callee仍复用原始指令实现。证据：research/txm_context/context.c、runs/txm-context-readable/checks.json。
@@ -42,6 +43,7 @@
 - TXM完整constructor/UDID已有可读C，9例与目标差分覆盖全状态/写序列/外部调用/PAC及故障停止；损坏DER到50e84 BLRAA认证边界。证据：research/txm_constructor/SEMANTICS.md、runs/txm-constructor-readable/checks.json。
 - TXM真实重定位函数处理1179项/573签名后，同Bus实际读取并认证错误日志callback；3例含错误key/缺上下文停止。保存现场再经真实fatal格式化到5805c SVC，另1例通过，X16=fe00000000、panic全局=1。证据：research/txm_relocation/README.md、runs/txm-relocation/checks.json、runs/txm-relocation-panic/checks.json。
 - TXM/SPTM分阶段接收复用原panic Frame/RAM，实际60ab8保存的5环境字段由FE分支读回并发布原panic指针到record；4例与Unicorn原机器字对齐，停87a74。编码已对上m1n1 SPSR/ESR/ELR_GL1及TPIDR_GL2；异常投递和寄存器硬件副作用仍缺。证据：research/txm_sptm_panic/README.md、runs/txm-sptm-panic/checks.json。
+- Panic实际87a74转换/8c08c dense metadata/86694三层遍历已接，60ff0把结果写回原record+38并恢复SP，下一61008；5新例与原机器字及可读C对齐，实验VA3fe40→PA8a0003e40。证据：research/txm_panic_translation/README.md、runs/txm-panic-{translation,page-walk}/checks.json。
 - SEP正文仍加密，AP侧代码单列进度。证据：P/reconstruction/firmware-runtime/sep-container-evidence-r129.zh-CN.md。
 - ANE目标固件名h16；载荷4,980,736B明文ARM64 Mach-O，UUID ccdf9835-1b7b-3e14-b2f9-a57ed24f0167，RTKit 2419.140.12.release。证据：P/runs/2026-12-09-ane/inspection.json。
 - ANE IPC六指令片段已实现；bufNbr允许0..8，6项边界/顺序检查通过。证据：research/ane/README.md、runs/ane-ipc/checks.json。
@@ -57,6 +59,7 @@
 - ANE队列/线程依赖新增668词、1例，SET2连续经barrier dispatch-5入队、事件等待和真实线程阻塞至9b6c0 scheduler；barrier未返回。证据：research/ane_set2_queue/semantics.zh-CN.md、runs/ane-set2-queue/checks.json。
 - ANE scheduler新增103词/1例到真实9b764 SVC；复用完整checkpoint，有界EL1t异常与79词实际init/vector新增2例，产生SP_EL1=eba70/VBAR=92800并保存全部GPR/SIMD，下一947ec线程选择；reply仍待signal。证据：research/ane_exception/semantics.zh-CN.md、runs/ane-{scheduler,exception}/checks.json。
 - ANE实际空ready选择/accounting/寄存器恢复到92d60 ERET，sender仍blocked、队列0/1且reply未signal；另真实ready插入独立例，2新例。SIMD checkpoint严格512B拒绝511/513，审查回归1例。证据：research/ane_thread_switch/semantics.zh-CN.md、runs/ane-thread-switch/{checks.json,checkpoint-length-check.json}。
+- ANE实际allocator构造worker stack/thread/348B context，经ready/SVC/ERET到wrapper；A4490实际读统计tick、换算后消费constructor启动signal并进入23c84，2新例，下一38088 owner查找。manager+108和wrapper+48均为thread。证据：research/ane_worker/semantics.zh-CN.md、runs/ane-worker{,-accounting}/checks.json。
 - AVD已定位10份静态有界Cortex-M/Thumb固件，共403,844B；定位6项、selector新增5项检查通过。13种revision映射已实现，归档DT的0x198经运行MMIO细化后对应两份候选。证据：research/avd/README.zh-CN.md、SELECTOR.zh-CN.md。
 - AVD accessor还原this→map→descriptor与锁行为，按真实ABI调用descriptor+98物理段服务；新增2例通过；descriptor实际vptr和运行MMIO待取。证据：research/avd/ACCESSOR.zh-CN.md、runs/avd-accessor/checks.json。
 - m1n1新源码仍为外部参考。证据：P/notes/community-materials-20261209/README.zh-CN.md。
@@ -65,10 +68,10 @@
 ## 当前假设与下一个实验
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
 - XNU：需动态CL4/BootKC/TXM属性和75e14前monitor上下文生产完整188B，再接60eb0真实handoff；startup保持872d324，完整PE/拓扑/时钟及非空DT仍缺。
-- SPTM：当前event5到947d4诊断，bit14最近发布者76300→7633c需接真实上游；真实运行EL/key/CPU、TLB/在途访问和loader上下文仍缺。
-- ANE：空队列链下一92d60 ERET；worker最近构造链23abc→38268→383a0→9b224，首分配9f6f4(align8,sizeb0)，需真实heap/stack/context再消费barrier；通知设备身份仍缺。
-- TXM：连续链仍停5805c SVC；分阶段FE接收下一87a74需PAC/acquire/地址映射。真实M4 PAC/key/运行上下文、完整启动及跨monitor异常投递待接。
-- VM/UPL：下一80271b4 kfree_ext执行bitmap/header释放；vm_swap_put、UPL获取和vnode_pageout三入口服务衔接、分配对象初态待接。
+- SPTM：owner返回VA与75cc8物理first_avail不匹配，连续链在75cc8保留边界；独立物理入口到8b044 bit11诊断。真实启动callback调度、EL/key/CPU及loader上下文仍缺。
+- ANE：worker已进23c84，下一38088需要owner锁和按slot1..count-1查找的registry；旧slot0/count1输入不匹配，barrier/reply待消费，通知设备身份仍缺。
+- TXM：连续链仍停5805c SVC；分阶段FE接收已转换并写回panic指针，下一61008需DAIF/bank。真实M4 PAC/key/运行上下文、完整启动及跨monitor异常投递待接。
+- VM/UPL：真实vm_swap_put/vnode引用/I/O参数已接，下一80fb0a4 vm_map_create_upl；kernel_map17000仍为opaque输入，UPL获取和vnode_pageout待接。证据：runs/vm-upl-io-caller/result.json。
 
 ## 待办
 - 旧模型依赖继续作为本地输入，尚未整体迁入仓库；当前增量在work/m4-state-continuation分支。

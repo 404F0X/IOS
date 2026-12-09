@@ -186,7 +186,7 @@ def prepare_bank_frame(route):
     _word(route, 0x602d4); route.x[29] = route.s['sp']; route.s['pc'] = B + 0x602d8
 
 
-def resume_60324(route, token):
+def resume_60324(route, token, *, stop_before_event_arguments=False):
     """Same owner-return Frame/backing/epoch; execute each actual caller word."""
     if route.s['pc'] != B + 0x60324:
         raise OwnerPACError(route.s['pc'], 'NEED_AUTHENTICATED_OWNER_RETURN_60324')
@@ -206,20 +206,20 @@ def resume_60324(route, token):
     _word(route, 0x6026c, token); x[8] = route.need_arch('read', 0x6026c, 's3_6_c15_c11_1')
     _word(route, 0x60270, token); x[8] = (x[8] + 0x410) & M
     s['pc'] = B + 0x60274
-    return resume_60274(route, token)
+    return resume_60274(route, token, stop_before_event_arguments=stop_before_event_arguments)
 
 
-def resume_60274(route, token):
+def resume_60274(route, token, *, stop_before_event_arguments=False):
     """SPSel and actual local successor; stop before the next dispatcher PAC."""
     if route.s['pc'] != B + 0x60274:
         raise OwnerPACError(route.s['pc'], 'NEED_CALLER_SPSEL_RESUME_PC')
     x, s = route.x, route.s
     _word(route, 0x60274, token); route.need_arch('write', 0x60274, 'spsel', 1)
     s['pc'] = B + 0x60278
-    return resume_60278(route, token)
+    return resume_60278(route, token, stop_before_event_arguments=stop_before_event_arguments)
 
 
-def resume_60278(route, token):
+def resume_60278(route, token, *, stop_before_event_arguments=False):
     """Resume after successful SPSel without repeating the bank switch."""
     if route.s['pc'] != B + 0x60278:
         raise OwnerPACError(route.s['pc'], 'NEED_CALLER_POST_SPSEL_RESUME_PC')
@@ -242,6 +242,17 @@ def resume_60278(route, token):
         _word(route, 0x602a0, token)
     _word(route, 0x602a8, token); x[29], x[30] = route.restore(0x602a8, (x[9] + 0x90) & M)
     _word(route, 0x602ac, token); route.write(0x602ac, (x[8] + 8) & M, 0)
+    s['pc'] = B + 0x602b0
+    if stop_before_event_arguments:
+        return dict(status='BEFORE_ACTUAL_EVENT_ARGUMENTS', pc=s['pc'])
+    return resume_602b0(route, token)
+
+
+def resume_602b0(route, token):
+    """Actual event argument producer; also resumes an explicit call boundary."""
+    x, s = route.x, route.s
+    if s['pc'] != B + 0x602b0:
+        raise OwnerPACError(s['pc'], 'NEED_CALLER_EVENT_ARGUMENT_RESUME_PC')
     _word(route, 0x602b0, token); x[0] = 5
     _word(route, 0x602b4, token); x[1] = 0
     _word(route, 0x602b8, token); x[30] = B + 0x602c0

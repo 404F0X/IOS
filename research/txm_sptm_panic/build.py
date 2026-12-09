@@ -10,7 +10,7 @@ from capstone.arm64 import *
 from panic_target import B, SPANS, image_read, images
 
 
-def build(root, output):
+def build(root, output, *, spans=SPANS, translate_extension=None):
     sources = images(root)
     old = root / 'reconstruction/firmware-runtime/apfs-vnode-pagein-r77'
     lift = root / 'vm-vfs-upl/evidence/target/r40-upl-fault-return/lift.py'
@@ -21,6 +21,10 @@ def build(root, output):
     translate_original = ns['translate']
 
     def translate(i):
+        if translate_extension is not None:
+            extension = translate_extension(i)
+            if extension is not None:
+                return extension
         if i.mnemonic == 'msr' and i.op_str.startswith('spsel,'):
             # The old general translator passes zero for an immediate operand.
             # This operation must save the actual outgoing working SP.
@@ -36,7 +40,7 @@ def build(root, output):
     cs = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
     cs.detail = True
     cases, functions = [], []
-    for lo, hi in SPANS:
+    for lo, hi in spans:
         va = B + lo
         raw = image_read(sources, va, hi - lo)
         decoded = list(cs.disasm(raw, va))

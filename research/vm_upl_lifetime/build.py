@@ -9,8 +9,12 @@ import textwrap
 from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
 from capstone.arm64 import *
 HERE = pathlib.Path(__file__).resolve().parent
-continuing = '--continue-lifetime' in sys.argv
-if continuing: sys.argv.remove('--continue-lifetime')
+io_caller = '--io-caller' in sys.argv
+if io_caller: sys.argv.remove('--io-caller')
+allocator = '--allocator-lifetime' in sys.argv or io_caller
+if '--allocator-lifetime' in sys.argv: sys.argv.remove('--allocator-lifetime')
+continuing = '--continue-lifetime' in sys.argv or allocator
+if '--continue-lifetime' in sys.argv: sys.argv.remove('--continue-lifetime')
 sys.path.insert(0, str(HERE.parents[0] / 'vm_upl_target'))
 from inputs import P, OUT, B, read, bounds
 
@@ -33,6 +37,15 @@ if continuing:
               ('upl_destroy-existing-translator', *bounds(B+0x80f9834)),
               ('lck_mtx_destroy-existing-translator', *bounds(B+0x802bc84)),
               ('lck_grp_decr-nonfree-prefix', B+0x802b7f4, B+0x802b838)]
+if allocator:
+    from allocator_spans import allocator_spans
+    extra,allocator_receipt=allocator_spans(P,B,bounds,read,spans)
+    spans+=extra
+    (OUT/'allocator-reuse.json').write_text(json.dumps(allocator_receipt,indent=2))
+if io_caller:
+    spans += [('vm_swap_put', *bounds(B+0x80b72c0)),
+              ('vnode_getwithref-vget_internal-inline', *bounds(B+0x81a50d4)),
+              ('vnode_getiocount', *bounds(B+0x819df64))]
 for name,va,end in spans:
     raw=read(va,end-va); data=raw; off=0; decoded=list(cs.disasm(data,va)); words=[]
     exec(compile(translate,str(D/'build.py')+':existing-translation-loop','exec'))
@@ -45,6 +58,7 @@ for name in ('map.c','map.h'): (OUT/name).write_bytes((D/name).read_bytes())
 builds=[]
 for src,dest in ((OUT/'map.c',OUT/'map.so'),(HERE/'readable.c',OUT/'readable.so')):
     argv=['cc','-shared','-fPIC','-O1','-o',str(dest),str(src)]
+    if io_caller and src==HERE/'readable.c':argv.append(str(HERE/'io_caller_readable.c'))
     result=subprocess.run(argv,capture_output=True,text=True,timeout=45)
     builds.append(dict(argv=argv,returncode=result.returncode,stderr=result.stderr))
 report=dict(new_words=sum(len(r['words']) for r in receipts if not r['name'].endswith('reused')),reused_words=99,builds=builds)
@@ -52,5 +66,12 @@ if continuing:
     report=dict(added_mapped_words=sum(len(r['words']) for r in receipts[4:]),
                 prior_mapped_words=241,builds=builds,
                 note='Existing translator reused for lock/destroy bodies; only the new continuation case runs.')
+if allocator:
+    report=dict(added_allocator_words=allocator_receipt['added_words'],prior_mapped_words=577,
+                builds=builds,coverage='accepted R26 allocator windows reachable from actual kfree_ext')
+if io_caller:
+    report=dict(added_caller_words=sum(len(r['words']) for r in receipts[-3:]),
+                prior_mapped_words=824,builds=builds,
+                coverage='complete vm_swap_put, vnode_getwithref and vnode_getiocount target functions')
 (OUT/'build-result.json').write_text(json.dumps(report,indent=2));print(json.dumps(report))
 assert all(b['returncode']==0 for b in builds)

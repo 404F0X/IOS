@@ -326,6 +326,8 @@ def action_60eb4(r, token):
 def entry_75cc8(r, token):
     """Real guard and diagnostic; the bit14-set initialization body stays local."""
     x, s = r.x, r.s
+    admission = getattr(r.a, 'admit_75cc8_entry', None)
+    if callable(admission): admission(B + 0x75cc8)
     _word(r, 0x75cc8, token); r.need_arch('pac', 0x75cc8, s, 'PACIBSP')
     _word(r, 0x75ccc, token); r.a.set_sp(B + 0x75ccc, (s['sp'] - 0x40) & M)
     _word(r, 0x75cd0, token); r.write(0x75cd0, s['sp'] + 0x20, x[20]); r.write(0x75cd0, s['sp'] + 0x28, x[19])
@@ -335,7 +337,10 @@ def entry_75cc8(r, token):
     _word(r, 0x75ce0, token)
     _word(r, 0x75ce4, token); x[9] = r.acquire_read(B + 0x75ce4, x[8], 8)
     _word(r, 0x75ce8, token)
-    if x[9] & (1 << 14): r.stop(0x75cec, 'NEED_LOCAL_BIT14_SET_INITIALIZATION_BODY')
+    if x[9] & (1 << 14):
+        continuation = getattr(r.a, 'run_75cec', None)
+        if callable(continuation): return continuation(r, token)
+        r.stop(0x75cec, 'NEED_LOCAL_BIT14_SET_INITIALIZATION_BODY')
     _word(r, 0x75d7c, token); x[0] = B + 0x6ab4
     _word(r, 0x75d80, token)
     _word(r, 0x75d84, token); x[30] = B + 0x75d88
