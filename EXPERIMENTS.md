@@ -98,3 +98,12 @@
 - 结论：10488原值为format7重定位编码，运行签名现在由目标54000函数生产；实际M4 PAC上下文仍待绑定。TXM停在SVC异常路由，ANE停在线程选择且reply待signal，SPTM停在下一handler PACIBSP，UPL停在显式callback。跨monitor、worker执行和callback真实上游继续开放。
 - 取舍与过程：向Claude以事实摘要咨询一次重定位/签名/认证连接，采纳同backing、保留原始next字段与checkpoint分叉三个判据。独立检查复用既有R16原始记录和已验证QARMA原语；旧loader/算法与旧组件case未重跑。TXM初次日志断言误用completed counter，改读allocation counter；panic断言按目标格式化的十进制328000修正。目标实际代码保持来源绑定。
 - 审查修复：一次限定diff审查发现caller尾声SP写入没有同步已绑定活动bank，以及成功SPSel后PC未前进。修正活动bank同步，并从60278继续/故障恢复；仅新增1个联合回归，验证完整bank从60324输入、60278读故障后恢复且SPSel总计一次，最终到8e918。其余已通过例直接复用。
+
+## 2026-12-09：异常接收端、线程选择与 UPL 上下游
+- 假设：TXM panic SVC可从既有SPTM异常分派中定位真实接收端；ANE947ec、SPTM event5和UPL context生产者/销毁代码能继续当前已保存状态。
+- 预期与判据：使用已有目标字节与运行checkpoint连接真实函数和字段；架构切换需明确完整现场，缺值原PC停止；新增可读实现/状态链由原机器字或版本匹配源码独立对照，旧有效结果复用。
+- 结果：UPL context真实写者、内联set_iodone和vm_swapout_iodone接通；running1释放入口连续解锁/返回/销毁mutex/group到kfree_ext，3新例通过。SPTM event5状态2真实选择60eb4并认证、恢复寄存器/SP后到TXM-not-fixed-up诊断，3新例通过。ANE实际空ready选择/accounting/现场恢复到ERET，独立ready插入亦通过，共2例；worker真实构造者已定位。TXM/SPTM分阶段接收新增104词/4例，原panic现场、实际5字段保存→恢复和panic记录写入与原始机器字执行对齐；C环境布局编译通过。加审查回归最终13个新增case通过。
+- 结论：UPL已复原context到callback和销毁的实际生命周期片段，allocator和I/O服务衔接仍缺；ANE保持sender阻塞及barrier待signal；SPTM按当前backing的bit14-clear走诊断。TXM异常投递仍停SVC，新增接收端明确分阶段输入。
+- 来源与取舍：Claude一次咨询建议先接真实FE消费者并显式保留异常边界，采纳；固定m1n1 cpu_regs.h直接对上SPSR/ESR/ELR_GL1、TPIDR_GL2及5字段编码，目标60af0写SPSR_GL1=13c0。其mode0与旧PAC的EL1实验配置分别标明。根初次新对照driver修正Capstone对象不可deepcopy、Unicorn写回有符号值和边界页映射后通过；原固件代码未变。VM continuation按新到达的锁校验将线程owner改为合法28位输入，旧案例结论复用。
+- 审查修复：一次限定diff审查发现ANE checkpoint的SIMD memcpy缺长度校验；已严格要求512B，新增1个联合回归验证511/513在memmove前拒绝，旧目标链不重跑。其余新增范围无发现。
+- 路线调整：后续进度以完整函数、真实生产者/消费者、对象生命周期和可运行入口衡量；减少按指令数/测试数组织主线，收敛正式实现、分析工具与外部旧依赖。

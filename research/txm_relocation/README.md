@@ -1,5 +1,7 @@
 # TXM 真实链式重定位、错误回调与 panic 请求
 
+后续已接实际 SPTM FE 接收分支与环境恢复，见 [txm_sptm_panic](../txm_sptm_panic/README.md)；异常投递保留为显式分阶段边界。
+
 目标为 T8132／21G101 中 UUID `fa924a54-3f38-3e38-9ffc-b8eb6fcc9f34` 的
 `txm.iphoneos.release.im4p.payload`。本文地址采用
 `B = 0xfffffff017000000`；Mach-O image base 为 `B+0x4000`。

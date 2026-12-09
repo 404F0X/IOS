@@ -6,14 +6,21 @@ This repository contains target inspection tools and executable reconstructions 
 
 | Area | Current work |
 |---|---|
-| VM/VFS/UPL | Public-source models plus target last-reference completion dispatch; readable C and original-word Unicorn execution agree in two new cases |
+| VM/VFS/UPL | Target code produces swapout completion context and executes its callback; the running path unlocks, destroys UPL mutex/group state and reaches bitmap free. I/O handoffs and allocator execution remain open |
 | XNU | 205 initializers complete; actual SPTM BootArgs relocation/DT publication and required-property lookup implemented; dynamic CL4 values and monitor handoff keep startup at 872d324 |
-| SPTM | Owner returns through DAIFSet, signed caller stack and explicit SPSel banks to the next handler at 8e918; actual M4 CPU/key context remains open |
-| TXM | Readable C constructor/UDID retained; actual relocator processes 1179 entries (573 signed), authenticates the error callback and reaches the panic SVC under explicit experimental PAC configuration |
+| SPTM | Owner metadata/synchronization, signed caller return and event5 dispatch execute; the current state reaches the actual TXM-not-fixed-up diagnostic. Runtime context and fixup publication remain open |
+| TXM | Readable constructor/DER implementation and actual relocation/signing reach the panic SVC. A staged SPTM receiver restores the target-produced environment and publishes the same panic pointer; hardware exception delivery remains open |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | SET2 reception queues its barrier and blocks; bounded SVC delivery executes the actual context-save vector to thread selection at 947ec; worker-ready state and device notification remain open |
+| ANE | SET2 queues its barrier and blocks; exception/save, empty-ready selection and register restoration execute through the ERET boundary. Worker construction, reply delivery and device notification remain open |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
+
+Current functional implementations and explicit entry contracts are documented in
+[UPL lifetime](research/vm_upl_lifetime/README.md),
+[TXM/SPTM panic reception](research/txm_sptm_panic/README.md),
+[SPTM event5](research/sptm/event5-source.md), and
+[ANE thread selection](research/ane_thread_switch/semantics.zh-CN.md).
+Readable C, generated target instruction maps and fixture/check drivers are identified separately in each module.
 
 For example, inspect the H16 ANE member using an existing Apple research directory:
 

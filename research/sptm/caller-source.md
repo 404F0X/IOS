@@ -1,5 +1,7 @@
 # 60324 DAIFSet 与 owner 的真实 caller 后继
 
+后续 event5 handler 见 [event5-source.md](event5-source.md)；本文保留调用者与栈恢复范围。
+
 目标来源为外部 `P/reconstruction/monitors/sptm-complete.asm:202–212`：
 60324 `MSR DAIFSet,#15`；60328 读取当前 CPU-data 寄存器 `s3_6_c15_c11_1`；
 6032c/60330 加0x410/0x38；60334..60340 用四组 STP 保存 X0..X7 到 CPU-data+0x448；

@@ -103,3 +103,10 @@ a live I/O operation. After that callback returns, the next local callee is
 `802bd98`, unlock `802ca00`, vector deallocation `80271b4`, and panic
 `872d078`. This increment supplies no external pager, filesystem completion,
 device scheduler or concurrent callback implementation.
+
+The next [lifetime increment](../vm_upl_lifetime/README.md) supplies the actual
+swapout context writer, inlined `upl_set_iodone` publication and
+`vm_swapout_iodone@80b9964` body. Its two new explicit boundary-entry cases use
+the target-produced PAC token and published pointer, execute this deallocator
+into that callback, and stop after real completion-state writes at wakeup or
+spin-unlock services. The original two cases above remain their prior result.

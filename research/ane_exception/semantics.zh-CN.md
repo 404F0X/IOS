@@ -1,5 +1,7 @@
 # 真实异常初始化、SVC架构步骤与92800向量
 
+后续线程选择和现场恢复见 [ane_thread_switch](../ane_thread_switch/semantics.zh-CN.md)，已执行至 ERET；本文保留本次向量实验的原始范围。
+
 本轮直接读取`runs/ane-scheduler/checkpoint.json`，没有重跑SET2完整链。新增正常例与缺SP_EL1例均PASS。真实初始化指令产生VBAR和异常栈bank；原sender Frame执行完整的有界SVC架构步骤后，真实92800向量保存上下文并调用947ec线程选择函数，在其入口停止。
 
 ## 目标初始化写者
