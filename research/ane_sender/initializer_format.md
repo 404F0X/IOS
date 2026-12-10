@@ -30,6 +30,9 @@ StrictImage规则，仅向这个已确认静态字段开放image读；没有把0
 后继85f53b8查询尚未调用，W20=1、mode半字发布尚未抵达。
 本块在此收敛，完整initializer保持未返回，原AP205 Frame仍待IOSurface链。
 
+该slot现已绑定为[gIODTPlane及其真实生产链](initializer_registry.md)：
+IODeviceTreeAlloc→makePlane→OSSymbolPool，下一AP TPIDR_EL1/current-thread与SMR资源。
+
 保存结果：`runs/ane-initializer-format/{checkpoint,trace,result}.json`。
 checkpoint中记录静态字段来源和实际snprintf结果；GOT/PAuth/guard旧现场继续保留。
 
