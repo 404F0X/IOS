@@ -70,6 +70,9 @@ $PY -B research/ane_sender/initializer_got_check.py --kernel "$P/vm-vfs-upl/evid
 
 现有最终输出沿初次80363e8现场继续的命令如下；当前loader已支持该只读表，新的完整运行会直接到8036508。
 
+该终点的静态字段来源及真实snprintf返回已由[initializer_format.md](initializer_format.md)
+接入，同一initializer随后停在8eb1388的IOKit对象slot读取。
+
 ```sh
 $PY -B research/ane_sender/initializer_got_runtime.py --kernel "$P/vm-vfs-upl/evidence/target/kernelcache.macho" --payload "$P/runs/2026-12-09-ane/payload.bin" --artifact-root "$P" --source-checkpoint runs/ane-initializer-got/lab-checkpoint.json --map-directory runs/ane-initializer-got/map --output runs/ane-initializer-got/final
 ```
