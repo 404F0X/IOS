@@ -10,6 +10,11 @@ The strict continuation of the accepted VM snapshot still has no mount:
 `vnode_mount` returns zero and `vfs_fsprivate` faults at `81cff50`, reading
 `0x8f8`. This result and the staged construction are separate checks.
 
+The [vnode/mount association component](../vfs_mount/README.md) now replaces
+the staged profile's manually supplied authenticated association with actual
+insmntque publication, queue membership and references, then resumes APFS
+pageout. Full mount allocation remains upstream of that component.
+
 `build.py` adds the **whole 541-word APFS operation** (`a74492c..a7451a0`),
 fsnode constructor prefix, volume lock constructor slice, XNU zero routine,
 mount setter, and complete three-level cluster pageout callers. The explicitly
