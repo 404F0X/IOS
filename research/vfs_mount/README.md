@@ -38,8 +38,10 @@ explicit pointer sign/auth callback. These cases retain the VM module's
 **SoftwarePAC identity ABI**; its tags are not an implementation of M4 PAC.
 
 Function entry inputs are the existing finite mount storage and valid empty
-queue headers. The full mount allocator, disk mount and queue-header producers
-are still upstream work. `initial()` obtains the unmounted vnode from the
+queue headers. The full mount allocator and disk mount remain upstream work.
+The [root-mount continuation](root_alloc.md) now executes the actual default-IO,
+lock, queue-header and vfstable producers under an explicit post-allocation ABI,
+then connects that same mount to pageout and its EROFS/swap rollback path. `initial()` obtains the unmounted vnode from the
 original VM snapshot, rather than supplying a successful association.
 
 ## Producer to APFS consumer

@@ -96,3 +96,19 @@ $PY -B research/vfs_mount/root_alloc_build.py --artifact-root "$P" --run-root "$
 $PY -B research/vfs_mount/root_alloc.py --artifact-root "$P" --run-root "$OUT"
 $PY -B research/vfs_mount/root_alloc_check.py --artifact-root "$P" --run-root "$OUT"
 ```
+
+
+## Root mount 到真实 pageout / swap 错误回滚
+
+`root_pageout_check.py` 接受上面的同mount结果，保留其目标生产的flags、锁、三个队列、引用及签名关联。只引入既有有限FSNODE/VOLUME、锁组、vnode参数和decoded inode输入；不引入旧mount/vnode字节或PAC tokens。实际vnode-private发布及vfs_setfsprivate将这些对象绑定到新mount，然后恢复原APFS pageout入口Frame。原MAC allocator Frame继续单列保存。
+
+这次产生真实行为差异：root constructor写出的flags=`204081`含`MNT_RDONLY`。目标`818de6c`读mount+70，`818de70`按bit0进入只读分支；cluster_pageout返回**EROFS30**并触发UPL清理。公开XNU10063.141.1 `bsd/vfs/vfs_cluster.c:2288..2292`有对应的MNT_RDONLY/UPL_ABORT_FREE_ON_EMPTY/EROFS分支。新路径不再经过旧有限mount的extent/ERANGE34路径。
+
+第一次停8500cc4的RETAB时，恢复已由`apfs-swap-error`实际BL/PACIBSP生产者确认的同一caller身份（SP33f90/token5fc62d534a4ce47b）。`root_pageout_finish_check.py`只导入这项已验证PAC元数据，不改guest栈/PC/LR；同image的原chained-rebase解析waitq-table初始指针。真实RETAB→80b773c及swap error tail随后完成：vnode iocount3→2、swap I/O1→0、bitmap6→2、CSEG slot2清零、file/global used2→1。最终停真实invalid-waitq panic入口873166c；原root label allocator仍pending，mount ref/hold1、只读flags及preemption4均保留。
+
+`runs/vfs-root-alloc/root-pageout-checks.json`记录3个新输入原字比较；`root-pageout-finish-checks.json`记录其唯一新错误尾段。全部GPR/SIMD/SP/PC/NZCV、RAM/overlay和有序读写一致。已接受的root创建、insmntque、旧ERANGE34及原PAC生产者不重跑。现场为`root-mount-pageout-state.json`、`root-pageout-swap-rollback-state.json`。
+
+```sh
+$PY -B research/vfs_mount/root_pageout_check.py --artifact-root "$P" --run-root "$OUT"
+$PY -B research/vfs_mount/root_pageout_finish_check.py --artifact-root "$P" --run-root "$OUT"
+```
