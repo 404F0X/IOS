@@ -198,3 +198,5 @@ SPTM实际76024..760ec后缀把88770生产的同一张dense16B表导出至Args+1
 实际750dc caller/8ed24在保存boot RAM上生产三个8efc8 handler及mask2/4/8；PACIZA使用显式LAB APIA，真实XPACI后存储。原字全Frame/RAM/顺序访问与C持久状态一致；同表重复注册停8ee20，2新例通过。初次重复调用错误使用RETAB保留的有签名X30，改为重入实际caller参数/BL块产生canonical LR；目标代码未变。证据runs/sptm-registration/20261210T092743.757277Z。CPU+410/零槽仍为明确入口数据，完整boot交接待接。
 
 ANE完整initializer经明确LAB AP PAuth真实建立栈帧，停8eb133c GOT读取7c26e40；9个新AP绑定例对照原字及已有QEMU C通过，旧mode/AFPP/primitive检查复用。真实AP硬件上下文、GOT重定位/stackguard与IOKit依赖继续恢复。证据runs/ane-initializer-lab/checks.json。
+
+ANE GOT后继：原R58/R77 parser/loader实际把7c26e40重定位到ab4d000，默认guard读取1340严格缺值；显式LAB early_random返回ABI经真实814fe28..fe34发布guard0123456789ab00ef，同Frame自然计算driver派生地址并进入真实snprintf，写11字节/arm-io/ane后停8036508缺formatter global ab51e58。4个新例复用保存native结果，对照Unicorn/C；旧PAuth/mode/AFPP未重跑。证据runs/ane-initializer-got/checks.json，续跑final/lab-checkpoint.json。

@@ -60,7 +60,7 @@
 - ANE队列/线程依赖新增668词、1例，SET2连续经barrier dispatch-5入队、事件等待和真实线程阻塞至9b6c0 scheduler；barrier未返回。证据：research/ane_set2_queue/semantics.zh-CN.md、runs/ane-set2-queue/checks.json。
 - ANE scheduler新增103词/1例到真实9b764 SVC；复用完整checkpoint，有界EL1t异常与79词实际init/vector新增2例，产生SP_EL1=eba70/VBAR=92800并保存全部GPR/SIMD，下一947ec线程选择；reply仍待signal。证据：research/ane_exception/semantics.zh-CN.md、runs/ane-{scheduler,exception}/checks.json。
 - ANE实际空ready选择/accounting/寄存器恢复到92d60 ERET，sender仍blocked、队列0/1且reply未signal；另真实ready插入独立例，2新例。SIMD checkpoint严格512B拒绝511/513，审查回归1例。证据：research/ane_thread_switch/semantics.zh-CN.md、runs/ane-thread-switch/{checks.json,checkpoint-length-check.json}。
-- ANE旧barrier返回407c8；新默认server/manager/worker真实barrier返回，SET2停AFPPLoaded。AP205 writer/884bc及C已接，缺IOSurface/ANEH程序PA。真实driver字段块写e0e8/e9=01/00；完整initializer入口经可选LAB AP PAuth执行prologue至8eb133c缺运行GOT。+245/+244仍0。证据：research/ane_sender/{REQUEST,AFPP,MODE,ap_pauth}.md、runs/ane-initializer-lab/checks.json。
+- ANE旧barrier返回407c8；新默认server/manager/worker真实barrier返回，SET2停AFPPLoaded。AP205 writer/884bc及C已接，缺IOSurface/ANEH程序PA。真实driver字段块写e0e8/e9=01/00；完整initializer经LAB AP PAuth/GOT重定位和真实guard写者进入snprintf，停8036508缺ab51e58；真实熵/PAuth待输入。+245/+244仍0。证据：research/ane_sender/{REQUEST,AFPP,MODE,initializer_got}.md、runs/ane-initializer-got/checks.json。
 - AVD已定位10份静态有界Cortex-M/Thumb固件，共403,844B；定位6项、selector新增5项检查通过。13种revision映射已实现，归档DT的0x198经运行MMIO细化后对应两份候选。证据：research/avd/README.zh-CN.md、SELECTOR.zh-CN.md。
 - AVD accessor还原this→map→descriptor与锁行为，按真实ABI调用descriptor+98物理段服务；新增2例通过；descriptor实际vptr和运行MMIO待取。证据：research/avd/ACCESSOR.zh-CN.md、runs/avd-accessor/checks.json。
 - m1n1新源码仍为外部参考。证据：P/notes/community-materials-20261209/README.zh-CN.md。
@@ -70,7 +70,7 @@
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
 - XNU：需动态CL4/BootKC/TXM属性和75e14前monitor上下文生产完整188B，再接60eb0真实handoff；startup保持872d324，完整PE/拓扑/时钟及非空DT仍缺。
 - SPTM：请求尾段下一60bf0 GXF ERET/world/MMU；真实注册已有函数，启动至请求连续交接待接。完整75e14下一CPU+e38及loader TXM-ro/BootKC-ro/BootKC-le；共享表导出和XNU查询已接。旧boot直入75cc8单列；真实RAM/EL/key待取。
-- ANE：完整AP initializer可选LAB PAuth已到8eb133c，下一实际GOT重定位/stackguard→IOKit/分配；默认未知AP上下文严格停止。AP205仍需真实surface/ANEH程序→205 queue/3f970写+245→SET2/416c0写+244；HAL/IRQ/AP设备及完整boot待接。
+- ANE：完整AP initializer已到formatter8036508，下一ab51e58实际生产者→snprintf返回→IOKit/分配；GOT和真实guard写者已接，默认未知guard/AP上下文严格停止。AP205仍需真实surface/ANEH程序→205 queue/3f970写+245→SET2/416c0写+244；HAL/IRQ/AP设备及完整boot待接。
 - TXM：连续硬件链仍停5805c SVC；真实CPU状态0→2已供staged panic消费并转15，完整action读原panic指针并停612d8 WFE；事件/异常唤醒、M4 PAC/key/世界、完整启动及跨monitor投递待接。
 - VM/UPL：严格VM缺vnode→mount；staged路径已清UPL/回滚swap。同域真实页已过inflight，下一AVAILABLE kind0→XNU ownership的实际handoff/retype，再接kmem/waitq表初始化与原wakeup；swap mutex仍持有。extent/media、完整FS/mount和VM bootstrap待接。
 
