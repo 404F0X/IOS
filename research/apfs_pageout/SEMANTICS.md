@@ -288,3 +288,32 @@ The independent C oracle decodes the caller BL and implements finish/free
 using XNU10063.141.1 `vm_compressor_backing_store.c`1847..1969 as its algorithm
 baseline and target field offsets. Real vnode_put and wakeup run on its own
 Bus; persistent state and the panic-entry boundary match original execution.
+
+## Actual global-waitq startup producer
+
+Public XNU10063.141.1 waitq.c370..372 defines the zero startup placeholder,
+the global pointer to it, and count1. Lines626..670 define the real bootstrap:
+parse optional wqsize, round to a power-of-two queue count, kmem-allocate the
+table, initialize every WQT_QUEUE, initialize the select-conflict queue, and
+number per-CPU select setids. Target8731374..8731514 is that full producer;
+startup authenticated pointerac70a30 references its entry. Target8731444
+publishes the actual allocation result, and873146c..1474 performs each
+queue's inline initialization from original literal700da58 and lock144.
+
+The new finite input is a firmware bootargs object at300000 with
+`wqsize=48` at its target command-line offset6c, referenced by7ad5568.
+PE_parse_boot_argn870136c and its actual numeric parser produce48. Bootstrap
+then stores count2 to79d3a68 and requests rounded allocation4000 from
+kmem_alloc_guard80c8148 with flags100103/tag11. No queue is supplied.
+
+The real kmem path calls8110e08 and vm_page_grab_options810c2f0. The latter
+finds per-CPU listab481a0=0 and free countaba0fa4=0, releases its real page
+mutex and calls vm_page_wait at810c440. Execution stops at810eba4 awaiting
+physical-page resources. Allocation has not returned; the old global table
+pointer and its zero valid byte remain. The prior wakeup is saved separately
+and is not resumed while this bootstrap producer is pending.
+
+The independent C oracle parses the supplied positive wqsize, computes the
+power-of-two count and allocation size, and invokes the real kmem allocator
+on its independent Bus. Its state and page-wait boundary match original
+execution in `runs/apfs-waitq-init/checks.json`.

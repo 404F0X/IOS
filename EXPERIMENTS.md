@@ -165,3 +165,7 @@ ANE同新registry实际构造manager9abb98/queue/worker，独立barrier真实往
 实验入口显式指定virt/physBase、4MiB RAM、firstAvail和BootKC reservation，让实际73638重定位/883d4描述符/workspace及88770生产pool/VA/root元数据，替代该实验的host结果填充。目标生产pool0起始8/用4、pool2起始96/用13、a5408=B+3000000、594d0=B+20000、root800024000；下一890b0→72858缺SPTM-ro。1新例376152原字全Frame/RAM/access及独立C持久RAM通过，runs/sptm-boot-layout/20261210T084833.120457Z/checks.json。旧晚期DT88范围例单列，真实loader布局仍待接。
 
 SPTM布局C审查P2已修：回调失败统一立即退出，错误码原样返回、stop_pc0且保留先前成功写入。新增1例/4注入覆盖读、写、清零、排序批量读，失败后回调数0、record/MMU后续发布未发生；原正例未重跑。证据runs/sptm-boot-layout-fault/20261210T085757.884156Z/checks.json。
+
+## 2026-12-10 waitq真实全局初始化
+
+目标8731374经真实parser处理显式wqsize=48，发布79d3a68=2并实际请求16KiB/flags100103/tag11的kmem；page-grab发现perCPU/global free均0，停810eba4 vm_page_wait。新增1061原字，一例两段全Frame/访问/定义性/架构及C持久状态对齐。原wakeup Frame保留，真实表8731444发布及873146c初始化尚未执行。证据runs/apfs-waitq-init/checks.json。

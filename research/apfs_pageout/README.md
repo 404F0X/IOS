@@ -382,3 +382,39 @@ and persistent state. The saved continuation is
 "$PY" -B research/apfs_pageout/swap_error_build.py --artifact-root "$P" --run-root runs/apfs-swap-error
 timeout 90s "$PY" -B research/apfs_pageout/swap_error_check.py --artifact-root "$P" --run-root runs/apfs-swap-error
 ```
+
+### Real global-waitq initializer and physical-page boundary
+
+The oldac165f0 object corresponds to public XNU's zero startup placeholder
+`g_boot_waitq`. `waitq_bootstrap` allocates a new table, publishes its pointer,
+then initializes its queues; it does not make the placeholder valid.
+The actual target initializer is **8731374..8731514**, referenced by startup
+pointerac70a30. Its full body and boot-parser/kmem/page-grab dependencies are
+mapped by `waitq_build.py` (1061 new target words).
+
+`waitq_check.py` retains the swap-error checkpoint and its recovered caller
+PAC. It invokes the real startup initializer on that Bus with an explicit
+minimal firmware bootargs object300000, command line `wqsize=48` at+6c,
+and the corresponding bootargs pointer7ad5568. The actual target parser
+produces48; bootstrap publishes queue count2 at79d3a68 and requests16KiB
+through real kmem_alloc_guard80c8148, flags100103/tag11.
+
+Physical allocation calls8110e08→vm_page_grab_options810c2f0. Both its per-CPU
+free-page listab481a0 and global free countaba0fa4 are zero, so810c440 calls
+**vm_page_wait810eba4** before obtaining a page. This is the next actual
+resource boundary. The pending allocator has not returned a table;
+8731444 pointer publication and873146c queue initialization remain pending.
+The old wakeup stays paused, with its Frame retained in the new checkpoint.
+
+`runs/apfs-waitq-init/checks.json` records one new two-segment original-word
+comparison and an independent C sizing/parser comparison that invokes the
+same real allocator on another Bus. Registers/SIMD, ordered memory,
+definedness/architecture and persistent oracle state match. The saved
+producer is `runs/apfs-waitq-init/waitq-bootstrap-state.json`. No page,
+allocation return, queue type or valid byte is supplied. Earlier checks
+are reused.
+
+```sh
+"$PY" -B research/apfs_pageout/waitq_build.py --artifact-root "$P" --run-root runs/apfs-waitq-init
+timeout 90s "$PY" -B research/apfs_pageout/waitq_check.py --artifact-root "$P" --run-root runs/apfs-waitq-init
+```
