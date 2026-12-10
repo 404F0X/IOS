@@ -294,3 +294,16 @@ ERET一次diff审查发现P2：共享_stack要求双bank对齐，错误拒绝EL1
 文献原站资料21份10.8MB、旧项目文档5份已追回，索引明确18.4论文/Mac资料与17.6.1目标的范围。已恢复源纳入Git并保留原始行尾pin；104份保留checkpoint和输入压缩为5874104B，保存至recovery-data。当前缺口继续以STATE.md为准。
 
 恢复结果补充：21份社区原文已保存为仓库4,288,952字节压缩包。新SPTM物理基底上重新执行DT发布、12组范围发布/校验，停B+75634等待ACC_CTRR_C_EL1；新55B overlay绑定新基底，Frame/stack/DT/bank可零目标指令恢复，相对base引用已接。新生产的9个checkpoint文件单独备份，未重跑原业务用例。
+
+
+## 2026-12-10 继续真实生产者与跨组件入口
+
+假设：ANE driver+e118由initializeANESoCConfig按目标DT的ane-type发布，VM/ANE缺失submap来自尚未接入的kmem启动生产者，SPTM/TXM边界各自需要明确架构来源。本轮仅执行新增producer/入口并保存新停点；ANE预期目标DT 0x100选择T8132分支并产生variant，若真实写者或外部服务缺失则保留该边界，不提前把临时零值交给DMA。并行实现VM map生产、SPTM控制来源和TXM异常入口。
+
+ANE结果：同一driver/Bus的完整配置入口实际清零后在8eb194c缺IORegistry provider；真实DT ane-type0x100经明确OSData返回/无aneType覆盖ABI，实际selector写variant c0及T8132配置，3段63条原字对照通过。保持配置未完成与原DMA暂停。另从新现场实际执行IOMallocTypeVarImpl wrapper及kalloc_ext前缀，16条原字对照通过，停8026c88缺type-view flags@7c2f008。集成中修复fetch并集误修改单map成员集造成的无进展handoff；使用独立dict后两个map实际交接成功。旧业务用例均未重跑。
+
+新增可读C的T8132配置前缀已离线比较：11次字段写入、所有顺序读写字节、完整持久RAM和96B typed请求一致，重新执行目标指令0。缺失type view确认为site.H11ANEThermalSensorEntry；Fileset启动路径872ef9c置KT_PROCESSED，再由872d97c读取活态数据堆，当前尚未执行该启动游标。
+
+VM结果：真实kmem_init分配/发布kernel_map及目标自身范围，原caller执行ADRP/LDR重读，1997条新原字通过；独立C匹配发布及资源停点的全持久RAM。map首个NOACCESS entry已链接、写锁持有，initializer尚未返回；实际80d7b88因kernel_pmap.pmap_pt_attr=0读4c停止，下一接pmap_bootstrap真实写者。
+
+SPTM结果：固定m1n1的显式LAB控制bank使真实95词通过ACC/控制尾部并返回74fac；后继完成768b4 CTXR、CPU+1=1，55条完成原字及最终故障与独立C一致，停74fbc缺旧ABI的X20真实上游生产。原生控制/890b0及TTBR边界保留。TXM结果：新LAB SVC/真实向量与派发前缀通过，停619d0缺pre-TXM保存历史；实际保存段从60ab8到60af8读取首个缺失源寄存器，环境写入0，精确锁定五源bank及586e8发布来源。

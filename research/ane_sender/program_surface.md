@@ -90,3 +90,57 @@ $PY -B research/ane_sender/program_surface_check.py $ARGS --sign-oracle runs/txm
 ```
 
 当前结果直接加载即可；上述命令供新增输入重建，已有通过案例无需重跑。
+
+## T8132配置字段的真实写者
+
+`program_variant.py`接续同一个driver身份`0x290000`和保留的ANE/AP Bus，
+单独保存原DMA消费Frame。目标设备树`/device-tree/arm-io/ane`包含
+`compatible=ane,t8132exclave`、`ane-type=0x100`和`pmp-virt-notify=1`。
+
+完整`initializeANESoCConfig@8eb1904`入口先实际清零driver`+e118/+e120`，
+停在`8eb194c`读取尚未构造的IORegistry provider`driver+1f0`。这里的零是
+进行中的初始化状态。独立的`OSData::getBytesNoCopy`返回ABI把原始DT的四字节
+交给真实`8eb1a5c/1a60`读取并发布到driver`+15c`；随后在明确的
+`aneType`启动参数不覆盖分支中，从`8eb1b58`的配置选择后缀执行到实际分配服务。
+IORegistry/OSData对象、启动参数解析和中间日志调用仍作为该后缀入口的外部依赖。
+
+实际`ane-type=0x100`选择`8eb2180`的T8132分支，产生：
+
+| driver偏移 | 目标写入 |
+|---|---|
+| `+e118` | `0xc0`，写者`8eb2184`；DMA的32/64位选择字段 |
+| `+158` | `7` |
+| `+3a28` | 配置地址常量`0x380700000` |
+| `+348` | `0x700000` |
+| `+3a48` | 配置地址常量`0x381200000` |
+| `+35bc` | `6` |
+
+目标代码还复制自身镜像的8B/16B配置常量并设置两项表指针。下一停点是
+`85ed560`，实际参数`X0=7c2efc0`、`X1=0x60`，即96B类型化配置表分配。
+配置初始化尚未返回，原DMA Frame和`controller+244/+245=0`保留。
+
+输出在`C:/Users/Color_Fox/apple-research-generated/20261210/ane-program-variant/continued/`。
+新增3段共63条实际执行的原始指令与Unicorn比较全部GPR/SIMD/SP/PC/NZCV、
+完整自身RAM及顺序写字节，通过；PAC复用已验证的显式LAB provider。
+`checkpoint.json`保存源现场引用、新Frame与RAM差量，`checks.json`保存结果。
+
+`program_variant_allocation.py`从这份现场继续，执行真实
+`IOMallocTypeVarImpl@85ed560`的6词wrapper，再接既有`kalloc_ext@8026c54`
+代码实现；Bus、AP栈、已发布配置和原DMA Frame均沿用ANE自身现场。
+实际请求为带标记view`7c2efc1`、96B、flags`0x1f1004`、site0，
+对应公开基线`IOLib.cpp`中的`Z_WAITOK | Z_ZERO`与内存tag。
+
+新增16条实际执行原字比较通过，停在`8026c88`读取type view的flags
+`7c2f008`。这份类型元数据的启动生产者尚未接入，冷镜像字节没有作为运行期
+flags补入。输出在同级`allocator/`；原DMA仍暂停，配置表尚未分配。
+checkpoint以相对引用保留前一份差量，恢复时保留该两层顺序。
+
+可读实现见`program_variant.c:ane_t8132_config_prefix`：保留11次目标字段写入、
+三次原镜像常量读取及真实类型化分配请求，调用者负责完成后续分配。
+`program_variant_readable_check.py`使用已保存目标trace离线比较完整自身RAM、
+全部顺序读写字节与请求参数，通过；该检查重新执行目标指令数为0。
+
+`type_view_producer.py`进一步把缺失view绑定为`site.H11ANEThermalSensorEntry`。
+目标Fileset启动路径的真实`872ef9c`会给flags置`KT_PROCESSED(0x8000)`，
+再由`872d97c`消费活态数据堆并分配zone索引。该组件提供严格的真实启动游标续接入口，
+当前尚未把它作为已完成的运行期flags生产者。

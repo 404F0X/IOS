@@ -91,3 +91,13 @@ in `recovery-data/20261210-rebuilt-sptm-checkpoints.tar.gz`. Extract this archiv
 into the external artifact directory. The loader checkpoint uses a relative base
 reference and restores at `B+75634`, pending the explicit `ACC_CTRR_C_EL1` input.
 These are LAB component states generated from the recovered producer code.
+
+The next implemented continuations are documented in
+[kernel-map bootstrap](research/vm_bootstrap/semantics.md),
+[T8132 ANE configuration](research/ane_sender/program_surface.md),
+[TXM exception entry](research/txm_exception_entry/README.md), and
+[SPTM post-counter initialization](research/sptm_startup_memory/post_counter.md).
+`recovery-data/20261210-component-continuations.tar.gz` preserves 64 input/result
+files (1,879,460 bytes compressed). Extract it into the generated-results root
+(`C:/Users/Color_Fox/apple-research-generated/20261210` in this checkout), retaining
+the `source-recovery/recovered-artifacts/` prefix and ANE result directories.

@@ -6,12 +6,13 @@ import build as builder
 
 B=0xFFFFFE0000000000
 
-def build(payload,artifact_root,base_directory,discovery,output):
+def build(payload,artifact_root,base_directory,discovery,output,windows=None):
     receipt=json.loads(discovery.read_text())
     # 3050..3080 is the function's relative jump table. 3080 and 309c
     # are separate BTI leaf methods, not part of this initializer.
     words={int(w[0],16):bytes.fromhex(w[1]) for w in receipt['words']}
-    windows=[(B+0x8EB1904,B+0x8EB3050)]
+    if windows is None:
+        windows=[(B+0x8EB1904,B+0x8EB3050)]
     def read(raw,segments,address,size):return b''.join(words[a] for a in range(address,address+size,4))
     source=inspect.getsource(builder.build)
     source=source.replace("previous = json.loads((base_directory / 'source-receipt.json').read_text())", "previous = {'functions': [], 'unresolved_direct_destinations': []}")
