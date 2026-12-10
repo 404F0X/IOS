@@ -72,4 +72,6 @@ $PY -B research/ane_sender/initializer_registry_check.py --kernel "$P/vm-vfs-upl
 
 现有交付结果由两段native现场组成，其check命令另传
 `--prefix-trace runs/ane-initializer-registry/local-map-prefix-trace.json`；
-新建case已直接包含R77，单段输出不传此参数。下一步是恢复真实AP TPIDR/current-thread/CPU与SMR域状态。
+新建case已直接包含R77，单段输出不传此参数。
+[AP线程与早期SMR后继](initializer_registry_thread.md)已执行真实boot-thread发布者和SMR初始化，
+从保存的85c08ec推进至85c0920，下一依赖是OSSymbolPool::_hash的实际初始化。
