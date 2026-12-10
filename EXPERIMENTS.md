@@ -148,3 +148,9 @@
 - I/O映射结果：复用record现场且无新初态，完整8829c/87de4/8810c实际发起kind9页表页分配；PA284000缺region，沿8d558/94a84到947d4。新增183指令原字全状态/访存及C例通过，pool0 used仍1、flags342、record count0。成功映射及完整88770的cursor/库存生产者待接。证据：runs/sptm-io-map/20261210T080623.984691Z。
 - ANE结果：实际99f98扩容heap并分配server；旧registry2/semaphore16来自fixture。一次Claude摘要取舍后，追到真实1cb78..1cbb4发布默认registry128/semaphore2028等参数，独立新生命周期执行资源/37680/完整88030、真实worker调度和buffer/event绑定，3d3cc发布+178=9c3408。新增接入及新ISA/默认参数原字检查通过；未把旧407c8请求跨registry迁移，+244仍0。证据：runs/ane-server{,-boot}/、research/ane_sender/SERVER.md。
 - APFS空设备路径：真实a15fec8/IOMallocType分配并发布空minor registry，真实驱动返回EBADF9，APFS实际日志/格式化/msgbuf写入后自行写局部fallback512；context释放至808d708缺slab a0900，device+4f4仍未发布。新增1例/4段原字全状态、访问及架构状态和独立C持久语义对齐；16B registry/568B wrapper有限allocator及静态console fixups为输入，无成功media对象。证据：runs/apfs-empty-registry/checks.json。
+
+## 2026-12-10 SPTM 请求入口与对称返回
+
+假设：旧state2直入decoder遗漏了上游event迁移；从6088c真实入口观察同一请求的状态与返回动作。
+结果：6088c保存上下文和nesting0→1，event2选择2→3/6021c；实际decoder/76300/caller后event5选择3→2/60b64并nesting1→0。下一60be0 GXF寄存器写。原启动75cc8入口仍单列。
+新增420原字，一例两阶段全部Frame/RAM/访问/SP banks对齐Unicorn；独立C完整CPU保存/恢复一致。审查发现oracle RETAB误写X30，修正后只重跑该新例通过。证据：runs/sptm-request-lifecycle/20261210T084944.933335Z/checks.json；源码research/sptm_request_lifecycle/。

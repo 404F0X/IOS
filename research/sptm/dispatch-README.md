@@ -54,3 +54,8 @@ python3 -S -B research/sptm/dispatch_checks.py --artifact-root "$APPLE_RESEARCH_
 
 外部依赖沿用`adapter.load_artifacts`，另读取已保存的
 `runs/sptm-startup/20261209T224652.422515Z/checks.json`中实验内存输入；新输出位于`runs/sptm-dispatch/`。
+# 后继：完整请求入口
+
+`../sptm_request_lifecycle/` 已接真实6088c入口和event2；该输入实际经过
+state2→3→2，完成时选择60b64异常返回动作。旧state2直入decoder的局部case
+选择60eb4/75cc8，其启动上游仍待接。两入口分别保留；新边界为60be0 GXF返回寄存器写。

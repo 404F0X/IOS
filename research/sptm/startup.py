@@ -254,6 +254,8 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                 if op == 'bl': x[30] = B + pc + 4
                 nxt = val(args[0]) - B
             elif op == 'br': nxt = val(args[0]) - B
+            elif op == 'blr':
+                target=val(args[0]);x[30]=B+pc+4;nxt=target-B
             elif op == 'ret': nxt = val(args[0] if args else 'lr') - B
             elif op == 'blraaz':
                 target=arch.authenticated_callback(B+pc,word,val(args[0]),s)
@@ -263,6 +265,8 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                 x[30]=B+pc+4;nxt=target-B
             elif op == 'pacia':
                 put(args[0],arch.sign_code_pointer(B+pc,word,val(args[0]),val(args[1]),s))
+            elif op == 'pacia1716':
+                x[17]=arch.sign_code_pointer(B+pc,word,x[17],x[16],s)
             elif op == 'braa':
                 nxt=arch.authenticate_action(B+pc,val(args[0]),val(args[1]),s)-B
             elif op.startswith('b.'):
@@ -326,8 +330,14 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                 a,b=val(args[1]),val(args[2])
                 put(args[0],a*b if op=='mul' else a//b if b else 0)
             elif op == 'csel':put(args[0],val(args[1] if cond(args[3]) else args[2]))
+            elif op == 'csinv':put(args[0],val(args[1]) if cond(args[3]) else ~val(args[2]))
             elif op == 'cset':put(args[0],int(cond(args[1])))
             elif op == 'csetm':put(args[0],M if cond(args[1]) else 0)
+            elif op == 'cinc':put(args[0],val(args[1])+int(cond(args[2])))
+            elif op == 'stlurb':
+                handler=getattr(arch,'release_store_byte',None)
+                if not callable(handler):r.stop(pc,'NEED_STARTUP_RELEASE_BYTE_PROVIDER')
+                handler(B+pc,word,address(args[1])[0],val(args[0])&255)
             elif op.startswith(('ldr','ldur','str','stur')) or op in ('ldp','stp','ldnp','stnp'):
                 # Non-temporal pairs have the same functional RAM effects;
                 # cache allocation/timing is outside this synchronous backend.
@@ -345,9 +355,11 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                         v=r.read(pc,loc,width)
                         if op=='ldrsw' and v & (1<<31):v|=M^0xffffffff
                         if reg[0]=='q':s['q'][int(reg[1:])]=v.to_bytes(16,'little')
+                        elif reg[0]=='d':s['q'][int(reg[1:])]=v.to_bytes(8,'little')+bytes(8)
                         else:put(reg,v)
                     else:
-                        v=int.from_bytes(s['q'][int(reg[1:])],'little') if reg[0]=='q' else val(reg)
+                        v=(int.from_bytes(s['q'][int(reg[1:])][:width],'little')
+                           if reg[0] in ('q','d') else val(reg))
                         r.write(pc,loc,v,width)
                 if len(args)>index+1:put(base,val(base)+val(args[index+1]))
             elif op=='ldapr':put(args[0],r.acquire_read(B+pc,address(args[1])[0],4 if args[0][0]=='w' else 8))
@@ -373,7 +385,7 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                 handler=getattr(arch,'target_msr',None)
                 if not callable(handler):r.stop(pc,'NEED_STARTUP_ARCH_WRITE_'+args[0])
                 handler(B+pc,word,args[0],val(args[1]))
-            elif op in ('dsb','isb'):arch.barrier_at(B+pc,text)
+            elif op in ('dsb','isb','dmb'):arch.barrier_at(B+pc,text)
             elif op=='tlbi':arch.standard_tlbi(B+pc,word)
             elif op=='sys':
                 # The actual frozen decoder carries the exact standard TLBI fields.
