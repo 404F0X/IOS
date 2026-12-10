@@ -57,3 +57,7 @@ The current GXF C11_1 CPU binding remains explicit. The TPIDR_EL2 value now has
 its target MSR producer, while allocation and further enclosing-function work
 remain at the actual87334 service boundary. No95-word initializer or previous
 case is executed again.
+
+The [first allocation continuation](cpu_stack.md) consumes that saved service
+entry. It produces the pool/kind/zero writes and identifies the missing current
+virtual-memory view before the caller can publish its stack fields.
