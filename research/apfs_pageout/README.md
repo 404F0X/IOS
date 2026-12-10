@@ -149,3 +149,109 @@ only the new semantic model; it executes none of the earlier cases.
 `field_writers.py`, `descriptor_probe.py` and `disassemble_target.py` are
 read-only raw-image aids. The former helper was renamed from `inspect.py`
 to avoid shadowing Python's standard-library module.
+
+## VFS context allocation and actual DKIOCGETBLOCKSIZE ABI
+
+The next contiguous segment is implemented by `context_build.py`,
+`context_check.py` and `context_readable.c`. It resumes
+`runs/apfs-container/continued-container-state.json`; the accepted mapped
+machine code is reused directly. No earlier checks execute.
+
+The stopped typed-zone site is `7ad98e0` (`KT_VFS_CONTEXT`, element size16).
+Its missing per-CPU stats pointer is resolved with an explicit finite pool:
+one clean16-byte free element at240000, CPU0 zone103 metadata, a cache,
+stats and one-slot allocation magazine. Site and zone/cache links are
+explicit input projections of initialized allocator resources; their global
+bootstrap is not claimed. The saved allocator Frame had already loaded
+zero pointers, so only the read-only site/CPU calculation at802760c..7624 is
+replayed. No register is patched to a successful allocation result.
+
+The actual accepted allocator pops that slot, changes magazine count1→0,
+clears the slot, records16 allocated bytes and checks the zeroed element.
+`vfs_context_create` then executes `vfs_context_current`, validates the
+retained RO context, and copies its16 bytes into240000. The resulting
+context contains thread60000 and credential0; the null-credential path
+needs no new credential reference. Preemption count returns to its entry
+value.
+
+APFS default get-blocksize then passes this produced context to the actual
+`VNOP_IOCTL` wrapper81d3100. The wrapper executes its context policy check
+and constructs the complete48-byte request at30f60:
+
+| Field | Actual value |
+| --- | --- |
+| descriptor | fffffe000ab313e8 |
+| backing-device vnode | 21c000 |
+| command | 40046418 (`DKIOCGETBLOCKSIZE`) |
+| output address | 30fd8 |
+| flags / padding | 0 / 0 |
+| produced VFS context | 240000 |
+
+Execution stops at **81d31cc**, reading the backing device vnode's unknown
+operation vector at **21c0d0**. Device+4f4 remains undefined. Actual device
+identity and its operation vector are now required before the ioctl can
+return and blockmap can resume. No ioctl response, blocksize publication,
+device driver selection or extent is supplied by the host.
+
+One new targeted check compares the continuation against original words,
+including GPR/SIMD/PC/SP/NZCV, memory/image overlay, ordered beats and
+undefined-byte sets. Its independently structured, compiled C oracle
+reproduces the allocator cache/stat/slot changes, context copy, thread,
+UPL/device state and complete ioctl request; its result sentinel survives
+the same unavailable-vector boundary. Outputs are
+`runs/apfs-context/{checks.json,context-ioctl-state.json}`. The checkpoint
+retains Frame, backing bytes, PAC, architecture and undefined bytes.
+
+The existing XNU10063.141.1 archive supplies the public algorithm:
+`bsd/vfs/kpi_vfs.c:1531` (`vfs_context_create`) and `:3933` (`VNOP_IOCTL`),
+plus the already accepted allocator implementation. `context_source.py`
+extracts these local source files into the run's `public/` and records their
+archive members/definition lines. Target142.1 layouts and decisions remain
+bound to the original machine code.
+
+```sh
+"$PY" -B research/apfs_pageout/context_build.py --artifact-root "$P" --run-root runs/apfs-context
+timeout 90s "$PY" -B research/apfs_pageout/context_check.py --artifact-root "$P" --run-root runs/apfs-context
+"$PY" -B research/apfs_pageout/context_source.py
+```
+
+## Backing block vnode and real driver dispatch
+
+`runs/apfs-spec-device/spec-device-state.json` continues the saved
+`apfs-context/context-ioctl-state.json` with the actual missing vnode producer.
+The new targeted check has four connected segments:
+
+| Segment | Target entry / endpoint | Produced state |
+| --- | --- | --- |
+| Built-in vector initialization | 8198188 / return | Six vectors via actual permanent allocator8085140; spec vector2603f0 published atab8d1d0 |
+| bdevvp construction/reference | 81a2d44 / 81a2e58 | Full vnode_create81a350c allocates21c000, publishes vector/type/fsnode, authenticates specinfo27c000, sets dev_t01000000; bdevvp sets VBDEVVP/VT_NON and references it |
+| Driver registration request | 857c328 / return | Actual bdevsw_add copies target IOStorageFamily tableadf5e10 into requested major1; ioctl callbacka15f35c |
+| Saved DKIOCGETBLOCKSIZE | 81d31cc / a15f384 | Genuine VNOP_IOCTL → spec_ioctl81dfc80 → authenticated495f dispatch to IOMediaBSDClient block ioctl |
+
+The finite inputs are one clean16KiB permanent arena, one vnode256B,
+one specinfo80B, cache/stats/site bindings, bounded vnode capacity/empty
+queues, and an existing process identity2a0000 with ordinary byte45a=0.
+Major1/minor0 and registration of the original IOStorageFamily table are
+explicit requests. A live device's assigned major/minor has no snapshot.
+The bdevvp segment stops after construction/reference; its following
+fsync/invalidate/open operations remain pending.
+
+The driver executes through its first minor-registry lookup and stops at
+**a15f384**, missing address**8**: original global**adf6068** is zero.
+The next input is the real IOMediaBSDClient minor/device registry. Device4f4
+remains undefined, and the saved APFS blockmap is waiting for an ioctl result.
+
+`spec_check.py` compares this new path's original words against native C:
+GPR/SIMD/PC/SP/NZCV, all backing bytes/image overlays, ordered beats and
+undefined sets match. Unicorn lacks STLURB/FEAT_LRCPC2; the local original
+runner keeps exact word08200019 at802f590 and executes its one-byte release
+store through the strict ordered Bus. The compiled `spec_readable.c`
+independently constructs vectors, the bdevvp request and specfs/driver
+routing; its documented kernel services execute real retained allocators,
+vnode_create/vnode_ref, bdevsw_add and process lookup. All persistent state,
+driver callback and its five arguments match. Existing checks are reused.
+
+```sh
+"$PY" -B research/apfs_pageout/spec_build.py --artifact-root "$P" --run-root runs/apfs-spec-device
+timeout 90s "$PY" -B research/apfs_pageout/spec_check.py --artifact-root "$P" --run-root runs/apfs-spec-device
+```

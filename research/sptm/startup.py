@@ -254,9 +254,15 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                 if op == 'bl': x[30] = B + pc + 4
                 nxt = val(args[0]) - B
             elif op == 'br': nxt = val(args[0]) - B
+            elif op == 'ret': nxt = val(args[0] if args else 'lr') - B
             elif op == 'blraaz':
                 target=arch.authenticated_callback(B+pc,word,val(args[0]),s)
                 x[30]=B+pc+4;nxt=target-B
+            elif op == 'blraa':
+                target=arch.authenticated_call(B+pc,word,val(args[0]),val(args[1]),s)
+                x[30]=B+pc+4;nxt=target-B
+            elif op == 'pacia':
+                put(args[0],arch.sign_code_pointer(B+pc,word,val(args[0]),val(args[1]),s))
             elif op == 'braa':
                 nxt=arch.authenticate_action(B+pc,val(args[0]),val(args[1]),s)-B
             elif op.startswith('b.'):
@@ -266,6 +272,8 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
             elif op in ('tbz', 'tbnz'):
                 if bool(val(args[0]) & (1 << val(args[1]))) == (op == 'tbnz'): nxt = val(args[2]) - B
             elif op in ('mov', 'adr', 'adrp'): put(args[0], val(args[1]))
+            elif op == 'movi' and args[0].endswith('.2d'):
+                value=val(args[1]);s['q'][int(args[0][1:].split('.')[0])]=value.to_bytes(8,'little')*2
             elif op == 'movk':
                 shift = int(args[2].split('#')[1], 0) if len(args) > 2 else 0
                 put(args[0], (val(args[0]) & ~(65535 << shift)) | (val(args[1]) << shift))
@@ -309,15 +317,21 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
             elif op == 'bfi':
                 shift,width=val(args[2]),val(args[3]);mask=((1<<width)-1)<<shift
                 put(args[0],(val(args[0])&~mask)|((val(args[1])<<shift)&mask))
-            elif op in ('umaddl','smaddl','madd'):
+            elif op in ('umaddl','smaddl','madd','umull'):
                 a,b=val(args[1]),val(args[2])
                 if op=='smaddl':
                     a=(a&0x7fffffff)-(a&0x80000000);b=(b&0x7fffffff)-(b&0x80000000)
-                put(args[0],a*b+val(args[3]))
+                put(args[0],a*b+(val(args[3]) if len(args)>3 else 0))
+            elif op in ('mul','udiv'):
+                a,b=val(args[1]),val(args[2])
+                put(args[0],a*b if op=='mul' else a//b if b else 0)
             elif op == 'csel':put(args[0],val(args[1] if cond(args[3]) else args[2]))
             elif op == 'cset':put(args[0],int(cond(args[1])))
-            elif op.startswith(('ldr','ldur','str','stur')) or op in ('ldp','stp'):
-                load=op.startswith(('ldr','ldur','ldp')); pair=op in ('ldp','stp'); index=2 if pair else 1
+            elif op == 'csetm':put(args[0],M if cond(args[1]) else 0)
+            elif op.startswith(('ldr','ldur','str','stur')) or op in ('ldp','stp','ldnp','stnp'):
+                # Non-temporal pairs have the same functional RAM effects;
+                # cache allocation/timing is outside this synchronous backend.
+                load=op.startswith(('ldr','ldur','ldp','ldnp')); pair=op in ('ldp','stp','ldnp','stnp'); index=2 if pair else 1
                 width=16 if args[0][0]=='q' else 4 if args[0][0]=='w' else 8
                 if op.endswith('b'):width=1
                 if op.endswith('h'):width=2

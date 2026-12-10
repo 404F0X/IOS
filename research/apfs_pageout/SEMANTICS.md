@@ -149,3 +149,57 @@ and output storage, then calls actual VNOP_IOCTL wrapper81d3100. It contains
 its own error-log/default512 path; that path has not been taken. Execution
 currently stops during the preceding context allocation, before any ioctl
 result or field4f4 publication.
+
+## Context cache-hit continuation (`802760c..81d31cc`)
+
+The public `vfs_context_create` allocates `KT_VFS_CONTEXT` with
+WAITOK/ZERO/NOFAIL, obtains current context for NULL input, copies both
+pointer fields and references a valid credential. Target81d0c30..c90
+implements this exact path; its initial flags are8004.
+
+Target80275fc loads site zone/stats and checks per-CPU stats+1c before
+8088eb0's cache hit. That fast path adds element size16 to stats+0,
+decrements cache+4, clears the selected magazine slot, balances its
+preemption entry/exit and checks the returned clean element. The existing
+accepted code performs all these operations in the new run.
+
+Target81d31b4..31c8 then writes descriptor/vnode/command/data/flags/context
+into its actual request block; instruction81d31cc first needs the backing
+vnode operation table. The explicit device handle21c000 has no declared
+operation table, so this is the concrete driver-input boundary. The
+APFS get-blocksize caller is still waiting on this ioctl; its fallback512
+and its success store to device+4f4 have not executed.
+
+## specfs vector, bdevvp and block-device switch
+
+The target's built-in descriptor listab30740 contains six descriptors;
+its third entry7a68690 is `{&spec_vnodeop_p=ab8d1d0, entries=7a68440}`.
+Real8198188 allocates six504-byte vectors using8085140's permanent arena,
+publishes each vector pointer, assigns enabled descriptor ordinals, then
+fills empty slots from vnop_default. The spec ioctl pair resolves to
+81dfc80. Those pointers are target chained-fixup data, authenticated by
+the already declared software-PAC profile.
+
+Full vnode_create81a350c consumes bdevvp's original0x58-byte fsparam
+request: type3, name706221f, no mount/parent/fsnode/name-cache entry,
+actual spec_vnodeop_p, requested dev_t01000000, flags3. Its own
+allocator, lock/queue setup and integrated checkalias path allocate and
+publish specinfo27c000 using typed site7ad8c20. The specinfo pointer at
+vnode78 uses DA diversity026e and address discrimination; dev_t is at
+specinfo18. The no-alias case enters the real64-bucket spec hash. The
+bdevvp segment additionally produces flag20, tag0 and reference count1
+before the pending fsync/invalidate/open tail.
+
+IOStorageFamily's constructor at a15ff20..ff40 passes original block
+switch tableadf5e10 to bdevsw_add857c328. The new run executes that actual
+public registration routine with explicit requested major1, producing
+bdevsw[1] atab3bbb0. Its ioctl memberab3bbc8 is the495f-authenticated
+a15f35c callback. This is a requested registration, not an observation of
+a mounted device's assigned major.
+
+The saved VNOP_IOCTL uses the produced vnode/vector; spec_ioctl obtains
+the process, authenticates specinfo, selects VBLK, extracts dev_t major,
+indexes bdevsw with stride38, and dispatches the real callback with
+`(01000000,40046418,30fd8,0,2a0000)`. The driver reads adf6068 and then
+needs registry+8 at a15f384. Its real registry is absent, so blocksize4f4
+and the extent/blockmap successor remain unproduced.

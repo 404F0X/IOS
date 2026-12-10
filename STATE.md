@@ -9,7 +9,7 @@
 - VM/VFS/UPL原有5个Python模块与两份contig源码已原样迁入仓库；迁移示例errno0、offset512/resid0、abort[1]。证据：research/vm_vfs_upl/README.md、runs/vm-migration/stdout.json。
 - 普通UPL最后引用的完成回调新增99词及可读C；2例与Unicorn原机器字的寄存器/内存/访问序对齐，ref1→0先解锁再认证分派到显式callback90000，ref2→1直接返回。证据：research/vm_upl_target/README.md、runs/vm-upl-target/result.json。
 - UPL真实写者/内联发布/实际callback已接；释放入口连续解锁/销毁mutex/group，再执行真实kfree_ext清零bitmap16B/header160B、插入magazine并返回90000/SP34000，新增allocator例与原机器字/可读C对齐。前三入口I/O衔接为显式handoff。证据：research/vm_upl_lifetime/README.md、runs/vm-upl-allocator/result.json。
-- VM真实创建UPL并派发完整APFS pageout体；staged FS经cluster_io到blockmap，真实代码生产NXSB/geometry和volume→container→device绑定，块大小查询停8027628缺allocator stats；原VM缺mount停81cff50。14新阶段及两可读对照见research/apfs_pageout/README.md、runs/apfs-{pageout,container}/checks.json。
+- VM真实创建UPL并派发完整APFS pageout体；staged FS经cluster_io到blockmap，再实际分配VFS context、构造DKIOCGETBLOCKSIZE，经真实spec vnode/vector/bdevsw分派到IOMediaBSDClient a15f384，缺minor registry；原VM仍缺mount。原字/C对照见research/apfs_pageout/README.md、runs/apfs-{context,spec-device}/checks.json。
 - XNU新实现137条指令，4项有限检查通过；X23来自静态BootCpuData ab4c630；TPIDR发布先于阶段3/4；allocator表项属阶段7。证据：research/xnu_bootstrap/README.md、checks.json。
 - qsort与实际比较器1474条指令已接通；真实2782项startup表排序完成，下一边界841b92c；新增2例通过。证据：research/xnu_qsort/README.md、runs/xnu-qsort/checks.json。
 - early trace 47条指令已接通，实际写早期buffer，真实startup抵达首个initializer 8730e98(X0=ab24e30)；新增1例通过。证据：research/xnu_trace/README.md、runs/xnu-trace/checks.json。
@@ -19,7 +19,7 @@
 - zone/SFI与exclaves_check_sk新增94条、2例，已完成205项；7ad54b0为SPTMArgs，下一872d324读取sk_bootstrapped(+c0)时因未发布对象停在地址c0。真实发布者为814f714，之前复制0x188B。证据：research/xnu_tunable_tail/README.md、research/xnu_sk_bootstrap/README.md、runs/xnu-sk-bootstrap/checks.json。
 - SPTMArgs真实对象a5018由75e14完整210词constructor生产；sk_bootstrapped来自58220及CL4地址算术。新增274词，1例停必需CL4-entry查询72858，XNU205项结果复用；跨monitor60eb0字00201420仍缺。证据：research/sptm_boot_args/README.md、runs/sptm-boot-args/checks.json。
 - 动态DT链新增683词：7382c真实发布589a0重定位指针，复制488B BootArgs、发布DT wrapper/memory-map节点，flags0→1→3；独立后继调用实际查164B原始DT并停94a44缺CL4-entry。证据：research/boot_dynamic_dt/README.md、runs/boot-dynamic-dt-relocated/checks.json。
-- SPTM完整87334启动分配器及8789c/87a74已接；MMU阶段89ed8实际分配清零21页、撤销11页映射/修改10页权限、发布10指针，再停72440，原字全状态/访问序及C持久状态对齐。证据：research/sptm_startup_memory/README.md、runs/sptm-startup-memory/20261210T072910.583966Z/checks.json。
+- SPTM87334/89ed8实际分配21页；DT后继校验/复制/排序j717ap原88范围，pool2至22；staged pool0发布594d0/bit6和首条record字段，实际8829c映射因下一pool0页无region到947d4，record count仍0。原字/C对齐，loader投影/保留页属输入。证据：research/sptm_startup_memory/README.md、runs/sptm-io-map/*/checks.json。
 - 真实kind19表项调用8b818 callback（28指令），写frame+4后返回owner，推进至869fc acquire边界；新增2例通过。证据：research/sptm/callbacks.py、runs/sptm-callback/20261209T194426.496565Z/checks.json。
 - 869fc是a53f8上的RCpc acquire读，发布者8909c用LDSETL置bit8；非法flags的94a64已实现，新增1例到94948。证据：research/sptm/authority.py、runs/sptm-authority/20261209T195450.292528Z/checks.json。
 - 显式串行domain同backing实现acquire，真实release RMW后owner写PTE并到86b38 barrier；2例通过，memoryview宽度缺陷修复另增1例通过。证据：research/sptm/ordered_memory.py、runs/sptm-order/20261209T200335.877385Z/checks.json、20261209T200643.750528Z/checks.json。
@@ -69,10 +69,10 @@
 ## 当前假设与下一个实验
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
 - XNU：需动态CL4/BootKC/TXM属性和75e14前monitor上下文生产完整188B，再接60eb0真实handoff；startup保持872d324，完整PE/拓扑/时钟及非空DT仍缺。
-- SPTM：owner返回VA与75cc8物理first_avail不匹配；独立入口到8b044 bit11诊断。bit11前的89ed8已接21次分配，下一72440 DT服务及后续映射；实际启动请求来源、EL/key/loader上下文仍缺。
+- SPTM：owner返回VA与75cc8物理first_avail不匹配；bit11前DT/88ranges/record字段已接，8829c真实调用到缺页诊断。下一完整88770 pool0/VA cursor布局，实际启动请求来源、EL/key/loader上下文仍缺。
 - ANE：完整dispatch2调用已返回407c8，下一controller+178伴随组件仍AA、+244仍0；原sender constructor/context关联、真实HAL/IRQ/AP设备及控制器后处理待接。
 - TXM：连续硬件链仍停5805c SVC；真实CPU状态0→2已供staged panic消费并转15，完整action读原panic指针并停612d8 WFE；事件/异常唤醒、M4 PAC/key/世界、完整启动及跨monitor投递待接。
-- VM/UPL：严格连续VM路径缺vnode→mount；staged container/device绑定已生产，下一DKIOCGETBLOCKSIZE前VFS context allocator stats及真实块设备/extent；完整FS/mount和VM bootstrap/物理别名待接。
+- VM/UPL：严格连续VM路径缺vnode→mount；staged DKIOCGETBLOCKSIZE已通过真实specfs/bdevsw到a15f384，下一IOMedia/device minor registry，device+4f4/extent仍未产出；完整FS/mount及VM bootstrap/物理别名待接。
 
 ## 待办
 - 旧模型依赖继续作为本地输入，尚未整体迁入仓库；当前增量在work/m4-state-continuation分支。

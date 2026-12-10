@@ -137,3 +137,12 @@
 - scoped diff审查：启动allocator/unmap/维护/612c8无P1/P2；仅审查本批相应patch，不重跑既有检查。
 - APFS后继：新增303个指令地址，7新阶段实际生产NXSB header/geometry及volume+d0→container+c8→device；blockmap读取该指针。真实默认provider准备DKIOCGETBLOCKSIZE，停8027628缺allocator stats；几何可读C对照通过。输入为模拟的新建FS请求和设备handle，未供应extent/IO成功。证据：runs/apfs-container/{checks,readable-checks}.json。
 - ANE后继：新增885词，dispatch2实际入队→完整17a9c生产双ring/IRQ68→应答→scheduler恢复sender→释放mutex，1a72c返回407c8/X0=0。新接入、返回、状态和IRQ constructor/mask原字两例通过，旧sender/barrier结果直接载入。下一controller+178仍AA、+244仍0。证据：runs/ane-command/{checks,state-checks,oracle-checks}.json、runs/ane-command-return/checks.json。
+
+## 2026-12-10：真实DT范围表、设备分派与server资源
+- 假设：固件DT中的实际pmap-io-ranges和早期594d0生产者可继续原89ed8；VFS allocator/spec vnode生产者可将已保存的blocksize请求交到真实驱动；ANE缺失伴随对象由真实AneServer constructor生产。
+- 判据：保存的Frame/RAM续跑，参数/指针/表项由目标代码生产；只补明确资源输入，不供应I/O成功、callee返回值或最终对象字段。新增路径与原字全状态/访存及独立C对照，旧有效检查复用。
+- DT结果：按原ZIP目录只取j717ap DeviceTree成员并解压得到299284B/371节点。明确清86个length bit31作为loader投影，数值属性不改；实际BootArgs copy/72924发布后原72440消费88条range，再真实分配/拷贝/完整排序527次认证，pool2=22，下一8a264缺record表。两个阶段原字Frame/RAM/访问字节与C一致；独立完整sort新例亦通过。证据：runs/sptm-startup-dt/20261210T075516.435460Z、runs/sptm-startup-sort/20261210T075103.380085Z。
+- Record结果：88d10真实选择pool0，经87334分配/清零/权限维护，发布594d0和bit6；恢复consumer从8a2a0重算指针，写首条record后到8a27c。pool0页PA280000→VA B50000为显式保留页输入，原固件/已存RAM该页全零；完整88770仍未连接。新增原字全状态/访存与C例通过，见runs/sptm-record-table/20261210T075926.213445Z。
+- APFS结果：真实allocator生产context并构造DKIOCGETBLOCKSIZE；实际8198188生产六个operation vectors，bdevvp/vnode_create生产spec vnode，bdevsw_add注册目标IOStorageFamily表，请求经spec_ioctl及PAC495f到IOMediaBSDClient a15f35c，再停a15f384缺minor registry。major1/minor0/有限allocator是明确新输入，真实块大小/extent仍未知。context新增1例、spec新增4段原字/C对照通过，见runs/apfs-{context,spec-device}/checks.json。
+- 一次新认证/release diff审查无P1/P2。DT续跑调试补齐LDNP/STNP功能RAM语义，恢复fetch epoch时显式区分旧dump缺失的TLB清单；没有复用旧phase输出冒充新架构快照。
+- I/O映射结果：复用record现场且无新初态，完整8829c/87de4/8810c实际发起kind9页表页分配；PA284000缺region，沿8d558/94a84到947d4。新增183指令原字全状态/访存及C例通过，pool0 used仍1、flags342、record count0。成功映射及完整88770的cursor/库存生产者待接。证据：runs/sptm-io-map/20261210T080623.984691Z。

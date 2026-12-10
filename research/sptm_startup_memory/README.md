@@ -77,6 +77,61 @@ PAC复用已采信的软件实验key上下文；Unicorn中的PAC通过同一已�
 `mmu-startup-allocation-loop.{json,ram.bin}`。`runtime.resume()`从调用者当前PC继续，
 不设置参数、表项、分配结果或返回现场。
 
-下一步接 `72440` 的DT服务、后续映射及bit11实际发布者。
-`87a74`未命中地区表后的 `86694`、unmap计数下溢诊断中的 `879e8 LDARH`
-仍在实际PC停止；真实M4 boot/EL/key和完整页表初态尚待绑定。
+## 实际 j717ap DT 与范围表后继
+
+`acquire_dt.py` 从已保存的21G101 ZIP目录定位
+`Firmware/all_flash/DeviceTree.j717ap.im4p`，只读取该成员的30B local header及
+56,146B压缩内容，并按原ZIP CRC检查、提取IM4P和LZFSE正文。
+原始模板为299,284B、371个节点；`/defaults/pmap-io-ranges`含88条24B记录。
+原始输入保存在 `runs/sptm-startup-dt/source/`，来源为既有清单中的
+[Apple 21G101归档](https://updates.cdn-apple.com/2024SummerFCS/fullrestores/062-69581/A7B9190D-37BE-4446-AF79-0C5C576CFADD/iPad_Pro_M4_17.6.1_21G101_Restore.ipsw)。
+
+模板有86个property length的bit31标记，目标runtime reader直接使用完整length。
+`device_tree.project_template`明确将这86个位清除作为loader输入投影，保留其余全部字节和
+数字属性；真实iBoot/mBoot转换仍待还原。`dt_check.py`不补CL4等动态属性。
+
+同一RAM上的显式producer片段 `73684..73698` 从完整BootArgs输入实际执行memmove、
+`72924`，发布DT wrapper和memory-map节点，flags由300变302；随后恢复原72440请求Frame。
+目标查找`/defaults`并消费原88条范围，逐条校验16KiB对齐、加法溢出和与DRAM的边界，
+调用87334实际再分配kind2页，pool2游标21→22，发布59130/59138并拷贝2112B记录。
+完整`6d01c` qsort及两个辅助排序函数、`86660`比较器随后运行；真实PACIA签名比较器，
+527次BLRAA认证后得到内部有序表。原外层函数的完整返回仍待连接。
+
+新DT连贯例保存于 `runs/sptm-startup-dt/20261210T075516.435460Z/`：两个阶段分别执行
+11,925和208,865条原指令，完整GPR/SIMD/SP/PC/NZCV、RAM、按字节有序访存对上Unicorn；
+独立可读C的范围校验/复制/插入排序输出逐字节一致。
+终点8a264需要早期594d0 record-table生产者，bit11仍未发布。
+独立完整排序例见 `runs/sptm-startup-sort/20261210T075103.380085Z/checks.json`。
+
+该continuation额外声明完整BootArgs、辅助栈、模板投影、供新页使用的初始leaf PTE和TLB清单。
+旧21页dump未保存架构清单，因此新实验明确给出已完成旧维护和新有限leaf清单，
+没有将它们称为设备恢复的TLB状态。`continued.json`已保存后续所需清单及当前RAM/Frame。
+
+```sh
+/home/researcher/apple-research/.venv/bin/python -B research/sptm_startup_memory/dt_check.py \
+  --artifact-root "$APPLE_RESEARCH_ROOT" \
+  --device-tree runs/sptm-startup-dt/source/DeviceTree.j717ap.template.dtb
+```
+
+早期record-table的实际发布片段 `88d10..88d94` 已由 `RecordTableMixin` 接入：
+它调用 `87334(2,1,0)`，即pool0，目标转换PA→VA后写594d0、release发布bit6。
+`record_check.py`直接载入上述DT现场，声明一个独立pool0保留页：PA280000、
+VA=`B+50000`，该页在原固件和当前RAM中均全零；其region、初始映射/TLB和物理上限284000
+是明确新增boot输入，真实pool0布局生产者仍缺。
+目标分配清零此页、写metadata、生产594d0并使flags302→342；然后恢复原consumer，
+重放当前range无写计算，实际写入首条记录字段，停在8a27c的BL8829c之前；record count尚为0。
+这是晚补早期生产片段的stage，完整88770启动顺序尚待连接。
+新增一例原字全状态/访存及可读C对照通过，证据为
+`runs/sptm-record-table/20261210T075926.213445Z/checks.json`，后续现场为同目录continued.json。
+
+`io_map.py`进一步接入完整8829c、87de4、8810c和8d558。
+从保存的8a27c现场不加新输入，实际调用
+`8829c→87de4(0,2,0,9,3,1)→87334(9,1,0)`；映射cursor仍为0、root slot为空，
+目标请求下一页表页PA284000，但地区表没有覆盖，遂沿8d558/94a84到947d4诊断。
+原字183条指令的全Frame/RAM/访问顺序及C持久状态对照通过，见
+`runs/sptm-io-map/20261210T080623.984691Z/checks.json`。
+record count仍0、pool0 used仍1、flags仍342；实际I/O映射尚未完成。
+
+后续仍需完整88770生产的VA cursor、pool0页库存与bit11发布者。
+成功映射支路的88208 DMB尚未触达，保留架构边界。
+`87a74`地区表fallback、unmap下溢诊断、真实M4 boot/EL/key和完整页表初态继续保持边界。

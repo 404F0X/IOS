@@ -6,9 +6,9 @@ This repository contains target inspection tools and executable reconstructions 
 
 | Area | Current work |
 |---|---|
-| VM/VFS/UPL | Actual UPL acquisition and vnode_pageout dispatch reach APFS. Staged APFS execution reaches cluster_io and VNOP_BLOCKMAP, with target-produced NXSB/geometry and volume/container/device bindings. Device block-size querying needs allocator state; the continuous VM snapshot still needs its mount association |
+| VM/VFS/UPL | UPL acquisition reaches APFS pageout/blockmap. Staged target code produces container/device state, VFS context, spec vnode/vector and bdevsw registration; DKIOCGETBLOCKSIZE reaches IOMediaBSDClient and needs its minor registry. The continuous VM snapshot still needs its mount association |
 | XNU | 205 initializers complete; actual SPTM BootArgs relocation/DT publication and required-property lookup implemented; dynamic CL4 values and monitor handoff keep startup at 872d324 |
-| SPTM | Actual request dispatch, authenticated TXM-rx publication and CPU initialization/event0 are implemented. The bootstrap allocator now produces 21 pages and ten caller pointers, with actual unmap/permission/TLBI maintenance. DT continuation, physical first-avail and hardware transitions remain open |
+| SPTM | Actual dispatch, TXM-rx publication, CPU initialization and 21-page allocation are implemented. Target DT publication consumes 88 real j717ap I/O ranges, allocates/copies/sorts their internal table; a staged real pool0 producer publishes the record table and bit6. I/O mapping, complete boot layout, bit11 and hardware transitions remain open |
 | TXM | Readable constructor/DER, relocation/signing and panic SVC. Staged reception consumes the initialized CPU state2, publishes state15 and executes the complete panic action, loading its saved diagnostic pointer and parking at WFE. Hardware exception delivery and wakeup state remain open |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
 | ANE | The scheduler restores the original saved sender and barrier returns. Actual dispatch2 enqueue/consume produces two rings, registers IRQ68, replies and restores the sender; 1a72c returns with its mutex released. Controller post-processing, original context association and real device/HAL binding remain open |
