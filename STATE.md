@@ -19,7 +19,7 @@
 - zone/SFI与exclaves_check_sk新增94条、2例，已完成205项；7ad54b0为SPTMArgs，下一872d324读取sk_bootstrapped(+c0)时因未发布对象停在地址c0。真实发布者为814f714，之前复制0x188B。证据：research/xnu_tunable_tail/README.md、research/xnu_sk_bootstrap/README.md、runs/xnu-sk-bootstrap/checks.json。
 - SPTMArgs真实对象a5018由75e14完整210词constructor生产；sk_bootstrapped来自58220及CL4地址算术。新增274词，1例停必需CL4-entry查询72858，XNU205项结果复用；跨monitor60eb0字00201420仍缺。证据：research/sptm_boot_args/README.md、runs/sptm-boot-args/checks.json。
 - 动态DT链新增683词：7382c真实发布589a0重定位指针，复制488B BootArgs、发布DT wrapper/memory-map节点，flags0→1→3；独立后继调用实际查164B原始DT并停94a44缺CL4-entry。证据：research/boot_dynamic_dt/README.md、runs/boot-dynamic-dt-relocated/checks.json。
-- SPTM73638→88770生产pool/VA/root800024000，原字/C已对齐；BootArgs+20→74f04/0c→a51a8/AVAILABLE已接，缺BootKC-rs/TXM-ro。76024后缀实际导出Args+110=dense表；XNU真实libsptm_init发布ready1并查询同域root status0。constructor尾部显式LAB计数器→Args+180/RETAB；完整CPU/loader前缀待接。证据：research/sptm_startup_memory/{README,shared_export,constructor_tail}.md、research/apfs_pageout/shared_metadata_semantics.md。
+- SPTM73638→88770生产pool/VA/root800024000，原字/C已对齐；BootArgs+20→74f04/0c→a51a8/AVAILABLE已接，缺BootKC-rs/TXM-ro。76024后缀实际导出Args+110=dense表；XNU真实libsptm_init发布ready1并查询同域root status0。constructor尾部显式LAB计数器→Args+180/RETAB；实际arena→89e18生产CPU+e38，75e50消费到Args+0，CPU initializer经显式LAB MPIDR样本完整返回896c0；完整loader属性待接。证据：research/sptm_startup_memory/{README,shared_export,cpu_constructor_tail}.md、research/apfs_pageout/shared_metadata_semantics.md。
 - 真实kind19表项调用8b818 callback（28指令），写frame+4后返回owner，推进至869fc acquire边界；新增2例通过。证据：research/sptm/callbacks.py、runs/sptm-callback/20261209T194426.496565Z/checks.json。
 - 869fc是a53f8上的RCpc acquire读，发布者8909c用LDSETL置bit8；非法flags的94a64已实现，新增1例到94948。证据：research/sptm/authority.py、runs/sptm-authority/20261209T195450.292528Z/checks.json。
 - 显式串行domain同backing实现acquire，真实release RMW后owner写PTE并到86b38 barrier；2例通过，memoryview宽度缺陷修复另增1例通过。证据：research/sptm/ordered_memory.py、runs/sptm-order/20261209T200335.877385Z/checks.json、20261209T200643.750528Z/checks.json。
@@ -60,7 +60,7 @@
 - ANE队列/线程依赖新增668词、1例，SET2连续经barrier dispatch-5入队、事件等待和真实线程阻塞至9b6c0 scheduler；barrier未返回。证据：research/ane_set2_queue/semantics.zh-CN.md、runs/ane-set2-queue/checks.json。
 - ANE scheduler新增103词/1例到真实9b764 SVC；复用完整checkpoint，有界EL1t异常与79词实际init/vector新增2例，产生SP_EL1=eba70/VBAR=92800并保存全部GPR/SIMD，下一947ec线程选择；reply仍待signal。证据：research/ane_exception/semantics.zh-CN.md、runs/ane-{scheduler,exception}/checks.json。
 - ANE实际空ready选择/accounting/寄存器恢复到92d60 ERET，sender仍blocked、队列0/1且reply未signal；另真实ready插入独立例，2新例。SIMD checkpoint严格512B拒绝511/513，审查回归1例。证据：research/ane_thread_switch/semantics.zh-CN.md、runs/ane-thread-switch/{checks.json,checkpoint-length-check.json}。
-- ANE旧barrier返回407c8；新默认server/manager/worker真实barrier返回，SET2停AFPPLoaded。AP205 writer/884bc及C已接，缺IOSurface/ANEH程序PA。真实driver字段块写e0e8/e9=01/00；完整initializer经LAB AP PAuth/GOT重定位和真实guard写者进入snprintf，停8036508缺ab51e58；真实熵/PAuth待输入。+245/+244仍0。证据：research/ane_sender/{REQUEST,AFPP,MODE,initializer_got}.md、runs/ane-initializer-got/checks.json。
+- ANE旧barrier返回407c8；新默认server/manager/worker真实barrier返回，SET2停AFPPLoaded。AP205 writer/884bc及C已接，缺IOSurface/ANEH程序PA。真实driver字段块写e0e8/e9=01/00；完整initializer经LAB AP PAuth/GOT重定位和真实guard写者进入snprintf，静态_doprnt_truncates已接，真实snprintf写/arm-io/ane0并返回12，停8eb1388缺IOKit对象slot；真实熵/PAuth待输入。+245/+244仍0。证据：research/ane_sender/{REQUEST,AFPP,MODE,initializer_format}.md、runs/ane-initializer-format/checks.json。
 - AVD已定位10份静态有界Cortex-M/Thumb固件，共403,844B；定位6项、selector新增5项检查通过。13种revision映射已实现，归档DT的0x198经运行MMIO细化后对应两份候选。证据：research/avd/README.zh-CN.md、SELECTOR.zh-CN.md。
 - AVD accessor还原this→map→descriptor与锁行为，按真实ABI调用descriptor+98物理段服务；新增2例通过；descriptor实际vptr和运行MMIO待取。证据：research/avd/ACCESSOR.zh-CN.md、runs/avd-accessor/checks.json。
 - m1n1新源码仍为外部参考。证据：P/notes/community-materials-20261209/README.zh-CN.md。
@@ -69,10 +69,10 @@
 ## 当前假设与下一个实验
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
 - XNU：需动态CL4/BootKC/TXM属性和75e14前monitor上下文生产完整188B，再接60eb0真实handoff；startup保持872d324，完整PE/拓扑/时钟及非空DT仍缺。
-- SPTM：请求尾段下一60bf0 GXF ERET/world/MMU；真实注册已有函数，启动至请求连续交接待接。完整75e14下一CPU+e38及loader TXM-ro/BootKC-ro/BootKC-le；共享表导出和XNU查询已接。旧boot直入75cc8单列；真实RAM/EL/key待取。
-- ANE：完整AP initializer已到formatter8036508，下一ab51e58实际生产者→snprintf返回→IOKit/分配；GOT和真实guard写者已接，默认未知guard/AP上下文严格停止。AP205仍需真实surface/ANEH程序→205 queue/3f970写+245→SET2/416c0写+244；HAL/IRQ/AP设备及完整boot待接。
+- SPTM：请求尾段下一60bf0 GXF ERET/world/MMU；真实注册已有函数，启动至请求连续交接待接。实际CPU+e38已生产并供75e14消费；CPU initializer在LAB MPIDR下已完整返回896c0，真实寄存器观测待取；75e14下一loader TXM-ro/BootKC-ro/BootKC-le；共享表导出和XNU查询已接。旧boot直入75cc8单列；真实RAM/EL/key待取。
+- ANE：完整AP initializer已完成真实snprintf并到8eb1388，下一aba4208 IOKit对象slot真实发布者；GOT、guard写者和静态formatter字段已接，默认未知guard/AP上下文严格停止。AP205仍需真实surface/ANEH程序→205 queue/3f970写+245→SET2/416c0写+244；HAL/IRQ/AP设备及完整boot待接。
 - TXM：连续硬件链仍停5805c SVC；真实CPU状态0→2已供staged panic消费并转15，完整action读原panic指针并停612d8 WFE；事件/异常唤醒、M4 PAC/key/世界、完整启动及跨monitor投递待接。
-- VM/UPL：严格VM缺vnode→mount；staged路径已清UPL/回滚swap。同域真实页已过inflight，下一AVAILABLE kind0→XNU ownership的实际handoff/retype，再接kmem/waitq表初始化与原wakeup；swap mutex仍持有。extent/media、完整FS/mount和VM bootstrap待接。
+- VM/UPL：严格VM缺vnode→mount；staged路径已清UPL/回滚swap。同域真实页已过inflight，实际handoff为75cc8/75d48→AVAILABLE0→11，上游76300 bit14/TXM-rx loader属性缺失；保持真实链停止，另做明确884c8函数ABI写者/VM组件实验，再接kmem/waitq表及原wakeup；swap mutex仍持有。extent/media、完整FS/mount和VM bootstrap待接。
 
 ## 待办
 - 旧模型依赖继续作为本地输入，尚未整体迁入仓库；当前增量在work/m4-state-continuation分支。

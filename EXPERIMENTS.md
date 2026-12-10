@@ -200,3 +200,11 @@ SPTM实际76024..760ec后缀把88770生产的同一张dense16B表导出至Args+1
 ANE完整initializer经明确LAB AP PAuth真实建立栈帧，停8eb133c GOT读取7c26e40；9个新AP绑定例对照原字及已有QEMU C通过，旧mode/AFPP/primitive检查复用。真实AP硬件上下文、GOT重定位/stackguard与IOKit依赖继续恢复。证据runs/ane-initializer-lab/checks.json。
 
 ANE GOT后继：原R58/R77 parser/loader实际把7c26e40重定位到ab4d000，默认guard读取1340严格缺值；显式LAB early_random返回ABI经真实814fe28..fe34发布guard0123456789ab00ef，同Frame自然计算driver派生地址并进入真实snprintf，写11字节/arm-io/ane后停8036508缺formatter global ab51e58。4个新例复用保存native结果，对照Unicorn/C；旧PAuth/mode/AFPP未重跑。证据runs/ane-initializer-got/checks.json，续跑final/lab-checkpoint.json。
+
+SPTM CPU输入：复用88770实际88de8/88df0分配发布的10页arena PA800184000，经896b8/896bc调用89d5c，实际region转换和89e18生产CPU9c030+e38=B+144000。CPU producer停89e4c缺MPIDR；独立stage的75e14实际读取同字段写Args+0，下一TXM-ro缺失诊断。两阶段58+1188条原字全Frame/RAM/access和C持久状态通过；初始runner诊断文本预期写错，复用已保存原字结果完成C，未重跑。证据runs/sptm-cpu-constructor-input/20261210T093507.860421Z/checks.json。
+
+SPTM CPU完整返回：恢复原89d68实际栈写及PAC上下文，从89e4c只执行14条尾段。显式LAB MPIDR80000000使mask0→1、CPU+2置1，实际RETAB返回896c0；完整Frame/RAM/访问序与原字/C一致。默认缺样本保持原MRS停止。证据runs/sptm-cpu-constructor-tail/20261210T094631.854646Z/checks.json；前1246条未重跑。
+
+ANE formatter：ab51e58绑定公开_doprnt_truncates=FALSE及目标S_ZEROFILL，原loader提供静态初态；真实snprintf完成/arm-io/ane0\0并返回12，initializer停8eb1388缺aba4208 IOKit对象slot。新123条尾段原字/完整Frame/RAM/写序与C通过，旧11字符及GOT/PAuth路径未重放。证据runs/ane-initializer-format/checks.json。
+
+真实ownership链：75cc8先要求bit14；76300需TXM-rx33→5并发布bit14；再75d48/884c8/87b68/87c60将AVAILABLE0→11。当前真实链在73e18必需TXM-rx loader属性查询处停止，3分支新原字/C通过，原ownership4/panic保留。摘要咨询Claude一次后选独立函数级ABI恢复884c8写者及VM组件集成，checkpoint明确component-ABI-experiment和未满足TXM-rx/bit14上游，不补假loader数据，不冒充真实boot交接。证据runs/apfs-page-ownership/checks.json。
