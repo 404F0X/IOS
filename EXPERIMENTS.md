@@ -173,3 +173,28 @@ SPTM布局C审查P2已修：回调失败统一立即退出，错误码原样返�
 ## 2026-12-10 ANE AP205输入与可读实现
 
 实际AP调用链把外来IOSurface ID映射到H11ANEIn+230，8f05c8c..5cd8写48B描述符/56B packet；884bc真实分配c110到server+5180=98daf8后，886fc首次读取程序PA。新增352词，3个独立producer ABI场景及一次原字对照通过（runs/ane-afpp），尚未连成205 queue成功消费。新增独立C的6例复用保存的原字快照，含两mode完整字节、未知mode部分写、consumer整对象/调用顺序及缺资源strict stop，ARM/Unicorn旧例未重跑（runs/ane-afpp-readable/checks.json）。+245/+244仍0，真实program/driver mode/IOSurface/AP PAC保留输入边界。
+
+## 2026-12-10 SPTM请求返回寄存器尾段（进行中）
+
+假设：保存的60be0 Frame/RAM已含全部三项返回值，可由实际MSR/LDP恢复SPSR_GL1、SP_EL0、ELR_GL1至60bf0，而无需重跑6088c前缀。以固定m1n1的VREG_STORED定义约束寄存器存储；预期3项写入、两次数据读及其余Frame/RAM与原字一致。GXF ERET的world/MMU/PAC切换继续保留显式架构边界。
+
+返回尾段结果：runs/sptm-return-registers/20261210T090904.669289Z/checks.json，2新例原字/全Frame/RAM/两读三寄存器写/独立C通过，已实际恢复SPSR13c5、SP0=B+c6000、ELR=B+6093c，下一60bf0 ERET。新finite取指库存，SP banks按保存结果重建；缺guarded bank第一条MSR停止且Frame不变，原请求check未重跑。
+
+返回尾段审查P2已修：LDP第二拍失败前不可提前提交X10；共享startup与C现在延迟成对提交。新增原始60be4未映射第二拍例，Unicorn报READ_UNMAPPED，模型/C目的寄存器均保持原值，前一SPSR写保留，SP0/ELR不发布。三例通过，证据runs/sptm-return-registers/20261210T091511.040393Z/checks.json。
+
+SPTM新上游：BootArgs+20→真实74f04/0c→a51a8/AVAILABLE，消除独立firstAvail数值填充；BootKC workspace来自真实两次BootKC-rs查询。两入口27880原字/全Frame/RAM/access及C通过，停BootKC-rs/TXM-ro缺失（runs/sptm-boot-caller/20261210T090714.971846Z）。loader_regions C复用已有写轨迹，与missing-SPTM-ro原字诊断/持久RAM一致（runs/sptm-loader-regions/20261210T090253.450896Z）。未重跑旧376152条前缀。
+
+## 2026-12-10 VM有限物理页与ANE driver字段生产
+
+VM：新48B页描述符/PFN1235/arrays/colors=1作为明确输入，经目标真实初始化/释放写者生产free list/count0→1→0、q_state3→4，恢复原kmem页获取；下一实际8726ff8因7ad6468为0返回1并到872d078 panic。新427原字、6段对照及C持久状态通过，证据runs/apfs-vm-page/checks.json。页PA48d4000与SPTM布局实验域单列。
+ANE：8eb1348/134c和8eb13ec生产driver+e0a8/W20=1，实际8eb1880 STRH产生e0e8/e9=01/00。原AP205 writer消费mode0写packet mode1；下一surface关联280230缺失。1新例原字/C通过，新5词、旧mode/AFPP例未重跑，证据runs/ane-mode/checks.json。完整initializer前缀另从真实caller到8eb1308 PAC缺AP上下文边界，源X0/X19及LR由原指令产生；runs/ane-initializer/checks.json。
+
+## 2026-12-10 同域共享元数据与实际注册
+
+SPTM实际76024..760ec后缀把88770生产的同一张dense16B表导出至Args+110；XNU真实libsptm_init发布ready1，同域root PA查询status0/inflight0，两端原字/C通过。新constructor尾部只在显式LAB计数器样本下写Args+180、恢复真实prologue产生的栈并RETAB；完整CPU/loader前缀仍缺。证据runs/sptm-shared-export/20261210T091840.862618Z、runs/apfs-shared-metadata、runs/sptm-constructor-tail/20261210T092704.018001Z。
+
+同域AVAILABLE选页排除保留描述符/SPTM已用pool/非零metadata后得到PA8001b4000；真实vm_page init/release/grab使free0→1→0，inflight0通过，随后真实ownership读kind0返回4→panic872d078。7段新增原字与C通过；下一真实handoff/retype，未改变kind或查询返回。证据runs/apfs-same-domain-page/checks.json。
+
+实际750dc caller/8ed24在保存boot RAM上生产三个8efc8 handler及mask2/4/8；PACIZA使用显式LAB APIA，真实XPACI后存储。原字全Frame/RAM/顺序访问与C持久状态一致；同表重复注册停8ee20，2新例通过。初次重复调用错误使用RETAB保留的有签名X30，改为重入实际caller参数/BL块产生canonical LR；目标代码未变。证据runs/sptm-registration/20261210T092743.757277Z。CPU+410/零槽仍为明确入口数据，完整boot交接待接。
+
+ANE完整initializer经明确LAB AP PAuth真实建立栈帧，停8eb133c GOT读取7c26e40；9个新AP绑定例对照原字及已有QEMU C通过，旧mode/AFPP/primitive检查复用。真实AP硬件上下文、GOT重定位/stackguard与IOKit依赖继续恢复。证据runs/ane-initializer-lab/checks.json。
