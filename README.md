@@ -6,12 +6,12 @@ This repository contains target inspection tools and executable reconstructions 
 
 | Area | Current work |
 |---|---|
-| VM/VFS/UPL | UPL acquisition reaches APFS pageout/blockmap. Staged target code produces the device/request/specfs chain and an empty IOMedia registry; the real ioctl returns EBADF9 and APFS writes its own local fallback512 after logging. Context release needs slab metadata; the continuous VM snapshot still needs its mount association |
+| VM/VFS/UPL | Real UPL cleanup, APFS blockmap failure and swap rollback are connected. A separate AVAILABLE-retype component ABI changes 147 pages from kind0 to11; VM consumes the produced metadata, passes ownership and reaches vm_map-entry allocation. Zone/stats initialization is the next dependency. The continuous filesystem snapshot still needs its mount association |
 | XNU | 205 initializers complete; actual SPTM BootArgs relocation/DT publication and required-property lookup implemented; dynamic CL4 values and monitor handoff keep startup at 872d324 |
-| SPTM | Actual dispatch, TXM-rx publication, CPU initialization and 21-page allocation are implemented. Target DT publication consumes 88 real j717ap I/O ranges, allocates/copies/sorts their internal table; a staged real pool0 producer publishes the record table and bit6. I/O mapping, complete boot layout, bit11 and hardware transitions remain open |
+| SPTM | Actual boot-layout producers create pools, region tables, page tables, shared metadata and CPU arena state. The CPU initializer returns under explicit LAB register inputs; target instructions publish TPIDR_EL2 and begin stack allocation. Its later virtual-memory view and alias-pointer publication are being connected. Full boot stops at required loader properties; request return stops at GXF ERET/world/MMU |
 | TXM | Readable constructor/DER, relocation/signing and panic SVC. Staged reception consumes the initialized CPU state2, publishes state15 and executes the complete panic action, loading its saved diagnostic pointer and parking at WFE. Hardware exception delivery and wakeup state remain open |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | Original barrier/dispatch2 returns with two rings and IRQ68 produced. A separate lifecycle uses target boot defaults (registry128, semaphore2028), constructs the complete AneServer and worker/context, and publishes controller+178. The new lifecycle's request chain, done flag and real device/HAL binding remain open |
+| ANE | Default server/manager/worker construction and the real barrier return are connected; SET2 needs AFPPLoaded/program input. The AP initializer produces its device path and enters the actual device-tree-plane constructor. Target boot-thread and early SMR publishers advance symbol lookup to hash-table initialization. IOSurface/program, full IOKit initialization and device/HAL binding remain open |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 
@@ -23,10 +23,14 @@ Current functional implementations and explicit entry contracts are documented i
 [CPU initialization and TXM entry](research/sptm_cpu_entry/README.md),
 [complete panic action](research/sptm_panic_action/README.md),
 [SPTM startup allocator](research/sptm_startup_memory/README.md),
+[CPU allocation and address-view boundary](research/sptm_startup_memory/cpu_stack.md),
 [APFS pageout](research/apfs_pageout/README.md),
+[AVAILABLE ownership transfer](research/apfs_pageout/available_retype_semantics.md),
 [SPTM event5](research/sptm/event5-source.md), and
 [ANE sender and command continuation](research/ane_sender/COMMAND.md),
 and [complete AneServer construction](research/ane_sender/SERVER.md).
+[AP thread and SMR state](research/ane_sender/initializer_registry_thread.md)
+documents the dependencies used by the current IOKit constructor continuation.
 Readable C, generated target instruction maps and fixture/check drivers are identified separately in each module.
 
 For example, inspect the H16 ANE member using an existing Apple research directory:
