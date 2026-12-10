@@ -145,7 +145,12 @@ checkpoint以相对引用保留前一份差量，恢复时保留该两层顺序�
 再由`872d97c`消费活态数据堆并分配zone索引。该组件提供严格的真实启动游标续接入口，
 当前尚未把它作为已完成的运行期flags生产者。
 
-完整caller中的provider写者也已定位：`8eb3144..3154`从GOT `7c26dc8`
-所指的运行期slot读取X1，把X20交给helper `857da14`；`8eb3158`将该helper
-实际返回的X0写入driver`+1f0`。非空分支依次调用`8eb1308`和`8eb1904`。
-这个slot、provider对象和helper实际返回仍需上游初始化，配置后缀未代替它们。
+完整caller中的provider写者已实现：`8eb3144..3154`从GOT `7c26dc8`
+经AppleARMPlatform文件内常量`7b3ed70`，得到metaclass地址`ac85c48`，
+把X20交给helper `857da14`；`8eb3158`才将真实返回值写入driver`+1f0`。
+两级引用都是未认证的文件重定位；metaclass对象具有独立的构造生命周期。
+`provider.py`已实现空指针、缺对象、实际vptr后缀三条分支，经原getMetaClass/
+safeMetaCast发布并到`8eb1308`；8B后缀组件只提供vptr。`provider_construct.py`
+从真正实例constructor `88b0980`执行base和derived写者后，停在instanceCount读取；
+独立metaclass constructor已生产size/计数/继承字段，停在ExpansionData的类型视图。
+完整对象和两条constructor尚未返回，原DMA和完整initializer继续保持暂停。

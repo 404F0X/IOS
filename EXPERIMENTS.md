@@ -319,3 +319,15 @@ VM真实Args/root前缀及pmap共454条新指令/独立C通过，8141b58实际�
 ## 2026-12-10 ANE provider类型发布实验
 
 假设：8eb3144的类型引用由GOT和AppleARMPlatform文件内常量两级重定位产生，857da14执行OSMetaClass继承链检查，8eb3158才发布provider。输入为ANE自身Bus和明确函数调用ABI；独立对象vptr后缀ABI仅验证原构造器的真实签名/写入，不作为完整provider构造完成。预期空provider写0并走实际失败分支；缺对象停在真实读取；明确vptr后缀与原getMetaClass应选择AppleARMIODevice并发布给driver。若需要未提供运行期对象/继承链，则保留停点；不把冷BSS作为已构造对象。
+
+## 2026-12-10 目标iBoot的BootArgs来源
+
+假设：21G101/j717ap的iBoot提供可分析的BootArgs及DRAM布局生产者。按已保存BuildManifest只读取该ZIP成员，先区分IM4P载荷是否可作为代码分析。预期若有明文入口/字符串则定位调用与字段写者；若有加密容器且无法得到明文，记录该材料边界，保留当前物理输入停点，不据容器大小/熵推定RAM布局。
+
+## 2026-12-10 typed view与AVD地址段方法
+
+typed假设：完整类型表启动入口可在ANE自身Bus生产H11ANEThermalSensorEntry flags，随后进入真实heap/zone依赖；ExpansionData也指向同类启动状态。只从真正入口执行，遇未生产全局停下，不孤立补store。AVD假设：IOGeneralMemoryDescriptor实现可通过meta名/getMetaClass/vtable+98绑定8662e10，再在明确对象ABI下执行源段迭代及默认DMA边界；实际AVD对象类型仍由认证后虚调决定。新有限输入只对照新增方法，不重跑既有selector。
+
+新增结果：ANE provider空/缺对象/vptr后缀分别执行17/12/43条原字并通过Frame、非栈RAM、顺序读写及C；后缀输入只有8B，停止于完整init之前。真正实例constructor入口88b0980执行32条后缺instanceCount；独立meta入口88b08bc执行29条生产大小/继承/计数后缺ExpansionData flags7ae47c8，两条原字/C通过且尚未拼接。GXF显式AP非guarded入口仅续9条，形成selector14 pending请求，停a8c8cdc；原字immediate=0，1420是固定m1n1 HVC dispatch base，描述标签已更正，执行语义未改。
+
+iBoot来源结果：21G101/j717ap成员经Apple CDN范围读取及ZIP CRC取得，ibot/iBoot-10151.140.19载荷1808288B，两个DER KBAG的kind1/2及16B IV/32B wrapped-key结构与保留The Apple Wiki原文一致。当前NEEDS_DECRYPTED_BOOT_IMAGE，没有定位出明文BootArgs生产者，物理内存输入边界保持。此次没有执行iBoot机器码。

@@ -39,7 +39,7 @@ The pinned m1n1 source already retained in
 as GXF_STATUS_EL1 (sys_reg(3,6,15,8,0)), GUARDED bit0. Its finite HV read returns
 the selected CPU's guarded-state bit (`counter_setup_sources.json`). This ANE
 architectural checkpoint has no declared GXF world/bank context. The next
-`CMP/B.NE` and eventual actual `GENTER #0x1420@a8c8cdc` remain pending. No
+`CMP/B.NE` and eventual actual `GENTER #0@a8c8cdc` remain pending in this checkpoint. The pinned m1n1 value `0x1420` is its HVC dispatch base. No
 SPTM registration success, topology return, VM continuation or ANE allocation
 completion has been substituted for those effects.
 

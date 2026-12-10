@@ -78,7 +78,7 @@ def build(kernel, artifact_root, output, entries):
             ins=next(cs.disasm(word,va),None)
             if ins is None:
                 assert (va,word.hex())==(B+0xa8c8cdc,'20142000'),(hex(va),word.hex())
-                ins=SimpleNamespace(address=va,bytes=word,mnemonic='genter',op_str='#0x1420',operands=[],writeback=False)
+                ins=SimpleNamespace(address=va,bytes=word,mnemonic='genter',op_str='#0',operands=[],writeback=False)
             decoded.append(ins)
         assert len(decoded)*4==len(data)
         context.update(decoded=decoded, off=0, va=entry, raw=data, words=[])
