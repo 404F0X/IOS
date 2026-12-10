@@ -371,3 +371,13 @@ VFS新同Bus子映射3811条原字/三分叉C通过：旧有限父map空范围�
 结果：原始SEP/ASCRegs方法的8组新状态检查通过，队列、名称表和中途端口状态可恢复。目标ASCWrapV6读取控制+8114、数据+8830/+8838，写入+8800/+8808，与原ASCRegs字段一致；映射指针实际取transport+100。+598/+5b8接收链274词、13个有限输入路径通过；+638发送与锁/workloop新绑定52词、26条原指令通过。根的新连接使用这批已核对的目标map，16次叶调用、3组检查通过，五个既有目标产包及五个新输入消息的完整端口序列与原社区方法相同，所得端点协议状态一致。软件FIFO副作用单列，原生provider/映射没有生产；旧原字案例未重跑。
 
 发现链457词、8路径494条新原字/C通过。AppleSEPDiscovery callback94f6884将TYPE0广告写入对象+a9的10B行、计数+a90；TYPE1生产active/version后进入真实typed allocation，严格停8581240。目标检查重名/端点冲突，重复走日志、冲突assertion；原社区方法直接更新字典并保留旧别名。全局32项AP对象表的写者9501b28另属endpoint init，尚未发布。下一接superclass、typed heap、锁及provider映射生命周期；不把广告收到当成对象注册完成。当前工作直接复用社区实现并补目标版本差异，继续通向跨组件状态还原。
+
+## 2026-12-10 SEP真实依赖与单Bus运输调用
+
+假设：完整postMailbox在同一明确方法入口ABI上可实际调用中断/锁、ASC写叶、trace及状态读取，再恢复锁和DAIF；其对象/vtable/映射前置输入与原生构造历史分别记录。三个并行实验继续真实中断锁、映射生命周期和endpoint superclass；随后ASC继承构造接生产vptr。预期目标执行与独立C产生相同的消息双字、计数、锁/preemption/DAIF及顺序访问。缺失control寄存器、CPU或trace服务时必须保留真实Frame与已发生的store；竞争锁/新构造缺依赖不得返回成功。新增整链上下文不重跑既有叶函数案例，不拼接旧LAB RAM/keys。Claude一次方案咨询支持单Bus收敛；闭源provider/endpoint仍以目标固件为依据。
+
+结果：中断/锁62个新词、110条原字/C通过，真实同Bus锁/解锁完整返回；六层ASC构造159词/211条原字/C通过，真实PACDA生产vptr，分配wrapper和静态metaclass仍停实际instanceCount/ExpansionData缺项。映射262词/61条通过，实际atAddress0写入不当成有效映射；端点superclass/typed前缀160词/61条通过，未生产action flags和typed zone处严格停。
+
+主线新增24词并连接已有map，3组完整postMailbox上下文571条原字/C通过：写消息后正常解锁返回；缺control保留已发已解锁；活跃trace停真实CAS且仍持锁。第一次组合暴露XPACD语义尚未接入，按明确48位软件profile补上；原字oracle的AUTDA回写及MMIO页面映射也已修正。原有通过的组件案例没有重跑。
+
+新单Bus从Z_WAITOK_ZERO原始存储ABI执行84条构造，再进入94条实际发送链；vptr未预填，真实认证+590后postMailbox返回offline，随后停951ae44错误处理。普通端点5在state2实际进入状态错误日志，调用参数改为该状态支持的保留端点fe。已通过构造阶段保存后直接恢复继续发送；完整Frame/RAM/有序访问及可读C通过。最终停止现场零目标指令恢复通过，整个provider start/heap/原生映射仍未完成。

@@ -42,6 +42,11 @@
 - ASC-v6接收+598→884a9c4→+5b8→884aa38已绑定274词、13个有限输入路径通过；映射来自transport+100，控制+8114、数据+8830/+8838，输出+c由后继真实指令清除。独立+638发送及锁/workloop绑定52词、26条新原字通过，发送顺序为+8800/+8808各64位；锁/中断/追踪CAS/活态vptr仍待接。证据research/sep_ap/{mailbox_receive,asc_v6}*及Q/sep-{ap-mailbox-receive,asc-v6}/。
 - SEP发现/注册链绑定457词，8路径494条新原字/C通过：AppleSEPDiscovery真实生产10B catalog行、计数和active/version，后停typed allocation8581240(view7d00758,size98)。全局32项对象表写者9501b28已定位但未执行发布；目标重复广告日志/冲突assertion，与原社区字典直接覆盖分开实现。证据research/sep_ap/endpoint_registry.*及Q/sep-endpoint-registry/。
 - 本轮社区协议状态、目标ASC收发及发现现场53文件以Q相对路径保全于recovery-data/20261210-community-sep-state.tar.gz（103698B）；可重编译so已排除，源码在research/sep_ap/。
+- SEP中断/锁新增62词、110条原字/C通过：同Bus实际CAS取锁/STLR解锁，抢占1→2→1、DAIF200→3c0→200；缺CpuDatap/TPIDR与竞争WFE保持严格输入。证据research/sep_ap/interrupt_lock*及Q/sep-interrupt-lock/。
+- SEP目标ASC六层非分配构造完整返回，6次PACDA/STR实际生产vptr7b1b4b8、refcount1及原生字段；159词/211条新原字/C通过。真实分配wrapper仍停instanceCount ac845a4，静态meta ctor停flags7ae47c8。证据research/sep_ap/constructor*及Q/sep-asc-constructor/。
+- SEP完整postMailbox单Bus方法ABI3路径571条原字/C通过：实际发包、计数递减、trace/解锁/状态读取；缺末尾control时保持已发已解锁，活跃trace停真实CAS且保持锁。新构造→发送Bus以84+94条实际认证目标构造产出的vptr，真实返回offline后停951ae44；未填vptr、未执行provider start。零指令恢复通过。证据research/sep_ap/pipeline.md及Q/sep-{pipeline,constructor-pipeline}/。
+- SEP映射链262词/61条原字/C通过，实际atAddress0写map+28后getter返回0，makeMapping8661a04及metaclass/key/kernel_task/class-zone仍缺，DT PA不当VA；端点superclass/typed前缀160词/61条通过，实际写owner后缺未生产的action flags，另分配停view.zone。全局端点表仍未发布。证据research/sep_ap/{mapping,endpoint_init}*及Q/sep-{asc-mapping,endpoint-init}/。
+- 本轮构造、锁/中断、映射、端点和整链现场73文件以Q相对路径保全于recovery-data/20261210-sep-construct-transport.tar.gz（179362B）；可重编译so已排除，代码和恢复接口在research/sep_ap/。
 
 ## 当前假设与下一个实验
 - ANE/VM：新冷启动到sane_size实际读取；补同Bus mem_size/avail_start/gPhysBase生产后再进入zone_init/kalloc_init，原晚入扩展诊断保留。
@@ -49,7 +54,7 @@
 - AVD：平台查询链需要自身thread/SMR/symbol与registry生命周期；原生mapper property publisher未知，实机IODARTMapper存在性单列为运行态观察。
 - VM/启动：补有来源的BootArgs physBase/memSize/heap_top/carveouts及RTBuddySeg/物理backing；再接arm_vm、SPTMArgs剩余字段和XNU handoff，现有无效LAB布局不移地址求通过。
 - SPTM/TXM：补同域world/SP/ASPSR/VBAR、共享MMU/SPRR及环境寄存器来源，才能接GENTER/SVC与跨monitor往返；保留各当前Frame。
-- SEP：原社区协议状态已接目标ASC叶函数；下一连接目标发现catalog与AP endpoint对象注册、provider真实构造和映射生命周期，MMIO原生副作用及SEP正文仍待实际输入。
+- SEP：实际构造/单Bus运输已接；下一补MetaClass ExpansionData/typed heap、provider start与makeMapping生产，再完成endpoint注册/完整收发；保留各Bus当前Frame，MMIO原生副作用及SEP正文仍待实际输入。
 - 实机：用户触发sysdiagnose后再接收hw.memsize、/chosen dram-base/size、memory/reg；已结束的等待/历史日志不重跑。原生物理输入与live RAM仍待取得。
 
 ## 待办

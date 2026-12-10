@@ -38,6 +38,12 @@
 
 [endpoint_registry.md](endpoint_registry.md) 恢复发现目录与对象注册的区别。fd处理对象是 AppleSEPDiscovery；目标callback在+a9的10B行表中保存广告，计数在+a90。TYPE0检查名称/端点冲突，重复进入日志，冲突进入assertion；TYPE1生产active/version并创建nub。457词、8路径494条新原字/C通过，实际新catalog含两项及其计数，再执行到真实typed allocation8581240。32项全局AP对象表的真实写者9501b28已定位，待资源、锁和积压消息处理完成后才能发布。
 
+## 同一上下文的完整调用
+
+[pipeline.md](pipeline.md) 记录本轮实际连接：ready方法ABI上的完整postMailbox执行中断/锁、发包、trace、解锁与状态读取；3组新上下文571条原指令/C通过。另一个从零填充原始存储开始的上下文，以84条真实构造指令生产vptr，再用94条发送指令认证并调用该对象的postMailbox，实际返回offline并停真实错误处理。这个新构造→发送链没有预填vptr，完整分配/start/映射仍待生产。
+
+新增端点superclass和typed allocator前缀160词/61条原字、映射链262词/61条原字，以及ASC继承构造159词/211条原字均保留各自来源和暂停帧。中断/锁62个新词、110条原字已在同一Bus完成锁/解锁往返。完整调用与未返回分支均按当前生命周期状态使用。
+
 ## 原子操作与回调边界
 
 接收可读 C 使用单独 CAS8 环境操作；Python State 对同域读／写／CAS持同一 RAM 锁。Unicorn 在比较失败时发出的旧字节写回回调保存在 checks.json 的 oracle_failed_CAS_writebacks；只在精确 PC9518090、比较失败且写回等于刚读取旧值时，独立计作 oracle 观察。成功 CAS 的 store 全部保留在有效顺序比较内。M4 对失败 CAS 的实际总线事务仍未知。
