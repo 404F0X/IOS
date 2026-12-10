@@ -106,6 +106,11 @@ remain linked from the component continuations. Next is the actual
 vm_map-entry zone/allocator initialization or an accurately declared finite
 zone resource; it must produce the zone pair before this allocator read.
 
+The [real zone producer](map_entry_zone_semantics.md) now executes
+vm_map_init/zone_create_ext and lets a fork of the retained caller consume
+the published zone16 self/stats. Its empty-zone expansion reaches the actual
+early_random call; the original failed Frame and held page remain archived.
+
 ## Checks and continuations
 
 Only the new producer/consumer paths were checked: one full SPTM writer
