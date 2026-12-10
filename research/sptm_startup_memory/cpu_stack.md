@@ -55,3 +55,8 @@ success for unmodeled valid-leaf maintenance.
 
 Reproduce only the new path with cpu_stack_check.py; `--compare-recorded`
 accepts this result directory to run only the independent C comparison.
+
+The [PA-backed mapped-view continuation](mapped_view.md) executes the actual
+dense/sparse pointer publishers, fixes the storage view and reaches all ten
+CPU stack publishers. It records the precise slot PA as8001ae2e8; the table
+base8001ac000 plus slot offset22e8 crosses the first8KiB of that16KiB page.
