@@ -220,3 +220,9 @@ ANE formatter：ab51e58绑定公开_doprnt_truncates=FALSE及目标S_ZEROFILL，
 CPU caller实际89648生产数组基址，896c4发布TPIDR_EL2，调用87334(1,1,2)；23新词/15条与原字/C一致。后继分配1567原字对齐flat模型与C，实际写pool2 used13→14/kind1/16KiB清零，但其87100页表读取揭示视图缺口：PA8001ac000应由region转换为B+16c000，真实表存在旧linear物理backing索引B+1ac000。真实boot停890b0、TTBR及alias-pointer发布未执行，故flat A5诊断不能当作硬件行为。下一补实际指针发布及明确组件PA-backed view；Claude仅摘要咨询一次，建议独立物理映射oracle钉住leaf见证，不共享执行器翻译callback。证据runs/sptm-cpu-caller/20261210T095417.259880Z及sptm-cpu-stack/20261210T095844.844967Z。
 
 ANE实际gIODTPlane生产者经IODeviceTreeAlloc/makePlane/withCString/findSymbol停AP线程读取，279原字/89写对齐。新增真实AP boot-thread/CPU发布及完整87309b8早期SMR callback，在同Bus恢复原lookup后preemption0→1、SMR读序列0→2，483新原字/224写与Unicorn、完整thread/SMR可读C一致，另1条STLUR语义例通过。下一85c0920读取abf7888，需OSSymbolPool::_hash真实初始化；原AP consumer8eb1388和SMR entered状态保留。证据runs/ane-initializer-registry及ane-initializer-registry-thread；旧279条和旧套件未重跑。
+
+## 2026-12-10 SPTM物理backing接通与VM zone发布
+
+真实890c4及893cc..89488共46指令重发布dense=B+140000/sparse=B+20000；显式组件视图使用单PA backing与独立LAB栈，Unicorn独立按PA页表walk并共享物理页。精确slot为PA8001ae2e8（table8001ac000+22e8），881dc原写者与871d8消费者leaf均00200008001b4603，随后真实清PTE。默认1688条停86ee0；显式LAB冷缓存/无TLB-fill ABI继续109085条，完成65次分配/维护并写10个CPU全部+420/+428/+430。pool2 used13→78、flags17b→37b，完整Frame/PA/独立栈/顺序访问及独立C通过；映射diff一次审查无P1/P2。下一89a8c RETAB缺enclosing88770自然Frame/PAC，真实boot仍停890b0/TTBR未执行；新checkpoint为physical.bin+stack.bin，不按旧flat加载。证据runs/sptm-mapped-view/20261210T101358.497415Z。
+
+VM实际vm_map_init/zone_create_ext创建zone15/16，zone16最终自发布ab61b40，stats=ac169b8，元素80B/chunk1页204元素/reserve32。原8088ee4 fault已缓存空参数，保持原Frame/preemption4；新分叉保留的80d6b34入口，由实际LDP重读发布结果，真实cacheless slow allocation→zone_expand设置VMPRIV/24B活跃context、释放锁并恢复preemption3，进入81383c4 early_random。两段原字及独立C持久RAM/顺序写/context通过，1310新词，旧retype/VM检查复用。无空闲元素/物理free0，原页仍held；random flag0，下一接真实初始化。证据runs/apfs-map-entry-zone/checks.json及两份保存checkpoint。
