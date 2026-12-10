@@ -48,6 +48,7 @@ sender thread/context关联是明确恢复输入，尚未执行其完整construc
 mutex资源池也是有限上游输入，实际设备身份、AP运输与整体启动上下文仍待连接。
 本节sender阶段到23dec排队dispatch2；后续实际worker消费和完整返回见[COMMAND.md](COMMAND.md)，
 独立启动默认资源下的完整AneServer构造见[SERVER.md](SERVER.md)。
+同一默认生命周期的完整manager、独立barrier与SET2前置条件见[REQUEST.md](REQUEST.md)。
 
 ## 重现
 

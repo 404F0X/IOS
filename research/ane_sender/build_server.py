@@ -11,6 +11,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for n in ('payload','artifact-root','base-directory','output'):
         p.add_argument('--'+n,required=True,type=Path)
+    p.add_argument('--request',action='store_true',help='extend the new default registry with its own manager/request producers')
     a=p.parse_args()
     builder.WINDOWS=((0x99F98,0x9A210),(0x87BA4,0x88034),
                      (0x3ACF0,0x3AD18),(0x3751C,0x37578),
@@ -29,6 +30,12 @@ if __name__=='__main__':
                      (0xBC80,0xBD2C),(0x11244,0x11740),(0xBD90,0xC418),
                      (0xD1BC,0xD6A0),(0xC540,0xC640),(0x20944,0x20A58),
                      (0x2401C,0x24168),(0x335EC,0x33784))
+    if a.request:
+        builder.WINDOWS+=((0x14458,0x149B4),(0x229DC,0x22A50),(0x203D8,0x208E4),
+                          (0x3D2E8,0x3D324),(0x3CD5C,0x3CD60),
+                          (0x3CD6C,0x3CD74),(0x3CD7C,0x3CD98),
+                          (0x89968,0x89A6C),(0x88BF0,0x88C7C),
+                          (0xA5480,0xA5494),(0x24788,0x24858))
     source=inspect.getsource(builder.build)
     source=source.replace("if instruction.mnemonic == 'prfm':", """if instruction.address == 0x9A088:
                 assert instruction.mnemonic == 'ccmn' and op == 'w11, #1, #4, ne'
