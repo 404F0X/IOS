@@ -1,0 +1,15 @@
+{
+  "recorded_utc": "2026-12-03T08:18:03.994688+00:00",
+  "files": [
+    {
+      "file": "d8b80295118ef25ac3a784134bcf95cd8e88109f-vm_map.h",
+      "url": "https://raw.githubusercontent.com/apple-oss-distributions/xnu/d8b80295118ef25ac3a784134bcf95cd8e88109f/osfmk/vm/vm_map.h",
+      "sha256": "aa356431b157c5b73ab4404b7bfb432e40a4773393dd12586a857760c398d76d"
+    },
+    {
+      "file": "d8b80295118ef25ac3a784134bcf95cd8e88109f-vm_map_internal.h",
+      "url": "https://raw.githubusercontent.com/apple-oss-distributions/xnu/d8b80295118ef25ac3a784134bcf95cd8e88109f/osfmk/vm/vm_map_internal.h",
+      "sha256": "2e8dd91c3f1d2ad8831e2a3c4b6f346c9b9c765d2337e896a266485423f77a6d"
+    }
+  ]
+}

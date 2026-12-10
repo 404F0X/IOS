@@ -9,7 +9,7 @@ def load_abi(artifact_root):
  abi=importlib.util.module_from_spec(spec);spec.loader.exec_module(abi)
  return abi
 ENTRY=B+0xa8c4088
-def run(bus,arch,frame,return_pc,*,artifact_root,entry=None):
+def run(bus,arch,frame,return_pc,*,artifact_root,entry=None,extra_maps=()):
  """Resume at frame.pc unless an entry is explicitly supplied.
 
  ENTRY is the three-instruction handoff suffix, requiring genuine X26/X27
@@ -17,7 +17,7 @@ def run(bus,arch,frame,return_pc,*,artifact_root,entry=None):
  earlier initializer, missing authentication, or missing boot operation.
  """
  abi=load_abi(str(Path(artifact_root).resolve()));F=Path(artifact_root).resolve()/'reconstruction/firmware-runtime'
- paths=(R,F/'bootstrap-thread-state-r182/locator-repair-r1',F/'kalloc-zone-format-r181',F/'iolib-view-state-r177',F/'iolib-group-producer-r176',F/'apfs-vnode-pagein-r77',F/'oskext-initialize-r171')
+ paths=(R,*(Path(p) for p in extra_maps),F/'bootstrap-thread-state-r182/locator-repair-r1',F/'kalloc-zone-format-r181',F/'iolib-view-state-r177',F/'iolib-group-producer-r176',F/'apfs-vnode-pagein-r77',F/'oskext-initialize-r171')
  shared=abi.Frame.from_buffer(frame);assert ctypes.addressof(shared)==ctypes.addressof(frame)
  maps=[];allcode=dict(bus.code)
  for path in paths:

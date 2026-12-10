@@ -1,5 +1,9 @@
 # AppleAVD revision 与固件选择
 
+新增的 [accessor/state 接口](ACCESSOR.zh-CN.md) 已还原 X25 上游 wrapper 和 map-method
+本地逻辑。新 CLI 从内存／线程／认证状态产生地址，当前准确停止边界是 descriptor
+`vtable+0x98` 的动态方法；下文 `--map-getter-x25` 保留为原 selector 的直接结果接口。
+
 `selector.py` 已把真实目标中十份固件的指针／长度记录连接到同一个 revision
 工厂。该工厂读取 `this+0x1b0` 的最终 revision，选择包装对象构造器，再经两个
 直接构造器连接到已有固件记录；纯 `BTI c; B` 跳板被归一化。这个选择入口没有
@@ -25,8 +29,8 @@ getter 返回值按下表细化 revision：
 | 其他组合 | 已提供的实际值或不影响选择 | 0x198 | 0x1bb2a0 | 0xd770 |
 
 只给归档 DT 时，工具输出 `needs_runtime_input`，列出这两个固件范围。
-原始 DT 的 `reg` 为 base `0x1a0000000`、size `0x1404000`；X25 来自一个尚未展开的
-虚函数 accessor，当前保留为独立显式输入。它由 `0xfffffe000896474c` 调用
+原始 DT 的 `reg` 为 base `0x1a0000000`、size `0x1404000`；X25 来自 map 对象的
+地址 accessor，原 selector 保留独立显式结果输入。它由 `0xfffffe000896474c` 调用
 `0xfffffe00086682e0`，在 `0xfffffe0008964750` 保存在 X25。
 
 需要提供的字段是 **mapped base+0x1100000 实际读取的 uint32**，以及其低16位为

@@ -1,10 +1,11 @@
-"""Target 21G101 SYS obligations and one R180 diagnostic callee.
+"""Target 21G101 SYS obligations, owner callback and local diagnostics.
 
 86eb0 is SYS #0,C9,C3,#5,X9 inside 86c4c, not a function.
 Keep the frozen operand construction/dispatch; expose the exact SYS tuple and
 current operand to a required system_instruction(pc, operation, same_state).
-Returning from that provider fulfils its obligation; this module implements no
-TLB/cache hardware effect. No fallback to an architecture's opaque() exists for
+The finite TLBI provider returns after issue and keeps maintenance completion
+in explicit requests. This module implements no TLB/cache hardware effect.
+No fallback to an architecture's opaque() exists for
 these operations. Other opaque operations retain the frozen strict boundary.
 
 Mac m1n1 hv_sprr.c is background on instruction trapping, not target CPU state
@@ -52,23 +53,72 @@ def load_artifacts(artifact_root=None):
     root = resolve_artifact_root(artifact_root)
     monitors = root / 'reconstruction/monitors'
     base = load('sptm_tlbi_local_r183', monitors / 'sptm-owner-aux-r183/adapter.py')
+    callbacks = load('sptm_target_owner_callbacks', pathlib.Path(__file__).with_name('callbacks.py'))
+    authority = load('sptm_metadata_authority', pathlib.Path(__file__).with_name('authority.py'))
+    ordered_memory = load('sptm_ordered_memory', pathlib.Path(__file__).with_name('ordered_memory.py'))
+    ordered_arch = load('sptm_ordered_arch', pathlib.Path(__file__).with_name('ordered_arch.py'))
+    tlbi_va = load('sptm_finite_tlbi_va', pathlib.Path(__file__).with_name('tlbi_va.py'))
+    dsb_nxs = load('sptm_successor_dsb_nxs', pathlib.Path(__file__).with_name('dsb_nxs.py'))
+    isb_sync = load('sptm_isb_context_sync', pathlib.Path(__file__).with_name('isb_sync.py'))
+    owner_successor = load('sptm_owner_after_metadata', pathlib.Path(__file__).with_name('owner_after_metadata.py'))
     operations = dict(base.base.tlbi.OPS)
     operations[0x6b910] = 0xd50b7e20
 
     class BoundRoute(base.Route):
+        def base_owner_diagnostic(self, pc):
+            base.base.base.owner.diagnostic(self, pc)
+
+        def acquire_read(self, pc, address, width):
+            try:
+                return super().acquire_read(pc, address, width)
+            except ordered_memory.OrderedMemoryError as exc:
+                self.stop(pc - B, str(exc))
+
+        def release_store(self, pc, address, width, value):
+            try:
+                return self.m.release_store(B + pc, address, width, value)
+            except ordered_arch.OrderedArchError as exc:
+                self.stop(pc, str(exc))
+
         def need_arch(self, method, pc, *args):
             if method != 'opaque' or pc not in operations:
-                return super().need_arch(method, pc, *args)
+                try:
+                    return super().need_arch(method, pc, *args)
+                except (ordered_arch.OrderedArchError, dsb_nxs.NXSBarrierError, isb_sync.ISBError) as exc:
+                    self.stop(pc, str(exc))
             word, state = args
             if word != operations[pc] or state is not self.s:
                 raise ValueError('wrong target SYS word or different state')
             self.s['pc'] = B + pc
             operation = system_instruction(word, state)
             if not callable(getattr(self.a, 'system_instruction', None)):
+                self.trace.append(dict(kind='system-instruction-authority-required',
+                                       pc=hex(B + pc), operation=operation._asdict()))
                 self.stop(pc, 'NEED_ARCH_AUTHORITY system_instruction')
-            return self.a.system_instruction(B + pc, operation, state)
+            try:
+                return self.a.system_instruction(B + pc, operation, state)
+            except tlbi_va.TLBIError as exc:
+                self.stop(pc, str(exc))
 
         def invoke(self, pc, target, continuation):
+            if target == authority.ENTRY:
+                self.trace.append(dict(kind='callback-diagnostic-local-call', pc=hex(B + pc),
+                                       target=hex(target), continuation=hex(B + continuation),
+                                       arguments=list(self.x[:8])))
+                self.x[30] = B + continuation
+                self.s['pc'] = target
+                authority.diagnostic_94a64(self)
+                return
+            if target == callbacks.ENTRY:
+                self.trace.append(dict(kind='owner-callback-local-call', pc=hex(B + pc),
+                                       target=hex(target), continuation=hex(B + continuation),
+                                       arguments=list(self.x[:8])))
+                self.x[30] = B + continuation
+                self.s['pc'] = target
+                callbacks.run(self)
+                if self.s['pc'] != B + continuation:
+                    self.stop(pc, 'callback did not return through actual LR')
+                return
             if target != B + 0x94a84:
                 return super().invoke(pc, target, continuation)
             self.trace.append(dict(kind='fullstate-local-call', pc=hex(B + pc),
@@ -79,6 +129,11 @@ def load_artifacts(artifact_root=None):
             diagnostic_94a84(self)
 
     return SimpleNamespace(Route=BoundRoute, B=B, TARGET_SYS=operations, base=base,
+                           callbacks=callbacks, authority=authority, ordered_memory=ordered_memory,
+                           ordered_arch=ordered_arch,
+                           tlbi_va=tlbi_va,
+                           dsb_nxs=dsb_nxs,
+                           isb_sync=isb_sync, owner_successor=owner_successor,
                            artifact_root=root, monitors=monitors,
                            production_admission=base.base.production_admission)
 
