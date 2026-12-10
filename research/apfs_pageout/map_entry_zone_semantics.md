@@ -87,6 +87,10 @@ random result, VA run, zone element or kmem return is provided. Free physical
 page count remains0 and the original page is held. The original wakeup and
 page-wait Frames stay linked in both new checkpoints.
 
+The [early-random continuation](zone_early_random_semantics.md) initializes
+the live SHA256 context and reaches PE_get_random_seed's missing SPTMArgs
+input. It also implements the actual arm_init copy/publisher slice.
+
 ## New check and checkpoints
 
 `runs/apfs-map-entry-zone/checks.json` is PASS for the two new segments:
