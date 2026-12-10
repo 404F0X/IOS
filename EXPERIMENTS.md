@@ -212,3 +212,11 @@ ANE formatter：ab51e58绑定公开_doprnt_truncates=FALSE及目标S_ZEROFILL，
 ## 2026-12-10 kernelcache loader源码迁入
 
 将现用R58 format8成员解析器和R77 StrictImage字节loader原语义迁入research/kernelcache_image.py，ANE GOT入口去掉读取/exec外部Python源码的两项依赖。归一化AST逐节点确认算法/类未变；在不存在的旧源码root下，新入口解析516710个fixup，实际GOT→ab4d000/aba4208和静态formatter初值对齐已保存结果。初次AST替换误改默认常量为自引用，已修正后该入口检查通过；ANE native/旧检查未重跑。证据runs/kernelcache-image-migration/checks.json。
+
+## 2026-12-10 AVAILABLE组件实现、CPU地址视图与AP线程
+
+独立884c8组件ABI调用实际AVAILABLE0→11写者，147页重分类，跳过13个已分配页；40629原字/全Frame/RAM/访问序与独立C一致。新增VAALE1IS按完整XS旧访问等待，diff一次审查无P1/P2。VM同域消费完整重分类RAM后ownership0/last1，真实kmem/security-policy→vm_map_find_space→zalloc，停8088ee4读40，zone/stats0/0，preemption3→4。真实boot仍缺TXM-rx/bit14；该组件不合并到完整启动。证据runs/apfs-available-retype及apfs-available-retype-vm。
+
+CPU caller实际89648生产数组基址，896c4发布TPIDR_EL2，调用87334(1,1,2)；23新词/15条与原字/C一致。后继分配1567原字对齐flat模型与C，实际写pool2 used13→14/kind1/16KiB清零，但其87100页表读取揭示视图缺口：PA8001ac000应由region转换为B+16c000，真实表存在旧linear物理backing索引B+1ac000。真实boot停890b0、TTBR及alias-pointer发布未执行，故flat A5诊断不能当作硬件行为。下一补实际指针发布及明确组件PA-backed view；Claude仅摘要咨询一次，建议独立物理映射oracle钉住leaf见证，不共享执行器翻译callback。证据runs/sptm-cpu-caller/20261210T095417.259880Z及sptm-cpu-stack/20261210T095844.844967Z。
+
+ANE实际gIODTPlane生产者经IODeviceTreeAlloc/makePlane/withCString/findSymbol停AP线程读取，279原字/89写对齐。新增真实AP boot-thread/CPU发布及完整87309b8早期SMR callback，在同Bus恢复原lookup后preemption0→1、SMR读序列0→2，483新原字/224写与Unicorn、完整thread/SMR可读C一致，另1条STLUR语义例通过。下一85c0920读取abf7888，需OSSymbolPool::_hash真实初始化；原AP consumer8eb1388和SMR entered状态保留。证据runs/ane-initializer-registry及ane-initializer-registry-thread；旧279条和旧套件未重跑。
