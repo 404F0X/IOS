@@ -1,0 +1,23 @@
+"""Full original guarded entry6b838..6b880 plus actual GENTER site."""
+WORDS={
+    0x6b838: (0xd51efb20, 'msr s3_6_c15_c11_1, x0'),
+    0x6b83c: (0xf2e40400, 'movk x0, #0x2020, lsl #48'),
+    0x6b840: (0xf2d4a540, 'movk x0, #0xa52a, lsl #32'),
+    0x6b844: (0xf2a60540, 'movk x0, #0x302a, lsl #16'),
+    0x6b848: (0xf29f5cc0, 'movk x0, #0xfae6'),
+    0x6b84c: (0xd51ef1c0, 'msr s3_6_c15_c1_6, x0'),
+    0x6b850: (0xf2e00000, 'movk x0, #0, lsl #48'),
+    0x6b854: (0xf2c00000, 'movk x0, #0, lsl #32'),
+    0x6b858: (0xf2a00000, 'movk x0, #0, lsl #16'),
+    0x6b85c: (0xf2801fe0, 'movk x0, #0xff'),
+    0x6b860: (0xd51ef100, 'msr s3_6_c15_c1_0, x0'),
+    0x6b864: (0xd5033fdf, 'isb'),
+    0x6b868: (0xd508871f, 'tlbi vmalle1'),
+    0x6b86c: (0xd5033b9f, 'dsb ish'),
+    0x6b870: (0xd508751f, 'ic iallu'),
+    0x6b874: (0xd50040bf, 'msr spsel, #0'),
+    0x6b878: (0x9100003f, 'mov sp, x1'),
+    0x6b87c: (0xd500409f, 'msr pan, #0'),
+    0x6b880: (0xd65f03c0, 'ret'),
+    0x6b8ac: (0x00201420, 'genter #0'),
+}
