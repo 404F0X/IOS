@@ -423,3 +423,7 @@ timeout 90s "$PY" -B research/apfs_pageout/waitq_check.py --artifact-root "$P" -
 
 [shared_metadata_semantics.md](shared_metadata_semantics.md)接入SPTM真实导出的同域共享元数据：
 真实libsptm_init发布ready1，实际root PA查询返回status0/inflight0；旧低PA页实验单列保留。
+
+[same_domain_page_semantics.md](same_domain_page_semantics.md)进一步从真实AVAILABLE库存选出
+PA8001b4000，实际页生产/获取和inflight查询已接通；随后真实ownership查询因kind0返回4，
+下一工作是实际SPTM→XNU ownership交接，kmem/waitq等待该写者。
