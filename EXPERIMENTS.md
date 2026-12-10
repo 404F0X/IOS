@@ -315,3 +315,7 @@ SPTM结果：固定m1n1的显式LAB控制bank使真实95词通过ACC/控制尾�
 VM真实Args/root前缀及pmap共454条新指令/独立C通过，8141b58实际发布native_pt_attr，停814ca60缺mem_size，pmap未返回。SPTM新组件先执行736f8真实ADRP，再经新75300调用保存/恢复X20，122763条新输入原字通过并进入实际IO范围检查；当前DT范围800000000+200000000与4MiB LAB managed RAM冲突，736fc..74fa0仍未接。TXM同启动Bus新pre-TXM调用完成23条、实际保存CPU+960的SPRR，停MDSCR；另2045条真实入口publisher前缀揭示loader把TXM_entry/TXM_virt下划线原样序列化，目标需要连字符，修复在进行。原生启动、历史失败现场及未知输入均保留。
 
 补充结果：loader属性名按固定m1n1的 _→-、--→_ 规则统一序列化，修正TXM/CL4/BootKC/SPTM等字段。新300012B DT经实际BootArgs复制/发布11019条、同Bus TXM publisher后继1996条原字通过；查询成功后停87314，LAB TXM-ro810000000缺区域及物理backing，586e8仍0。IO属性88条的固定源解析器/独立C一致，真实PCIe范围解释了旧4MiB LAB冲突。Claude就该新证据咨询一次，采纳继续追region真实输入和保持物理缺口停止的建议；其中把LAB TXM-ro称作原生真实值的推断不采纳。旧现场和原始DT保持可恢复。
+
+## 2026-12-10 ANE provider类型发布实验
+
+假设：8eb3144的类型引用由GOT和AppleARMPlatform文件内常量两级重定位产生，857da14执行OSMetaClass继承链检查，8eb3158才发布provider。输入为ANE自身Bus和明确函数调用ABI；独立对象vptr后缀ABI仅验证原构造器的真实签名/写入，不作为完整provider构造完成。预期空provider写0并走实际失败分支；缺对象停在真实读取；明确vptr后缀与原getMetaClass应选择AppleARMIODevice并发布给driver。若需要未提供运行期对象/继承链，则保留停点；不把冷BSS作为已构造对象。
