@@ -36,6 +36,7 @@ AP opcode writer fffffe0008f05fc0..8f05fe8实际写出2a与AP state4。
 拷贝AP元数据到+5a78，把描述符PA映射并发布+5a90。
 当前输入没有这次AP205请求的48字节程序描述符及对应程序内容。
 下一段需要这份真实AP输入，先运行205，再交付SET2；+244仍由416c0实际写入。
+205的实际AP IOSurface来源、描述符写者和新增consumer分配现场见[AFPP.md](AFPP.md)。
 
 ## 显式输入与检查
 

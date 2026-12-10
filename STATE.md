@@ -60,7 +60,7 @@
 - ANE队列/线程依赖新增668词、1例，SET2连续经barrier dispatch-5入队、事件等待和真实线程阻塞至9b6c0 scheduler；barrier未返回。证据：research/ane_set2_queue/semantics.zh-CN.md、runs/ane-set2-queue/checks.json。
 - ANE scheduler新增103词/1例到真实9b764 SVC；复用完整checkpoint，有界EL1t异常与79词实际init/vector新增2例，产生SP_EL1=eba70/VBAR=92800并保存全部GPR/SIMD，下一947ec线程选择；reply仍待signal。证据：research/ane_exception/semantics.zh-CN.md、runs/ane-{scheduler,exception}/checks.json。
 - ANE实际空ready选择/accounting/寄存器恢复到92d60 ERET，sender仍blocked、队列0/1且reply未signal；另真实ready插入独立例，2新例。SIMD checkpoint严格512B拒绝511/513，审查回归1例。证据：research/ane_thread_switch/semantics.zh-CN.md、runs/ane-thread-switch/{checks.json,checkpoint-length-check.json}。
-- ANE旧barrier返回407c8；独立默认128 registry/2028 semaphore生产完整server9c3408及新manager9abb98/queue/worker，真实barrier返回；SET2停41d84因+245 AFPPLoaded0，+244仍0，旧请求未迁移。证据：research/ane_sender/{SERVER,REQUEST}.md、runs/ane-request/{checks,oracle-checks}.json。
+- ANE旧barrier返回407c8；新默认资源生产完整server/manager/queue/worker并真实barrier返回，SET2停AFPPLoaded；AP205写者已定位IOSurface映射，48B描述符/56B packet及884bc分配前缀有原字与C，停886fc缺程序PA，+245/+244仍0。证据：research/ane_sender/{REQUEST,AFPP}.md、runs/ane-afpp-readable/checks.json。
 - AVD已定位10份静态有界Cortex-M/Thumb固件，共403,844B；定位6项、selector新增5项检查通过。13种revision映射已实现，归档DT的0x198经运行MMIO细化后对应两份候选。证据：research/avd/README.zh-CN.md、SELECTOR.zh-CN.md。
 - AVD accessor还原this→map→descriptor与锁行为，按真实ABI调用descriptor+98物理段服务；新增2例通过；descriptor实际vptr和运行MMIO待取。证据：research/avd/ACCESSOR.zh-CN.md、runs/avd-accessor/checks.json。
 - m1n1新源码仍为外部参考。证据：P/notes/community-materials-20261209/README.zh-CN.md。
@@ -70,7 +70,7 @@
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
 - XNU：需动态CL4/BootKC/TXM属性和75e14前monitor上下文生产完整188B，再接60eb0真实handoff；startup保持872d324，完整PE/拓扑/时钟及非空DT仍缺。
 - SPTM：普通6088c入口已完成2→3→2请求/上下文返回，下一60be0 GXF；boot直入owner VA/75cc8 first_avail仍待真实上游。88770已真实生产pool/VA布局，下一SPTM-ro/BootKC-ro/TXM-ro的loader写者；真实RAM/EL/key仍缺。
-- ANE：新生命周期manager/barrier已完成，下一opcode205描述符及程序的AP侧写者→884bc→3f970发布+245，再SET2后处理及416c0写+244。真实HAL/IRQ/AP设备和完整boot仍缺。
+- ANE：AP205来自IOSurface运行时映射，已补AP writer/consumer前缀及独立C；下一真实driver mode、surface/ANEH程序与AP PAC上下文→205 queue/3f970写+245→SET2/416c0写+244。HAL/IRQ/AP设备和完整boot仍缺。
 - TXM：连续硬件链仍停5805c SVC；真实CPU状态0→2已供staged panic消费并转15，完整action读原panic指针并停612d8 WFE；事件/异常唤醒、M4 PAC/key/世界、完整启动及跨monitor投递待接。
 - VM/UPL：严格VM缺vnode→mount；staged错误路径已清UPL并回滚swap slot，实际waitq_bootstrap到kmem物理页资源边界810eba4，下一真实vm_page库存生产，再接表发布/初始化和原wakeup；swap mutex仍持有。extent/media、完整FS/mount和VM bootstrap仍缺。
 

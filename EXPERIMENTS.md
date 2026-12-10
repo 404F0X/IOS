@@ -169,3 +169,7 @@ SPTM布局C审查P2已修：回调失败统一立即退出，错误码原样返�
 ## 2026-12-10 waitq真实全局初始化
 
 目标8731374经真实parser处理显式wqsize=48，发布79d3a68=2并实际请求16KiB/flags100103/tag11的kmem；page-grab发现perCPU/global free均0，停810eba4 vm_page_wait。新增1061原字，一例两段全Frame/访问/定义性/架构及C持久状态对齐。原wakeup Frame保留，真实表8731444发布及873146c初始化尚未执行。证据runs/apfs-waitq-init/checks.json。
+
+## 2026-12-10 ANE AP205输入与可读实现
+
+实际AP调用链把外来IOSurface ID映射到H11ANEIn+230，8f05c8c..5cd8写48B描述符/56B packet；884bc真实分配c110到server+5180=98daf8后，886fc首次读取程序PA。新增352词，3个独立producer ABI场景及一次原字对照通过（runs/ane-afpp），尚未连成205 queue成功消费。新增独立C的6例复用保存的原字快照，含两mode完整字节、未知mode部分写、consumer整对象/调用顺序及缺资源strict stop，ARM/Unicorn旧例未重跑（runs/ane-afpp-readable/checks.json）。+245/+244仍0，真实program/driver mode/IOSurface/AP PAC保留输入边界。
