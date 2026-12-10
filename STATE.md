@@ -64,7 +64,7 @@
 - AVD已定位10份静态有界Cortex-M/Thumb固件，共403,844B；定位6项、selector新增5项检查通过。13种revision映射已实现，归档DT的0x198经运行MMIO细化后对应两份候选。证据：research/avd/README.zh-CN.md、SELECTOR.zh-CN.md。
 - AVD accessor还原this→map→descriptor与锁行为，按真实ABI调用descriptor+98物理段服务；新增2例通过；descriptor实际vptr和运行MMIO待取。证据：research/avd/ACCESSOR.zh-CN.md、runs/avd-accessor/checks.json。
 - m1n1新源码仍为外部参考。证据：P/notes/community-materials-20261209/README.zh-CN.md。
-- WSL使用Codex-AppleResearch/researcher，保留Docker；其VHD在G盘。F写满后，新生成run输出改C:/Users/Color_Fox/apple-research-generated/20261210（WSL /mnt/c/Users/Color_Fox/apple-research-generated/20261210），原输入保留。
+- WSL使用Codex-AppleResearch/researcher，保留Docker；其VHD在G盘。F写满后，新生成run输出改C:/Users/Color_Fox/apple-research-generated/20261210（WSL /mnt/c/Users/Color_Fox/apple-research-generated/20261210），原输入保留；冻结runs/ane-server-boot的29文件迁C同名目录，原F路径以可用junction保留。
 
 ## 当前假设与下一个实验
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。

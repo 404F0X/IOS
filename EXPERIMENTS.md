@@ -248,3 +248,5 @@ SPTM GENTER源现场已经guarded，固定m1n1相应分支保存异常bank，不
 完整root函数及7直接callee纳入572词/新增487地址。真正入口停零mount_zone的8027628；独立post-allocation ABI实际生产defaultIO/锁/三队列/vfstable/flags204081，停zone4 MAC label allocator8089564。相同mount供insmntque消费并连真实pageout；与先前有限mount相比，MNT_RDONLY触发cluster_pageout_ext EROFS30和UPL清理。恢复原始已确认caller PAC元数据后，真实错误尾段完成swap槽回滚并到waitq panic873166c，preemption4/mount ref1保留。新原字/C/同对象及3个新profile段+唯一rollback段通过；原root创建/旧ERANGE34/PAC producer不重跑。证据runs/vfs-root-alloc及root_alloc.md。
 
 F盘写满导致本轮zone_va新checkpoint保存失败；原材料/有效结果保留。确认WSL VHD实际在G（物理余量约717MiB），/tmp虚拟954GiB不能当物理余量；新生成输出统一C:/Users/Color_Fox/apple-research-generated/20261210（当时C余14GiB）。WSL和Docker配置不变。
+
+为保留F盘代码写入余量，冻结runs/ane-server-boot的29个生成文件迁至C新root同名目录；逐文件内容一致，原路径junction在WSL下29文件可读。释放后F约107MiB。原固件/用户材料及其余输入未移动。
