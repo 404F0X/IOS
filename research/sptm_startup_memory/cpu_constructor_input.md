@@ -51,3 +51,8 @@ Existing CL4-entry/CL4-rx/CL4-virt arithmetic belongs to other bootstrap fields;
 it does not produce CPU+e38. Later BootKC-ro/BootKC-le and the constructor timer
 remain the established downstream boundaries. No loader-runtime property writer
 is claimed by this CPU case.
+
+The saved producer's remaining normal path now has a separate
+[CPU constructor tail implementation](cpu_constructor_tail.md): an explicit
+MPIDR sample permits the real atomic publication, stack restore and RETAB
+to896c0. The earlier producer/consumer stages remain saved and are not replayed.
