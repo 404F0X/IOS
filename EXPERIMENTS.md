@@ -331,3 +331,11 @@ typed假设：完整类型表启动入口可在ANE自身Bus生产H11ANEThermalSe
 新增结果：ANE provider空/缺对象/vptr后缀分别执行17/12/43条原字并通过Frame、非栈RAM、顺序读写及C；后缀输入只有8B，停止于完整init之前。真正实例constructor入口88b0980执行32条后缺instanceCount；独立meta入口88b08bc执行29条生产大小/继承/计数后缺ExpansionData flags7ae47c8，两条原字/C通过且尚未拼接。GXF显式AP非guarded入口仅续9条，形成selector14 pending请求，停a8c8cdc；原字immediate=0，1420是固定m1n1 HVC dispatch base，描述标签已更正，执行语义未改。
 
 iBoot来源结果：21G101/j717ap成员经Apple CDN范围读取及ZIP CRC取得，ibot/iBoot-10151.140.19载荷1808288B，两个DER KBAG的kind1/2及16B IV/32B wrapped-key结构与保留The Apple Wiki原文一致。当前NEEDS_DECRYPTED_BOOT_IMAGE，没有定位出明文BootArgs生产者，物理内存输入边界保持。此次没有执行iBoot机器码。
+
+## 2026-12-10 T8132通知地址与设备树范围
+
+假设：实际DT生产的ane-type100及目标SoC配置c0，能在同一ANE配置Bus中驱动IPC_initEndPoint原选择窗口，产出的通知地址落在原DT经arm-io/ranges转换的ANE主资源中。使用明确的receiver→driver链接/endpoint目的存储局部ABI，保留原DMA及配置分配Frame；不执行MMIO，不把receiver视为已完整构造。只执行这条新配置输入，原e0/200案例不重跑；原字全Frame/RAM与独立C顺序读写应一致。
+
+结果与更正：T8132通知窗口23条新增原字和独立C通过，地址501660000位于原DT翻译后的ANE主资源500000000..502000000、偏移1660000；没有MMIO执行。AVD新增184词方法的5组输入通过，默认DMA再执行36条到8663254缺gSystem@ab3f2c0，缓存gIOSystemMapper是另一字段。VFS c4000确定来自预置zone100 magazine，真实新分配caller/启动链759条后停永久区metadata，分配历史仍缺。
+
+调度结论更正：ANE typed晚入kalloc_init时，原永久区z_expander7a7ca0的thread=ac15d88就是当前线程；原ticket空闲，新请求取ticket后等待既存expander。884条保持原字/C检查结果但归EXCLUDED_SCHEDULE_DIAGNOSTIC，不能据此断言原生缺turnstile。新入口零指令返回NEEDS_PRE_EXPANSION_STARTUP_STATE，Frame/RAM不变，旧诊断仅只读恢复；该准入检查通过，884未重跑。下一从扩展前真祖先重建先后顺序。

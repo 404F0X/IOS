@@ -12,9 +12,22 @@
 
 ## 协议边界
 
-AP的 `enableFWIPCEP_gated` 在 `fffffe0008f05fc8/5fcc` 将opcode设为2a，目标日志名为 `CSNE_CMD_IPC_ENDPOINT_SET2`；`fffffe0008f06014` 调用 `fffffe0008f021d4`，发送长度30，源为 `H11ANEIn+endpoint*a0+b8`。
+AP的 `enableFWIPCEP_gated` 在 `fffffe0008f05fc8/5fcc` 将opcode设为2a，目标日志名为 `CSNE_CMD_IPC_ENDPOINT_SET2`；`fffffe0008f06014` 调用 `fffffe0008f021d4`，发送长度0x30，源为 `H11ANEIn+endpoint*a0+b8`。
 
-既有固件 `17a9c` 来自dispatch index2，inline setup布局读取到command+44；本次AP路径的SET2 opcode为2a、长度为30。AP endpoint表/SET2如何转换到该固件setup布局尚未恢复，因此本次不把AP字段直接接成旧command+2c/+34，也不赋予通知地址设备副作用。
+固件 `17a9c` 来自内部dispatch index2，inline setup布局读取到command+44；AP外层SET2 opcode为2a、长度为0x30。后续已实现的外层到内部转换及线程边界见 [SET2](../ane_set2/semantics.zh-CN.md) 和 [队列](../ane_set2_queue/semantics.zh-CN.md)。本地址选择模块计算字段，设备通知副作用仍待实现。
+
+## 同配置Bus上的T8132输入
+
+`t8132.py`消费`ane-program-variant/continued`中实际DT/配置指令生产的
+`driver+15c=100`与`driver+e118=c0`，在独立receiver链接/endpoint目的存储ABI下
+执行同一选择窗口；23条新增原字的全Frame/RAM及可读C顺序读写对照通过。
+目标写出通知地址`501660000`，原DMA和配置分配Frame仍保留。
+
+原始j717ap设备树的ANE首项reg为`300000000/2000000`；其父arm-io的ranges
+为`child0→parent200000000,size3a0000000`，转换后主资源为
+`500000000..502000000`。实际目标结果位于该资源偏移`1660000`。
+这绑定了目标归档设备的地址资源；receiver完整构造、通知值字段、MMIO写入和
+endpoint激活尚未完成。结果在`Q/ane-notify-t8132/checks.json`，代码入口列出了全部参数。
 
 ## 新增可执行案例
 
