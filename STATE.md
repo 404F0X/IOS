@@ -5,11 +5,11 @@
 - 用户授权并行及仓库 https://github.com/404F0X/IOS；main首批9e155bc，当前work/m4-state-continuation及草稿PR https://github.com/404F0X/IOS/pull/1；固件/生成运行数据作为外部输入。
 - 本文件是唯一当前状态；旧长状态归档至 P/notes/legacy-status-20261206.md。旧证据以P为基准，新代码以仓库为基准。
 - 目标内核10063.142.1~1／T8132，公开基线10063.141.1。证据：P/firmware-and-sources.zh-CN.md:120。
-- VM/VFS/UPL已有公开C对照模型及目标局部实现。证据：P/vm-vfs-upl/README.zh-CN.md。
+- insmntque真实生产vnode+d8签名mount、普通/迭代队列、hold/ref1及preemption3→4→3；同对象摘除保留v_mount，原字/完整Frame/RAM/访问序和C共4例一致。APFS消费新关联到a739968，3新增路径通过；完整mount/storage/inode仍为有限输入。证据：research/vfs_mount/README.md、runs/vfs-mount-association/{checks,readable-checks,integration-checks}.json；diff审查无P1/P2。
 - VM/VFS/UPL原有5个Python模块与两份contig源码已原样迁入仓库；迁移示例errno0、offset512/resid0、abort[1]。证据：research/vm_vfs_upl/README.md、runs/vm-migration/stdout.json。
 - 普通UPL最后引用的完成回调新增99词及可读C；2例与Unicorn原机器字的寄存器/内存/访问序对齐，ref1→0先解锁再认证分派到显式callback90000，ref2→1直接返回。证据：research/vm_upl_target/README.md、runs/vm-upl-target/result.json。
 - UPL真实写者/内联发布/实际callback已接；释放入口连续解锁/销毁mutex/group，再执行真实kfree_ext清零bitmap16B/header160B、插入magazine并返回90000/SP34000，新增allocator例与原机器字/可读C对齐。前三入口I/O衔接为显式handoff。证据：research/vm_upl_lifetime/README.md、runs/vm-upl-allocator/result.json。
-- VM真实UPL→APFS空registry→EBADF9/512→blockmap34→清理/真实PAC返回与swap回滚已接；真实boot页kind0 ownership4/panic保留。独立组件147页0→11后VM通过ownership进入kmem；真实vm_map_init/zone_create_ext发布zone16 self/stats=ab61b40/ac169b8。保留旧fault Frame，分叉caller真实重读后进入zone_expand，VMPRIV/24B活跃context已写，锁释放/preemption3，停81383c4 early_random。证据：research/apfs_pageout/map_entry_zone_semantics.md、runs/apfs-map-entry-zone/checks.json。
+- VM真实UPL→APFS空registry→EBADF9/512→blockmap34→清理/真实PAC返回与swap回滚已接；真实boot页kind0 ownership4/panic保留。独立组件147页0→11后VM通过ownership进入kmem；真实vm_map_init/zone_create_ext发布zone16 self/stats=ab61b40/ac169b8。保留旧fault Frame，分叉caller真实重读后进入zone_expand，VMPRIV/24B活跃context已写，锁释放/preemption3，early_random已生产112B SHA256 context/清64B seedbuf，停PE_get_random_seed8701d58读Args+b8，slot7ad54b0为空。真实arm_init814f70c复制188B、714发布slot；b8为seed长度，6c起randseed。证据：research/apfs_pageout/{map_entry_zone,zone_early_random}_semantics.md。
 - XNU新实现137条指令，4项有限检查通过；X23来自静态BootCpuData ab4c630；TPIDR发布先于阶段3/4；allocator表项属阶段7。证据：research/xnu_bootstrap/README.md、checks.json。
 - qsort与实际比较器1474条指令已接通；真实2782项startup表排序完成，下一边界841b92c；新增2例通过。证据：research/xnu_qsort/README.md、runs/xnu-qsort/checks.json。
 - early trace 47条指令已接通，实际写早期buffer，真实startup抵达首个initializer 8730e98(X0=ab24e30)；新增1例通过。证据：research/xnu_trace/README.md、runs/xnu-trace/checks.json。
@@ -19,7 +19,7 @@
 - zone/SFI与exclaves_check_sk新增94条、2例，已完成205项；7ad54b0为SPTMArgs，下一872d324读取sk_bootstrapped(+c0)时因未发布对象停在地址c0。真实发布者为814f714，之前复制0x188B。证据：research/xnu_tunable_tail/README.md、research/xnu_sk_bootstrap/README.md、runs/xnu-sk-bootstrap/checks.json。
 - SPTMArgs真实对象a5018由75e14完整210词constructor生产；sk_bootstrapped来自58220及CL4地址算术。新增274词，1例停必需CL4-entry查询72858，XNU205项结果复用；跨monitor60eb0字00201420仍缺。证据：research/sptm_boot_args/README.md、runs/sptm-boot-args/checks.json。
 - 动态DT链新增683词：7382c真实发布589a0重定位指针，复制488B BootArgs、发布DT wrapper/memory-map节点，flags0→1→3；独立后继调用实际查164B原始DT并停94a44缺CL4-entry。证据：research/boot_dynamic_dt/README.md、runs/boot-dynamic-dt-relocated/checks.json。
-- SPTM73638→88770实际生产pool/region/root与arena→CPU+e38→Args+0，真实CPU initializer在LAB MPIDR下返回。实际89428/89488重发布dense/sparse，PA-backed组件view及独立物理页oracle接通；显式LAB冷缓存ABI下65次实际分配使pool2 used13→78、flags17b→37b，10个CPU的+420/+428/+430均由目标生产。下一89a8c缺enclosing88770真实Frame/PAC；真实boot仍停890b0缺loader/未执行TTBR。证据：research/sptm_startup_memory/mapped_view.md、runs/sptm-mapped-view/20261210T101358.497415Z/checks.json。
+- SPTM73638→88770实际生产pool/region/root与arena→CPU+e38→Args+0，真实CPU initializer在LAB MPIDR下返回。实际89428/89488重发布dense/sparse，PA-backed组件view及独立物理页oracle接通；显式LAB冷缓存ABI下65次实际分配使pool2 used13→78、flags17b→37b，10个CPU的+420/+428/+430均由目标生产。原88770的12项保存字完好，staged诊断少恢复70B SP曾误读返回帧；已按原写者恢复架构SP并真实RETAB返回74f90。后继45条生产SPRR_CONFIG=fb/UPERM=2010002030100000及GXF向量，停6b8ac GENTER；真实boot仍停890b0/TTBR未执行。证据：research/sptm_startup_memory/{mapped_return,gxf_control}.md。
 - 真实kind19表项调用8b818 callback（28指令），写frame+4后返回owner，推进至869fc acquire边界；新增2例通过。证据：research/sptm/callbacks.py、runs/sptm-callback/20261209T194426.496565Z/checks.json。
 - 869fc是a53f8上的RCpc acquire读，发布者8909c用LDSETL置bit8；非法flags的94a64已实现，新增1例到94948。证据：research/sptm/authority.py、runs/sptm-authority/20261209T195450.292528Z/checks.json。
 - 显式串行domain同backing实现acquire，真实release RMW后owner写PTE并到86b38 barrier；2例通过，memoryview宽度缺陷修复另增1例通过。证据：research/sptm/ordered_memory.py、runs/sptm-order/20261209T200335.877385Z/checks.json、20261209T200643.750528Z/checks.json。
@@ -60,7 +60,7 @@
 - ANE队列/线程依赖新增668词、1例，SET2连续经barrier dispatch-5入队、事件等待和真实线程阻塞至9b6c0 scheduler；barrier未返回。证据：research/ane_set2_queue/semantics.zh-CN.md、runs/ane-set2-queue/checks.json。
 - ANE scheduler新增103词/1例到真实9b764 SVC；复用完整checkpoint，有界EL1t异常与79词实际init/vector新增2例，产生SP_EL1=eba70/VBAR=92800并保存全部GPR/SIMD，下一947ec线程选择；reply仍待signal。证据：research/ane_exception/semantics.zh-CN.md、runs/ane-{scheduler,exception}/checks.json。
 - ANE实际空ready选择/accounting/寄存器恢复到92d60 ERET，sender仍blocked、队列0/1且reply未signal；另真实ready插入独立例，2新例。SIMD checkpoint严格512B拒绝511/513，审查回归1例。证据：research/ane_thread_switch/semantics.zh-CN.md、runs/ane-thread-switch/{checks.json,checkpoint-length-check.json}。
-- ANE默认server/manager/worker真实barrier返回，SET2停AFPPLoaded；AP205 writer/884bc及C已接，缺surface/程序PA，+245/+244仍0。完整AP initializer经LAB PAuth/guard/GOT与snprintf写/arm-io/ane0，停8eb1388缺gIODTPlane；其真实生产链IODeviceTreeAlloc→makePlane→withCString→findSymbol已接。实际boot-thread发布TPIDR_EL1=ac15d88/CPU=ab4c630，完整早期SMR callback返回，恢复symbol lookup后preemption0→1/读序列0→2，停85c0920缺pool hash。证据：research/ane_sender/{REQUEST,AFPP,initializer_registry_thread}.md、runs/ane-initializer-registry-thread/checks.json。
+- ANE默认server/manager/worker真实barrier返回，SET2停AFPPLoaded；AP205 writer/884bc及C已接，缺surface/程序PA，+245/+244仍0。完整AP initializer经LAB PAuth/guard/GOT与snprintf写/arm-io/ane0，停8eb1388缺gIODTPlane；其真实生产链IODeviceTreeAlloc→makePlane→withCString→findSymbol已接。实际boot-thread发布TPIDR_EL1=ac15d88/CPU=ab4c630，完整早期SMR callback返回，恢复symbol lookup后preemption0→1/读序列0→2，实际OSSymbol metaclass/typed表及kalloc_init已接；同Bus真实zone_init发布38个reserved defaults及permanent-zone1 self/stats=ab61000/ac167d8。原allocator进入expand并完成SHA256 init，preemption回1/SMR2，停8701d54缺SPTMArgs；hash/plane待分配。证据：research/ane_sender/{initializer_registry_pool,initializer_registry_permanent}.md。
 - AVD已定位10份静态有界Cortex-M/Thumb固件，共403,844B；定位6项、selector新增5项检查通过。13种revision映射已实现，归档DT的0x198经运行MMIO细化后对应两份候选。证据：research/avd/README.zh-CN.md、SELECTOR.zh-CN.md。
 - AVD accessor还原this→map→descriptor与锁行为，按真实ABI调用descriptor+98物理段服务；新增2例通过；descriptor实际vptr和运行MMIO待取。证据：research/avd/ACCESSOR.zh-CN.md、runs/avd-accessor/checks.json。
 - m1n1新源码仍为外部参考。证据：P/notes/community-materials-20261209/README.zh-CN.md。
@@ -69,10 +69,10 @@
 ## 当前假设与下一个实验
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
 - XNU：需动态CL4/BootKC/TXM属性和75e14前monitor上下文生产完整188B，再接60eb0真实handoff；startup保持872d324，完整PE/拓扑/时钟及非空DT仍缺。
-- SPTM：下一从89a8c接enclosing88770真实Frame/PAC来源并返回；PA-backed新格式已替代flat VA dump，后续Args/export须在新view重新由目标发布。890b0真实loader/未执行TTBR及LAB冷缓存前提保留。请求60bf0仍需GXF ERET/world/MMU，启动连续交接及真实EL/key待取。
-- ANE：下一从已进入SMR的85c0920接OSSymbolPool::_hash真实初始化，再推进plane实际分配/发布及8eb1388消费；早期thread/SMR生产者已接。AP205仍需surface/ANEH程序→205 queue/3f970写+245→SET2/416c0写+244；完整boot/HAL/IRQ待接。
+- SPTM：下一按固定m1n1恢复6b8ac GENTER的world/MMU/SP/PAC转移，默认缺真实上下文停止；PA-backed视图/LAB冷缓存保留。890b0缺loader/未执行TTBR，后续Args/export须在新view由目标发布。请求60bf0 ERET及真实EL/key待取。
+- ANE：永久allocator与VM扩容同需SPTMArgs seed；下一复用真实Args copy/PE seed/DRBG代码，保持ANE自己的Bus/Frame/PAC/SMR。hash/plane待真实分配；AP205仍需surface/ANEH程序及+245/+244，完整boot/HAL/IRQ待接。
 - TXM：连续硬件链仍停5805c SVC；真实CPU状态0→2已供staged panic消费并转15，完整action读原panic指针并停612d8 WFE；事件/异常唤醒、M4 PAC/key/世界、完整启动及跨monitor投递待接。
-- VM/UPL：下一从81383c4接early_random真实Booter entropy/HMAC-DRBG/timebase生产者，保留zone expander context/VMPRIV/preemption3、held页、旧fault与原wakeup；完整boot仍缺TXM-rx/bit14。严格VM缺vnode→mount，完整FS/mount、extent/media、VM bootstrap和swap mutex释放待接。
+- VM/UPL：下一在显式entropy/counter函数ABI下执行实际PE seed/HMAC-DRBG，保留expander/VMPRIV/preemption3、held页、旧fault/wakeup；真实loader entropy和TXM-rx/bit14仍缺。VFS接81a21fc真实root-mount初始化及mount_zone分配依赖；完整FS/mount/extent/media、VM bootstrap和swap mutex释放待接。
 
 ## 待办
 - format8解析/StrictImage已原语义迁入research/kernelcache_image.py，ANE GOT loader去掉两份外部Python源码依赖，证据runs/kernelcache-image-migration/checks.json；其余旧模型依赖尚未整体迁入仓库；当前增量在work/m4-state-continuation分支。

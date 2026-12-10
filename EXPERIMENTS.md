@@ -226,3 +226,14 @@ ANE实际gIODTPlane生产者经IODeviceTreeAlloc/makePlane/withCString/findSymbo
 真实890c4及893cc..89488共46指令重发布dense=B+140000/sparse=B+20000；显式组件视图使用单PA backing与独立LAB栈，Unicorn独立按PA页表walk并共享物理页。精确slot为PA8001ae2e8（table8001ac000+22e8），881dc原写者与871d8消费者leaf均00200008001b4603，随后真实清PTE。默认1688条停86ee0；显式LAB冷缓存/无TLB-fill ABI继续109085条，完成65次分配/维护并写10个CPU全部+420/+428/+430。pool2 used13→78、flags17b→37b，完整Frame/PA/独立栈/顺序访问及独立C通过；映射diff一次审查无P1/P2。下一89a8c RETAB缺enclosing88770自然Frame/PAC，真实boot仍停890b0/TTBR未执行；新checkpoint为physical.bin+stack.bin，不按旧flat加载。证据runs/sptm-mapped-view/20261210T101358.497415Z。
 
 VM实际vm_map_init/zone_create_ext创建zone15/16，zone16最终自发布ab61b40，stats=ac169b8，元素80B/chunk1页204元素/reserve32。原8088ee4 fault已缓存空参数，保持原Frame/preemption4；新分叉保留的80d6b34入口，由实际LDP重读发布结果，真实cacheless slow allocation→zone_expand设置VMPRIV/24B活跃context、释放锁并恢复preemption3，进入81383c4 early_random。两段原字及独立C持久RAM/顺序写/context通过，1310新词，旧retype/VM检查复用。无空闲元素/物理free0，原页仍held；random flag0，下一接真实初始化。证据runs/apfs-map-entry-zone/checks.json及两份保存checkpoint。
+
+
+## 2026-12-10 原SPTM返回帧、VFS关联与两路allocator
+
+原88770的12项保存字完好；旧89a8c诊断是staged路径少恢复70B SP，非保存区覆盖。按原写者证据仅恢复架构SP/返回现场，8条epilogue及5条caller真实返回74f90→6b7bc。后继45条SPRR/GXF指令生产CONFIG=fb、UPERM=2010002030100000、ABORT=B+72844、ENTER=B+6b838，到6b8ac GENTER。首个MSR是SPRR_CONFIG_EL1，固定m1n1已对上；寄存器storage、冷缓存/PAC仍显式LAB component ABI，TTBR块未执行。新Frame/PA/stack/操作及C通过，旧65次分配/13条返回不重跑。证据runs/sptm-mapped-return/20261210T102337.233365Z及sptm-gxf-control/20261210T103735.307332Z。Claude摘要咨询一次建议有界GENTER世界服务；具体语义依固定源码。
+
+VM early_random实际ccdigest_init/cc_memcpy/DIT生产112B context/原32B IV并清64B seedbuf，到8701d58读Args+b8。b8是random_seed_length，6c起randseed；真实arm_init copy188B及814f714发布slot。两新增路径原字/C通过；缺输入诊断未作成功loader。证据runs/apfs-zone-early-random/checks.json。
+
+ANE实际OSSymbol metaclass/typed sizeclasses及kalloc.16已接；同ANE Bus真实zone_init永久调用块/zone_create_ext初始化38 reserved defaults和zone1 self/stats。恢复原allocator进入expand、生产SHA256 context，到8701d54缺SPTMArgs slot。1022新原字/385写/完整Frame/RAM/SIMD/C/QEMU PAC通过；preemption最后1/SMR2。hash/plane等待后继分配。证据runs/ane-initializer-registry-pool及ane-initializer-registry-permanent/checks.json。
+
+insmntque完整261词已在保留map，本次增加调用生产者/独立C/跨对象状态，新增地址数0。普通/迭代插入及同对象摘除4例一致，PAC身份ABI明确；APFS同Bus消费真实81a0448产生的签名关联到a739968，3新增路径一致。完整mount/storage/decoded inode仍为有限输入。一次diff审查无P1/P2，旧套件未重跑。证据runs/vfs-mount-association/{checks,readable-checks,integration-checks}.json。

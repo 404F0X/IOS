@@ -6,12 +6,12 @@ This repository contains target inspection tools and executable reconstructions 
 
 | Area | Current work |
 |---|---|
-| VM/VFS/UPL | Real UPL cleanup, APFS blockmap failure and swap rollback are connected. A separate AVAILABLE-retype component ABI changes 147 pages from kind0 to11; VM passes ownership. Actual vm_map_init/zone_create_ext publish entry-zone state, and the consumer enters real zone expansion, reaching early_random initialization. The original page remains held; the continuous filesystem snapshot still needs its mount association |
+| VM/VFS/UPL | Real UPL cleanup, APFS blockmap failure and swap rollback are connected. A separate AVAILABLE-retype component ABI changes 147 pages from kind0 to11; VM passes ownership. Actual vm_map_init/zone_create_ext publish entry-zone state, and the consumer enters real zone expansion, initializing SHA256 and reaching the SPTMArgs seed dependency. Actual insmntque produces the mount association/list/refcounts consumed by the finite APFS profile; full mount/storage creation remains open. The original page stays held |
 | XNU | 205 initializers complete; actual SPTM BootArgs relocation/DT publication and required-property lookup implemented; dynamic CL4 values and monitor handoff keep startup at 872d324 |
-| SPTM | Actual boot-layout producers create pools, region/page tables and CPU arena state. Target alias-pointer publishers connect a PA-backed component view; 65 real allocations publish all ten CPUs' stack fields under explicit LAB register/cold-cache inputs. The enclosing function's saved return Frame/PAC is the next dependency. Full boot stops at required loader properties with TTBR unexecuted; request return stops at GXF ERET/world/MMU |
+| SPTM | Actual boot-layout producers create pools, region/page tables and CPU arena state. Target alias-pointer publishers connect a PA-backed component view; 65 real allocations publish all ten CPUs' stack fields under explicit LAB register/cold-cache inputs. The original enclosing frame authenticates its real return; subsequent SPRR/GXF setup produces control values/vectors and reaches GENTER. World-transition semantics are next. Full boot stops at required loader properties with TTBR unexecuted; request return stops at GXF ERET/world/MMU |
 | TXM | Readable constructor/DER, relocation/signing and panic SVC. Staged reception consumes the initialized CPU state2, publishes state15 and executes the complete panic action, loading its saved diagnostic pointer and parking at WFE. Hardware exception delivery and wakeup state remain open |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | Default server/manager/worker construction and the real barrier return are connected; SET2 needs AFPPLoaded/program input. The AP initializer produces its device path and enters the actual device-tree-plane constructor. Target boot-thread and early SMR publishers advance symbol lookup to hash-table initialization. IOSurface/program, full IOKit initialization and device/HAL binding remain open |
+| ANE | Default server/manager/worker construction and the real barrier return are connected; SET2 needs AFPPLoaded/program input. The AP initializer produces its device path and enters the actual device-tree-plane constructor. Target boot-thread/SMR, OSSymbol metaclass and the real permanent-zone constructor feed symbol allocation. Expansion initializes SHA256 and reaches the shared SPTMArgs seed dependency; hash/plane allocation is pending. IOSurface/program, full IOKit initialization and device/HAL binding remain open |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 
@@ -29,8 +29,10 @@ Current functional implementations and explicit entry contracts are documented i
 [SPTM event5](research/sptm/event5-source.md), and
 [ANE sender and command continuation](research/ane_sender/COMMAND.md),
 and [complete AneServer construction](research/ane_sender/SERVER.md).
-[AP thread and SMR state](research/ane_sender/initializer_registry_thread.md)
-documents the dependencies used by the current IOKit constructor continuation.
+[AP thread and SMR state](research/ane_sender/initializer_registry_thread.md),
+[permanent allocator](research/ane_sender/initializer_registry_permanent.md),
+[VFS mount association](research/vfs_mount/README.md) and
+[SPRR/GXF control](research/sptm_startup_memory/gxf_control.md) document the current continuations.
 Readable C, generated target instruction maps and fixture/check drivers are identified separately in each module.
 
 For example, inspect the H16 ANE member using an existing Apple research directory:
