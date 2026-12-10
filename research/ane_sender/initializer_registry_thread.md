@@ -59,6 +59,9 @@ SMR CPU读序列 **0→2**，执行 `DMB ISH`，随后在
 现场仍处于SMR critical section，不能直接重跑SMR enter；下一步应补pool初始化后从原PC续跑。
 gIODTPlane仍缺值，原AP initializer Frame仍保存在 `initializer.consumer_frame` 的 **8eb1388**。
 
+[符号池初始化后继](initializer_registry_pool.md)已定位真实hash发布者，
+执行元类及kalloc bootstrap至永久zone锁生产依赖；lookup的第一层SMR状态继续保留。
+
 `checkpoint.json` 保存483条新执行指令/224次目标写入后的同Bus现场；
 `trace.json` 保存所有新生产与消费段。中途补入已交付registry map后，
 直接从保存的85c08ec继续，未重放旧279条。
