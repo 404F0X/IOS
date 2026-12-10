@@ -34,7 +34,9 @@ DAIF、全 RAM、顺序数据访问及 SP banks，与 Unicorn 原字运行一致
 
 明确输入是实验 guarded EL1 世界、有效实验 APIA/APIB keys、编译取指库存、
 原有 region/PTE/TLB prestate、三个保存寄存器值，以及实验 loader 的签名发布。
-运行时请求表 `59508=8efc8, mask4` 复用已有 fixture；其注册生产者待接。
+该请求检查的运行时表 `59508=8efc8, mask4` 复用已有 fixture。
+新增[实际注册实现](REGISTRATION.md)已在保存的 boot RAM 上由750dc/8ed24
+生产三个 handler/mask；完整启动至请求入口的连续交接继续接入。
 本实现没有把上述快照当作设备采集值。
 
 ## 返回寄存器尾段

@@ -265,6 +265,10 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                 x[30]=B+pc+4;nxt=target-B
             elif op == 'pacia':
                 put(args[0],arch.sign_code_pointer(B+pc,word,val(args[0]),val(args[1]),s))
+            elif op == 'paciza':
+                put(args[0],arch.sign_zero_code_pointer(B+pc,word,val(args[0]),s))
+            elif op == 'xpaci':
+                put(args[0],arch.strip_code_pointer(B+pc,word,val(args[0]),s))
             elif op == 'pacia1716':
                 x[17]=arch.sign_code_pointer(B+pc,word,x[17],x[16],s)
             elif op == 'braa':
