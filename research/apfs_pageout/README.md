@@ -427,3 +427,7 @@ timeout 90s "$PY" -B research/apfs_pageout/waitq_check.py --artifact-root "$P" -
 [same_domain_page_semantics.md](same_domain_page_semantics.md)进一步从真实AVAILABLE库存选出
 PA8001b4000，实际页生产/获取和inflight查询已接通；随后真实ownership查询因kind0返回4，
 下一工作是实际SPTM→XNU ownership交接，kmem/waitq等待该写者。
+
+真实启动交接链已定位于[page_ownership_semantics.md](page_ownership_semantics.md)：
+75cc8要求TXM修整bit14，再由75d48/884c8把AVAILABLE0→11。
+当前真实前缀停在73e18的必需TXM-rx loader属性查询。
