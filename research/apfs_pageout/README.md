@@ -420,3 +420,6 @@ timeout 90s "$PY" -B research/apfs_pageout/waitq_check.py --artifact-root "$P" -
 ```
 
 有限物理页生产与实际SPTM查询边界见[vm_page_semantics.md](vm_page_semantics.md)：真实页初始化/释放使free count0→1，恢复page grab后1→0，下一sptm_check_inflight因shared metadata尚未初始化而诊断。
+
+[shared_metadata_semantics.md](shared_metadata_semantics.md)接入SPTM真实导出的同域共享元数据：
+真实libsptm_init发布ready1，实际root PA查询返回status0/inflight0；旧低PA页实验单列保留。

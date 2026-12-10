@@ -176,3 +176,7 @@ TXM-ro及可选SPTMDebug，物理到虚拟转换、65010/18/20/28发布和版本
 `runs/sptm-loader-regions/20261210T090253.450896Z/checks.json` 新C案例直接重建已有原字写记录，
 缺SPTM-ro时W0=ffffffff、728ec→94a44→947d4及全部持久RAM一致；376152条前缀未重跑。
 成功消费分支需要运行时loader属性，当前模板缺这些值。
+
+共享元数据的实际构造器导出与XNU消费ABI见[shared_export.md](shared_export.md)：
+Args+110指向88770实际生产的同一张dense16B页表；[constructor_tail.md](constructor_tail.md)
+实现显式计数器样本写Args+180和真实栈恢复/RETAB，完整constructor仍需CPU/loader前缀。
