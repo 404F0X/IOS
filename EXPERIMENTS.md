@@ -339,3 +339,17 @@ iBoot来源结果：21G101/j717ap成员经Apple CDN范围读取及ZIP CRC取得�
 结果与更正：T8132通知窗口23条新增原字和独立C通过，地址501660000位于原DT翻译后的ANE主资源500000000..502000000、偏移1660000；没有MMIO执行。AVD新增184词方法的5组输入通过，默认DMA再执行36条到8663254缺gSystem@ab3f2c0，缓存gIOSystemMapper是另一字段。VFS c4000确定来自预置zone100 magazine，真实新分配caller/启动链759条后停永久区metadata，分配历史仍缺。
 
 调度结论更正：ANE typed晚入kalloc_init时，原永久区z_expander7a7ca0的thread=ac15d88就是当前线程；原ticket空闲，新请求取ticket后等待既存expander。884条保持原字/C检查结果但归EXCLUDED_SCHEDULE_DIAGNOSTIC，不能据此断言原生缺turnstile。新入口零指令返回NEEDS_PRE_EXPANSION_STARTUP_STATE，Frame/RAM不变，旧诊断仅只读恢复；该准入检查通过，884未重跑。下一从扩展前真祖先重建先后顺序。
+
+## 2026-12-10 冷启动次序、永久区与mapper发布
+
+新ANE冷Bus按实际CPU/thread→PE→KMEM/FIRST执行646条，原字/C通过，停8732114读取尚未生产的sane_size；没有继承晚期expander。VFS新永久区构造与独立扩展ABI执行83727条原字，五段C通过；真实zcram写者的前置依赖收敛到zone_submaps[0]，元数据与页库存未填。AVD明确property-return两例及真实平台查询150条通过，分别停descriptor+90、sMapperLock和自身thread/SMR，不择false绕过原生policy。
+
+## 2026-12-10 实机21G93与发布固件绑定
+
+实验验证配对USB的实际构建号、目标镜像身份和运行态硬件资源；对照规则是先读实机身份，再按真实构建取得发布固件，并逐层区分kernel成员、fileset KC、monitor UUID。BootArgs/DRAM字段只有实际读取到才接入物理启动，不由内存计数或aperture填值。
+
+实机是iPad16,3/J717AP/T8132、17.6.1/21G93。已读9组目标IORegistry和6份既存panic/Jetsam的内核/内存字段；ANE主资源、arm-io ranges、MCC reg及通知偏移与归档相同。90项离线绑定通过，再用新取得21G93 KC补6项外UUID身份检查。21G93外UUID5b7731ea与实机panic一致，内kernel54435f5f与21G101相同；SPTM/TXM UUID同目标。21G93的KC/iBoot/TrustCache实际不同，其他五类组件Manifest/ZIP身份相同。292个KC成员全部可执行节10743345词一致，当前35份receipt的51880去重AP机器词一致；无旧oracle重跑，数据/fixup另接后继。
+
+当前普通Windows权限的内核TUN失败，已改用已安装的用户态RSD，DVT可用。第一次sysmon空process配置收不到System；修为服务器已公布pid采样后取得System快照。第三方完整stackshot解码器在未知项处截断，改按公开kcdata_item/迭代格式读取完整TLV并跳过task载荷，完整缓冲结束符存在；kernel page16384、空boot_args字符串和Darwin版本与第三方平面解析的三个早期标量一致。physMemSize476807恰等used+free计数，原单位未给，不用作物理BootArgs。原生memory-map通过普通诊断不可读，sysdiagnose接收器已就绪，保留实际等待进程。
+
+数据后继：516710个format8字段raw及auth/key/addrdiv/diversity/target/next全部相同；runtime节差800B，APFS差异仅10B日期时间，AppleImage4真实kmod_info.size少1；Prelink2028585B和header194B差异与完整KC差量闭合。后续21G93使用新KC/Prelink，算法/GOT/PAC代码保持有效。MCC19项二进制属性与原始DT一致，其配置不能提供安装容量；公开arm_init真正读取/chosen的dram-base、dram-size。接收器据此增加chosen两项有界筛选，新字段及原四组流测试通过；旧等待helper因筛选代码改变被明确替换，新helper继续等待同一次用户手势，未把观察超时当作进程退出。

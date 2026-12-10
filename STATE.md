@@ -15,6 +15,7 @@
 - VM/VFS/UPL五模块已迁入；UPL最后引用callback、mutex销毁、kfree清bitmap/header和magazine返回等新增路径已按原字/C核对；IO→APFS错误传播、ownership与swap回滚有历史实现。证据research/vm_vfs_upl/、research/vm_upl_target/、research/vm_upl_lifetime/。
 - 旧VFS root三份RAM未找回。NEW_RECONSTRUCTION已实际生产mount144000、flags204081/锁/三队列并关联vnode；独立owner-unlock后新请求取得UPL(ref1)，bitmap2→6/used1→2/io0→1/iocount2→3。2365条原字对照含7条归档入口诊断，三段C通过；停808d708释放c4000缺slab metadata fffffdf08abf1090。新请求尚未到EROFS，旧waitq及新MAC分配Frame未返回。证据research/vfs_mount/waitq_root.md及P/runs/vfs-root-new-reconstruction/。
 - c4000来自acquisition_fixture预置zone100 magazine，分配历史缺失；新真实work-buffer caller给view7ad7d60/flags5，kalloc_init推进759条至80851c4缺永久区metadata fffffdf08abf1704，head98来自旧spec有限库存。新buffer未生产，需真实库存写者。证据research/vfs_mount/work_buffer.md及P/runs/vfs-work-buffer/。
+- 新永久区调用块生产zone1身份/stats/permanent标志；独立expander ABI发布context3efe20并释放本区ticket，真实DRBG/VA链83727条原字及五段可读C通过；停802dc30，zone_submaps[0]尚未生产，metadata_init也停8731d00同一依赖。zcram/页库存未执行，旧waitq与zone16扩展保留。证据research/vm_bootstrap/permanent_inventory.md及P/runs/vfs-permanent-inventory/。
 - SPTM已实现页状态/页表、acquire/release、TLBI VALE1IS[NXS]、DSB/ISB、PAC返回、异常/SP bank、event与GENTER等有界链；LAB控制bank不作为M4硬件值，原生boot仍停890b0、TTBR未执行。证据research/sptm/、research/sptm_request_lifecycle/及research/sptm_startup_memory/。
 - 固定m1n1 loader算法pin1c6e5d8914628250709350418546f6bdc426f8cd；新DT属性按 _→-、--→_ 修正，实际发布DT与TXM入口查询已过。原DT pmap-io-ranges有88行，PCIe800000000+200000000与旧4MiB LAB冲突；MCC aperture不提供RAM容量。LAB TXM-ro810000000和BootKC-ro812974000不在现有区表，不能用其作为原生物理布局。证据research/sptm_startup_memory/loader_io.md、research/txm_exception_entry/region_producer_input.py。
 - TXM四组3700词恢复构建，DER/context、relocation与panic→SPTM翻译/dispatch等局部链可执行；原生fatal仍停5805c SVC。新同启动Bus pre-TXM23条实际保存SPRR后停60b14 MDSCR；MDSCR/APCTL/SCTLR及硬件异常投递仍缺，586e8尚未发布。证据research/txm_*及P/runs/txm-exception-entry-*/。
@@ -22,16 +23,24 @@
 - ANE自身Bus原allocator停80859e0，expander7a7ca0的thread=ac15d88；VM/PE/allocator Frame保留。自身PE/DT→CPU0拓扑22162条通过；显式LAB AP上下文续9条形成selector14请求，停a8c8cdc GENTER#0，注册未完成；1420是m1n1 HVC base。证据research/ane_sender/{initializer_registry_topology,topology_gxf}.md。
 - provider常量链7c26dc8→7b3ed70→ac85c48已绑定；空/缺对象/vptr后缀三分支原字/C通过。真正实例ctor88b0980执行32条后缺instanceCount；独立meta ctor执行29条生产size/继承/计数后缺ExpansionData flags7ae47c8。两个constructor未返回、未拼接为完整对象。证据research/ane_sender/provider*.py及Q/ane-provider*/checks.json。
 - ANE晚入kalloc_init的884条是EXCLUDED_SCHEDULE_DIAGNOSTIC：新申请等待原暂停分配器的同线程z_expander；不能推断原生缺turnstile。H11与ExpansionData flags尚未生产，必须从原扩展前祖先安排初始化顺序。证据research/ane_sender/typed_init.py及typed_init_admission_check.py。
+- 新冷ANE LAB Bus从CPU/thread→PE/DT→KMEM/FIRST执行646条并通过原字/C，首停8732114读sane_size@ab9a148；zone_init/kalloc_init未进入，零指令恢复通过。新Bus没有继承旧expander。证据research/ane_sender/typed_cold.md及Q/ane-typed-cold/。
 - ANE实际配置DT type100/variant c0在同Bus驱动通知选择，23条新原字/独立C全Frame/RAM与顺序读写通过，写501660000。原DT首reg300000000经arm-io/ranges转换为500000000..502000000，结果在偏移1660000；receiver是局部ABI，通知值/MMIO/激活尚缺。证据research/ane_ap_notify/t8132.py及Q/ane-notify-t8132/checks.json。
 - AVD十份Thumb固件及revision/accessor已恢复；新IOGeneralMemoryDescriptor方法184词、5组原字/C通过。默认options0再执行DMA-operation36条，停8663254读IOMapper::gSystem@ab3f2c0；完整DMA方法549词已构建，输出未改。真实AVD descriptor类型及MMIO仍缺，只有认证target匹配才接新实现。证据research/avd/general_descriptor*.py及Q/avd-descriptor*/checks.json。
+- IOMapper明确property-return ABI两例原字/C通过：true实际存gSystem=2后DMA续3条停descriptor+90，false停sMapperLock；平台实际getProperty→symbol pool链150条/C通过，停85c08ec缺自身TPIDR_EL1/SMR，原生property publisher仍缺。证据research/avd/mapper_{policy,platform}*.py及Q/avd-mapper-{policy,platform}/。
 - SEP正文仍加密；AP侧单列。目标iBoot-10151.140.19载荷1808288B已取得，DER生产/开发KBAG结构与Wiki原文对应，NEEDS_DECRYPTED_BOOT_IMAGE，未分析出明文BootArgs写者。证据P/reconstruction/firmware-runtime/sep-container-evidence-r129.zh-CN.md、research/boot/iboot_source.py及P/firmware/boot/iBoot-source.json。
+- 2026-12-10实机USB只读确认iPad16,3/J717AP/t8132/17.6.1，实际build21G93、已有配对/开发者模式。原生ANE/MCC reg/ranges及IODeviceMemory与归档DT吻合，501660000偏移1660000；4份panic的SPTM/TXM UUID与目标相同，内kernel UUID54435f5f-1fb9-373a-9fef-d4640a2c54fb；21G93外KC UUID5b7731ea-0440-fa0c-7929-128cb881cd56与panic一致。证据Q/device-readonly-21G93-20261210T213116Z/及Q/device-binding-21G93/；已完成90+6项离线绑定。
+- 21G93发布固件按Range取得差异组件；SPTM/TXM/ANE/DT/ExclaveCore与21G101的Manifest/ZIP身份相同，KC/TrustCache/iBoot不同。KC有11个成员UUID变化含APFS，但全部292成员可执行节10743345词相同；35份当前receipt的51880去重AP地址、APFS38472词/R7722896词全部同PC同字，旧oracle未重跑。证据research/recovery/{build_compare,rebind_21g93}.py及Q/build-21G93-{comparison,rebind}/。
+- 516710个format8字段raw/语义/next均相同；kernel/AppleARMPlatform/ANE/IOStorage/IOSurface初始数据相同，APFS仅10B构建日期时间改变。全runtime差800B，含AppleImage4 plist及kmod_info.size@acbcf44的51635→51634；其余差异Prelink2028585B、header194B。后续21G93运行采用P/firmware/build-21G93/kernel/kernelcache.release.ipad16.payload及其Prelink，旧21G101现场保留。证据research/recovery/rebind_data_21g93.py及Q/build-21G93-data/。
+- 实机MCC19项二进制属性与原DT完全相同；dramcfg-data是固定m1n1控制配置，不提供T8132容量解码。真正DRAM字段是运行态/chosen的dram-base、dram-size各8B，公开arm_init_sptm.c:884..894直接消费；普通诊断plane+name也只给拓扑。证据research/device_snapshot/mcc.py及Q/device-mcc-21G93/。
+- 用户态RSD/DVT已在当前普通Windows权限下可用；原生stackshot完整KCDATA记录kernel page16384、空boot_args字符串、10063.142.1~1，三标量与独立解析器一致。系统遥测physMemSize476807=vmUsedCount442218+vmFreeCount34589，服务未给单位，不作BootArgs.memSize；普通诊断没有chosen/memory-map属性。证据research/device_snapshot/{capture,dvt_capture}.py及Q/device-dvt-21G93-*/dvt.json；原生物理BootArgs仍缺。
 
 ## 当前假设与下一个实验
-- ANE：在原永久分配发生前的真祖先安排zone_init/kalloc_init；晚入同线程扩展状态入口应零指令拒绝，原诊断保留。不要补turnstile来掩盖调度环。
-- VFS：从work-buffer的真正分配调用追永久区页库存/metadata写者；保留当前kfree及分配停点，禁止填旧fixture metadata冒充生产。
-- AVD：实现gSystem的实际publisher及两种明确caller policy，再恢复各自DMA分支；原生T8132 mapper policy未知，不选false绕过它。
+- ANE/VM：新冷启动到sane_size实际读取；补同Bus mem_size/avail_start/gPhysBase生产后再进入zone_init/kalloc_init，原晚入扩展诊断保留。
+- VFS：接zone_submap_init→kmem_suballoc的同Bus map/VA生产，再接metadata和永久区页库存；保留当前kfree/allocator/expander停点。
+- AVD：平台查询链需要自身thread/SMR/symbol与registry生命周期；原生mapper property publisher未知，实机IODARTMapper存在性单列为运行态观察。
 - VM/启动：补有来源的BootArgs physBase/memSize/heap_top/carveouts及RTBuddySeg/物理backing；再接arm_vm、SPTMArgs剩余字段和XNU handoff，现有无效LAB布局不移地址求通过。
 - SPTM/TXM：补同域world/SP/ASPSR/VBAR、共享MMU/SPRR及环境寄存器来源，才能接GENTER/SVC与跨monitor往返；保留各当前Frame。
+- 实机：只读接收sysdiagnose的hw.memsize、/chosen dram-base/size、memory/reg与必要BootArgs字段；接收器只保存定向摘录和来源，当前等待用户一次按键触发。原生物理输入和live RAM没有由静态匹配替代。
 
 ## 待办
 - 持续完成目标函数、结构与跨组件实现；完整启动、SEP、驱动/协处理器及硬件行为均未完成。只有整体目标确实达成才结束goal；不刷写、不真实利用、不未经授权发布。
