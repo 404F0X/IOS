@@ -203,3 +203,29 @@ indexes bdevsw with stride38, and dispatches the real callback with
 `(01000000,40046418,30fd8,0,2a0000)`. The driver reads adf6068 and then
 needs registry+8 at a15f384. Its real registry is absent, so blocksize4f4
 and the extent/blockmap successor remain unproduced.
+
+## Empty-registry failure consumer
+
+`a15fec8..a15fef4` calls IOMallocType with target descriptor7e9f508,
+clears the allocated table pointer and count, then stores that registry
+member into its globals object. With caller X0=&adf6068 this is exactly
+the member read by the block ioctl's a15f380. Registry count0 selects
+`a15f420: W20=9`; the actual driver epilogue, spec_ioctl and VNOP_IOCTL
+return9 to APFSa6fa5dc. No ioctl output byte changes.
+
+The earlier partial device wrapper omitted its optional owner+8, first
+needed by this error branch. The new case gives a real clean free element
+to descriptor7f6b0b0's allocator and executes a6fa650's actual allocation,
+568-byte accounting and request prefix before resuming the saved driver.
+This replaces that partial staged object with produced wrapper state;
+it introduces no disk extent or media identity.
+
+APFS chooses its no-owner diagnostic at a6fa610, calls the real diagnostic
+wrapper/kernel printf, then executes a6fa62c..630 to write512 into its
+local output. The logging implementation performs real msgbuf writes and
+the existing unconfigured-video branch returns through812e9d0. This
+fallback is APFS error-handling behavior; the physical driver still
+returned9. The subsequent actual vfs_context_rele→kfree_type stops at
+808d708 on missing context slab metadataa0900. Therefore the query's
+caller storea6fa778 todevice4f4 remains pending, as do blockmap and UPL
+completion. No UPL cleanup result is asserted.

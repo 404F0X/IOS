@@ -6,7 +6,7 @@ This repository contains target inspection tools and executable reconstructions 
 
 | Area | Current work |
 |---|---|
-| VM/VFS/UPL | UPL acquisition reaches APFS pageout/blockmap. Staged target code produces container/device state, VFS context, spec vnode/vector and bdevsw registration; DKIOCGETBLOCKSIZE reaches IOMediaBSDClient and needs its minor registry. The continuous VM snapshot still needs its mount association |
+| VM/VFS/UPL | UPL acquisition reaches APFS pageout/blockmap. Staged target code produces the device/request/specfs chain and an empty IOMedia registry; the real ioctl returns EBADF9 and APFS writes its own local fallback512 after logging. Context release needs slab metadata; the continuous VM snapshot still needs its mount association |
 | XNU | 205 initializers complete; actual SPTM BootArgs relocation/DT publication and required-property lookup implemented; dynamic CL4 values and monitor handoff keep startup at 872d324 |
 | SPTM | Actual dispatch, TXM-rx publication, CPU initialization and 21-page allocation are implemented. Target DT publication consumes 88 real j717ap I/O ranges, allocates/copies/sorts their internal table; a staged real pool0 producer publishes the record table and bit6. I/O mapping, complete boot layout, bit11 and hardware transitions remain open |
 | TXM | Readable constructor/DER, relocation/signing and panic SVC. Staged reception consumes the initialized CPU state2, publishes state15 and executes the complete panic action, loading its saved diagnostic pointer and parking at WFE. Hardware exception delivery and wakeup state remain open |

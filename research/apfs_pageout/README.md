@@ -255,3 +255,54 @@ driver callback and its five arguments match. Existing checks are reused.
 "$PY" -B research/apfs_pageout/spec_build.py --artifact-root "$P" --run-root runs/apfs-spec-device
 timeout 90s "$PY" -B research/apfs_pageout/spec_check.py --artifact-root "$P" --run-root runs/apfs-spec-device
 ```
+
+## Empty minor registry: real EBADF and APFS cleanup boundary
+
+`empty_registry_build.py` adds2320 original words; `empty_registry_check.py`
+runs one new case from `runs/apfs-spec-device/spec-device-state.json`.
+The existing successful checks are reused. Original-word and native C agree
+on GPR/SIMD, backing bytes/image overlays, ordered reads/writes, undefined
+bytes and architecture state across these four segments:
+
+| Segment | Entry / endpoint | Actual result |
+| --- | --- | --- |
+| Empty minor registry | a15fec8 / a15fef8 | IOMallocType85eccdc and typed allocator8027108 consume one clean16B element2b0000; target stores null table/count0 and publishes it toadf6068 |
+| Device allocation prefix | a6fa650 / a6fa774 | Actual allocation of568B wrapper204000 and request-field publication replace the earlier partial staged wrapper; optional owner+8 is allocator-zero |
+| Retained ioctl return | a15f37c / a6fa5dc | Two read-only registry loads are replayed; empty count rejects minor0, returning real errno9 through specfs and VNOP_IOCTL; ioctl output stays0 |
+| APFS error consumer | a6fa5dc / 808d708 | Actual diagnostic/formatting/msgbuf/console-prefix code returns; APFS writes its own fallback512 to stack30fd8, then context release reaches kfree_type's missing slab metadataa0900 |
+
+The registry constructor slice initializes its minor-table member completely;
+its following auxiliary-table, major-registration and lock construction are
+outside this slice. No minor entry or IOMedia object exists. The constructor
+phases use explicit internal caller ABIs before restoring the retained driver
+Frame. The wrapper remains at the saved handle204000.
+
+Finite allocator inputs are one clean16B registry element and one clean568B
+wrapper element, with typed-zone/cache/stats/site projections. The latter
+replaces the preceding partial wrapper input, allowing its actual allocator
+and constructor to produce the previously missing zero owner field. Its
+zero initial geometry is free-storage state, not a successful query result.
+Three untouched chained pointers in inherited anonymous raw pages (msgbuf
+bufferab35bb0 and console callbacks79d8390/79d83a0) receive the original
+image-loader fixups; software-PAC settings remain the accepted profile.
+
+The compiled `empty_registry_readable.c` independently implements allocation
+cache effects, registry initialization/publication, wrapper request fields,
+empty-minor errno and APFS fallback decisions. Only diagnostic servicea737ec4
+and VFS context release81d0db0 reuse actual executable kernel services. All
+persistent bytes, errno9, stack fallback512 and the same missing-metadata
+boundary match. Full native/original comparison additionally covers the
+new logging/formatting instructions; local STLURB handling extends the
+existing exact-word Unicorn compatibility shim.
+
+The saved checkpoint is `runs/apfs-empty-registry/empty-registry-state.json`;
+`checks.json` records the four segments and explicit inputs. **Next boundary:
+808d708 readinga0900**, the zone-page metadata for the previously allocated
+context240000. APFS has not published device4f4, and blockmap/pageout/UPL
+cleanup remain waiting on context release. New allocator resources were
+not added at this boundary.
+
+```sh
+"$PY" -B research/apfs_pageout/empty_registry_build.py --artifact-root "$P" --run-root runs/apfs-empty-registry
+timeout 90s "$PY" -B research/apfs_pageout/empty_registry_check.py --artifact-root "$P" --run-root runs/apfs-empty-registry
+```
