@@ -1,1 +1,4 @@
 * text=auto eol=lf
+# Legacy providers contain historical source-byte pins, including CRLF files.
+/reconstruction/** -text
+/vm-vfs-upl/evidence/target/r40-upl-fault-return/** -text

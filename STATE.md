@@ -1,10 +1,10 @@
 # 目标
-还原 M4 iPad Pro／T8132／iPadOS 17.6.1（21G101）的系统状态与可执行行为；复用公开 XNU，逆向目标差异与闭源组件。原外部材料P为 F:/QQ下载/zz/research_artifacts/apple-m4-ipados-17.6.1-20261202，当前目录已消失；源码恢复副本在C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS。
+还原 M4 iPad Pro／T8132／iPadOS 17.6.1（21G101）的系统状态与可执行行为；复用公开 XNU，逆向目标差异与闭源组件。当前材料P=C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts；仓库R为同级IOS。原F材料目录已失效。
 
 ## 已确认事实
 - 用户授权并行及仓库 https://github.com/404F0X/IOS；main首批9e155bc，当前work/m4-state-continuation及草稿PR https://github.com/404F0X/IOS/pull/1；固件/生成运行数据作为外部输入。
 - 本文件是唯一当前状态；旧长状态归档至 P/notes/legacy-status-20261206.md。旧证据以P为基准，新代码以仓库为基准。
-- 目标内核10063.142.1~1／T8132，公开基线10063.141.1。证据：P/firmware-and-sources.zh-CN.md:120。
+- 目标内核10063.142.1~1／T8132，公开基线10063.141.1完整源码已重取。21G101的kernel/SPTM/TXM/ANE/Exclave/DT/TrustCache均从Apple CDN按范围恢复；kernel137个旧字匹配，SPTM/TXM/ANE UUID匹配。证据P/firmware/{restore-21G101,kernel-binding-restored}.json及research/recovery/firmware_restore.py。
 - insmntque真实生产签名mount/队列/hold/ref并接APFS。root-mount post-allocation ABI已实际生产defaultIO/锁/三队列/vfstable/flags204081，同mount消费导致真实MNT_RDONLY→EROFS30→UPL清理/swap回滚（bitmap6→2、iocount3→2），停waitq873166c。真正root入口缺mount_zone，另pending MAC-label zone4分配；磁盘/元数据仍为有限输入。证据：research/vfs_mount/root_alloc.md、runs/vfs-root-alloc/{checks,association-checks,root-pageout-checks,root-pageout-finish-checks}.json。
 - VM/VFS/UPL原有5个Python模块与两份contig源码已原样迁入仓库；迁移示例errno0、offset512/resid0、abort[1]。证据：research/vm_vfs_upl/README.md、runs/vm-migration/stdout.json。
 - 普通UPL最后引用的完成回调新增99词及可读C；2例与Unicorn原机器字的寄存器/内存/访问序对齐，ref1→0先解锁再认证分派到显式callback90000，ref2→1直接返回。证据：research/vm_upl_target/README.md、runs/vm-upl-target/result.json。
@@ -34,7 +34,7 @@
 - SPTM76300匹配kind33→5/PTE2000ff→2000a3，经VALE1IS/DSB/ISB后7633c发布100→4100并RETAB；3新例及1个审查回归通过，普通TLBI等待完整old_all_accesses（含初始已失效页的XS1）。证据：research/sptm/startup-README.md、runs/sptm-startup-old-xs1-regression/20261209T225429.166029Z/checks.json。
 - SPTM6088c→event2→2→3/6021c→76300→event5→3→2/60b64及nesting0→1→0已接；新增尾段实际恢复SPSR13c5/SP0/ELR到60bf0 ERET，LDP第二拍故障延迟提交已修。750dc/8ed24实际发布3个handler/mask且拒绝重复；完整启动交接待接；ERET已按固定m1n1分派：旧LAB快照13c5是虚拟EL1h，严格停缺CL4上下文；独立虚拟EL2t/h样例实际ERET字经架构hook/C对齐，保留同SPTM/MMU/key；审查发现的inactive SP0误拒已修，唯一新增回归通过。证据：research/sptm_request_lifecycle/{README,REGISTRATION,ERET}.md、runs/sptm-return-registers/20261210T091511.040393Z/checks.json、runs/sptm-registration/20261210T092743.757277Z/checks.json。
 - 真实89d5c构造CPU fffffff02709c030，state0→2到ERET；staged panic消费2→15，认证到完整612c8，实际读CPU+950的3fe40后停612d8 WFE，新增3例与原字/C对齐。该旧panic入口CPU+428属boot输入；新实际栈写者另见mapped_view.md。证据：research/sptm_panic_action/README.md、runs/sptm-panic-action/20261210T072308.702803Z/checks.json。
-- TXM R173/R174连接TXM内部模块；跨monitor真实往返待实现。证据：P/reconstruction/runtime/txm-context-parser-r173/integration-r1/integration.py。
+- TXM R173/R174内部连接已恢复；四组3700词真实映射完成构建/加载，原parser/bounds/prepare导入通过，R167表按原算法重建，跨monitor硬件往返待实现。证据P/reconstruction/runtime/txm-foundation-recovery/REPORT.json及research/recovery/txm_foundation_restore.py。
 - TXM新增260ac调用者/库函数197条，同Frame/Bus执行实际内嵌299字节DER经parser/evaluator返回40；空DER清输出返回12c40，2例通过。证据：research/txm_context/README.md、runs/txm-context/checks.json。
 - TXM260ac已补可读C实现；8例与目标caller差分，比较完整输出/状态/调用顺序，含fresh sentinel与部分写故障；callee仍复用原始指令实现。证据：research/txm_context/context.c、runs/txm-context-readable/checks.json。
 - TXM constructor/DT/字符串/输入发布者新增1081条；6例覆盖research/device状态、目标错误分支、DT context/ready与bootargs真实写者；C guest布局偏移断言通过，日志1cd24待接。证据：research/txm_constructor/README.md、state.h、runs/txm-constructor/checks.json、publisher-checks.json。
@@ -63,18 +63,18 @@
 - ANE默认server/manager/worker真实barrier返回，SET2停AFPPLoaded；AP205 writer/884bc及C已接，缺surface/程序PA，+245/+244仍0。完整AP initializer经LAB PAuth/guard/GOT与snprintf写/arm-io/ane0，停8eb1388缺gIODTPlane；其真实生产链IODeviceTreeAlloc→makePlane→withCString→findSymbol已接。实际boot-thread发布TPIDR_EL1=ac15d88/CPU=ab4c630，完整早期SMR callback返回，恢复symbol lookup后preemption0→1/读序列0→2，实际OSSymbol metaclass/typed表及kalloc_init已接；同Bus真实zone_init发布38个reserved defaults及permanent-zone1 self/stats=ab61000/ac167d8。原allocator经自身Args发布/PE seed消费清除/SHA256/HMAC-DRBG真实RETAB到808571c，再完成4次随机数调用；counter6/preemption1/SMR2，停80859e0缺zone_submaps[0]。277092新原字与独立C通过；hash/plane待分配。AP205程序地址实际来自IODMACommand genIOVMSegments，真实DMA-map完整入口停8ea7b98读driver+e118；getter/Host32/64/输出发布等9例原字/C通过。证据：research/ane_sender/{initializer_registry_seed,program_surface}.md。
 - AVD已定位10份静态有界Cortex-M/Thumb固件，共403,844B；定位6项、selector新增5项检查通过。13种revision映射已实现，归档DT的0x198经运行MMIO细化后对应两份候选。证据：research/avd/README.zh-CN.md、SELECTOR.zh-CN.md。
 - AVD accessor还原this→map→descriptor与锁行为，按真实ABI调用descriptor+98物理段服务；新增2例通过；descriptor实际vptr和运行MMIO待取。证据：research/avd/ACCESSOR.zh-CN.md、runs/avd-accessor/checks.json。
-- m1n1新源码仍为外部参考。证据：P/notes/community-materials-20261209/README.zh-CN.md。
-- WSL仍为Codex-AppleResearch/researcher、VHD在G，与Docker分开。2026-12-10约14:35Z原F项目及P整体消失；C新结果保留，未推送源码已按精确会话补丁恢复至上面的C仓库。F/G/D/E及用户常用目录有界搜索、回收站未找到原P；清理命令核查无整个父目录删除记录，消失原因未定。WSL缓存救回39份旧源/小元数据及23份分析文本至同级recovered-artifacts；用户确认F盘无法恢复。guest于17:00:52Z重启（晚于14:35事故），旧RAM已失；只读扫描交换盘4294971392B，首4KiB以外全0（同级../../memory-recovery/swap-scan.json），WSL旧内存路线结束。SPTM sparse仍缺原物理基底，需从保留实现/会话重建依赖并重新取得目标固件。
+- 社区原文21份10.8MB重取，5份旧文档（1完整/4节选）和Wiki快照及来源索引已保全；原论文主要18.4、Mac研究与目标17.6.1分开。证据notes/community-sources.md；公开XNU在P/sources/xnu-xnu-10063.141.1。
+- WSL仍为Codex-AppleResearch/researcher、VHD在G，与Docker分开。2026-12-10约14:35Z原F项目及P整体消失；C新结果保留，未推送源码已按精确会话补丁恢复至上面的C仓库。F/G/D/E及用户常用目录有界搜索、回收站未找到原P；清理命令核查无整个父目录删除记录，消失原因未定。WSL缓存救回39份旧源/小元数据及23份分析文本至同级recovered-artifacts；用户确认F盘无法恢复。guest于17:00:52Z重启（晚于14:35事故），旧RAM已失；只读扫描交换盘4294971392B，首4KiB以外全0（同级../../memory-recovery/swap-scan.json），WSL旧内存路线结束。SPTM sparse仍缺原物理基底，目标固件已重取；R26原LAB基底851968B按原算法重建并命中历史摘要，4MiB物理基底及Frame也重建（新生产）；旧loader overlay尚未重接。
 
 ## 当前假设与下一个实验
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
 - XNU：需动态CL4/BootKC/TXM属性和75e14前monitor上下文生产完整188B，再接60eb0真实handoff；startup保持872d324，完整PE/拓扑/时钟及非空DT仍缺。
-- SPTM：LAB loader已实际生产范围；下一需要ACC_CTRR_C_EL1控制状态及RTBuddySeg实际blob来源/长度。真实890b0 loader/TTBR仍未执行；M4世界/MMU/key及异常来源待接，原材料P需先找回。
+- SPTM：LAB loader已实际生产范围；下一需要ACC_CTRR_C_EL1控制状态及RTBuddySeg实际blob来源/长度。真实890b0 loader/TTBR仍未执行；M4世界/MMU/key及异常来源待接；正在从新物理基底重新执行LAB loader生产，避免复用缺前像旧overlay。
 - ANE：永久allocator与VM扩容共同缺早期map库存/submap；保持ANE自己的Bus/Frame/PAC/SMR，待VM实际producer复用。已执行AP205的IOSurface/DMA-map prefix，下一实际生产driver+e118 variant，再接prepared DMA/IOVM地址与ANEH backing及+245/+244；hash/plane、完整boot/HAL/IRQ待接。
 - TXM：连续硬件链仍停5805c SVC；真实CPU状态0→2已供staged panic消费并转15，完整action读原panic指针并停612d8 WFE；事件/异常唤醒、M4 PAC/key/世界、完整启动及跨monitor投递待接。
 - VM/UPL：下一从真实kmem_init/bootstrap生产父kernel_map及地址范围，再由实际caller重读；17000源于有限fixture，不能直接补min/max。库存/随机数/VA旧路径不重跑。VFS root pending MAC label的zone4资源与真正mount_zone分配待接；完整FS/mount/extent/media、VM bootstrap、swap mutex释放及真实loader entropy/TXM-rx/bit14仍缺。
 
 ## 待办
-- format8解析/StrictImage已原语义迁入research/kernelcache_image.py，ANE GOT loader去掉两份外部Python源码依赖，证据runs/kernelcache-image-migration/checks.json；其余旧模型依赖尚未整体迁入仓库；当前增量在work/m4-state-continuation分支。
+- format8解析/StrictImage已原语义迁入research/kernelcache_image.py，ANE GOT loader去掉两份外部Python源码依赖，证据runs/kernelcache-image-migration/checks.json；已恢复底座源码已纳入reconstruction/及r40 lift，按原字节保留行尾pin，materialize_sources可重建P源树；104份关键保留输入/现场压成5.87MB恢复包。R77 136函数/22896词源码和map.so命中历史pin；APFS明确采用38472词retained-cumulative-foundation并构建成功，原R26稀疏PC索引仍缺。证据recovery-data/及P/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/recovery-apfs-cumulative-build-result.json；当前work/m4-state-continuation。
 - 检查仅覆盖新增行为，已有有效结果直接复用。
 - 完整启动、真实架构操作、跨monitor调用、SEP明文与完整驱动仍待完成。

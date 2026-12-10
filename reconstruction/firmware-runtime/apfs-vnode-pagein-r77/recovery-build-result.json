@@ -1,0 +1,85 @@
+{
+  "scope": "new build from recovered original source and historical declared ranges",
+  "behavior_pass": false,
+  "target_sha256": "6785c2b84d7a3ac536121f90376c5da57e625bf1af9ae3f83bcae7356f52b854",
+  "contract_sha256": "b3e6789dbbb9a885f26bd3c8141a7b25e44650f5622b21133dc78689e67098f4",
+  "original_initial_entries": 21,
+  "published_provider_closure_entries": 73,
+  "parent_union_words": 17703,
+  "functions": 136,
+  "words": 22896,
+  "unsupported": 0,
+  "compile": {
+    "argv": [
+      "/usr/bin/cc",
+      "-shared",
+      "-fPIC",
+      "-O0",
+      "-o",
+      "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/map.so",
+      "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/map.c"
+    ],
+    "returncode": 0
+  },
+  "historical_comparisons": {
+    "map.c": {
+      "sha256": "25e1e43e05fe7082f6c5a640e471090cb2c690df74a53895e8dc0467940534ef",
+      "row": 4182,
+      "stage": "pre-parent-callers",
+      "actual_sha256": "25e1e43e05fe7082f6c5a640e471090cb2c690df74a53895e8dc0467940534ef",
+      "equal": true
+    },
+    "map.h": {
+      "sha256": "9ffb6821eb859d9f29f66e2dc43cac0c735a0af216aa95337033914bae56b2d3",
+      "row": 4182,
+      "stage": "pre-parent-callers",
+      "actual_sha256": "9ffb6821eb859d9f29f66e2dc43cac0c735a0af216aa95337033914bae56b2d3",
+      "equal": true
+    },
+    "lifted.inc": {
+      "sha256": "eec24aa84097793f5a19f652de818854b1ed4b9900793bc60db1b230d9187102",
+      "row": 4182,
+      "stage": "pre-parent-callers",
+      "actual_sha256": "791d3dcc8e260d3026af3571e40c3bd8acbda47a56e926c026059959a9137645",
+      "equal": false
+    },
+    "map.so": {
+      "sha256": "7239159a658d4f8816880ebfbf896a1839f65bb578f921b0f4bc2d6635dc4741",
+      "row": 4677,
+      "stage": "final-parent-callers",
+      "actual_sha256": "7239159a658d4f8816880ebfbf896a1839f65bb578f921b0f4bc2d6635dc4741",
+      "equal": true
+    },
+    "source-receipt.json": {
+      "sha256": "6f0d3402845cd36bd9100623b437f791cbeb5c06e1c6a0649b21994b08f1631f",
+      "row": 4677,
+      "stage": "final-parent-callers",
+      "actual_sha256": "6f0d3402845cd36bd9100623b437f791cbeb5c06e1c6a0649b21994b08f1631f",
+      "equal": true
+    }
+  },
+  "historical_pre_parent_projection": {
+    "excluded_explicit_later_windows": [
+      [
+        "0x85b6a38",
+        "0x85b6bb4"
+      ],
+      [
+        "0xa714b50",
+        "0xa714b64"
+      ],
+      [
+        "0xa714bfc",
+        "0xa714c0c"
+      ],
+      [
+        "0xa714d44",
+        "0xa714d54"
+      ]
+    ],
+    "words": 22788,
+    "sha256": "eec24aa84097793f5a19f652de818854b1ed4b9900793bc60db1b230d9187102",
+    "equal": true
+  },
+  "format_recovery": "Restored source-only trailing newline and R37 row677 header comment/Set-Content line ending against historical pins; compiled map.so already exactly matches historical final binary."
+}

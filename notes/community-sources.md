@@ -1,0 +1,28 @@
+# 社区与官方资料恢复索引
+
+取得日期：2026-12-10。原始资料在外部材料根目录P的 `notes/community-materials-20261210/`；精确文件名、来源链接、大小和版本边界见 [来源清单](community-sources.json)。本仓库同时保存三份 The Apple Wiki 公开API快照，页面入口对应表如下；API请求串未保留，清单中的Wiki URL是规范页面地址。
+
+## 目标与阅读顺序
+
+目标仍为 M4 iPad Pro / T8132 / iPadOS 17.6.1 / 21G101。原始 BuildManifest、SPTM/TXM/ANE UUID与目标指令绑定用于确定实现；后来的研究资料用于解释机制和提出待核实路径。
+
+| 顺序 | 资料 | 用于恢复什么 | 版本范围 |
+|---|---|---|---|
+| 1 | [SPTM/TXM/Exclaves论文](https://arxiv.org/html/2510.09272v1) | 安全域、内存页类型、TXM与Secure Kernel的结构线索 | M4/17.5.1是日志设备；主要固件18.4、动态SRD18.5 |
+| 2 | [The Apple Wiki：IMG4](https://theapplewiki.com/wiki/IMG4_File_Format)、[M4](https://theapplewiki.com/wiki/M4) | IMG4/IM4P容器、T8132身份和设备关系 | 知识库条目；已保存公开API正文 |
+| 3 | [SPTM — The Last Bits](https://df-f.com/blog/sptm4)、[Sigreturn](https://sigreturn.com/blog/sptm-txm-memory-tagging/) | 独立逆向交叉参考、SPRR/GXF/SPTM/TXM关系 | Sigreturn实验为M2 Pro/macOS26.4.1 |
+| 4 | [Asahi架构介绍](https://asahilinux.org/docs/platform/introduction/)、[子系统](https://asahilinux.org/docs/platform/subsystems/)、[设备表](https://asahilinux.org/docs/hw/devices/device-list/) | 协处理器、DART/RTKit等实现入口 | Mac平台；具体iPad行为绑定目标代码 |
+| 5 | [Asahi 7.2](https://asahilinux.org/2026/08/progress-report-7-2/)、[7.3](https://asahilinux.org/2026/11/progress-report-7-3/) | M4 Mac mBoot锁、SPTM启动依赖和多VM研究 | 2026年的Mac/macOS研究场景 |
+| 6 | [Apple Secure Exclaves](https://security.apple.com/blog/secure-exclaves/)、[kalloc_type](https://security.apple.com/blog/towards-the-next-generation-of-xnu-memory-safety/) | 设计意图、隔离边界和类型分配器说明 | 分别2026-11-12与2022-10-27 |
+| 7 | [M4 ANE研究](https://maderix.github.io/articles/inside-the-m4-ane-part-1/)、[ANE论文](https://arxiv.org/abs/2606.22283) | ANE架构、编程与性能线索 | 测量设备和系统版本按原文单独使用 |
+| 8 | [Siguza APRR](https://siguza.github.io/APRR/)、[blacktop/ipsw](https://github.com/blacktop/ipsw) | 权限机制背景、固件分析工具入口 | APRR文章和ipsw README已保存；SEP文章尚未取得 |
+
+## 已追回的旧项目文档
+
+[旧社区笔记](recovered-documents/community-materials-20261209/README.zh-CN.md)完整恢复48行。旧总报告保留了R23的前170行读取片段和R73的前32行读取片段；[固件与来源清单前105行](recovered-documents/firmware-and-sources.zh-CN.md.excerpt-lines-001-105.md)及[106—205行](recovered-documents/firmware-and-sources.zh-CN.md.excerpt-lines-106-205.md)为连续读取片段。这些文件均保留历史状态与摘录标记；当前进度以仓库根目录STATE.md为准。
+
+## 代码与原始输入
+
+公开XNU基线为 [xnu-10063.141.1](https://github.com/apple-oss-distributions/xnu/tree/xnu-10063.141.1)，目标内核标识为 `10063.142.1~1/RELEASE_ARM64_T8132`。完整参考源码重新取得于P的 `sources/xnu-xnu-10063.141.1/`。固定m1n1 loader引用仍为提交 `1c6e5d8914628250709350418546f6bdc426f8cd`，此前保存的源码副本在C盘 `sptm-loader-layout/` 结果目录。
+
+[固件恢复工具](../research/recovery/firmware_restore.py)按21G101 BuildManifest从Apple CDN读取指定ZIP成员，恢复kernelcache、SPTM、TXM、ANE、Exclave、设备树和TrustCache。工具固定目标UUID并检查ZIP CRC；原始固件和PDF/HTML资料作为外部输入保存，Git保留代码、来源索引及项目文档。

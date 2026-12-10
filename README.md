@@ -53,4 +53,30 @@ See [STATE.md](STATE.md) for current findings and [EXPERIMENTS.md](EXPERIMENTS.m
 
 New generated runs use `C:/Users/Color_Fox/apple-research-generated/20261210` after the original F: volume filled. Firmware and accepted input runs keep their existing paths.
 
-The original F: repository and external artifact directory became unavailable on 2026-12-10. This source copy was recovered from the last pushed commit and exact recorded patches. New C: results remain available; target replay still needs the original firmware and prior artifact bases. Current locations and the open path question are in STATE.md.
+The original F: repository and external artifact directory became unavailable on 2026-12-10. This source copy was recovered from the last pushed commit and exact recorded patches. New C: results remain available; target inputs and providers are being rebuilt at the locations in STATE.md.
+
+Recovered legacy source providers are now also versioned under `reconstruction/`
+and `vm-vfs-upl/evidence/target/r40-upl-fault-return/`. Populate an explicit external
+artifact directory and reacquire the exact target firmware with:
+
+```text
+python -m research.recovery.materialize_sources --artifact-root <P>
+python -m research.recovery.firmware_restore --artifact-root <P>
+```
+
+The second command uses bounded Apple CDN ZIP ranges. It checks the 21G101
+BuildManifest, ZIP member CRCs and pinned kernel/SPTM/TXM/ANE UUIDs. Decoding
+compressed payloads requires `lzfse`.
+
+The original R26 LAB input can be regenerated with
+`research/recovery/legacy_fixture_generate.py` in the analysis Python environment;
+the generator requires its historical byte digest before publishing the file.
+`recovery-data/20261210-core-checkpoints.tar.gz` preserves the retained component
+checkpoints, instruction maps and small loader inputs under their original
+directory names. Extract it into a chosen generated-results directory. Firmware
+and missing old physical bases remain explicit inputs to those checkpoints.
+
+[Community source index](notes/community-sources.md) links the reacquired papers,
+researcher articles, Asahi documentation and The Apple Wiki snapshots, with their
+target/version boundaries. Recovered historical project documents retain their
+original excerpt labels under `notes/recovered-documents/`.

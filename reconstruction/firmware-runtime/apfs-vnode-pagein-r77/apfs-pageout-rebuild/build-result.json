@@ -1,0 +1,17 @@
+{
+  "profile": "retained-cumulative-foundation",
+  "base_inputs": [
+    {
+      "receipt": "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/apfs-zone-va/source-receipt.json",
+      "map": "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/apfs-zone-va/lifted.inc",
+      "receipt_sha256": "415a56bdd0b36fa41940913e1eaaad4e7e5e4fc7105e586fffb864d075c3a3dd",
+      "map_sha256": "f968d4a65425a7e167c53903636842d331290ae84e8867a1839324a7f4918c69"
+    }
+  ],
+  "bound_base_words": 38472,
+  "added_words": 0,
+  "scope_words": 2278,
+  "retained_words": 36194,
+  "compile": 0,
+  "stderr": ""
+}

@@ -1,5 +1,12 @@
 """Lift the complete APFS pageout operation and its next XNU I/O callers."""
-import ast,hashlib,json,pathlib,re,subprocess,sys,textwrap
+import argparse,ast,hashlib,json,pathlib,re,subprocess,sys,textwrap
+base_parser=argparse.ArgumentParser(add_help=False,allow_abbrev=False)
+base_parser.add_argument('--base-map',type=pathlib.Path,help='retained cumulative lifted.inc')
+base_parser.add_argument('--base-receipt',type=pathlib.Path,help='matching retained source-receipt.json')
+base_options,remaining=base_parser.parse_known_args()
+if (base_options.base_map is None)!=(base_options.base_receipt is None):
+ base_parser.error('--base-map and --base-receipt must be supplied together')
+sys.argv=[sys.argv[0],*remaining]
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'vm_upl_target'))
 from inputs import *
 from capstone import *
@@ -21,12 +28,24 @@ translate=textwrap.dedent(ast.get_source_segment(source,loop)).replace("assert r
 prior=pathlib.Path('runs/vm-upl-pageout')
 # Preserve established executable maps without running any established checks.
 allwords={};cases=[];receipts=[];existing={}
-for root in (D,prior):
- for fn in json.loads((root/'source-receipt.json').read_text())['functions']:
+profile='retained-cumulative-foundation' if base_options.base_map is not None else 'established-r77-and-vm-pageout'
+base_pairs=[(base_options.base_receipt.resolve(),base_options.base_map.resolve())] if base_options.base_map is not None else [(root/'source-receipt.json',root/'lifted.inc') for root in (D,prior)]
+base_inputs=[]
+for receipt_path,map_path in base_pairs:
+ for fn in json.loads(receipt_path.read_text())['functions']:
   for word in fn['words']:allwords[int(word[0],16)]=word
- for line in (root/'lifted.inc').read_text().splitlines():
+ for line in map_path.read_text().splitlines():
   m=re.match(r'case (0x[0-9a-f]+)ULL:',line)
   if m:existing[int(m[1],16)]=line
+ base_inputs.append(dict(receipt=str(receipt_path),map=str(map_path),
+  receipt_sha256=hashlib.sha256(receipt_path.read_bytes()).hexdigest(),
+  map_sha256=hashlib.sha256(map_path.read_bytes()).hexdigest()))
+bound_base=set()
+if profile=='retained-cumulative-foundation':
+ assert set(existing)==set(allwords),'retained map/receipt PC sets differ'
+ for pc,word in allwords.items():
+  assert read(pc,4).hex()==word[1],hex(pc)
+ bound_base=set(allwords)
 prior_pcs=set(existing)
 emitted=set(existing);unsupported=[];calls=set();cs=Cs(CS_ARCH_ARM64,CS_MODE_ARM);cs.detail=True
 spans=[('apfs_vnop_pageout_complete',B+0xa74492c,B+0xa7451a0),
@@ -54,13 +73,13 @@ known={int(w[0],16):w for f in receipts for w in f['words']}
 for pc in existing:
  w=allwords[pc]
  if w is None:w=[hex(pc),read(pc,4).hex(),'retained','']
- assert read(pc,4).hex()==w[1],hex(pc)
+ if pc not in bound_base:assert read(pc,4).hex()==w[1],hex(pc)
  known[pc]=w
 retained=[w for pc,w in sorted(known.items()) if pc in existing]
-(OUT/'source-receipt.json').write_text(json.dumps(dict(functions=receipts+[dict(name='retained_maps',words=retained)],unsupported=[]),indent=2))
+(OUT/'source-receipt.json').write_text(json.dumps(dict(functions=receipts+[dict(name='retained_maps',words=retained)],unsupported=[],profile=profile,base_inputs=base_inputs,bound_base_words=len(bound_base)),indent=2))
 (OUT/'target.asm').write_text('\n\n'.join('\n'.join(' '.join(w) for w in f['words']) for f in receipts))
 for name in ('map.c','map.h'):(OUT/name).write_bytes((D/name).read_bytes())
 subprocess.run(['cc','-shared','-fPIC','-O1','-o',str(OUT/'prefix.so'),str(pathlib.Path(__file__).with_name('pageout_prefix.c'))],check=True,timeout=30)
 r=subprocess.run(['cc','-shared','-fPIC','-O0','-o',str(OUT/'map.so'),str(OUT/'map.c')],capture_output=True,text=True,timeout=60)
-report=dict(added_words=sum(pc not in prior_pcs for pc in known),scope_words=sum(len(f['words']) for f in receipts),retained_words=len(retained),compile=r.returncode,stderr=r.stderr)
+report=dict(profile=profile,base_inputs=base_inputs,bound_base_words=len(bound_base),added_words=sum(pc not in prior_pcs for pc in known),scope_words=sum(len(f['words']) for f in receipts),retained_words=len(retained),compile=r.returncode,stderr=r.stderr)
 (OUT/'build-result.json').write_text(json.dumps(report,indent=2));print(json.dumps(report));assert r.returncode==0

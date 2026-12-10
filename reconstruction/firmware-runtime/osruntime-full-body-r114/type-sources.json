@@ -1,0 +1,10 @@
+{
+  "/mnt/f/QQ\u4e0b\u8f7d/zz/research_artifacts/apple-m4-ipados-17.6.1-20261202/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/runtime.py": "1fa1784c78b9de6667f4a36d2c116f834031954f7fb13d549e81e5cf94423bea",
+  "/mnt/f/QQ\u4e0b\u8f7d/zz/research_artifacts/apple-m4-ipados-17.6.1-20261202/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/engine.py": "cf2e00f2c74a9c8a47e64e3072daaca24676fb54a110bfb26750170deaec86a4",
+  "/mnt/f/QQ\u4e0b\u8f7d/zz/research_artifacts/apple-m4-ipados-17.6.1-20261202/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/physical.py": "f3fc5e809b6350a073ad4c727b933527cecec9bbf948dd07753f615017bcf39e",
+  "/mnt/f/QQ\u4e0b\u8f7d/zz/research_artifacts/apple-m4-ipados-17.6.1-20261202/reconstruction/firmware-runtime/osruntime-kernel-r99/repair-r2/session_adapter.py": "5625c68b4806afe46f085482c07c7effac0c20c4129d36be4cca7320e232da2f",
+  "/mnt/f/QQ\u4e0b\u8f7d/zz/research_artifacts/apple-m4-ipados-17.6.1-20261202/reconstruction/firmware-runtime/osruntime-kernel-r99/repair-r2/authority.py": "52e295774ffebe35890f8b688015283d09c8bf260a17a33da69af5390b309192",
+  "/mnt/f/QQ\u4e0b\u8f7d/zz/research_artifacts/apple-m4-ipados-17.6.1-20261202/reconstruction/firmware-runtime/osruntime-monitor-r89/semantic.py": "97e7c840fa9c17a105b60cc5757378efd3dc0168096a63d3e18cf31b8c75ea76",
+  "/mnt/f/QQ\u4e0b\u8f7d/zz/research_artifacts/apple-m4-ipados-17.6.1-20261202/reconstruction/firmware-runtime/osruntime-monitor-r89/profile.py": "e8fecf5b70de3832fcd748fe290f45eea0a73ff0867d8091dad354f0a55ba84b",
+  "/mnt/f/QQ\u4e0b\u8f7d/zz/research_artifacts/apple-m4-ipados-17.6.1-20261202/reconstruction/firmware-runtime/osruntime-monitor-r89/provider.py": "ab1bdec00a2a914a03fff158f7f8af585f3da3071ca6b269fff16560f047f240"
+}

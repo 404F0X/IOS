@@ -16,5 +16,8 @@ __pycache__/
 .env.*
 auth.json
 credentials.json
+/reconstruction/runtime/txm-foundation-recovery/
+# Windows Git cannot index the DOS-reserved name; aux_source.py is byte-identical.
+/reconstruction/monitors/sptm-owner-aux-r183/aux.py
 /research/xnu_bootstrap/public-*.c
 /research/xnu_bootstrap/public-*.s

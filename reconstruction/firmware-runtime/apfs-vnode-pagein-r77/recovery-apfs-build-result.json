@@ -1,0 +1,15 @@
+{
+  "scope": "single APFS source build after R77 restoration; no business behavior checks",
+  "argv": [
+    "/home/researcher/apple-research/.venv/bin/python",
+    "-B",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS/research/apfs_pageout/build.py",
+    "--artifact-root",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts",
+    "--run-root",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/apfs-pageout-rebuild"
+  ],
+  "returncode": 1,
+  "stdout": "",
+  "stderr": "Traceback (most recent call last):\n  File \"/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS/research/apfs_pageout/build.py\", line 25, in <module>\n    for fn in json.loads((root/'source-receipt.json').read_text())['functions']:\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/pathlib.py\", line 1029, in read_text\n    with self.open(mode='r', encoding=encoding, errors=errors) as f:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/pathlib.py\", line 1015, in open\n    return io.open(self, mode, buffering, encoding, errors, newline)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: 'runs/vm-upl-pageout/source-receipt.json'\n"
+}
