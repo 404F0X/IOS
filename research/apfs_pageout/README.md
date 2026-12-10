@@ -431,3 +431,7 @@ PA8001b4000，实际页生产/获取和inflight查询已接通；随后真实own
 真实启动交接链已定位于[page_ownership_semantics.md](page_ownership_semantics.md)：
 75cc8要求TXM修整bit14，再由75d48/884c8把AVAILABLE0→11。
 当前真实前缀停在73e18的必需TXM-rx loader属性查询。
+
+独立[AVAILABLE函数级写者与VM组件实验](available_retype_semantics.md)已由实际884c8
+重分类147页0→11，flags仍17b；同域VM ownership返回0/last1并继续kmem，
+下一8088ee4读取缺失vm_map-entry zone。该组件结果单列保留未满足的TXM-rx/bit14启动条件。
