@@ -39,3 +39,5 @@ Claude 针对这一新分歧咨询一次，采纳分离“架构状态变化”�
 ## 社区原实现
 
 [m1n1 hw/sep.py](https://github.com/AsahiLinux/m1n1/blob/1c6e5d8914628250709350418546f6bdc426f8cd/proxyclient/m1n1/hw/sep.py) 已公开 SEPMessage 五字段、ASC收发、共享内存和 endpoint 发现代码。[src/sep.c](https://github.com/AsahiLinux/m1n1/blob/1c6e5d8914628250709350418546f6bdc426f8cd/src/sep.c) 实现 ROM 端点的随机数请求。其公开消息布局与这里目标机器码恢复出的五字段一致；平台启动与硬件值按目标版本另接。
+
+[community_codec.py](community_codec.py) 已实际运行原始完整 utils.py/Register64 和原 SEPMessage 类定义，未手写第二套字段 codec。43次保存消息的解码/回编与27项范围检查通过，实际产包、TYPE读取和队列写入均与原类一致。源代码、LICENSE和结果已保全；接口与边界见 [community_codec.md](community_codec.md)。接收暂停 Frame/RAM 的三组直接恢复检查通过，零目标指令重跑。

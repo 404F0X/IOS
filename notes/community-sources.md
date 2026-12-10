@@ -25,4 +25,6 @@
 
 公开XNU基线为 [xnu-10063.141.1](https://github.com/apple-oss-distributions/xnu/tree/xnu-10063.141.1)，目标内核标识为 `10063.142.1~1/RELEASE_ARM64_T8132`。完整参考源码重新取得于P的 `sources/xnu-xnu-10063.141.1/`。固定m1n1 loader引用仍为提交 `1c6e5d8914628250709350418546f6bdc426f8cd`，此前保存的源码副本在C盘 `sptm-loader-layout/` 结果目录。
 
+同一固定提交的123份m1n1 Python源码及LICENSE现保存在P的 `sources/m1n1-1c6e5d8914628250709350418546f6bdc426f8cd/`，与取得记录、codec结果及接收恢复检查一起保存于 [社区SEP源码恢复包](../recovery-data/20261210-community-sep-codec.tar.gz)；本包相对Q解压。项目已实际执行原始Register64及SEPMessage类，对现有目标切片消息完成43次解码/回编、27项范围检查。具体复用接口见 [community_codec.md](../research/sep_ap/community_codec.md)，ASC硬件及SEP启动部分继续按目标版本接入。
+
 [固件恢复工具](../research/recovery/firmware_restore.py)按21G101 BuildManifest从Apple CDN读取指定ZIP成员，恢复kernelcache、SPTM、TXM、ANE、Exclave、设备树和TrustCache。工具固定目标UUID并检查ZIP CRC；原始固件作为外部输入保存，Git保留代码、来源索引、项目文档和上述21份PDF/HTML/JSON等原文的压缩恢复包。

@@ -37,6 +37,7 @@
 - VFS同Bus新zone-submap链3811条原字及三分叉C通过：旧空父map真实返回1并到panic；独立kmem_init实际发布kernel_map后缺pmap属性，更早pmap fork实际发布root/pt_attr后停814ca60读mem_size。两个initializer未返回、zone_submaps[0]仍0。证据research/vm_bootstrap/zone_submap.md及P/runs/vfs-zone-submap/。
 - 实机单次25秒历史kernel只读流371条、白名单匹配0，NO_NEW_BOOT_INPUT；900秒sysdiagnose等待结束、目录仍缺，接收进程已正常退出。证据Q/device-kernel-log-21G93/和Q/runs/device-sysdiagnose-20261210T215023Z/source.json；不自动重复采集。
 - 本轮SEP/VFS/只读实机现场83文件已按Q相对路径保全于recovery-data/20261210-sep-vfs-native-progress.tar.gz（2725824B，排除可重编译so）；源码与恢复函数保存在research/。
+- 固定m1n1原utils.Register64与SEPMessage类已实际接入；16发送输入/5个目标产包/22接收输入共43次原类解码回编、27项范围检查通过，零目标指令/硬件操作。123份原Python/LICENSE及新结果126文件保全于recovery-data/20261210-community-sep-codec.tar.gz（290145B，Q相对路径）。证据research/sep_ap/community_codec.{py,md}及Q/sep-community-codec/。
 
 ## 当前假设与下一个实验
 - ANE/VM：新冷启动到sane_size实际读取；补同Bus mem_size/avail_start/gPhysBase生产后再进入zone_init/kalloc_init，原晚入扩展诊断保留。
@@ -44,7 +45,7 @@
 - AVD：平台查询链需要自身thread/SMR/symbol与registry生命周期；原生mapper property publisher未知，实机IODARTMapper存在性单列为运行态观察。
 - VM/启动：补有来源的BootArgs physBase/memSize/heap_top/carveouts及RTBuddySeg/物理backing；再接arm_vm、SPTMArgs剩余字段和XNU handoff，现有无效LAB布局不移地址求通过。
 - SPTM/TXM：补同域world/SP/ASPSR/VBAR、共享MMU/SPRR及环境寄存器来源，才能接GENTER/SVC与跨monitor往返；保留各当前Frame。
-- SEP：接入固定m1n1原始消息codec，复用其ASC/端点结构；继续以目标provider/endpoint真实构造与注册连接发送和接收，MMIO及SEP正文保留实际输入边界。
+- SEP：原社区消息codec已接入；下一复用其ASC/端点结构，以目标provider/endpoint真实构造与注册连接收发，MMIO及SEP正文保留实际输入边界。
 - 实机：用户触发sysdiagnose后再接收hw.memsize、/chosen dram-base/size、memory/reg；已结束的等待/历史日志不重跑。原生物理输入与live RAM仍待取得。
 
 ## 待办

@@ -362,4 +362,4 @@ iBoot来源结果：21G101/j717ap成员经Apple CDN范围读取及ZIP CRC取得�
 
 VFS新同Bus子映射3811条原字/三分叉C通过：旧有限父map空范围真实失败并到panic；独立kmem_init生产kernel_map后缺pmap属性，较早pmap生产片段最后仍停mem_size读取。没有将分叉的部分输出当成initializer返回或跨Bus拼接。证据P/runs/vfs-zone-submap/。
 
-单次只读历史kernel流25.016秒收371条、白名单0匹配，结束为NO_NEW_BOOT_INPUT。sysdiagnose等待900秒后正常退出，目录仍缺、未打开归档；这两条采集不自动重试。随后直接读取固定m1n1提交的SEP源代码，五字段布局与目标相同，开始接入原始社区codec，避免再写一份独立手抄实现。
+单次只读历史kernel流25.016秒收371条、白名单0匹配，结束为NO_NEW_BOOT_INPUT。sysdiagnose等待900秒后正常退出，目录仍缺、未打开归档；这两条采集不自动重试。随后直接读取固定m1n1提交的SEP源代码，实际执行未修改的完整utils.py/Register64与原SEPMessage类定义；对16发送输入、5个目标产包及22接收输入做43次原类解码/回编，并通过27项范围检查。TYPE读取、目标endpoint改写、队列写入及日志/debug参数吻合，零目标指令重跑，尚未执行社区硬件入口。123份源文件/LICENSE及新证据已封入community-sep-codec恢复包。
