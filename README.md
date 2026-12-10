@@ -80,3 +80,14 @@ and missing old physical bases remain explicit inputs to those checkpoints.
 researcher articles, Asahi documentation and The Apple Wiki snapshots, with their
 target/version boundaries. Recovered historical project documents retain their
 original excerpt labels under `notes/recovered-documents/`.
+The complete 21 downloaded source files are backed up in
+`recovery-data/20261210-community-materials.tar.gz` (4,288,952 bytes). Extract it
+into the external artifact directory to restore their original relative paths;
+the backup includes the complete papers and article bodies. The source index is
+versioned separately in `notes/community-sources.json`.
+
+Newly produced SPTM physical backing, Frame/stack and loader results are preserved
+in `recovery-data/20261210-rebuilt-sptm-checkpoints.tar.gz`. Extract this archive
+into the external artifact directory. The loader checkpoint uses a relative base
+reference and restores at `B+75634`, pending the explicit `ACC_CTRR_C_EL1` input.
+These are LAB component states generated from the recovered producer code.

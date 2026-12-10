@@ -1,6 +1,6 @@
 # 社区与官方资料恢复索引
 
-取得日期：2026-12-10。原始资料在外部材料根目录P的 `notes/community-materials-20261210/`；精确文件名、来源链接、大小和版本边界见 [来源清单](community-sources.json)。本仓库同时保存三份 The Apple Wiki 公开API快照，页面入口对应表如下；API请求串未保留，清单中的Wiki URL是规范页面地址。
+取得日期：2026-12-10。21份原始资料共10,800,158字节，工作副本在外部材料根目录P的 `notes/community-materials-20261210/`，完整内容同时保存在仓库的 [原文恢复包](../recovery-data/20261210-community-materials.tar.gz)（4,288,952字节）。恢复包按原相对路径解压到P即可；精确文件名、来源链接、大小和版本边界见 [来源清单](community-sources.json)。本仓库同时单独保存三份 The Apple Wiki 公开API快照，页面入口对应表如下；API请求串未保留，清单中的Wiki URL是规范页面地址。
 
 ## 目标与阅读顺序
 
@@ -25,4 +25,4 @@
 
 公开XNU基线为 [xnu-10063.141.1](https://github.com/apple-oss-distributions/xnu/tree/xnu-10063.141.1)，目标内核标识为 `10063.142.1~1/RELEASE_ARM64_T8132`。完整参考源码重新取得于P的 `sources/xnu-xnu-10063.141.1/`。固定m1n1 loader引用仍为提交 `1c6e5d8914628250709350418546f6bdc426f8cd`，此前保存的源码副本在C盘 `sptm-loader-layout/` 结果目录。
 
-[固件恢复工具](../research/recovery/firmware_restore.py)按21G101 BuildManifest从Apple CDN读取指定ZIP成员，恢复kernelcache、SPTM、TXM、ANE、Exclave、设备树和TrustCache。工具固定目标UUID并检查ZIP CRC；原始固件和PDF/HTML资料作为外部输入保存，Git保留代码、来源索引及项目文档。
+[固件恢复工具](../research/recovery/firmware_restore.py)按21G101 BuildManifest从Apple CDN读取指定ZIP成员，恢复kernelcache、SPTM、TXM、ANE、Exclave、设备树和TrustCache。工具固定目标UUID并检查ZIP CRC；原始固件作为外部输入保存，Git保留代码、来源索引、项目文档和上述21份PDF/HTML/JSON等原文的压缩恢复包。

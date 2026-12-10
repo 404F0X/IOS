@@ -292,3 +292,5 @@ ERET一次diff审查发现P2：共享_stack要求双bank对齐，错误拒绝EL1
 4MiB SPTM物理基底经24段原目标生产路径重建，保留新Frame/栈及生产凭据；旧loader没有基底摘要/overlay前像，后继从新基底重新生产，避免把旧overlay套在未证同一的内存上。
 
 文献原站资料21份10.8MB、旧项目文档5份已追回，索引明确18.4论文/Mac资料与17.6.1目标的范围。已恢复源纳入Git并保留原始行尾pin；104份保留checkpoint和输入压缩为5874104B，保存至recovery-data。当前缺口继续以STATE.md为准。
+
+恢复结果补充：21份社区原文已保存为仓库4,288,952字节压缩包。新SPTM物理基底上重新执行DT发布、12组范围发布/校验，停B+75634等待ACC_CTRR_C_EL1；新55B overlay绑定新基底，Frame/stack/DT/bank可零目标指令恢复，相对base引用已接。新生产的9个checkpoint文件单独备份，未重跑原业务用例。
