@@ -63,3 +63,6 @@ $PY -B research/ane_sender/ap_pauth_check.py --payload "$P/runs/2026-12-09-ane/p
 
 下一步从保存的133c接运行时GOT/stackguard实际生产者，再沿完整initializer恢复IOKit依赖；
 真实AP硬件PAuth上下文保持独立待恢复。
+
+该后继现已由[initializer_got.md](initializer_got.md)实现：真实GOT重定位及guard写者
+使同一initializer进入snprintf；默认缺实际guard仍停1340，显式LAB熵输入单列。
