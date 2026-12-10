@@ -66,8 +66,8 @@ retained separately; a complete mounted filesystem has not been produced.
   target compiler save bytes are excluded; target execution is not repeated.
 * `integration-checks.json`: three new producer/consumer comparisons for
   private-state publication, mount association and APFS pageout consumption.
-* `filesystem-produced-association-state.json` and
-  `filesystem-produced-link-pageout-state.json` retain the shared state.
+* `filesystem-produced-association.json` and
+  `filesystem-produced-link-pageout.json` retain the shared state.
 
 All results are under `runs/vfs-mount-association`. No prior VM/APFS suite is
 executed by these commands:
