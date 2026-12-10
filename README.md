@@ -11,7 +11,7 @@ This repository contains target inspection tools and executable reconstructions 
 | SPTM | Actual dispatch, TXM-rx publication, CPU initialization and 21-page allocation are implemented. Target DT publication consumes 88 real j717ap I/O ranges, allocates/copies/sorts their internal table; a staged real pool0 producer publishes the record table and bit6. I/O mapping, complete boot layout, bit11 and hardware transitions remain open |
 | TXM | Readable constructor/DER, relocation/signing and panic SVC. Staged reception consumes the initialized CPU state2, publishes state15 and executes the complete panic action, loading its saved diagnostic pointer and parking at WFE. Hardware exception delivery and wakeup state remain open |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | The scheduler restores the original saved sender and barrier returns. Actual dispatch2 enqueue/consume produces two rings, registers IRQ68, replies and restores the sender; 1a72c returns with its mutex released. Controller post-processing, original context association and real device/HAL binding remain open |
+| ANE | Original barrier/dispatch2 returns with two rings and IRQ68 produced. A separate lifecycle uses target boot defaults (registry128, semaphore2028), constructs the complete AneServer and worker/context, and publishes controller+178. The new lifecycle's request chain, done flag and real device/HAL binding remain open |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 
@@ -25,7 +25,8 @@ Current functional implementations and explicit entry contracts are documented i
 [SPTM startup allocator](research/sptm_startup_memory/README.md),
 [APFS pageout](research/apfs_pageout/README.md),
 [SPTM event5](research/sptm/event5-source.md), and
-[ANE sender and command continuation](research/ane_sender/COMMAND.md).
+[ANE sender and command continuation](research/ane_sender/COMMAND.md),
+and [complete AneServer construction](research/ane_sender/SERVER.md).
 Readable C, generated target instruction maps and fixture/check drivers are identified separately in each module.
 
 For example, inspect the H16 ANE member using an existing Apple research directory:

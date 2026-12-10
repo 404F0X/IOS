@@ -1,5 +1,8 @@
 # ANE sender 的真实现场恢复与 barrier 返回
 
+后继命令循环见[COMMAND.md](COMMAND.md)，controller伴随对象和完整server constructor
+见[SERVER.md](SERVER.md)。默认容量新案例已完成88030并由3d3cc发布+178，原请求跨registry衔接待接。
+
 新增7条目标指令，复用9090条。新增接入1例及新增原字对照1例均PASS。
 输入为已采信的 `runs/ane-manager/checkpoint.json` 和
 `runs/ane-exception/checkpoint.json`，不重跑先前 SET2、manager 或 exception 案例。
@@ -43,7 +46,8 @@ thread+48，948ac发布TPIDRRO，再由原vector执行寄存器恢复至92d60。
 
 sender thread/context关联是明确恢复输入，尚未执行其完整constructor/allocator。
 mutex资源池也是有限上游输入，实际设备身份、AP运输与整体启动上下文仍待连接。
-下一条真实调用是23dec排队dispatch2；尚未运行本条新消息的worker消费或宣称SET2完成。
+本节sender阶段到23dec排队dispatch2；后续实际worker消费和完整返回见[COMMAND.md](COMMAND.md)，
+独立启动默认资源下的完整AneServer构造见[SERVER.md](SERVER.md)。
 
 ## 重现
 

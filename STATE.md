@@ -60,7 +60,7 @@
 - ANE队列/线程依赖新增668词、1例，SET2连续经barrier dispatch-5入队、事件等待和真实线程阻塞至9b6c0 scheduler；barrier未返回。证据：research/ane_set2_queue/semantics.zh-CN.md、runs/ane-set2-queue/checks.json。
 - ANE scheduler新增103词/1例到真实9b764 SVC；复用完整checkpoint，有界EL1t异常与79词实际init/vector新增2例，产生SP_EL1=eba70/VBAR=92800并保存全部GPR/SIMD，下一947ec线程选择；reply仍待signal。证据：research/ane_exception/semantics.zh-CN.md、runs/ane-{scheduler,exception}/checks.json。
 - ANE实际空ready选择/accounting/寄存器恢复到92d60 ERET，sender仍blocked、队列0/1且reply未signal；另真实ready插入独立例，2新例。SIMD checkpoint严格512B拒绝511/513，审查回归1例。证据：research/ane_thread_switch/semantics.zh-CN.md、runs/ane-thread-switch/{checks.json,checkpoint-length-check.json}。
-- ANE原sender经scheduler恢复并返回barrier；dispatch2实际入队/消费，17a9c生产两ring和IRQ68，worker应答、sender消费reply并释放mutex，1a72c返回407c8。context关联/HAL backing仍为明确输入。证据：research/ane_sender/COMMAND.md、runs/ane-command{,-return}/checks.json。
+- ANE原barrier/dispatch2已返回407c8；独立真实boot默认128 registry/2028 semaphore生产完整AneServer、worker/context，实际发布controller+178=9c3408、+244仍0，旧请求未跨资源迁移。证据：research/ane_sender/{COMMAND,SERVER}.md、runs/ane-{command-return,server-boot}/checks.json。
 - AVD已定位10份静态有界Cortex-M/Thumb固件，共403,844B；定位6项、selector新增5项检查通过。13种revision映射已实现，归档DT的0x198经运行MMIO细化后对应两份候选。证据：research/avd/README.zh-CN.md、SELECTOR.zh-CN.md。
 - AVD accessor还原this→map→descriptor与锁行为，按真实ABI调用descriptor+98物理段服务；新增2例通过；descriptor实际vptr和运行MMIO待取。证据：research/avd/ACCESSOR.zh-CN.md、runs/avd-accessor/checks.json。
 - m1n1新源码仍为外部参考。证据：P/notes/community-materials-20261209/README.zh-CN.md。
@@ -70,7 +70,7 @@
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
 - XNU：需动态CL4/BootKC/TXM属性和75e14前monitor上下文生产完整188B，再接60eb0真实handoff；startup保持872d324，完整PE/拓扑/时钟及非空DT仍缺。
 - SPTM：owner返回VA与75cc8物理first_avail不匹配；bit11前DT/88ranges/record字段已接，8829c真实调用到缺页诊断。下一完整88770 pool0/VA cursor布局，实际启动请求来源、EL/key/loader上下文仍缺。
-- ANE：完整dispatch2调用已返回407c8，下一controller+178伴随组件仍AA、+244仍0；原sender constructor/context关联、真实HAL/IRQ/AP设备及控制器后处理待接。
+- ANE：独立默认资源生命周期已有完整server/+178；下一新registry内manager/queue/sender调用链，再接controller后处理及416c0的+244写者。原sender关联、真实HAL/IRQ/AP设备和完整boot仍缺。
 - TXM：连续硬件链仍停5805c SVC；真实CPU状态0→2已供staged panic消费并转15，完整action读原panic指针并停612d8 WFE；事件/异常唤醒、M4 PAC/key/世界、完整启动及跨monitor投递待接。
 - VM/UPL：严格连续VM路径缺vnode→mount；staged DKIOCGETBLOCKSIZE已通过真实specfs/bdevsw到a15f384，下一IOMedia/device minor registry，device+4f4/extent仍未产出；完整FS/mount及VM bootstrap/物理别名待接。
 
