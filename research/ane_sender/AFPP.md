@@ -90,3 +90,4 @@ $PY -B research/ane_sender/check_afpp_readable.py --saved-directory runs/ane-afp
 
 下一步需要实际AP surface ID及其IOSurface映射/内容、driver模式/PAC上下文，
 再执行完整描述符发布、205发送和884bc剩余消费，最后由3f970发布+245。
+后续已用真实initializer字段块生产默认mode0，原AP现场推进至surface读取，见[MODE.md](MODE.md)。
