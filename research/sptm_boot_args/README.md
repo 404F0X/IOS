@@ -55,6 +55,12 @@ architecture input. The actual nearest caller `75cc8` publishes `a51a8` after
 walking the real metadata, calls `884c8`, then `8b044`, then this constructor
 at **`75d50`**. Stage and bank changes follow the constructor.
 
+The e38 data producer is now executed on the newer same-domain boot RAM:
+[89d5c CPU initialization and constructor consumption](../sptm_startup_memory/cpu_constructor_input.md)
+use the real arena published by88770 and its region translation. The CPU
+routine stops atMPIDR_EL1; the staged constructor consumes actuale38 and
+stops at its required TXM-ro lookup.
+
 The target layout, with anonymous fields deliberately named by their source:
 
 | Offset / width | Target writer and value |

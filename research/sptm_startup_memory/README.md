@@ -180,3 +180,7 @@ TXM-ro及可选SPTMDebug，物理到虚拟转换、65010/18/20/28发布和版本
 共享元数据的实际构造器导出与XNU消费ABI见[shared_export.md](shared_export.md)：
 Args+110指向88770实际生产的同一张dense16B页表；[constructor_tail.md](constructor_tail.md)
 实现显式计数器样本写Args+180和真实栈恢复/RETAB，完整constructor仍需CPU/loader前缀。
+
+[cpu_constructor_input.md](cpu_constructor_input.md)已接实际arena分配结果→89e18写CPU+e38→
+75e3c/75e50读入Args+0；同域值为B+144000。CPU initializer下一MPIDR_EL1，
+构造器消费者下一运行时TXM-ro属性；完整函数返回与启动交接继续接入。
