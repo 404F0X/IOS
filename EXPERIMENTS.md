@@ -125,3 +125,15 @@
 - 最终结果：89d5c在真实CPU地址9c030初始化状态0，event0发布2并到60b60 ERET，3新例；新增staged集成恢复该RAM/原TXM SVC Frame，以同一native Frame/RAM/domain执行FE/转换/panic，再由8e944实际读2、8ec48写15、APIA/BRAA到612c8，1新例。重叠checkpoint字节必须相等，新增region/record/CPU-id/loader签名输入逐项记来源，未把旧180000对象搬到真实CPU。硬件投递仍为stage。
 - ANE结果：37680真实owner保留TASKTERMINATOR slot0，在slot1构造worker并经真实handle查回manager，1新例；完整23564产生独立startup gate/reply/queue-ready并完成creator握手。经两次明确queue API交接原node后，真实worker loop消费command-5、应答原sender，queue1/1、history-5、reply owner0、sender state0；接入1例及MOVI两编码联合回归1例。未把startup acknowledgement当barrier完成，sender完整context恢复仍待接。
 - 结论：本轮16个新增行为/回归例通过；UPL到APFS真实入口、ANE原barrier消费应答、真实CPU状态生产消费均已接通。下一APFS操作体、sender context与612c8 action，以及真实GXF/完整启动继续开放。旧已过输入/算法不重跑。
+
+## 2026-12-10：启动分配器与现有消费者续接
+- 假设：89ed8 的 bit11 发布前，87334 依据三个 pool 的 u32 游标分配16KiB页，真实清零、标记metadata，并在 pre-MMU 状态通过59220完成VA转换；可由完整目标函数生产592d8的10个指针。
+- 预期/判据：同一Frame/RAM执行89ed8实际调用，21次分配累计推进游标，10个表项由89f54写入，所有页由目标清零；在真实DT查询边界保留未发布bit11。与独立可读C的游标、metadata、页内容、返回PA一致才接受。
+- 并行：ANE接原sender上下文及返回，SPTM接612c8 action，APFS接a74492c；旧结果直接复用。
+- 结果：正式采用bit8/9=300的MMU阶段输入；原87334和89ed8执行35570条指令，21页清零、11页unmap、10页权限更新及21次维护完成，L3引用数21→10，89f54实际发布10指针后停72440。完整寄存器/RAM/访问序对上Unicorn，游标/metadata/页表对上独立C。证据：runs/sptm-startup-memory/20261210T072910.583966Z/checks.json。bit8清除的早期控制例保留在runs，不作为完整启动证据。
+- Panic action：完整612c8只有24B，实际读CPU+950得到3fe40后停612d8 WFE；3例原字/C全状态对齐，未新增主例状态输入。证据：runs/sptm-panic-action/20261210T072308.702803Z/checks.json。
+- ANE：实际发布原exception保存的context并经scheduler/ERET恢复sender，原barrier返回40784，再产生dispatch2到23dec；新增连续例和原字例通过。context关联仍为明确恢复输入。证据：runs/ane-sender/{checks,word-checks}.json。
+- APFS：完整541词pageout体进入cluster_pageout/cluster_io/VNOP_BLOCKMAP；分阶段状态到a739968缺container/superblock，原VM快照仍缺mount停81cff50。7新原字例及可读前缀通过。证据：runs/apfs-pageout/{checks,readable-checks}.json。
+- scoped diff审查：启动allocator/unmap/维护/612c8无P1/P2；仅审查本批相应patch，不重跑既有检查。
+- APFS后继：新增303个指令地址，7新阶段实际生产NXSB header/geometry及volume+d0→container+c8→device；blockmap读取该指针。真实默认provider准备DKIOCGETBLOCKSIZE，停8027628缺allocator stats；几何可读C对照通过。输入为模拟的新建FS请求和设备handle，未供应extent/IO成功。证据：runs/apfs-container/{checks,readable-checks}.json。
+- ANE后继：新增885词，dispatch2实际入队→完整17a9c生产双ring/IRQ68→应答→scheduler恢复sender→释放mutex，1a72c返回407c8/X0=0。新接入、返回、状态和IRQ constructor/mask原字两例通过，旧sender/barrier结果直接载入。下一controller+178仍AA、+244仍0。证据：runs/ane-command/{checks,state-checks,oracle-checks}.json、runs/ane-command-return/checks.json。

@@ -563,3 +563,19 @@ timeout 90s "$PY" -B research/vm_upl_lifetime/pageout_check.py --artifact-root "
 Use the same researcher venv and60CPU-second/2GiB limits. This round ends at
 the registered filesystem operation; its implementation and FS initial state
 remain unresolved.
+
+## APFS operation continuation
+
+The next operation is now implemented in
+[`research/apfs_pageout`](../apfs_pageout/README.md): whole 541-word APFS
+pageout, actual object-zero/lock/private-field producers, XNU cluster callers,
+7 new original-word differential cases and a compiled readable prefix oracle.
+The retained VM state stops at the missing mount/private association; the
+separate staged profile reaches authenticated `VNOP_BLOCKMAP -> APFSa739908`
+and stops at`a739968` on the absent container/superblock resource.
+
+
+The next increment also executes the real volume+d0 setter and type1 NXSB/
+container geometry producers; blockmap now consumes the produced device
+pointer and waits on its blocksize query. See the APFS README container
+section and `runs/apfs-container/checks.json`.

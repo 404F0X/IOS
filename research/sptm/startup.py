@@ -339,6 +339,7 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
             elif op=='ldapr':put(args[0],r.acquire_read(B+pc,address(args[1])[0],4 if args[0][0]=='w' else 8))
             elif op=='ldsetl':put(args[1],arch.rmw_release(B+pc,address(args[2])[0],val(args[0])))
             elif op=='ldseth':put(args[1],arch.atomic_set_half(B+pc,word,address(args[2])[0],val(args[0])))
+            elif op=='ldaddh':put(args[1],arch.atomic_add_half(B+pc,word,address(args[2])[0],val(args[0])))
             elif op=='mrs':
                 handler=getattr(arch,'target_mrs',None)
                 if callable(handler):
@@ -364,6 +365,10 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                 # The actual frozen decoder carries the exact standard TLBI fields.
                 operation=adapter.system_instruction(word,s);arch.system_instruction(B+pc,operation,s)
             elif op=='eret':arch.exception_return(B+pc,word,s)
+            elif op=='wfe':
+                handler=getattr(arch,'wait_for_event',None)
+                if not callable(handler):r.stop(pc,'NEED_EXPLICIT_WFE_ARCHITECTURE_CONTEXT')
+                handler(B+pc,word,s)
             else:r.stop(pc,'NEED_STARTUP_INSTRUCTION_'+op)
         except ValueError as exc:r.stop(pc,str(exc))
         pc=nxt

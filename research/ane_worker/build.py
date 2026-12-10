@@ -57,7 +57,11 @@ def build(payload, artifact_root, base_directory, output):
         custom, ordinary = [], []
         for instruction in decoded:
             op = instruction.op_str
-            if instruction.mnemonic == 'fmov' and op in ('d0, x19','d0, x20'):
+            if instruction.mnemonic == 'prfm':
+                # Architectural prefetch hint: this functional RAM model has
+                # no cache timing state, and the hint has no GPR/RAM effect.
+                body = 'break;'
+            elif instruction.mnemonic == 'fmov' and op in ('d0, x19','d0, x20'):
                 register = int(op.split('x')[1])
                 body = f'memcpy(s->q[0],&s->x[{register}],8);memset(s->q[0]+8,0,8);break;'
             elif (instruction.mnemonic,op) == ('cnt','v0.8b, v0.8b'):

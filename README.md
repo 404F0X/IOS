@@ -6,12 +6,12 @@ This repository contains target inspection tools and executable reconstructions 
 
 | Area | Current work |
 |---|---|
-| VM/VFS/UPL | Actual vm_swap_put, vm_map_create_upl and vm_object_iopl_request produce the UPL and page state; complete vnode_pageout dispatches its target-built argument block to the registered APFS operation. Completion callback and bitmap/header free also return; APFS operation state remains open |
+| VM/VFS/UPL | Actual UPL acquisition and vnode_pageout dispatch reach APFS. Staged APFS execution reaches cluster_io and VNOP_BLOCKMAP, with target-produced NXSB/geometry and volume/container/device bindings. Device block-size querying needs allocator state; the continuous VM snapshot still needs its mount association |
 | XNU | 205 initializers complete; actual SPTM BootArgs relocation/DT publication and required-property lookup implemented; dynamic CL4 values and monitor handoff keep startup at 872d324 |
-| SPTM | Actual request dispatch selects/authenticates the TXM-rx publisher, changes a matching page/PTE and releases bit14 after TLBI/barriers. Actual CPU initialization and event0 produce state0 then state2 and reach the TXM ERET boundary. Hardware transitions and physical first-avail caller remain open |
-| TXM | Readable constructor/DER, actual relocation/signing and panic SVC. Staged reception uses the actual initialized CPU, translates the panic pointer, selects event9 and consumes CPU state2, then publishes state15 and authenticates the panic action. Hardware exception delivery remains open |
+| SPTM | Actual request dispatch, authenticated TXM-rx publication and CPU initialization/event0 are implemented. The bootstrap allocator now produces 21 pages and ten caller pointers, with actual unmap/permission/TLBI maintenance. DT continuation, physical first-avail and hardware transitions remain open |
+| TXM | Readable constructor/DER, relocation/signing and panic SVC. Staged reception consumes the initialized CPU state2, publishes state15 and executes the complete panic action, loading its saved diagnostic pointer and parking at WFE. Hardware exception delivery and wakeup state remain open |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
-| ANE | Actual owner/manager/worker construction and creator handshake produce independent gate/reply/ready objects. The worker consumes the original barrier and replies to its sender. Complete sender-context restoration and real AP notification remain open |
+| ANE | The scheduler restores the original saved sender and barrier returns. Actual dispatch2 enqueue/consume produces two rings, registers IRQ68, replies and restores the sender; 1a72c returns with its mutex released. Controller post-processing, original context association and real device/HAL binding remain open |
 
 `research/` contains executable analysis tools. Original firmware and generated run data remain external inputs. Tools that depend on previous research accept an artifact-directory argument or `APPLE_RESEARCH_ROOT`.
 
@@ -21,8 +21,11 @@ Current functional implementations and explicit entry contracts are documented i
 [panic address translation](research/txm_panic_translation/README.md),
 [panic diagnostic dispatch](research/txm_panic_dispatch/README.md),
 [CPU initialization and TXM entry](research/sptm_cpu_entry/README.md),
+[complete panic action](research/sptm_panic_action/README.md),
+[SPTM startup allocator](research/sptm_startup_memory/README.md),
+[APFS pageout](research/apfs_pageout/README.md),
 [SPTM event5](research/sptm/event5-source.md), and
-[ANE manager/barrier lifecycle](research/ane_worker/manager-semantics.zh-CN.md).
+[ANE sender and command continuation](research/ane_sender/COMMAND.md).
 Readable C, generated target instruction maps and fixture/check drivers are identified separately in each module.
 
 For example, inspect the H16 ANE member using an existing Apple research directory:
