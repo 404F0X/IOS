@@ -418,3 +418,5 @@ are reused.
 "$PY" -B research/apfs_pageout/waitq_build.py --artifact-root "$P" --run-root runs/apfs-waitq-init
 timeout 90s "$PY" -B research/apfs_pageout/waitq_check.py --artifact-root "$P" --run-root runs/apfs-waitq-init
 ```
+
+有限物理页生产与实际SPTM查询边界见[vm_page_semantics.md](vm_page_semantics.md)：真实页初始化/释放使free count0→1，恢复page grab后1→0，下一sptm_check_inflight因shared metadata尚未初始化而诊断。
