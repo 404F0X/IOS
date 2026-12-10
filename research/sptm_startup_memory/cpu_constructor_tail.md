@@ -60,3 +60,6 @@ the returned state. No earlier1246-instruction producer/consumer case executes.
 The real device MPIDR observation remains unknown. The actual caller at896c0
 and the complete75e14 loader-dependent constructor are separate boundaries;
 this case ends at the CPU initializer's function return.
+
+The subsequent [CPU caller](cpu_caller.md) now executes the actual CPU-array
+base producer and896c4 MSR TPIDR_EL2, then reaches the real87334 allocator call.
