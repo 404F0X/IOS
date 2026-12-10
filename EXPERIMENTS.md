@@ -353,3 +353,13 @@ iBoot来源结果：21G101/j717ap成员经Apple CDN范围读取及ZIP CRC取得�
 当前普通Windows权限的内核TUN失败，已改用已安装的用户态RSD，DVT可用。第一次sysmon空process配置收不到System；修为服务器已公布pid采样后取得System快照。第三方完整stackshot解码器在未知项处截断，改按公开kcdata_item/迭代格式读取完整TLV并跳过task载荷，完整缓冲结束符存在；kernel page16384、空boot_args字符串和Darwin版本与第三方平面解析的三个早期标量一致。physMemSize476807恰等used+free计数，原单位未给，不用作物理BootArgs。原生memory-map通过普通诊断不可读，sysdiagnose接收器已就绪，保留实际等待进程。
 
 数据后继：516710个format8字段raw及auth/key/addrdiv/diversity/target/next全部相同；runtime节差800B，APFS差异仅10B日期时间，AppleImage4真实kmod_info.size少1；Prelink2028585B和header194B差异与完整KC差量闭合。后续21G93使用新KC/Prelink，算法/GOT/PAC代码保持有效。MCC19项二进制属性与原始DT一致，其配置不能提供安装容量；公开arm_init真正读取/chosen的dram-base、dram-size。接收器据此增加chosen两项有界筛选，新字段及原四组流测试通过；旧等待helper因筛选代码改变被明确替换，新helper继续等待同一次用户手势，未把观察超时当作进程退出。
+
+## 2026-12-10 SEP AP收发与VFS子映射
+
+本轮沿目标实际调用推进：SEP发送控制器220词、16组有限方法ABI执行832条原指令，识别flags bit1保留内嵌endpoint、实际状态8/9及pending写入。继承transport身份由Prelink/metaclass/构造器/format8绑定到AppleA7IOP::postMailbox@884ec10；208词新图中5组输入执行88条，ready停真实vptr，Nub create停typed allocation。接收取包后窗口/完整endpoint lookup/队列push共117词，22组输入执行368条，实际产生锁存、状态4及队列写入/回绕/满队列分支；真实pop、锁获取、endpoint注册及provider构造均待接入。
+
+新失败CAS案例发现Unicorn MEM_WRITE回调写回旧值，而完整Frame/RAM不变。该精确比较失败回调原样单列，按有效读写检查；成功CAS写入保留。Claude一次咨询支持这一边界，原子C接口改为明确CAS8回调。一次diff审查发现ctypes吞异常的真实缺陷，三个新SEP包装修复，8项C-only检查通过，未为此重跑原机器字。证据Q/sep-ap-{send,receive,callbacks}/及research/sep_ap/README.md。
+
+VFS新同Bus子映射3811条原字/三分叉C通过：旧有限父map空范围真实失败并到panic；独立kmem_init生产kernel_map后缺pmap属性，较早pmap生产片段最后仍停mem_size读取。没有将分叉的部分输出当成initializer返回或跨Bus拼接。证据P/runs/vfs-zone-submap/。
+
+单次只读历史kernel流25.016秒收371条、白名单0匹配，结束为NO_NEW_BOOT_INPUT。sysdiagnose等待900秒后正常退出，目录仍缺、未打开归档；这两条采集不自动重试。随后直接读取固定m1n1提交的SEP源代码，五字段布局与目标相同，开始接入原始社区codec，避免再写一份独立手抄实现。

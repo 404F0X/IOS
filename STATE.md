@@ -27,12 +27,16 @@
 - ANE实际配置DT type100/variant c0在同Bus驱动通知选择，23条新原字/独立C全Frame/RAM与顺序读写通过，写501660000。原DT首reg300000000经arm-io/ranges转换为500000000..502000000，结果在偏移1660000；receiver是局部ABI，通知值/MMIO/激活尚缺。证据research/ane_ap_notify/t8132.py及Q/ane-notify-t8132/checks.json。
 - AVD十份Thumb固件及revision/accessor已恢复；新IOGeneralMemoryDescriptor方法184词、5组原字/C通过。默认options0再执行DMA-operation36条，停8663254读IOMapper::gSystem@ab3f2c0；完整DMA方法549词已构建，输出未改。真实AVD descriptor类型及MMIO仍缺，只有认证target匹配才接新实现。证据research/avd/general_descriptor*.py及Q/avd-descriptor*/checks.json。
 - IOMapper明确property-return ABI两例原字/C通过：true实际存gSystem=2后DMA续3条停descriptor+90，false停sMapperLock；平台实际getProperty→symbol pool链150条/C通过，停85c08ec缺自身TPIDR_EL1/SMR，原生property publisher仍缺。证据research/avd/mapper_{policy,platform}*.py及Q/avd-mapper-{policy,platform}/。
-- SEP正文仍加密；AP侧单列。目标iBoot-10151.140.19载荷1808288B已取得，DER生产/开发KBAG结构与Wiki原文对应，NEEDS_DECRYPTED_BOOT_IMAGE，未分析出明文BootArgs写者。证据P/reconstruction/firmware-runtime/sep-container-evidence-r129.zh-CN.md、research/boot/iboot_source.py及P/firmware/boot/iBoot-source.json。
+- SEP正文仍加密；AP新发送/真实transport/取包后接收共545目标词、43组有限ABI输入、1288条原指令对照通过。真实发布状态8/9、pending、ff接收状态4及队列槽/回绕；transport类与+590绑定postMailbox884ec10，Nub分配及endpoint注册/硬件取包仍缺。失败CAS的Unicorn旧值写回单独记录，8项C-only回调异常检查通过。证据research/sep_ap/及Q/sep-ap-{send,receive,callbacks}/。
+- 目标iBoot-10151.140.19载荷1808288B已取得，DER生产/开发KBAG结构与Wiki原文对应，NEEDS_DECRYPTED_BOOT_IMAGE，未分析出明文BootArgs写者。证据research/boot/iboot_source.py及P/firmware/boot/iBoot-source.json。
 - 2026-12-10实机USB只读确认iPad16,3/J717AP/t8132/17.6.1，实际build21G93、已有配对/开发者模式。原生ANE/MCC reg/ranges及IODeviceMemory与归档DT吻合，501660000偏移1660000；4份panic的SPTM/TXM UUID与目标相同，内kernel UUID54435f5f-1fb9-373a-9fef-d4640a2c54fb；21G93外KC UUID5b7731ea-0440-fa0c-7929-128cb881cd56与panic一致。证据Q/device-readonly-21G93-20261210T213116Z/及Q/device-binding-21G93/；已完成90+6项离线绑定。
 - 21G93发布固件按Range取得差异组件；SPTM/TXM/ANE/DT/ExclaveCore与21G101的Manifest/ZIP身份相同，KC/TrustCache/iBoot不同。KC有11个成员UUID变化含APFS，但全部292成员可执行节10743345词相同；35份当前receipt的51880去重AP地址、APFS38472词/R7722896词全部同PC同字，旧oracle未重跑。证据research/recovery/{build_compare,rebind_21g93}.py及Q/build-21G93-{comparison,rebind}/。
 - 516710个format8字段raw/语义/next均相同；kernel/AppleARMPlatform/ANE/IOStorage/IOSurface初始数据相同，APFS仅10B构建日期时间改变。全runtime差800B，含AppleImage4 plist及kmod_info.size@acbcf44的51635→51634；其余差异Prelink2028585B、header194B。后续21G93运行采用P/firmware/build-21G93/kernel/kernelcache.release.ipad16.payload及其Prelink，旧21G101现场保留。证据research/recovery/rebind_data_21g93.py及Q/build-21G93-data/。
 - 实机MCC19项二进制属性与原DT完全相同；dramcfg-data是固定m1n1控制配置，不提供T8132容量解码。真正DRAM字段是运行态/chosen的dram-base、dram-size各8B，公开arm_init_sptm.c:884..894直接消费；普通诊断plane+name也只给拓扑。证据research/device_snapshot/mcc.py及Q/device-mcc-21G93/。
 - 用户态RSD/DVT已在当前普通Windows权限下可用；原生stackshot完整KCDATA记录kernel page16384、空boot_args字符串、10063.142.1~1，三标量与独立解析器一致。系统遥测physMemSize476807=vmUsedCount442218+vmFreeCount34589，服务未给单位，不作BootArgs.memSize；普通诊断没有chosen/memory-map属性。证据research/device_snapshot/{capture,dvt_capture}.py及Q/device-dvt-21G93-*/dvt.json；原生物理BootArgs仍缺。
+- VFS同Bus新zone-submap链3811条原字及三分叉C通过：旧空父map真实返回1并到panic；独立kmem_init实际发布kernel_map后缺pmap属性，更早pmap fork实际发布root/pt_attr后停814ca60读mem_size。两个initializer未返回、zone_submaps[0]仍0。证据research/vm_bootstrap/zone_submap.md及P/runs/vfs-zone-submap/。
+- 实机单次25秒历史kernel只读流371条、白名单匹配0，NO_NEW_BOOT_INPUT；900秒sysdiagnose等待结束、目录仍缺，接收进程已正常退出。证据Q/device-kernel-log-21G93/和Q/runs/device-sysdiagnose-20261210T215023Z/source.json；不自动重复采集。
+- 本轮SEP/VFS/只读实机现场83文件已按Q相对路径保全于recovery-data/20261210-sep-vfs-native-progress.tar.gz（2725824B，排除可重编译so）；源码与恢复函数保存在research/。
 
 ## 当前假设与下一个实验
 - ANE/VM：新冷启动到sane_size实际读取；补同Bus mem_size/avail_start/gPhysBase生产后再进入zone_init/kalloc_init，原晚入扩展诊断保留。
@@ -40,7 +44,8 @@
 - AVD：平台查询链需要自身thread/SMR/symbol与registry生命周期；原生mapper property publisher未知，实机IODARTMapper存在性单列为运行态观察。
 - VM/启动：补有来源的BootArgs physBase/memSize/heap_top/carveouts及RTBuddySeg/物理backing；再接arm_vm、SPTMArgs剩余字段和XNU handoff，现有无效LAB布局不移地址求通过。
 - SPTM/TXM：补同域world/SP/ASPSR/VBAR、共享MMU/SPRR及环境寄存器来源，才能接GENTER/SVC与跨monitor往返；保留各当前Frame。
-- 实机：只读接收sysdiagnose的hw.memsize、/chosen dram-base/size、memory/reg与必要BootArgs字段；接收器只保存定向摘录和来源，当前等待用户一次按键触发。原生物理输入和live RAM没有由静态匹配替代。
+- SEP：接入固定m1n1原始消息codec，复用其ASC/端点结构；继续以目标provider/endpoint真实构造与注册连接发送和接收，MMIO及SEP正文保留实际输入边界。
+- 实机：用户触发sysdiagnose后再接收hw.memsize、/chosen dram-base/size、memory/reg；已结束的等待/历史日志不重跑。原生物理输入与live RAM仍待取得。
 
 ## 待办
 - 持续完成目标函数、结构与跨组件实现；完整启动、SEP、驱动/协处理器及硬件行为均未完成。只有整体目标确实达成才结束goal；不刷写、不真实利用、不未经授权发布。
