@@ -159,3 +159,9 @@
 
 APFS同context zone103的实际free加入页元数据后，context240000清零入magazine，真实发布512，再由blockmap产生34、UPL清零；新868词/三段原字及C通过（runs/apfs-context-free）。原8500be4归档锁定SP33f90，实际BL/PACIBSP生产同一token并返回80b773c，vm_swap_free回滚slot/bitmap/计数；新439词/两段原字及C通过（runs/apfs-swap-error）。下一全局waitq初始化。
 ANE同新registry实际构造manager9abb98/queue/worker，独立barrier真实往返，SET2到41d84 AFPPLoaded条件；新836词，index-pool完整229dc对照原字616写入和可读80项链表通过（runs/ane-request）。下一AP205真实程序描述符写者。
+
+## 2026-12-10 SPTM早期pool与VA布局
+
+实验入口显式指定virt/physBase、4MiB RAM、firstAvail和BootKC reservation，让实际73638重定位/883d4描述符/workspace及88770生产pool/VA/root元数据，替代该实验的host结果填充。目标生产pool0起始8/用4、pool2起始96/用13、a5408=B+3000000、594d0=B+20000、root800024000；下一890b0→72858缺SPTM-ro。1新例376152原字全Frame/RAM/access及独立C持久RAM通过，runs/sptm-boot-layout/20261210T084833.120457Z/checks.json。旧晚期DT88范围例单列，真实loader布局仍待接。
+
+SPTM布局C审查P2已修：回调失败统一立即退出，错误码原样返回、stop_pc0且保留先前成功写入。新增1例/4注入覆盖读、写、清零、排序批量读，失败后回调数0、record/MMU后续发布未发生；原正例未重跑。证据runs/sptm-boot-layout-fault/20261210T085757.884156Z/checks.json。

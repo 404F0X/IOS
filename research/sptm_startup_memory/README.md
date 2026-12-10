@@ -135,3 +135,26 @@ record count仍0、pool0 used仍1、flags仍342；实际I/O映射尚未完成。
 后续仍需完整88770生产的VA cursor、pool0页库存与bit11发布者。
 成功映射支路的88208 DMB尚未触达，保留架构边界。
 `87a74`地区表fallback、unmap下溢诊断、真实M4 boot/EL/key和完整页表初态继续保持边界。
+
+## 88770 早期布局生产者
+
+`boot_layout.py` 从源固件镜像运行实际73638链重定位、BootArgs/DT发布、
+883d4描述符发布、738b8..738d8 BootKC workspace，再进入完整88770布局链。
+pool start、a5408游标、region库存、元数据与根页表均由目标代码产生。
+
+本例显式ABI：X0=B、X1=0x800000000、X2=0x800180000、X3=0x400000，
+BootKC reservation为physBase+100000..140000；DT复用299284B模板及既有86处length投影。
+这些值是实验入口参数，真实设备的RAM/firstAvail和loader装载布局仍待恢复。
+
+目标88a68生产pool0起始页8和B+58000界限，最终使用4页；pool1起始页65，
+pool2起始页96/使用13页。88a08生产a5408=B+3000000，
+88d84生产594d0=B+20000；root PA为0x800024000，region库存2行，flags17b。
+后续890b0实际调用72858，因模板缺SPTM-ro进入947d4；BootKC-ro/TXM-ro亦待loader生产。
+TTBR切换保留架构边界。此前21页/88范围的晚期实验继续单列保存，尚未与本早期实验接成一次完整启动。
+
+`runs/sptm-boot-layout/20261210T084833.120457Z/checks.json`：新增1例、376152条原字，
+全部Frame/RAM/顺序访存字节对齐；独立C重建88770..890a4，栈写区之外全部持久RAM一致。
+原始写者保存在同目录producer-writes.json。新增cinc/csinv/pacia1716/STLURB/DMB路径随本例对照。
+
+可读C的所有读写回调现统一遇错退出，保留已完成写入且停止后续发布。
+`runs/sptm-boot-layout-fault/20261210T085757.884156Z/checks.json`：新增1例含读、写、清零、排序批量读4个失败注入通过；原376152条正例未重跑。

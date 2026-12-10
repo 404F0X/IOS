@@ -19,7 +19,7 @@
 - zone/SFI与exclaves_check_sk新增94条、2例，已完成205项；7ad54b0为SPTMArgs，下一872d324读取sk_bootstrapped(+c0)时因未发布对象停在地址c0。真实发布者为814f714，之前复制0x188B。证据：research/xnu_tunable_tail/README.md、research/xnu_sk_bootstrap/README.md、runs/xnu-sk-bootstrap/checks.json。
 - SPTMArgs真实对象a5018由75e14完整210词constructor生产；sk_bootstrapped来自58220及CL4地址算术。新增274词，1例停必需CL4-entry查询72858，XNU205项结果复用；跨monitor60eb0字00201420仍缺。证据：research/sptm_boot_args/README.md、runs/sptm-boot-args/checks.json。
 - 动态DT链新增683词：7382c真实发布589a0重定位指针，复制488B BootArgs、发布DT wrapper/memory-map节点，flags0→1→3；独立后继调用实际查164B原始DT并停94a44缺CL4-entry。证据：research/boot_dynamic_dt/README.md、runs/boot-dynamic-dt-relocated/checks.json。
-- SPTM87334/89ed8实际分配21页；DT后继校验/复制/排序j717ap原88范围，pool2至22；staged pool0发布594d0/bit6和首条record字段，实际8829c映射因下一pool0页无region到947d4，record count仍0。原字/C对齐，loader投影/保留页属输入。证据：research/sptm_startup_memory/README.md、runs/sptm-io-map/*/checks.json。
+- SPTM早期73638重定位→完整88770布局生产pool0起始8/用4、pool2起始96/用13、a5408=B+3000000、594d0=B+20000和root PA800024000，376152原字及C持久RAM对齐，停缺SPTM-ro；RAM/BootKC为实验ABI。旧21页/DT88范围晚期例单列。证据：research/sptm_startup_memory/README.md、runs/sptm-boot-layout/20261210T084833.120457Z/checks.json。
 - 真实kind19表项调用8b818 callback（28指令），写frame+4后返回owner，推进至869fc acquire边界；新增2例通过。证据：research/sptm/callbacks.py、runs/sptm-callback/20261209T194426.496565Z/checks.json。
 - 869fc是a53f8上的RCpc acquire读，发布者8909c用LDSETL置bit8；非法flags的94a64已实现，新增1例到94948。证据：research/sptm/authority.py、runs/sptm-authority/20261209T195450.292528Z/checks.json。
 - 显式串行domain同backing实现acquire，真实release RMW后owner写PTE并到86b38 barrier；2例通过，memoryview宽度缺陷修复另增1例通过。证据：research/sptm/ordered_memory.py、runs/sptm-order/20261209T200335.877385Z/checks.json、20261209T200643.750528Z/checks.json。
@@ -69,7 +69,7 @@
 ## 当前假设与下一个实验
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
 - XNU：需动态CL4/BootKC/TXM属性和75e14前monitor上下文生产完整188B，再接60eb0真实handoff；startup保持872d324，完整PE/拓扑/时钟及非空DT仍缺。
-- SPTM：普通6088c入口已完成2→3→2请求/上下文返回，下一60be0 GXF；boot直入owner VA/75cc8 first_avail仍待真实上游。bit11前DT/88ranges/record已接，下一完整88770 pool0/VA布局；EL/key/loader仍缺。
+- SPTM：普通6088c入口已完成2→3→2请求/上下文返回，下一60be0 GXF；boot直入owner VA/75cc8 first_avail仍待真实上游。88770已真实生产pool/VA布局，下一SPTM-ro/BootKC-ro/TXM-ro的loader写者；真实RAM/EL/key仍缺。
 - ANE：新生命周期manager/barrier已完成，下一opcode205描述符及程序的AP侧写者→884bc→3f970发布+245，再SET2后处理及416c0写+244。真实HAL/IRQ/AP设备和完整boot仍缺。
 - TXM：连续硬件链仍停5805c SVC；真实CPU状态0→2已供staged panic消费并转15，完整action读原panic指针并停612d8 WFE；事件/异常唤醒、M4 PAC/key/世界、完整启动及跨monitor投递待接。
 - VM/UPL：严格VM缺vnode→mount；staged错误路径已清UPL并回滚swap slot，下一ac165f0全局waitq真实初始化，当前873166c panic前持有swap mutex。extent/media、完整FS/mount和VM bootstrap仍缺。
