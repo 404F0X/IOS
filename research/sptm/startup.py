@@ -401,7 +401,11 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
             elif op=='sys':
                 # The actual frozen decoder carries the exact standard TLBI fields.
                 operation=adapter.system_instruction(word,s);arch.system_instruction(B+pc,operation,s)
-            elif op=='eret':arch.exception_return(B+pc,word,s)
+            elif op=='eret':
+                target=arch.exception_return(B+pc,word,s)
+                if type(target) is not int or not 0<=target<=M or target&3:
+                    r.stop(pc,'NEED_EXPLICIT_ERET_TARGET_PC')
+                nxt=target-B
             elif op=='wfe':
                 handler=getattr(arch,'wait_for_event',None)
                 if not callable(handler):r.stop(pc,'NEED_EXPLICIT_WFE_ARCHITECTURE_CONTEXT')

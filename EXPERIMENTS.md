@@ -250,3 +250,34 @@ SPTM GENTER源现场已经guarded，固定m1n1相应分支保存异常bank，不
 F盘写满导致本轮zone_va新checkpoint保存失败；原材料/有效结果保留。确认WSL VHD实际在G（物理余量约717MiB），/tmp虚拟954GiB不能当物理余量；新生成输出统一C:/Users/Color_Fox/apple-research-generated/20261210（当时C余14GiB）。WSL和Docker配置不变。
 
 为保留F盘代码写入余量，冻结runs/ane-server-boot的29个生成文件迁至C新root同名目录；逐文件内容一致，原路径junction在WSL下29文件可读。释放后F约107MiB。原固件/用户材料及其余输入未移动。
+
+
+## 2026-12-10 zone VA及ANE自身DRBG续跑
+
+VM从已过early_random返回现场续跑，不重放seed；真实VA选择14页/4guard/mask2421，再执行zone_set_map_sizes及zone_init→kmem_suballoc→vm_map_create_options。真实early owner已注册，zone15库存空而递归扩容，最终802dc30对空submap mutex地址a读取失败；counter2→8，preemption3/VMPRIV/held页保留。250852新原字/full Frame/RAM/访问序及独立C通过。ANE独立Bus复用算法词，真实Args发布/seed消费清除/SHA256/五次DRBG及allocator续跑到80859e0缺zone_submaps[0]；277092新原字/17255顺序写及独立C通过，counter6/preemption1/SMR2。正式结果为C输出root的apfs-zone-va及ane-initializer-registry-seed/checks.json，F旧路径由junction保留。下一实验：真实vm_map_steal_memory/zone_early_mem_init早期库存生产者。
+
+
+## 2026-12-10 ERET返回模式与来源
+
+从已过60bf0现场读取SPSR13c5，追到request check.py:56的显式LAB输入；真实save/restore保持该值。固定m1n1将SPTM虚拟EL1h分派到CL4，当前缺其MMU/keys/SP/fetch；新增ERET实现严格停且不改现场。独立虚拟EL2t/h样例保留SPTM/mmu_el20，按原ERET字的独立架构hook及C对齐完整Frame/RAM/SP/PSTATE和epoch；Unicorn本身无GXF。缺架构输入也保留现场。原请求检查未重跑，新输出仅checks和16KiB级编译缓存，没有复制RAM。下一步是实际异常saved-mode/世界上下文生产者。证据research/sptm_request_lifecycle/ERET.md及C输出sptm-eret/checks.json。
+
+
+## 2026-12-10 CTRR/CTXR真实范围来源
+
+真实producer76524由74ef8调用；765a4首次发布58818。六组begin/end实际读取CL4-rx、SPTM-rx、TXM-ro/rx/bx、BootKC-rs/rx/bx的base/length，end为base+length-1。沿真实74db0→72858→726a0缺CL4-rx诊断到947d4，1107新原字/全Frame/PA/栈及独立C一致；producer未进入、12字段未写，75300消费Frame保留。输出745KiB级，引用旧物理镜像而非复制，保存唯一64KiB栈。证据research/sptm_startup_memory/ctrr_range.md及C输出sptm-ctrr-range/checks.json。固定m1n1 load_macos_sptm的真实布局/发布及CTRR公式已阅读，下一检查目标ExclaveBundle与MachO段能否支持其显式LAB loader输入。
+
+ERET一次diff审查发现P2：共享_stack要求双bank对齐，错误拒绝EL1h返回时未选中的unaligned SP_EL0。已把校验收窄到live源绑定和实际选中目标SP，完整uint64库存仍校验；唯一新增inactive-SP回归以SP0=B+c6003、SP1对齐运行真实字架构hook/全Frame/RAM/C通过。旧已过检查未重跑。
+
+
+## 2026-12-10 ANE程序surface/DMA地址生产链
+
+实际AP205程序地址直接来自IODMACommand genIOVMSegments，经OutputHost32/64格式和8ea7f3c尾段发布IOVM地址/command，未把它称为物理PA。自身Bus完整8ea7b0c入口执行stackguard/TPIDR/kdebug cold路径至8ea7b98缺driver+e118；实际holder factory、IOSurface lookup和surface-ID caller分别保留metaclass/root锁/driver+ca资源边界。getter/Host32/64/两种地址发布共9新例原字/全Frame/RAM/顺序写/QEMU C PAC与独立C通过；前4例已过后只续检其余5例。1128词map、ISA新增0；一份checkpoint/trace及摘要约6.43MiB。下一追+e118真实publisher，prepared DMA/IOVM及ANEH仍缺，controller+244/+245均0。证据research/ane_sender/program_surface.md及C输出ane-program-load/checks.json。
+
+
+## 2026-12-10 早期库存、源算法loader与目录恢复
+
+真实静态三页库存使zone15/16/17得到78/204/512元素，kmem_suballoc实际创建map ac2afc0/holes ac318a0；有限父map17000 min=max0导致vm_map_enter返回1→KMS_NOFAIL panic872d078，新增6803条/四段C通过。后续已定位17000是io_caller/acquisition fixture的opaque输入，真实kmem_init才会生产kernel_map范围。
+
+固定m1n1 loader从目标MachO/Exclave v3/真实TrustCache生成21项零复制LAB描述符，实际72924发布新DT，74db0查12属性并完整76524写12字段/12 shadow寄存器、维护后认证返回74efc；753b8六组校验至75634缺ACC_CTRR_C_EL1。19197条新输入原字/物理/栈/独立C一致。未知RTBuddySeg仍使完整loader描述符流未完成，真实boot890b0/TTBR缺口保留。
+
+约14:35Z原F项目和P资料目录消失。已停止目标执行，询问用户新位置；C结果仍在。以远端33385d3克隆为基底，从本线程及三个Sol线程精确工具补丁恢复38份模块文件和ERET/共享执行器改动，再顺序重放主线文档编辑。未重跑已过实验，未重建旧F目录；新C源码仓库保全当前工作，旧固件/物理基底的路径仍待找回。

@@ -56,3 +56,6 @@ DAIF、全 RAM、顺序数据访问及 SP banks，与 Unicorn 原字运行一致
 SP banks、有限TLB/取指库存及RAM，供后继架构实现继续使用。
 
 原始60be4 LDP第二拍未映射时，Unicorn保留X10/X11。共享startup执行器和可读C均改为两次读取完成后提交目的寄存器；新故障例对齐全Frame/RAM并确认后续SP0/ELR不发布。
+
+
+[ERET模式分派](ERET.md)已接上原始ERET字。保留的LAB输入13c5选择CL4并严格要求其上下文；独立虚拟EL2t/h样例支持同SPTM返回。实际异常来源和跨世界MMU/key/SP仍待接。
