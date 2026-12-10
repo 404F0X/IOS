@@ -158,3 +158,21 @@ TTBR切换保留架构边界。此前21页/88范围的晚期实验继续单列�
 
 可读C的所有读写回调现统一遇错退出，保留已完成写入且停止后续发布。
 `runs/sptm-boot-layout-fault/20261210T085757.884156Z/checks.json`：新增1例含读、写、清零、排序批量读4个失败注入通过；原376152条正例未重跑。
+
+## 上游BootArgs与loader-region消费
+
+`boot_caller.py` 接实际73698和74efc两个入口。74f04..74f0c直接把BootArgs+20
+(topOfKernelData)复制到a51a8，不做对齐或地址调整；并由真实883d4发布AVAILABLE描述符。
+BootKC workspace来自两次BootKC-rs查询：span=第二次base−第一次base+length，
+VA=第一次base−physBase+virtBase，59250=VA+4000、59218=VA+span，再检查对齐并清零。
+
+`runs/sptm-boot-caller/20261210T090714.971846Z/checks.json`：2个新入口共27880条原字，
+全Frame/RAM/顺序访存及C持久状态一致；73698自然查询random-seed/cl4-entropy后，
+73888因缺BootKC-rs诊断；74efc生产a51a8=800180000/160页AVAILABLE后，74f48缺TXM-ro诊断。
+BootArgs+20仍是loader ABI；本例没有增加数值loader属性，尚未执行到BL88770。
+
+`loader_regions.c` 独立实现890a8..89384的数据消费：三个必需16B属性SPTM-ro、BootKC-ro、
+TXM-ro及可选SPTMDebug，物理到虚拟转换、65010/18/20/28发布和版本字段；barrier/TTBR继续由架构接口处理。
+`runs/sptm-loader-regions/20261210T090253.450896Z/checks.json` 新C案例直接重建已有原字写记录，
+缺SPTM-ro时W0=ffffffff、728ec→94a44→947d4及全部持久RAM一致；376152条前缀未重跑。
+成功消费分支需要运行时loader属性，当前模板缺这些值。
