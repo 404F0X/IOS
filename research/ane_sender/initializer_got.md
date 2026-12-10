@@ -1,7 +1,9 @@
 # initializer GOT、guard生产者和真实格式化调用
 
 7c26e40属于目标format8 chained-fixup链，原字0010000003b49000。
-`initializer_got.py`直接复用外部R58的`members()`和R77 `StrictImage` loader；
+`initializer_got.py`复用R58的format8算法和R77 `StrictImage` loader；
+二者已原语义迁入仓库[../kernelcache_image.py](../kernelcache_image.py)，
+此loader入口不再读取外部Python源码，原artifact-root参数保留调用兼容。
 未认证的cacheLevel0 rebase实际得到 **fffffe000ab4d000**。
 另一个真实GOT **7c26e58→fffffe000aba4208**，是后继IOKit查询将读取的root slot。
 仅GOT、文件中只读常量/跳转表经loader可读，kernel运行时global不套BSS零值。

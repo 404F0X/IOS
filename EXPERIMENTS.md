@@ -208,3 +208,7 @@ SPTM CPU完整返回：恢复原89d68实际栈写及PAC上下文，从89e4c只�
 ANE formatter：ab51e58绑定公开_doprnt_truncates=FALSE及目标S_ZEROFILL，原loader提供静态初态；真实snprintf完成/arm-io/ane0\0并返回12，initializer停8eb1388缺aba4208 IOKit对象slot。新123条尾段原字/完整Frame/RAM/写序与C通过，旧11字符及GOT/PAuth路径未重放。证据runs/ane-initializer-format/checks.json。
 
 真实ownership链：75cc8先要求bit14；76300需TXM-rx33→5并发布bit14；再75d48/884c8/87b68/87c60将AVAILABLE0→11。当前真实链在73e18必需TXM-rx loader属性查询处停止，3分支新原字/C通过，原ownership4/panic保留。摘要咨询Claude一次后选独立函数级ABI恢复884c8写者及VM组件集成，checkpoint明确component-ABI-experiment和未满足TXM-rx/bit14上游，不补假loader数据，不冒充真实boot交接。证据runs/apfs-page-ownership/checks.json。
+
+## 2026-12-10 kernelcache loader源码迁入
+
+将现用R58 format8成员解析器和R77 StrictImage字节loader原语义迁入research/kernelcache_image.py，ANE GOT入口去掉读取/exec外部Python源码的两项依赖。归一化AST逐节点确认算法/类未变；在不存在的旧源码root下，新入口解析516710个fixup，实际GOT→ab4d000/aba4208和静态formatter初值对齐已保存结果。初次AST替换误改默认常量为自引用，已修正后该入口检查通过；ANE native/旧检查未重跑。证据runs/kernelcache-image-migration/checks.json。

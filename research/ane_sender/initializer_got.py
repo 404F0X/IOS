@@ -1,14 +1,17 @@
-"""Use the existing format8 membership parser and StrictImage loader for AP GOT.
+"""Use the repository's format8 membership parser and StrictImage for AP GOT.
 
 Only image-backed AP GOT and read-only literals are exposed. Runtime kernel
 globals, including the stackguard, remain absent unless explicitly supplied.
 """
-import ast
 import json
 from pathlib import Path
 import struct
 import sys
 from types import SimpleNamespace
+
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT))
+from research.kernelcache_image import format8_members,StrictImage
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'avd'))
 from locate import macho,map_va
@@ -25,19 +28,12 @@ class RejectImagePAC:
 
 def loader(kernel,artifact_root):
     raw=kernel.read_bytes();outer=macho(raw)
-    path=artifact_root/'reconstruction/firmware-runtime/sep-ap-request-r58/fixups.py'
-    node=next(n for n in ast.parse(path.read_text()).body if isinstance(n,ast.FunctionDef) and n.name=='members')
     base=next(s['va'] for s in outer['segments'] if s['file_offset']==0)
     assert base==0xFFFFFE0007004000
-    scope=dict(struct=struct,source=SimpleNamespace(data=raw,read=lambda a,n:raw[a-base:a-base+n]))
-    exec(compile(ast.Module(body=[node],type_ignores=[]),str(path)+':members-only','exec'),scope)
-    fixups=scope['members']()
-    path=artifact_root/'reconstruction/firmware-runtime/apfs-vnode-pagein-r77/runtime.py'
-    node=next(n for n in ast.parse(path.read_text()).body if isinstance(n,ast.ClassDef) and n.name=='StrictImage')
-    scope=dict(struct=struct)
-    exec(compile(ast.Module(body=[node],type_ignores=[]),str(path)+':StrictImage-only','exec'),scope)
+    source=SimpleNamespace(data=raw,read=lambda a,n:raw[a-base:a-base+n])
+    fixups=format8_members(source,cache_base=base)
     entry=next(e for e in outer['entries'] if e['id']=='com.apple.driver.AppleH16ANEInterface')
-    image=scope['StrictImage'](raw,entry['file_offset'],fixups,RejectImagePAC())
+    image=StrictImage(raw,entry['file_offset'],fixups,RejectImagePAC())
     return raw,outer,macho(raw,entry['file_offset']),image,fixups
 
 

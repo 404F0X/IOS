@@ -75,6 +75,6 @@
 - VM/UPL：严格VM缺vnode→mount；staged路径已清UPL/回滚swap。同域真实页已过inflight，实际handoff为75cc8/75d48→AVAILABLE0→11，上游76300 bit14/TXM-rx loader属性缺失；保持真实链停止，另做明确884c8函数ABI写者/VM组件实验，再接kmem/waitq表及原wakeup；swap mutex仍持有。extent/media、完整FS/mount和VM bootstrap待接。
 
 ## 待办
-- 旧模型依赖继续作为本地输入，尚未整体迁入仓库；当前增量在work/m4-state-continuation分支。
+- format8解析/StrictImage已原语义迁入research/kernelcache_image.py，ANE GOT loader去掉两份外部Python源码依赖，证据runs/kernelcache-image-migration/checks.json；其余旧模型依赖尚未整体迁入仓库；当前增量在work/m4-state-continuation分支。
 - 检查仅覆盖新增行为，已有有效结果直接复用。
 - 完整启动、真实架构操作、跨monitor调用、SEP明文与完整驱动仍待完成。
