@@ -120,10 +120,12 @@ the complete87334 allocator and independently implements unmap, permission,
 region conversion and caller data semantics; its complete physical bytes,
 65 allocations and65 maintenance operations match the saved new target result.
 
-The next actual stop is89a8c RETAB, NEED_STARTUP_FUNCTION_PAC_CONTEXT. This
-staged branch has no enclosing88770 signer; its original saved frame has been
-overwritten by intervening staged calls (restored x30=60,x29=61). A natural
-enclosing frame and PAC history are required before its real return can run.
+This case stops at89a8c RETAB, NEED_STARTUP_FUNCTION_PAC_CONTEXT. The
+[return continuation](mapped_return.md) establishes that all twelve original
+88770 save slots are intact: the staged path inherited a diagnostic SP70
+bytes below the enclosing frame. It admits the preserved produced frame as
+an explicit component handoff, then actual loads/RETAB return to74f90 and
+the real caller reaches the GXF control-write boundary at6b7bc.
 
 Checkpoint format and remaining consumers
 ----------------------------------------
