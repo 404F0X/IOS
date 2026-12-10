@@ -348,19 +348,26 @@ def execute(r, token, entry, *, return_pc=None, limit=20000):
                 if op=='ldrsw':width=4
                 if args[index].startswith('['):addr,base=address(args[index])
                 else:addr,base=val(args[index]),None
-                if args[index].endswith('!'):put(base,addr)
+                deferred_writeback=load and pair and args[index].endswith('!')
+                if args[index].endswith('!') and not deferred_writeback:put(base,addr)
+                loaded=[]
                 for i in range(2 if pair else 1):
                     reg=args[i];loc=addr+i*width
                     if load:
                         v=r.read(pc,loc,width)
                         if op=='ldrsw' and v & (1<<31):v|=M^0xffffffff
-                        if reg[0]=='q':s['q'][int(reg[1:])]=v.to_bytes(16,'little')
-                        elif reg[0]=='d':s['q'][int(reg[1:])]=v.to_bytes(8,'little')+bytes(8)
-                        else:put(reg,v)
+                        loaded.append((reg,v))
                     else:
                         v=(int.from_bytes(s['q'][int(reg[1:])][:width],'little')
                            if reg[0] in ('q','d') else val(reg))
                         r.write(pc,loc,v,width)
+                # LDP/LDNP commit destination registers only after both memory
+                # reads complete. A second-beat fault retains their old values.
+                for reg,v in loaded:
+                    if reg[0]=='q':s['q'][int(reg[1:])]=v.to_bytes(16,'little')
+                    elif reg[0]=='d':s['q'][int(reg[1:])]=v.to_bytes(8,'little')+bytes(8)
+                    else:put(reg,v)
+                if deferred_writeback:put(base,addr)
                 if len(args)>index+1:put(base,val(base)+val(args[index+1]))
             elif op=='ldapr':put(args[0],r.acquire_read(B+pc,address(args[1])[0],4 if args[0][0]=='w' else 8))
             elif op=='ldsetl':put(args[1],arch.rmw_release(B+pc,address(args[2])[0],val(args[0])))

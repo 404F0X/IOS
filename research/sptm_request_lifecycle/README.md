@@ -36,3 +36,21 @@ DAIF、全 RAM、顺序数据访问及 SP banks，与 Unicorn 原字运行一致
 原有 region/PTE/TLB prestate、三个保存寄存器值，以及实验 loader 的签名发布。
 运行时请求表 `59508=8efc8, mask4` 复用已有 fixture；其注册生产者待接。
 本实现没有把上述快照当作设备采集值。
+
+## 返回寄存器尾段
+
+`ReturnRegisterArch` 在明确的guarded寄存器存储bank上执行实际60be0..60bec：
+恢复SPSR_GL1、SP_EL0、ELR_GL1，随后停在60bf0 ERET。
+寄存器存储的参考为固定[m1n1 VREG_STORED实现](https://github.com/AsahiLinux/m1n1/blob/1c6e5d8914628250709350418546f6bdc426f8cd/src/hv/hv_sprr.c#L1645)。
+该尾段的世界/MMU/PAC切换继续由显式GXF ERET架构接口接入。
+
+`runs/sptm-return-registers/20261210T091511.040393Z/checks.json`：3个新例，
+保存的60be0数据Frame/RAM实际恢复SPSR=13c5、SP_EL0=B+c6000、ELR=B+6093c；
+原字、全部Frame/RAM、两次数据读、三次寄存器写和独立C一致。
+缺guarded bank在第一条MSR停止且Frame不变。已完成的请求check直接复用。
+
+此尾段采用新的有限取指/架构库存，SP bank由前一检查保存的两阶段结果重建，
+不是旧请求架构环境的完整捕获。continued.json保留本次实际Frame、寄存器bank、
+SP banks、有限TLB/取指库存及RAM，供后继架构实现继续使用。
+
+原始60be4 LDP第二拍未映射时，Unicorn保留X10/X11。共享startup执行器和可读C均改为两次读取完成后提交目的寄存器；新故障例对齐全Frame/RAM并确认后续SP0/ELR不发布。
