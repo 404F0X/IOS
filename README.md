@@ -6,9 +6,9 @@ This repository contains target inspection tools and executable reconstructions 
 
 | Area | Current work |
 |---|---|
-| VM/VFS/UPL | Real UPL cleanup, APFS blockmap failure and swap rollback are connected. A separate AVAILABLE-retype component ABI changes 147 pages from kind0 to11; VM passes ownership. Actual vm_map_init/zone_create_ext publish entry-zone state, and the consumer enters real zone expansion, initializing SHA256 and reaching the SPTMArgs seed dependency. Actual insmntque produces the mount association/list/refcounts consumed by the finite APFS profile; full mount/storage creation remains open. The original page stays held |
+| VM/VFS/UPL | Real UPL cleanup, APFS blockmap failure and swap rollback are connected. A separate AVAILABLE-retype component ABI changes 147 pages from kind0 to11; VM passes ownership. Actual vm_map_init/zone_create_ext publish entry-zone state, and the consumer enters real zone expansion, executing SHA256/HMAC-DRBG to its real return under explicit LAB entropy/counter inputs. Actual root-mount field/queue producers and insmntque feed the same mount into APFS: its read-only flag produces EROFS, real UPL cleanup and swap rollback. Mount/label allocation and full disk creation remain open; the original ownership page stays held |
 | XNU | 205 initializers complete; actual SPTM BootArgs relocation/DT publication and required-property lookup implemented; dynamic CL4 values and monitor handoff keep startup at 872d324 |
-| SPTM | Actual boot-layout producers create pools, region/page tables and CPU arena state. Target alias-pointer publishers connect a PA-backed component view; 65 real allocations publish all ten CPUs' stack fields under explicit LAB register/cold-cache inputs. The original enclosing frame authenticates its real return; subsequent SPRR/GXF setup produces control values/vectors and reaches GENTER. World-transition semantics are next. Full boot stops at required loader properties with TTBR unexecuted; request return stops at GXF ERET/world/MMU |
+| SPTM | Actual boot-layout producers create pools, region/page tables and CPU arena state. Target alias-pointer publishers connect a PA-backed component view; 65 real allocations publish all ten CPUs' stack fields under explicit LAB register/cold-cache inputs. The original enclosing frame authenticates its real return; subsequent SPRR/GXF setup, bounded already-guarded GENTER, permission views and real stack-bank return reach complete counter setup and its missing CTRR-C range input. Full boot stops at required loader properties with TTBR unexecuted; request return stops at GXF ERET/world/MMU |
 | TXM | Readable constructor/DER, relocation/signing and panic SVC. Staged reception consumes the initialized CPU state2, publishes state15 and executes the complete panic action, loading its saved diagnostic pointer and parking at WFE. Hardware exception delivery and wakeup state remain open |
 | AVD | Ten Cortex-M/Thumb payloads; 13-revision selector and this/map accessor; descriptor physical-segment service and runtime MMIO remain explicit inputs |
 | ANE | Default server/manager/worker construction and the real barrier return are connected; SET2 needs AFPPLoaded/program input. The AP initializer produces its device path and enters the actual device-tree-plane constructor. Target boot-thread/SMR, OSSymbol metaclass and the real permanent-zone constructor feed symbol allocation. Expansion initializes SHA256 and reaches the shared SPTMArgs seed dependency; hash/plane allocation is pending. IOSurface/program, full IOKit initialization and device/HAL binding remain open |
@@ -32,7 +32,9 @@ and [complete AneServer construction](research/ane_sender/SERVER.md).
 [AP thread and SMR state](research/ane_sender/initializer_registry_thread.md),
 [permanent allocator](research/ane_sender/initializer_registry_permanent.md),
 [VFS mount association](research/vfs_mount/README.md) and
-[SPRR/GXF control](research/sptm_startup_memory/gxf_control.md) document the current continuations.
+[guarded entry and permissions](research/sptm_startup_memory/guarded_permissions.md),
+[root-mount creation and pageout](research/vfs_mount/root_alloc.md) and
+[real seed/DRBG](research/apfs_pageout/zone_random_seed_semantics.md) document the current continuations.
 Readable C, generated target instruction maps and fixture/check drivers are identified separately in each module.
 
 For example, inspect the H16 ANE member using an existing Apple research directory:
@@ -46,3 +48,5 @@ The ANE target member is `Firmware/ane/h16_ane_fw_leto_j7x.im4p`. The first targ
 Component software tests, instruction coverage and hardware execution are tracked separately. Full system boot, real device execution and SEP internal firmware reconstruction are open work.
 
 See [STATE.md](STATE.md) for current findings and [EXPERIMENTS.md](EXPERIMENTS.md) for the experiment record. External artifacts are required for the target-bound checks; each module documents its inputs. Public XNU reference snapshots remain a local cache, with upstream links in the XNU module documentation.
+
+New generated runs use `C:/Users/Color_Fox/apple-research-generated/20261210` after the original F: volume filled. Firmware and accepted input runs keep their existing paths.

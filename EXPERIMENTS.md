@@ -237,3 +237,14 @@ VM early_random实际ccdigest_init/cc_memcpy/DIT生产112B context/原32B IV并�
 ANE实际OSSymbol metaclass/typed sizeclasses及kalloc.16已接；同ANE Bus真实zone_init永久调用块/zone_create_ext初始化38 reserved defaults和zone1 self/stats。恢复原allocator进入expand、生产SHA256 context，到8701d54缺SPTMArgs slot。1022新原字/385写/完整Frame/RAM/SIMD/C/QEMU PAC通过；preemption最后1/SMR2。hash/plane等待后继分配。证据runs/ane-initializer-registry-pool及ane-initializer-registry-permanent/checks.json。
 
 insmntque完整261词已在保留map，本次增加调用生产者/独立C/跨对象状态，新增地址数0。普通/迭代插入及同对象摘除4例一致，PAC身份ABI明确；APFS同Bus消费真实81a0448产生的签名关联到a739968，3新增路径一致。完整mount/storage/decoded inode仍为有限输入。一次diff审查无P1/P2，旧套件未重跑。证据runs/vfs-mount-association/{checks,readable-checks,integration-checks}.json。
+
+
+## 2026-12-10 完整DRBG、受保护入口及真实root-mount行为
+
+独立LAB64B entropy及一次CNTVCTSS样本经实际arm_init copy/PE_get_random_seed、SHA256/HMAC-DRBG，真实RETAB返回808571c/X0=da4119483fbf320d，ready1/reseed_counter2。PA-backed loader路径150条、seed/hash6861条、DRBG103426条新原字与全Frame/RAM/顺序访问一致，可读C独立digest/key/V/random一致；旧路径不重跑。真实seed长度writer736d0，loader DT缺S+410004；LAB Args独立、不冒充loader。证据runs/apfs-zone-random-seed/checks.json。
+
+SPTM GENTER源现场已经guarded，固定m1n1相应分支保存异常bank，不更换MMU/SP/PAC key。实际TPIDR_GL2写CPU，后继guarded权限视图、维护、SPSel/MOV SP/PAN/RET及counter函数累计6+22+56新条完成。宿主BHL locked不能误认硬件SPRR锁；AGT EL1/EL12保存到独立shadow，未提供硬件位效果。真实75300校验读取既存58818=0，发CTRR-C begin invalid到947d4；TTBR仍未发布。Frame/PA/stack/C通过，一次world/SP/PAC diff审查无P1/P2。证据runs/sptm-{genter,guarded-permissions,counter-setup}。
+
+完整root函数及7直接callee纳入572词/新增487地址。真正入口停零mount_zone的8027628；独立post-allocation ABI实际生产defaultIO/锁/三队列/vfstable/flags204081，停zone4 MAC label allocator8089564。相同mount供insmntque消费并连真实pageout；与先前有限mount相比，MNT_RDONLY触发cluster_pageout_ext EROFS30和UPL清理。恢复原始已确认caller PAC元数据后，真实错误尾段完成swap槽回滚并到waitq panic873166c，preemption4/mount ref1保留。新原字/C/同对象及3个新profile段+唯一rollback段通过；原root创建/旧ERANGE34/PAC producer不重跑。证据runs/vfs-root-alloc及root_alloc.md。
+
+F盘写满导致本轮zone_va新checkpoint保存失败；原材料/有效结果保留。确认WSL VHD实际在G（物理余量约717MiB），/tmp虚拟954GiB不能当物理余量；新生成输出统一C:/Users/Color_Fox/apple-research-generated/20261210（当时C余14GiB）。WSL和Docker配置不变。
