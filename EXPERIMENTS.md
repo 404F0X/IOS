@@ -363,3 +363,11 @@ iBoot来源结果：21G101/j717ap成员经Apple CDN范围读取及ZIP CRC取得�
 VFS新同Bus子映射3811条原字/三分叉C通过：旧有限父map空范围真实失败并到panic；独立kmem_init生产kernel_map后缺pmap属性，较早pmap生产片段最后仍停mem_size读取。没有将分叉的部分输出当成initializer返回或跨Bus拼接。证据P/runs/vfs-zone-submap/。
 
 单次只读历史kernel流25.016秒收371条、白名单0匹配，结束为NO_NEW_BOOT_INPUT。sysdiagnose等待900秒后正常退出，目录仍缺、未打开归档；这两条采集不自动重试。随后直接读取固定m1n1提交的SEP源代码，实际执行未修改的完整utils.py/Register64与原SEPMessage类定义；对16发送输入、5个目标产包及22接收输入做43次原类解码/回编，并通过27项范围检查。TYPE读取、目标endpoint改写、队列写入及日志/debug参数吻合，零目标指令重跑，尚未执行社区硬件入口。123份源文件/LICENSE及新证据已封入community-sep-codec恢复包。
+
+## 2026-12-10 社区SEP协议状态与目标运输连接
+
+假设：固定m1n1的原始SEP收发/endpoint发现方法可在明确的软件ASC环境上直接运行，消费既有目标产包并保存队列/名称映射状态；目标AP的fd处理器和+598 popMailbox实现能进一步绑定两边的语义。预期原方法以实际ASC寄存器定义产生正确读写顺序，fd/TYPE0使用DATA大端FourCC和PARAM编号，普通消息按endpoint保持FIFO；目标对象/硬件值缺失时保留实际停止请求。若目标发现/注册规则不同，分开实现并记录差异，不把社区Mac行为当成M4 iPad原生状态。仅检查新增状态与连接，既有机器码/codec结果直接复用。
+
+结果：原始SEP/ASCRegs方法的8组新状态检查通过，队列、名称表和中途端口状态可恢复。目标ASCWrapV6读取控制+8114、数据+8830/+8838，写入+8800/+8808，与原ASCRegs字段一致；映射指针实际取transport+100。+598/+5b8接收链274词、13个有限输入路径通过；+638发送与锁/workloop新绑定52词、26条原指令通过。根的新连接使用这批已核对的目标map，16次叶调用、3组检查通过，五个既有目标产包及五个新输入消息的完整端口序列与原社区方法相同，所得端点协议状态一致。软件FIFO副作用单列，原生provider/映射没有生产；旧原字案例未重跑。
+
+发现链457词、8路径494条新原字/C通过。AppleSEPDiscovery callback94f6884将TYPE0广告写入对象+a9的10B行、计数+a90；TYPE1生产active/version后进入真实typed allocation，严格停8581240。目标检查重名/端点冲突，重复走日志、冲突assertion；原社区方法直接更新字典并保留旧别名。全局32项AP对象表的写者9501b28另属endpoint init，尚未发布。下一接superclass、typed heap、锁及provider映射生命周期；不把广告收到当成对象注册完成。当前工作直接复用社区实现并补目标版本差异，继续通向跨组件状态还原。
