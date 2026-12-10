@@ -77,3 +77,10 @@ MDSCR。APCTL/SCTLR的早期来源约束保存在该模块，未知入口位仍�
 loader属性命名缺陷：下划线应按固定m1n1 ADT规则序列化为连字符。
 旧DT和全局0的现场保留于 `P/runs/txm-exception-entry-publisher-20261210/`；
 修正的新DT需由真实72924生产，再继续物理区域查询。
+
+命名修复现已执行通过：`fresh_loader_publisher.py`从首次DT发布前的同Bus
+生产新300012B DT，BootArgs复制/发布11019条、publisher后继1996条原字
+全Frame/backing/栈一致。实际查询已找到`TXM-entry/TXM-ro`，停87314：
+现有两条区域不覆盖LAB布局的810000000，586e8仍0。该地址保留LAB来源，
+原生物理布局需要宿主BootArgs等输入。新现场位于
+`P/runs/txm-exception-entry-fresh-loader-20261210/continued.json`。

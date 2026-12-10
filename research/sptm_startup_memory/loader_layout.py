@@ -140,8 +140,29 @@ def layout(artifact,trustcache,dt_capacity,*,guest_base,capacity,physical_base,e
         rows=rows,memory_map=mm,used=cursor-guest_base,next_required_input=missing,
         complete=missing is None,boot_executed=False,ttbr_transition_executed=False)
 
+LOADER_ATTRIBUTE_FIELDS=('TXM_entry','TXM_virt','BootKC_entry','BootKC_virt',
+                         'CL4_entry','CL4_virt','CL4_dummypage','SPTM_rm')
+
+def loader_property_name(attribute):
+    """Pinned ADTNode.__setattr__ spelling, including its escaped underscore."""
+    return attribute.replace('_','-').replace('--','_')
+
+def serialize_loader_fields(memory_map):
+    """Serialize all load_macos_sptm setattr/attribute assignments as ADT names.
+
+    The descriptor loop uses setattr(entry.name,...); the eight additional
+    attribute assignments are listed above.  Keep descriptor values intact.
+    """
+    result={}
+    for attribute,value in memory_map.items():
+        name=loader_property_name(attribute)
+        if name in result:raise ValueError('duplicate serialized loader property '+name)
+        result[name]=value
+    return result
+
 def runtime_dt(template,memory_map):
     """Rebuild Apple DT lengths/counts; numeric additions are descriptor outputs."""
+    memory_map=serialize_loader_fields(memory_map)
     b=bytes(template);changed=[];node_offsets={}
     def parse(pos,parent):
         count,children=struct.unpack_from('<II',b,pos);pos+=8;props=[]

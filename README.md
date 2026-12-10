@@ -108,3 +108,6 @@ the `source-recovery/recovered-artifacts/` prefix and ANE result directories.
 `recovery-data/20261210-startup-producers.tar.gz` adds 29 files
 (1,714,689 bytes compressed) at the same extraction root: the pmap producer,
 SPTM caller, pre-TXM save/entry-publisher results and ANE's own early VM state.
+`recovery-data/20261210-loader-field-fix.tar.gz` preserves the corrected new DT,
+its real publication/publisher results and the PCIe-range analysis (7 files,
+384,874 bytes compressed), also relative to the generated-results root.

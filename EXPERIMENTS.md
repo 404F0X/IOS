@@ -313,3 +313,5 @@ SPTM结果：固定m1n1的显式LAB控制bank使真实95词通过ACC/控制尾�
 本轮验证早期VM生产者能否在ANE自身状态中执行，以及SPTM/TXM所缺字段能否追到真实写者。ANE保留自身线程/PAC/SMR与暂停分配器，复用代码后实际完成365条静态页生产指令，再执行405条vm_map_init指令至CPU拓扑缺口；770条新原字的全Frame、自身RAM和顺序写对照通过。实际最大CPU编号写者定位815b984，尚未接其PE BootArgs/DT与SPTM调用。证据research/ane_sender/initializer_registry_vm.md及Q/ane-initializer-registry-vm/continued/checks.json。
 
 VM真实Args/root前缀及pmap共454条新指令/独立C通过，8141b58实际发布native_pt_attr，停814ca60缺mem_size，pmap未返回。SPTM新组件先执行736f8真实ADRP，再经新75300调用保存/恢复X20，122763条新输入原字通过并进入实际IO范围检查；当前DT范围800000000+200000000与4MiB LAB managed RAM冲突，736fc..74fa0仍未接。TXM同启动Bus新pre-TXM调用完成23条、实际保存CPU+960的SPRR，停MDSCR；另2045条真实入口publisher前缀揭示loader把TXM_entry/TXM_virt下划线原样序列化，目标需要连字符，修复在进行。原生启动、历史失败现场及未知输入均保留。
+
+补充结果：loader属性名按固定m1n1的 _→-、--→_ 规则统一序列化，修正TXM/CL4/BootKC/SPTM等字段。新300012B DT经实际BootArgs复制/发布11019条、同Bus TXM publisher后继1996条原字通过；查询成功后停87314，LAB TXM-ro810000000缺区域及物理backing，586e8仍0。IO属性88条的固定源解析器/独立C一致，真实PCIe范围解释了旧4MiB LAB冲突。Claude就该新证据咨询一次，采纳继续追region真实输入和保持物理缺口停止的建议；其中把LAB TXM-ro称作原生真实值的推断不采纳。旧现场和原始DT保持可恢复。

@@ -69,9 +69,9 @@
 ## 当前假设与下一个实验
 - AVD：剩余运行this/map/descriptor、实际descriptor vptr和MMIO输入；按vtable+98准确ABI接物理段服务。
 - XNU：需动态CL4/BootKC/TXM属性和75e14前monitor上下文生产完整188B，再接60eb0真实handoff；startup保持872d324，完整PE/拓扑/时钟及非空DT仍缺。
-- SPTM：原生M4控制bank及完整loader/TTBR仍缺，真实boot保留890b0。固定m1n1 LAB已由736f8真实ADRP生产X20，经新75300调用推进到IO范围重叠诊断947d4（122763条新原字通过）；DT第1项800000000+200000000与4MiB LAB managed RAM冲突。736fc..74fa0仍未执行，旧现场保留。RTBuddySeg来源/长度及M4世界/MMU/key/异常来源仍待接。
+- SPTM：原生M4控制bank及完整loader/TTBR仍缺，真实boot保留890b0。固定m1n1 LAB已由736f8真实ADRP生产X20，经新75300调用推进到IO范围重叠诊断947d4（122763条新原字通过）；原DT第1项为PCIe（<QQII>/flags27），800000000+200000000与4MiB LAB managed RAM冲突；88条经固定m1n1及独立C解析一致。MCC aperture10000000000..20000000000不提供RAM容量，宿主BootArgs/heap_top/carveouts仍缺。736fc..74fa0仍未执行，旧现场保留。RTBuddySeg来源/长度及M4世界/MMU/key/异常来源仍待接。
 - ANE：SoC配置后缀已真实写variant c0；下一由872ef9c等真实启动链发布H11ANEThermalSensorEntry view，并接活态heap/zone。完整IORegistry/OSData和aneType启动参数来源仍待接，DMA暂停。ANE自身Bus已完成365条静态页生产、再执行405条vm_map_init至80cc078缺topology_info.max_cpu_id；770条新原字全Frame/自身RAM/顺序写通过，原分配器仍暂停。VM共享实现继续推进，ANE保持自己的Bus/Frame/PAC/SMR；prepared DMA/IOVM/program backing、完整boot/HAL/IRQ仍缺。
-- TXM：原生fatal仍停5805c SVC，显式LAB已由真实VBAR进入向量并到619d0；同启动Bus新pre-TXM调用23条通过，60afc实际保存SPRR到CPU+960，停60b14 MDSCR。新sptm_bank_source.py已绑定同Bus/CPU/world启动bank内SPRR_UPERM_EL0=2010002030100000（writer6b7f8）及AGTCNTRDIR_EL1=3（writer75318），来源检查通过且未重执行目标指令；仍缺MDSCR_EL1/APCTL_EL1/SCTLR_EL1及连续接续。586e8真实publisher75084已定位；2045条新原字前缀揭示DT属性TXM_entry/TXM_virt应按m1n1序列化成连字符，正修loader，global仍0。M4 PAC/key/世界、完整启动及硬件异常投递待接。
+- TXM：原生fatal仍停5805c SVC，显式LAB已由真实VBAR进入向量并到619d0；同启动Bus新pre-TXM调用23条通过，60afc实际保存SPRR到CPU+960，停60b14 MDSCR。新sptm_bank_source.py已绑定同Bus/CPU/world启动bank内SPRR_UPERM_EL0=2010002030100000（writer6b7f8）及AGTCNTRDIR_EL1=3（writer75318），来源检查通过且未重执行目标指令；仍缺MDSCR_EL1/APCTL_EL1/SCTLR_EL1及连续接续。586e8真实publisher75084已定位；loader属性命名已按固定ADT规则修复；新DT由目标复制/发布11019条，再接publisher1996条均通过，实际TXM-entry查询已过，停87314因LAB TXM-ro810000000不在现有区域，global仍0。M4 PAC/key/世界、完整启动及硬件异常投递待接。
 - VM/UPL：kernel_map范围及真实caller重读已完成，新pmap_bootstrap前缀已在8141b58实际发布native_pt_attr，454条新原字/独立C通过；停814ca60缺mem_size@ab9bfb0，其真实writer814ff30待接，pmap未返回。旧kmem_init写锁现场保留，zone submap未发布。max_mem@aba2ac0（先前误名mem_size）的物理bootstrap来源仍缺；实际mem_size写ab9bfb0。cpu_ttep协议源为SPTMArgs的root_table_paddr，原800024000页保持占用。VFS root zone4/mount_zone、完整FS/extent/media、swap mutex释放及真实loader entropy/TXM-rx/bit14仍缺。
 
 ## 待办
