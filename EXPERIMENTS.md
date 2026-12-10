@@ -307,3 +307,9 @@ ANE结果：同一driver/Bus的完整配置入口实际清零后在8eb194c缺IOR
 VM结果：真实kmem_init分配/发布kernel_map及目标自身范围，原caller执行ADRP/LDR重读，1997条新原字通过；独立C匹配发布及资源停点的全持久RAM。map首个NOACCESS entry已链接、写锁持有，initializer尚未返回；实际80d7b88因kernel_pmap.pmap_pt_attr=0读4c停止，下一接pmap_bootstrap真实写者。
 
 SPTM结果：固定m1n1的显式LAB控制bank使真实95词通过ACC/控制尾部并返回74fac；后继完成768b4 CTXR、CPU+1=1，55条完成原字及最终故障与独立C一致，停74fbc缺旧ABI的X20真实上游生产。原生控制/890b0及TTBR边界保留。TXM结果：新LAB SVC/真实向量与派发前缀通过，停619d0缺pre-TXM保存历史；实际保存段从60ab8到60af8读取首个缺失源寄存器，环境写入0，精确锁定五源bank及586e8发布来源。
+
+## 2026-12-10 各自状态上的启动依赖
+
+本轮验证早期VM生产者能否在ANE自身状态中执行，以及SPTM/TXM所缺字段能否追到真实写者。ANE保留自身线程/PAC/SMR与暂停分配器，复用代码后实际完成365条静态页生产指令，再执行405条vm_map_init指令至CPU拓扑缺口；770条新原字的全Frame、自身RAM和顺序写对照通过。实际最大CPU编号写者定位815b984，尚未接其PE BootArgs/DT与SPTM调用。证据research/ane_sender/initializer_registry_vm.md及Q/ane-initializer-registry-vm/continued/checks.json。
+
+VM真实Args/root前缀及pmap共454条新指令/独立C通过，8141b58实际发布native_pt_attr，停814ca60缺mem_size，pmap未返回。SPTM新组件先执行736f8真实ADRP，再经新75300调用保存/恢复X20，122763条新输入原字通过并进入实际IO范围检查；当前DT范围800000000+200000000与4MiB LAB managed RAM冲突，736fc..74fa0仍未接。TXM同启动Bus新pre-TXM调用完成23条、实际保存CPU+960的SPRR，停MDSCR；另2045条真实入口publisher前缀揭示loader把TXM_entry/TXM_virt下划线原样序列化，目标需要连字符，修复在进行。原生启动、历史失败现场及未知输入均保留。

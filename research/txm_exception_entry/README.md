@@ -65,3 +65,15 @@ FE 的实际后继是60fa4；60ab8是进入 TXM 前的环境生产者，FE 分�
 每项所需源寄存器、MRS/store PC；早先异常现场单独保留。
 实际读取的文件全局586e8为0，目标已将其写入ELR_GL1，并实际写SPSR_GL1=13c0；
 后续还需要该全局的运行时TXM入口发布来源，不能把旧SVC地址填作入口。
+
+新同启动Bus调用见 `startup_pre_txm.py`：复用同CPU及真实启动writer生产的
+SPRR值，23条新原字对照通过，60afc已实际保存CPU+960；当前停60b14读取
+MDSCR。APCTL/SCTLR的早期来源约束保存在该模块，未知入口位仍保留。
+输出为 `P/runs/txm-exception-entry-startup-pre-txm-20261210/continued.json`。
+
+`txm_entry_publisher.py`绑定实际75084写者，计算
+`phys_to_va(TXM-ro) + TXM-entry - TXM-virt`，而非直接安装入口常量。
+目标Mach-O入口为fffffff017058000，入口偏移54000。2045条新指令定位到
+loader属性命名缺陷：下划线应按固定m1n1 ADT规则序列化为连字符。
+旧DT和全局0的现场保留于 `P/runs/txm-exception-entry-publisher-20261210/`；
+修正的新DT需由真实72924生产，再继续物理区域查询。

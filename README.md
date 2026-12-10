@@ -97,7 +97,14 @@ The next implemented continuations are documented in
 [T8132 ANE configuration](research/ane_sender/program_surface.md),
 [TXM exception entry](research/txm_exception_entry/README.md), and
 [SPTM post-counter initialization](research/sptm_startup_memory/post_counter.md).
+Further producer connections are documented in
+[real pmap bootstrap](research/vm_bootstrap/bootstrap_semantics.md),
+[ANE's own early VM state](research/ane_sender/initializer_registry_vm.md) and
+[SPTM caller provenance](research/sptm_startup_memory/caller_prefix.md).
 `recovery-data/20261210-component-continuations.tar.gz` preserves 64 input/result
 files (1,879,460 bytes compressed). Extract it into the generated-results root
 (`C:/Users/Color_Fox/apple-research-generated/20261210` in this checkout), retaining
 the `source-recovery/recovered-artifacts/` prefix and ANE result directories.
+`recovery-data/20261210-startup-producers.tar.gz` adds 29 files
+(1,714,689 bytes compressed) at the same extraction root: the pmap producer,
+SPTM caller, pre-TXM save/entry-publisher results and ANE's own early VM state.

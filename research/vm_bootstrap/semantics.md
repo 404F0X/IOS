@@ -25,10 +25,12 @@ Scope remains `component-ABI-experiment`, with the inherited real-boot
 TXM-rx/bit14 gaps. No LAB value supplies kernel map bounds, a zone allocation
 result, a pmap result or a successful VM result.
 
-`mem_size@aba2ac0` has image BSS storage but no physical-bootstrap writer in
+`max_mem@aba2ac0` has image BSS storage but no physical-bootstrap writer in
 the saved Bus. Restore marks those eight bytes unavailable without changing
-them. Public `arm64/sptm/arm_init_sptm.c:1551` writes the rounded
-`boot_args->physBase/memSize` result, optionally capped by `memory_size`.
+them. Public `arm64/sptm/arm_init_sptm.c:1551` first writes `mem_size`
+(target `ab9bfb0`) from rounded `boot_args->physBase/memSize`, optionally
+capped by `memory_size`; line1745 publishes `max_mem=mem_size` after
+the segment-discovery stage. `vm_kern.c:3423` consumes `max_mem` here.
 The new initializer must stop at its actual future read if that producer's
 input is absent; zero BSS must not silently stand in for managed RAM size.
 

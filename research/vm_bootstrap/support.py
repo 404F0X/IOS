@@ -13,7 +13,7 @@ def function_abi():
         prerequisites=['own completed early VM zones15/16/17 and free inventory',
             'own thread/CPU/PAC and explicit writable initializer stack',
             'pmap_bootstrap must publish kernel_pmap_store.pmap_pt_attr',
-            'arm_vm_init must produce mem_size before user-wire-limit calculation'],
+            'arm_vm_init must produce max_mem from mem_size before user-wire-limit calculation'],
         preserved_boot_scope='caller remains responsible for unexecuted boot prerequisites')
 
 def target_words(run_root):

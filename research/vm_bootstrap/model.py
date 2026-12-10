@@ -56,7 +56,8 @@ def restore(data=saved):
     bus=ns['Bus'](image);bus.code=code
     bus.regions={int(k,16):bytearray.fromhex(v)for k,v in data['memory'].items()}
     bus.uninitialized=set(data['uninitialized'])
-    # Runtime mem_size is written by arm_vm_init from boot_args->memSize.
+    # Runtime max_mem is assigned by arm_vm_init from its rounded/capped
+    # mem_size, which originates in boot_args->memSize/physBase.
     # Neither that invocation nor a diagnostic mem_size ABI exists in this
     # saved component. Image BSS is storage, not its physical-boot output.
     # Mark this future read unavailable; no memory byte is changed.
@@ -97,8 +98,8 @@ def checkpoint(name,state,**extra):
         source_checkpoint=str(SOURCE),stop=dict(pc=hex(f.pc),error=f.error,detail=hex(f.detail)),
         kernel_map_initializer_abi=dict(entry=hex(B+0x8733e94),stack=hex(STACK),stack_size=0x10000,
             start=0,end=0,diagnostic_only_arguments=True,upstream_vm_page_bootstrap_not_executed=True),**extra)
-    data['unprovided_boot_resources']=[dict(name='mem_size',address=hex(B+0xaba2ac0),width=8,
-        producer='arm_vm_init(memory_size, boot_args*)',source='boot_args->memSize/physBase, optional memory_size cap')]
+    data['unprovided_boot_resources']=[dict(name='max_mem',legacy_label='mem_size',address=hex(B+0xaba2ac0),width=8,
+        producer='arm_vm_init(memory_size, boot_args*)',source='max_mem=mem_size, after boot_args rounding/optional cap and segment discovery')]
     path=OUT/(name+'.json.gz')
     with gzip.open(path,'wt')as stream:json.dump(data,stream,separators=(',',':'))
     return path
