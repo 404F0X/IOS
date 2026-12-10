@@ -306,3 +306,79 @@ not added at this boundary.
 "$PY" -B research/apfs_pageout/empty_registry_build.py --artifact-root "$P" --run-root runs/apfs-empty-registry
 timeout 90s "$PY" -B research/apfs_pageout/empty_registry_check.py --artifact-root "$P" --run-root runs/apfs-empty-registry
 ```
+
+### Context release, published fallback and UPL cleanup
+
+`context_free_check.py` resumes that accepted checkpoint at808d708. The
+new finite allocator input completes the earlier context allocation's own
+zone103 resources: slab entrya0900 records zone103, its existing16B element
+uses reciprocal1/offset0, the bounded arena ends250000, and its existing
+cache244000 receives an empty8-slot free magazine2f0000. The site, zone,
+size, allocation count and stats identities are read from the accepted
+allocation. Slab/arena/magazine bootstrap remains explicit input.
+
+The actual kfree_type and zone free zero context240000, put it in the free
+magazine, and account16 freed bytes. Full vfs_context_rele returns; the APFS
+provider loads its already produced fallback512 and the actual caller
+stores512 to device204000+4f4 and+4f0 at a6fa778..77c.
+
+The retained blockmap Frame is then restored, replaying only the geometry
+address loads at a739954. Its complete1009-word operation now executes
+through its existing type8 stream: allocated size+8 is zero, so the actual
+offset80000 request returns **ERANGE34**. No disk extent is needed for that
+branch. Actual cluster_io/pageout/vnode_pageout error handling aborts the
+UPL and frees/zeroes its160B header; vnode iocount falls4→3. The errno reaches
+vm_swapfile_io's return at **8500cc4, X0=34**. RETAB stops there because the
+retained software-PAC registry lacks the outstanding caller identity for
+SP33f90/token5fc62d534a4ce47b.
+
+`runs/apfs-context-free/checks.json` records one new three-segment original
+word comparison (all registers/SIMD, ordered memory, definedness and
+architecture state) and an independent readable C comparison. The C oracle
+implements context free/publication and the stream-size ERANGE decision;
+actual kernel locks and the retained XNU error consumer perform cleanup on
+its independent Bus. Its persistent state equals target execution.
+The saved result is `runs/apfs-context-free/context-free-pageout-state.json`.
+The device constructor remains paused before its next blockcount callback;
+no successful IOCTL, media or extent is supplied. Earlier checks are reused.
+
+```sh
+"$PY" -B research/apfs_pageout/context_free_build.py --artifact-root "$P" --run-root runs/apfs-context-free
+timeout 90s "$PY" -B research/apfs_pageout/context_free_check.py --artifact-root "$P" --run-root runs/apfs-context-free
+```
+
+### Archived caller PAC and swap-slot rollback
+
+`swap_error_check.py` resolves the8500cc4 return using the actual producer.
+The original `runs/vm-upl-acquisition/continuous-acquisition.json` contains
+the8500be4 STP write of token5fc62d534a4ce47b at33f88. Replaying only
+the actual80b7738 BL and8500bd0 PACIBSP at retained SP33f90 produces that
+exact token. RETAB now authenticates its real architectural return80b773c;
+no token-to-guessed-PC association is supplied. The earlier pageout restore
+had rebound this caller at modifier33fa0 instead of the archived33f90.
+
+The real error tail calls vm_swap_put_finish80b77ac. Its vnode_put reduces
+iocount3→2 and swapfile I/O count1→0. vm_swap_free80b78a8 locates the existing
+swapfile by the encoded handle, clears allocated slot2 (bitmap6→2), clears
+CSEG table slot2, and reduces file/global segment usage2→1. It then wakes
+the swap reclaim eventab5b274 while holding the real swap-data mutex.
+
+The existing anonymous raw-page shadow also covers the untouched global
+waitq-table pointer79d3a60. This increment applies its original chained rebase
+through StrictImage, yieldingac165f0; that loader normalization is explicit.
+The actual wakeup reads waitq+5=0 and takes8082d14 to **invalid-waitq panic
+entry873166c**. Global waitq initialization is the next producer boundary.
+The free-now/failure counters and upper completion remain pending there;
+the saved swap-data mutex is held by02345678.
+
+The new439-word map and one two-segment original/readable check are recorded
+in `runs/apfs-swap-error/checks.json`. Independent C decodes the original BL
+and implements the public XNU10063.141.1 finish/immediate-free algorithm with
+target offsets; real vnode_put/wakeup services reach the same panic branch
+and persistent state. The saved continuation is
+`runs/apfs-swap-error/swap-error-state.json`. Earlier checks are reused.
+
+```sh
+"$PY" -B research/apfs_pageout/swap_error_build.py --artifact-root "$P" --run-root runs/apfs-swap-error
+timeout 90s "$PY" -B research/apfs_pageout/swap_error_check.py --artifact-root "$P" --run-root runs/apfs-swap-error
+```

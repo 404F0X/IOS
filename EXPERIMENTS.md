@@ -154,3 +154,8 @@
 假设：旧state2直入decoder遗漏了上游event迁移；从6088c真实入口观察同一请求的状态与返回动作。
 结果：6088c保存上下文和nesting0→1，event2选择2→3/6021c；实际decoder/76300/caller后event5选择3→2/60b64并nesting1→0。下一60be0 GXF寄存器写。原启动75cc8入口仍单列。
 新增420原字，一例两阶段全部Frame/RAM/访问/SP banks对齐Unicorn；独立C完整CPU保存/恢复一致。审查发现oracle RETAB误写X30，修正后只重跑该新例通过。证据：runs/sptm-request-lifecycle/20261210T084944.933335Z/checks.json；源码research/sptm_request_lifecycle/。
+
+## 2026-12-10 APFS错误传播与新ANE manager
+
+APFS同context zone103的实际free加入页元数据后，context240000清零入magazine，真实发布512，再由blockmap产生34、UPL清零；新868词/三段原字及C通过（runs/apfs-context-free）。原8500be4归档锁定SP33f90，实际BL/PACIBSP生产同一token并返回80b773c，vm_swap_free回滚slot/bitmap/计数；新439词/两段原字及C通过（runs/apfs-swap-error）。下一全局waitq初始化。
+ANE同新registry实际构造manager9abb98/queue/worker，独立barrier真实往返，SET2到41d84 AFPPLoaded条件；新836词，index-pool完整229dc对照原字616写入和可读80项链表通过（runs/ane-request）。下一AP205真实程序描述符写者。

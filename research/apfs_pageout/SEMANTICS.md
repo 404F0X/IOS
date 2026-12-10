@@ -229,3 +229,62 @@ returned9. The subsequent actual vfs_context_rele→kfree_type stops at
 808d708 on missing context slab metadataa0900. Therefore the query's
 caller storea6fa778 todevice4f4 remains pending, as do blockmap and UPL
 completion. No UPL cleanup result is asserted.
+
+## Context free and the no-allocated-stream error continuation
+
+The next case supplies finite allocator metadata for the same earlier
+zone103/cache244000/stats248000 allocation: page240000 has zone103 membership
+ata0900; zone reciprocal1/offset0 and arena upper bound250000 validate the
+page-aligned16B element; cache+10 points to a clean8-slot free magazine2f0000.
+These are allocator input resources, not an injected free return.
+The target kfree_type clears the16B element, and808838c validates membership,
+increments stats+8 by16, appends240000 to the free magazine and balances
+thread preemption. vfs_context_rele returns through the real saved frames.
+Provider a6fa63c loads its local512; a6fa778/77c publish both device sector
+fields4f4/4f0 as512.
+
+The complete VNOP_BLOCKMAP operation is a739908..a73a8cc. For the retained
+ordinary vnode, its real geometry reads now succeed. It locks node+a0,
+finds type8 stream10d000, and compares request offset80000 with stream+8=0
+at a739eb8..ec0. The branch a739ef0 produces ERANGE34, unlocks the node and
+returns through VNOP_BLOCKMAP to cluster_io at818e4bc. This failure requires
+no extent/media lookup. Existing XNU/APFS error consumers execute their
+UPL abort/deallocation and vnode cleanup; the UPL header50000 becomes zero
+and vnode iocount becomes3. vm_swapfile_io reaches RETAB8500cc4 with errno34.
+Its retained caller PAC identity at modifier33f90 is the new profile boundary.
+
+The readable C oracle independently implements the typed16B free/cache
+algorithm, fallback publication, descriptor scan and stream-bound decision.
+Only existing kernel locks and the subsequent target error consumer are
+invoked as real services. Target/original and independent persistent-state
+comparisons pass in `runs/apfs-context-free/checks.json`.
+
+## Preserved caller identity and real swap-slot rollback
+
+The8500cc4 saved return token is recoverable from the original acquisition
+STP archive:8500be4 wrote token5fc62d534a4ce47b to33f88. At SP33f90, the real
+80b7738 BL supplies LR80b773c and8500bd0 PACIBSP produces exactly that token.
+The recovery executes these two target instructions, asserts equality with
+the archived store, then restores the retained error Frame. The earlier
+33fa0 caller rebind is not used by this return.
+
+RETAB returns errno34 to vm_swap_put, whose error tail80b7768..7794 tailcalls
+vm_swap_put_finish80b77ac with `(b1000,55020,34,1)`. Actual vnode_put drops
+iocount to2; the finish body drops swapfile+48 I/O count to0. Error handling
+calls vm_swap_free with the encoded offset200080000. With retained trim=0,
+the function finds swapfile index1, divides its low offset80000 by chunk40000
+to select slot2, clears its bitmap/CSEG entry and decrements both used counts.
+The existing reclaim threshold0 makes the reclaim condition true, so it
+calls thread_wakeup_prim8047c54 for eventab5b274 before releasing the mutex.
+
+The unmodified static pointer79d3a60 requires the same original chained-rebase
+normalization as earlier anonymous raw-page shadows. Its actual table is
+ac165f0 with count1. Wakeup hashes the event to that waitq and8082c24 reads
+valid byte+5=0;8082d14 calls panic wrapper873166c, whose original body calls
+panic872d078. This is the missing waitq-bootstrap boundary, with rollback
+already persisted and swap-data mutexab9a2d0 still owned by02345678.
+
+The independent C oracle decodes the caller BL and implements finish/free
+using XNU10063.141.1 `vm_compressor_backing_store.c`1847..1969 as its algorithm
+baseline and target field offsets. Real vnode_put and wakeup run on its own
+Bus; persistent state and the panic-entry boundary match original execution.

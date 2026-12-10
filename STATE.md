@@ -9,7 +9,7 @@
 - VM/VFS/UPL原有5个Python模块与两份contig源码已原样迁入仓库；迁移示例errno0、offset512/resid0、abort[1]。证据：research/vm_vfs_upl/README.md、runs/vm-migration/stdout.json。
 - 普通UPL最后引用的完成回调新增99词及可读C；2例与Unicorn原机器字的寄存器/内存/访问序对齐，ref1→0先解锁再认证分派到显式callback90000，ref2→1直接返回。证据：research/vm_upl_target/README.md、runs/vm-upl-target/result.json。
 - UPL真实写者/内联发布/实际callback已接；释放入口连续解锁/销毁mutex/group，再执行真实kfree_ext清零bitmap16B/header160B、插入magazine并返回90000/SP34000，新增allocator例与原机器字/可读C对齐。前三入口I/O衔接为显式handoff。证据：research/vm_upl_lifetime/README.md、runs/vm-upl-allocator/result.json。
-- VM真实UPL进入APFS pageout/blockmap；staged DKIOCGETBLOCKSIZE经specfs到IOMedia，真实空registry返回EBADF9，APFS日志后写局部fallback512，context释放停808d708缺slab a0900，device+4f4仍未发布；原VM仍缺mount。原字/C证据：research/apfs_pageout/README.md、runs/apfs-empty-registry/checks.json。
+- VM真实UPL进入APFS；staged空minor产EBADF9→context实际释放→device+4f4/+4f0发布512→blockmap ERANGE34→UPL清理；真实PAC返回vm_swap_put_finish/vm_swap_free并回滚slot/bitmap/计数，下一873166c因waitq未初始化。原VM缺mount。原字/C：research/apfs_pageout/README.md、runs/apfs-{context-free,swap-error}/checks.json。
 - XNU新实现137条指令，4项有限检查通过；X23来自静态BootCpuData ab4c630；TPIDR发布先于阶段3/4；allocator表项属阶段7。证据：research/xnu_bootstrap/README.md、checks.json。
 - qsort与实际比较器1474条指令已接通；真实2782项startup表排序完成，下一边界841b92c；新增2例通过。证据：research/xnu_qsort/README.md、runs/xnu-qsort/checks.json。
 - early trace 47条指令已接通，实际写早期buffer，真实startup抵达首个initializer 8730e98(X0=ab24e30)；新增1例通过。证据：research/xnu_trace/README.md、runs/xnu-trace/checks.json。
@@ -72,7 +72,7 @@
 - SPTM：普通6088c入口已完成2→3→2请求/上下文返回，下一60be0 GXF；boot直入owner VA/75cc8 first_avail仍待真实上游。bit11前DT/88ranges/record已接，下一完整88770 pool0/VA布局；EL/key/loader仍缺。
 - ANE：新生命周期manager/barrier已完成，下一opcode205描述符及程序的AP侧写者→884bc→3f970发布+245，再SET2后处理及416c0写+244。真实HAL/IRQ/AP设备和完整boot仍缺。
 - TXM：连续硬件链仍停5805c SVC；真实CPU状态0→2已供staged panic消费并转15，完整action读原panic指针并停612d8 WFE；事件/异常唤醒、M4 PAC/key/世界、完整启动及跨monitor投递待接。
-- VM/UPL：严格VM路径缺vnode→mount；staged 空minor错误已产EBADF9和局部fallback512，下一context释放的slab metadata；device+4f4/extent及pageout/UPL错误清理待接，完整FS/mount和VM bootstrap仍缺。
+- VM/UPL：严格VM缺vnode→mount；staged错误路径已清UPL并回滚swap slot，下一ac165f0全局waitq真实初始化，当前873166c panic前持有swap mutex。extent/media、完整FS/mount和VM bootstrap仍缺。
 
 ## 待办
 - 旧模型依赖继续作为本地输入，尚未整体迁入仓库；当前增量在work/m4-state-continuation分支。
