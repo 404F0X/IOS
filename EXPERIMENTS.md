@@ -560,3 +560,18 @@ AP DeviceTree：在完整driver start同Bus新增8447条原字/C，通过makePla
 AVD：新增268条原字/C完成72B软件request实际复制、slot0/tag42、通用DECODE命令580630及整个96B槽。独立transport经真实provider停891941c缺mapped-base；full caller尚缺wrapper+248，未作为原consumer已推进。真实wrapper writer8974cfc来自ctor8974cc8参数X1，正在并行接完整caller链；codec/IOVA与descriptor软件参数边界明确。
 
 新增源码及四个Q目录必要现场归档于recovery-data/20261211-ane-prepool-factory-dt-avd-decode.tar.gz；旧输入重跑0。
+
+
+## 2026-12-11 完整原生资源构造、driver initializer与AVD真实caller
+
+假设：新prepool Bus可让base/registry先于callback，随后全池走真实分配；其factory可跨过旧guard历史缺口。并行同AP driver Bus完成collection初始化、同AVD caller构造wrapper并实际进入transport。全部严格缺失输入保存Frame，已通过父输入不重跑。
+
+结果：resource_pool_native新增1943161条原字/C通过，1024mutex/2028sem全部目标分配/初始化，0allocation/base返回服务，bc78→32e50→33098恰各1次；class consumer返回8570c，余1019/2026，pending config完整64KiB栈保留。factory_native_chain再4749条，实际c8a8分配7815b2d0与独立C完整1MiB状态一致，既有registry/callback保留，停2300c缺owner5087a0。host-only restore1910574B、原Frame及callback通过，guest0。
+
+config_native_chain从同资源祖先1cbc8的新分支续964条/C，真实1cc00发布cfg7817fd18，2b864发布VM root78167b00及geometry8/4000/3fff，停967e8 AT S1E1R X8=38000，translation critical word50a548=1；没有提供PAR值，VM和config未返回。该API可alias同Bus接入，两个分支RAM互不搬运。
+
+AP driver_array新增349条、driver_collections新增3621条原字/C通过，真实static ctor/元类及4OSSet、18OSArray、2OSOrderedSet、20backing、256B/24B对象完成；整个initializer guard/RETAB执行，停8eb316c，X0=490000，下一BL initializeANESoCConfig。继承tracking/allocator/锁域有限ABI，native metadata/zone/policy Frame继续保留。
+
+AVD decode_wrapper新增3535条原字/独立C通过，真实wrapper5c0000/inner5e0000写者执行，原89755dc完整DECODE caller经enqueue/kick/provider至8919448缺mapped-base590010；独立transport调用0。原comm ctor停85ed560 size10000分配，尚未完成；软件request/modulus4/日志及既有分配ABI明确。
+
+源码及六个Q目录必要原字/Frame/RAM收于recovery-data/20261211-ane-native-pools-collections-avd-wrapper.tar.gz。下一并行接同Bus owner→factory、AP SoC config与AVD communication构造；AT/PAR严格保留。
