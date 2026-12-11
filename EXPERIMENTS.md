@@ -619,3 +619,12 @@ AP新PE/DT配置29550条/202 phases/C通过，公开boot.h及原bootargs.c编译
 AVD新有序空库存函数组件612条/C通过，回preemption0祖先后走原zone_create_find，实际发布38→39/used1，完整690*c0数组一致、解锁/抢占0。停808a664缺startup_phase，正常IOBuffer/通信ctor未返回；此前native持锁live库存缺口独立保留。源码顺序不需先VM submap，未在持锁现场晚初始化。
 
 上述五个Q目录必要现场已保全到recovery-data/20261211-ane-early-mmu-owner-config-avd-inventory.tar.gz。父输入均0重跑；下一仍推进真实生产链与跨组件运行，整体启动/硬件/SEP/SPTM/TXM等范围保持未完成。
+
+
+## 2026-12-11 首线程表真实分配与scheduler边界
+
+假设由registry_bootstrap/experiment.json先记：从首线程record清零后的有序祖先，在有限两项表注入前，以目标cold pointer/capacity0执行原登记，让真实allocator生产首表及header，再复用代码推进改变输入后的同链后继。结果新增2504532条原字/Unicorn通过，原有限表221070条结果保持。真实首表d98a0/header4a/capacity8、ID0由原9b468登记；明确reserve组件读实际容量8，再走原+8与9b170，产d9818/capacity16、copy/zero/发布并真实释放旧表。不是满表扫描的自然扩容声明。首分配/增长free两次完整4096B及free-list与独立C一致，allocation/free/base服务0。
+
+改变后的资源/owner/factory链真实登记bootstrap/TASKTERMINATOR/worker ID0/1/2，原header缺口已越过。当前进入semaphore wait，9ac24写wait record、9ac2c写state3；真实9ba40 unlink因bootstrap record缺runnable链接，在9ba6c写0严格停。没有补self-link或给wait返回值；完整前序写和两个live调用栈保留。host恢复2043578B/guest0通过。新增CAS XZR oracle解码修正局部使用，普通原字仍由Unicorn执行。下一补bootstrap scheduler原生产顺序。
+
+必要现场及新输入链保存为recovery-data/20261211-ane-registry-bootstrap.tar.gz，祖先未重跑；pool等代码在新RAM输入下的实际执行计入本次新增2504532条。
