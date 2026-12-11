@@ -36,33 +36,33 @@
 - 用户态RSD/DVT已在当前普通Windows权限下可用；原生stackshot完整KCDATA记录kernel page16384、空boot_args字符串、10063.142.1~1，三标量与独立解析器一致。系统遥测physMemSize476807=vmUsedCount442218+vmFreeCount34589，服务未给单位，不作BootArgs.memSize；普通诊断没有chosen/memory-map属性。证据research/device_snapshot/{capture,dvt_capture}.py及Q/device-dvt-21G93-*/dvt.json；原生物理BootArgs仍缺。
 - VFS同Bus新zone-submap链3811条原字及三分叉C通过：旧空父map真实返回1并到panic；独立kmem_init实际发布kernel_map后缺pmap属性，更早pmap fork实际发布root/pt_attr后停814ca60读mem_size。两个initializer未返回、zone_submaps[0]仍0。证据research/vm_bootstrap/zone_submap.md及P/runs/vfs-zone-submap/。
 - 实机单次25秒历史kernel只读流371条、白名单匹配0，NO_NEW_BOOT_INPUT；900秒sysdiagnose等待结束、目录仍缺，接收进程已正常退出。证据Q/device-kernel-log-21G93/和Q/runs/device-sysdiagnose-20261210T215023Z/source.json；不自动重复采集。
-- 本轮SEP/VFS/只读实机现场83文件已按Q相对路径保全于recovery-data/20261210-sep-vfs-native-progress.tar.gz（2725824B，排除可重编译so）；源码与恢复函数保存在research/。
 - 固定m1n1原utils.Register64与SEPMessage类已实际接入；16发送输入/5个目标产包/22接收输入共43次原类解码回编、27项范围检查通过，零目标指令/硬件操作。123份原Python/LICENSE及新结果126文件保全于recovery-data/20261210-community-sep-codec.tar.gz（290145B，Q相对路径）。证据research/sep_ap/community_codec.{py,md}及Q/sep-community-codec/。
 - 原m1n1 SEP/ASCRegs收发、发现及队列方法已直接运行，8组新增软件状态检查通过；目标+638/+630/+640叶函数与原社区方法的16次map调用、3组连接检查通过，端口访问全序列及端点状态一致。FIFO副作用为明确软件约定，原生provider/映射未生产。证据research/sep_ap/community_{session,target}*.py及Q/sep-community-{session,target}/。
 - ASC-v6接收+598→884a9c4→+5b8→884aa38已绑定274词、13个有限输入路径通过；映射来自transport+100，控制+8114、数据+8830/+8838，输出+c由后继真实指令清除。独立+638发送及锁/workloop绑定52词、26条新原字通过，发送顺序为+8800/+8808各64位；锁/中断/追踪CAS/活态vptr仍待接。证据research/sep_ap/{mailbox_receive,asc_v6}*及Q/sep-{ap-mailbox-receive,asc-v6}/。
 - SEP发现/注册链绑定457词，8路径494条新原字/C通过：AppleSEPDiscovery真实生产10B catalog行、计数和active/version，后停typed allocation8581240(view7d00758,size98)。全局32项对象表写者9501b28已定位但未执行发布；目标重复广告日志/冲突assertion，与原社区字典直接覆盖分开实现。证据research/sep_ap/endpoint_registry.*及Q/sep-endpoint-registry/。
-- 本轮社区协议状态、目标ASC收发及发现现场53文件以Q相对路径保全于recovery-data/20261210-community-sep-state.tar.gz（103698B）；可重编译so已排除，源码在research/sep_ap/。
 - SEP中断/锁新增62词、110条原字/C通过：同Bus实际CAS取锁/STLR解锁，抢占1→2→1、DAIF200→3c0→200；缺CpuDatap/TPIDR与竞争WFE保持严格输入。证据research/sep_ap/interrupt_lock*及Q/sep-interrupt-lock/。
 - SEP目标ASC六层非分配构造完整返回，6次PACDA/STR实际生产vptr7b1b4b8、refcount1及原生字段；159词/211条新原字/C通过。真实分配wrapper仍停instanceCount ac845a4，静态meta ctor停flags7ae47c8。证据research/sep_ap/constructor*及Q/sep-asc-constructor/。
 - SEP完整postMailbox单Bus方法ABI3路径571条原字/C通过：实际发包、计数递减、trace/解锁/状态读取；缺末尾control时保持已发已解锁，活跃trace停真实CAS且保持锁。新构造→发送Bus以84+94条实际认证目标构造产出的vptr，真实返回offline后停951ae44；未填vptr、未执行provider start。零指令恢复通过。证据research/sep_ap/pipeline.md及Q/sep-{pipeline,constructor-pipeline}/。
 - SEP映射链262词/61条原字/C通过，实际atAddress0写map+28后getter返回0，makeMapping8661a04及metaclass/key/kernel_task/class-zone仍缺，DT PA不当VA；端点superclass/typed前缀160词/61条通过，实际写owner后缺未生产的action flags，另分配停view.zone。全局端点表仍未发布。证据research/sep_ap/{mapping,endpoint_init}*及Q/sep-{asc-mapping,endpoint-init}/。
-- 本轮构造、锁/中断、映射、端点和整链现场73文件以Q相对路径保全于recovery-data/20261210-sep-construct-transport.tar.gz（179362B）；可重编译so已排除，代码和恢复接口在research/sep_ap/。
 - fixed typed view新Bus实际生产2048B DLUT及四个view的KT_PROCESSED/size-class index，337789条新增原字/C通过；zone/stats写者8026a78/8026ae8/8026b0c已绑定，真实zone/percpu库存尚缺。声明低位只作pre-ingestion ABI，未填入旧SEP/ANE现场。证据research/typed_heap/sep_views.md及Q/sep-typed-views/。
 - SEP失败链新绑定173词、8个新输入303条原字/C通过；实际manager+f8是AppleSEPPanicBuffer，9518f38为发布者。原sender续6条停951ae5c缺该字段；独立descriptor ABI实际执行getBytesNoCopy两分支及状态31/32/索引槽，构造停typed view7d013d8，真实panic buffer未生产。两阶段零指令恢复通过，runner新调用只清error/detail。证据research/sep_ap/failure.md及Q/sep-panic-buffer{,-memory}/。
 - makeMapping新增链132条原字/C通过，停865c570缺gIOMemoryLock@abf7e90；真实initializer86685b8调用IORecursiveLockAlloc后由86685d8发布。独立初始化13条停85edf38缺锁组aba20b8，后续typed view7ae54a0。四份现场零指令恢复通过，有效VA尚未生产。证据research/sep_ap/make_mapping.md及Q/sep-make-mapping/。
 - 同新typed Bus的ASC MetaClass实际消费flags8064，42条新原字/C通过，生产allocator参数view7ae47a0/flags8004，停802711c缺view.zone；DLUT和四个parser未重跑。证据research/typed_heap/sep_views_meta.md及Q/sep-typed-views-meta/checks.json。
 - 锁组真实writer85ec004属于IOLibInit85ebfb4；70词/46条新原字/C通过。冷入口停802760c缺KT_LCK_GRP view7ad6f20的zone/stats；独立raw组init真实清58B/refcount1后停strlen7fc68c0，锁组/映射锁尚未发布。证据research/sep_ap/lock_group.md及Q/sep-lock-group/。
 - 同typed Bus第五个panic-buffer view实际parser再执行73条/C通过，生产flags8061/size-index02000028/count5；pending MetaClass完整Frame、740000..748000栈和IB/DA profile保留。旧parser栈本已分离，旧ABI归SUPERSEDED而非失败。证据research/typed_heap/sep_views_meta.md及Q/sep-typed-views-meta/fifth-checks.json。
-- 本轮typed/MetaClass、panic buffer、映射锁与锁组80份现场按Q相对路径保全于recovery-data/20261211-sep-typed-lifecycle.tar.gz（232944B）；排除可重编译so，含源码receipt/生成map和各PASS，代码在research/typed_heap/及research/sep_ap/。
 - 同五view Bus的有限helper两路径39条、真实qsort/iterator三路径630条原字/C通过，实际排序并生产skip list0..5及五类频率；完整BootKC遍历未完成。新软件canary入口再执行24条，停872e094缺kt_fixed_zones@79d1a22；真实TUNABLES/FIRST callback8730e98读PE_state.bootArgs@7ad5568。证据research/typed_heap/sep_zones{,_sort,_budget}.md及Q/sep-typed-zones{,-sort,-budget}/。
 - ANE variable首次声明实际生产flags806c，79条原字/C通过后停data-heap header。另开明确镜像初值/default-policy ABI，114条完成data-only链接，再24条实际选KHEAP_DATA_BUFFERS，停8026cc0缺kh_zstart@7ad5e76；共217条新增原字/C通过，设备committed policy仍未知，原ANE现场未注入。证据research/typed_heap/ane_variable.md及Q/ane-typed-variable{,-data}/。
 - 旧raw-group方法从strlen原现场续78条原字/C通过，真实复制IOKit及refcount1，停802b620缺startup_phase@7a92e04；compact-ID表、锁组及gIOMemoryLock尚未发布。证据research/sep_ap/lock_group_finish.md及Q/sep-lock-group-finish/。
-- 本轮typed排序/策略、ANE variable及锁组续接53份现场按Q相对路径保全于recovery-data/20261211-typed-policy-continuation.tar.gz（187275B），不含可重编译so；源码与各阶段PASS/停止Frame一并保留。
 - 同五view新pre-policy顺序4294条原字通过：PE实际发布BootArgs，两回调消费明确空串确认声明260/0，真实预算/29项qsort与公开XNU C一致；helper参数由预算生产为count1/size16，停8085170缺TPIDR_EL1。完整PE/设备committed policy/zone仍缺。证据research/typed_heap/policy_startup.md及Q/typed-policy-startup/。
 - 完整BootKC固定类型声明6820个：6027普通/734data-only/59VM，283section/292成员；公开规则完整分组1728signature/2311额外类型。真实完整首section parser193条原字/C通过，处理6view、写5scratch后停872e698缺data heap kh_zstart@7ad5e76，运行态全量摄入未完成。证据research/typed_heap/bootkc_views.md及Q/bootkc-typed-views/。
 - 固定eiln/ane原ane_submit已编译运行2次，目标OutputHost64新4输入28条实际产segment后接原C构造BAR/BTSP；高64位IOVA在社区u32边界停，原生TM/AP205尚缺，旧Bus未注入。证据research/ane_ap_notify/community_ane.md及Q/ane-community-code/。
 - 固定eiln/avd原仿真器对目标198/1a0两reset执行34665条，实际清BSS/产启动日志后停WFI，10组新检查通过；124次写请求保留，最终revision/共享内存/IRQ仍缺。上游固定IRQ入口不适用，目标IRQ4为默认WFI。证据research/avd/community_emulator.md及Q/avd-community-code/。
-- 本轮社区ANE/AVD原码及LICENSE、完整声明集合、策略与固件执行现场61份按Q相对路径保全于recovery-data/20261211-community-ane-avd-typed.tar.gz（637263B）；排除可重编译so和可由KC重提取的firmware.bin，RAM/寄存器/有效字节及trace保留。
+- 恢复包均保存在recovery-data/、使用Q相对路径：20261210的sep-vfs-native-progress/community-sep-state/sep-construct-transport，20261211的sep-typed-lifecycle/typed-policy-continuation/community-ane-avd-typed（均.tar.gz）；源码/检查点/原字/必要RAM保留，可重编译so排除，详细内容见5bac184及此前提交。
+- 同策略Bus真实CPU/thread生产458条原字及既有可读C通过：三条MSR发布TPIDR，原永久allocator消费自身thread并将抢占0→1，停8085184的LDADDA缺zone1 ticket@ab61080；未迁入其他Bus RAM或库存。证据research/typed_heap/thread_inventory.md及Q/typed-thread-inventory/。
+- 完整BootKC parser同Bus上游kalloc_init新增731条原字/C通过：实际生产22项heap size，明确软件canary后生成kalloc.16并请求永久名字10B，停8085170缺thread；首zone callback真正写kh_zstart在8026980，zone-ID需真实zone创建。证据research/typed_heap/data_heap_init.md及Q/typed-data-heap-init/。
+- AVD从旧WFI续六个明确离线IRQ，新增24条Thumb及18条AP原字、12检查通过；IRQ1/2停共享队列头10002894/1000108c，IRQ5真实BX LR后unstack回WFI；AP实际产命令槽地址并停89602a8复制helper，原生投递/共享backing仍缺。证据research/avd/community_irq.md及Q/avd-community-irq/。
+- ANE新增246条原字通过：原DMA同源配置overlay后停8ea7ba4缺driver+360 mapper；独立有限原生事件1a400000经8队列×2槽NID查找得qid3/slot1，真实写槽+2290并接TYPE1a分派。社区固定qid4不当原生绑定，真实ANEH/槽发布者仍缺。证据research/ane_ap_notify/target_task.md及Q/ane-target-task/。
+- 上述线程、data-heap、AVD IRQ及ANE task现场79文件已保全于recovery-data/20261211-native-irq-task-thread.tar.gz（454517B，Q相对路径），生成so及可重提取固件排除。
 
 ## 当前假设与下一个实验
 - ANE/VM：新冷启动到sane_size实际读取；补同Bus mem_size/avail_start/gPhysBase生产后再进入zone_init/kalloc_init，原晚入扩展诊断保留。

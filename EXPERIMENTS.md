@@ -427,3 +427,11 @@ fixed实验从同Bus五个真实parser产物继续：有限helper的两路径39�
 ANE社区结果：固定eiln/ane原ane_submit完整函数及原request/UAPI实际编译运行两次；四个新有限DMA-service ABI输入由目标OutputHost64执行28条原指令，低地址segment接入原C后实际构造BAR/BTSP，在软件enqueue交付边界返回-EINPROGRESS并解锁。目标完整保留高地址100004000，适配器在社区u32 IOVA边界停止；零task大小由原函数返回-EINVAL。原生TM/任务格式/AP205仍待目标绑定，旧AP/固件Bus未注入。
 
 AVD社区结果：固定eiln/avd原AVDEmulator已实际调用，目标0x198及0x1a0两份reset分别执行15672/18993条，共34665条；真实清BSS、产MainbootFwVn并停WFI。124次硬件写请求保留，读取未知寄存器即停。10组新增检查PASS，旧reset未为guard检查重跑；0x1a1与0x1a0是同一固件。目标IRQ4向量是默认WFI，上游固定0x619d入口不适用；最终revision、mailbox/共享内存及真实IRQ投递仍待各自生产者。
+
+## 2026-12-11 同策略Bus线程生产与社区IRQ续接
+
+假设：恢复typed-policy原分配Frame后，在同一Bus执行已有明确边界的CPU初始化、thread template复制和machine_set_current_thread，可以由目标MSR真实发布TPIDR_EL1，使永久分配器越过原MRS停点并更新自身抢占计数。预期下一输入是zone1 ticket或页库存；若线程/CPU字段与既有可读C不一致或原字全Frame不一致则排除此接法。只复用旧代码及目标静态声明，不复制其他Bus RAM，不补永久区ticket或head。并行继续AVD真实IRQ及AP队列写者、ANE原生task/DMA，以及data-heap上游；旧已通过输入不重跑。
+
+主线结果：三CPU/thread阶段58+3+391条与原字全部Frame/RAM/访问及既有可读C一致；三条真实MSR发布本Bus架构bank。原分配器续6条成功消费TPIDR_EL1并更新抢占0→1，停8085184的LDADDA读取未生产zone1 ticket@ab61080。四段合计458条PASS，检查点保留。首次绑定缺UXTH扩展，按现成通用修正补齐；独立Unicorn初次缺故障地址的宿主映射，添加仅供读钩子拒绝访问的映射后继续最后一段，已通过三阶段直接恢复，未重跑。
+
+并行结果：完整parser自身Bus的kalloc_init新增731条原字/C通过，生产22项size及kalloc.16名字，停自身TPIDR；真正kh_zstart写者为首zone callback的8026980。AVD从旧WFI续24条Thumb和18条AP原字，12项检查通过，IRQ1/2停未发布共享队列头、IRQ5返回Thread/WFI，AP命令槽进入真实复制helper边界。ANE新增246条原字通过，同源DMA配置消费后缺driver+360；有限原生事件经真实NID查找、TYPE1a分派并写槽状态，qid3/slot1与社区固定qid4分别保留。三路均未重跑旧通过输入；后续分别接永久zone生产、AP复制/队列及mapper关联发布。
