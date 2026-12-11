@@ -662,3 +662,11 @@ AVD communication_zone_phase新增401条/C通过：明确SYSCTL完成尾ABI由87
 driver_start_resources新增15578条/289阶段/3913原字绑定及独立C通过。真实五个IOSurface类metadata、listener/锁/thread_call生产后，原失败start由8eb42f8自然返回false，原先NULL查询不回溯改值。复用AVD DT解析/物理descriptor生产代码与独立C，以当前Bus原方法创建全部6项ANE DT资源、withCapacity6/setObject、真实registry属性发布；未搬AVD对象或RAM。首PA500000000/size2000000，数组1834000、index0真实返回descriptor182e000。改变provider输入后另起完整start，实际到map865e3b8读取缺kernel_task@7ad2790；driver+298 store8eb37fc未执行，没有VA结果。原allocator/typed/registration函数ABI及完整PE缺BootArgs+60保持。原有输入guest0，目标先保存、独立C消费保存结果。
 
 两目录必要现场收于recovery-data/20261211-ane-svc-driver-resources.tar.gz，382文件/37932018B原始/26799326B压缩。下一继续同Bus真实worker入口与kernel_task最短生产依赖。
+
+## 2026-12-11 SPTM完整metadata释放函数与kernel_task最短依赖
+
+新增SPTM helper 8c4f0..8c570完整32词。各输入假设先记于Q/sptm-request-continuation/，14新输入共238条原字通过解释器/Unicorn完整Frame、稀疏RAM与有序读写对照，独立C核对真实metadata状态转换：共享6→4、2→0，mask所选独占STLRH清零，kind25/26/54旁路；0→fffe、3→1的异常输入先保留原子副作用再停94a84。缺控制字8c538 Frame在仅补缺失两字节后续8词，经真实RETAB返回。同步release契约、PAC key与内存布局均是明确函数ABI，原native boot/world现场不变，旧案例未重跑；下一连接同RAM真实获取→释放生命周期。
+
+AP map当前kernel_task依赖只做离线最短定位，guest新增0。8059160实际发布kernel_task之前需要footprint policy、max_mem、proc_task_zone与真实分配，80591fc才由kernel_map发布task+28的带PAC map。当前Bus这些字段均缺、无可执行完整native启动祖先，保留865e3b8 map/descriptor/start Frame，停止扩大。现有producer绑定来自research/typed_heap/kernel_task_producer.py，不重扫内核。
+
+上述SPTM执行现场与AP依赖证据收于recovery-data/20261211-sptm-release-ane-vm-dependency.tar.gz，32文件/521344B原始/51023B压缩。SPTM源码在research/sptm_request_continuation/，AP最短依赖说明在driver_start_vm.md。
