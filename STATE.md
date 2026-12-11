@@ -53,21 +53,22 @@
 - 同五view Bus的有限helper两路径39条、真实qsort/iterator三路径630条原字/C通过，实际排序并生产skip list0..5及五类频率；完整BootKC遍历未完成。新软件canary入口再执行24条，停872e094缺kt_fixed_zones@79d1a22；真实TUNABLES/FIRST callback8730e98读PE_state.bootArgs@7ad5568。证据research/typed_heap/sep_zones{,_sort,_budget}.md及Q/sep-typed-zones{,-sort,-budget}/。
 - ANE variable首次声明实际生产flags806c，79条原字/C通过后停data-heap header。另开明确镜像初值/default-policy ABI，114条完成data-only链接，再24条实际选KHEAP_DATA_BUFFERS，停8026cc0缺kh_zstart@7ad5e76；共217条新增原字/C通过，设备committed policy仍未知，原ANE现场未注入。证据research/typed_heap/ane_variable.md及Q/ane-typed-variable{,-data}/。
 - 旧raw-group方法从strlen原现场续78条原字/C通过，真实复制IOKit及refcount1，停802b620缺startup_phase@7a92e04；compact-ID表、锁组及gIOMemoryLock尚未发布。证据research/sep_ap/lock_group_finish.md及Q/sep-lock-group-finish/。
-- 同五view新pre-policy顺序4294条原字通过：PE实际发布BootArgs，两回调消费明确空串确认声明260/0，真实预算/29项qsort与公开XNU C一致；helper参数由预算生产为count1/size16，停8085170缺TPIDR_EL1。完整PE/设备committed policy/zone仍缺。证据research/typed_heap/policy_startup.md及Q/typed-policy-startup/。
-- 完整BootKC固定类型声明6820个：6027普通/734data-only/59VM，283section/292成员；公开规则完整分组1728signature/2311额外类型。真实完整首section parser193条原字/C通过，处理6view、写5scratch后停872e698缺data heap kh_zstart@7ad5e76，运行态全量摄入未完成。证据research/typed_heap/bootkc_views.md及Q/bootkc-typed-views/。
+- 同五view策略4294条原字通过：PE发布BootArgs，两回调消费空串确认260/0，29项预算/qsort与公开C一致；同Bus CPU/thread续458条/C通过，三MSR发布TPIDR，永久allocator抢占0→1后停8085184缺zone1 ticket。完整PE/设备committed policy/zone仍缺。证据research/typed_heap/{policy_startup,thread_inventory}.md及Q/typed-{policy-startup,thread-inventory}/。
+- BootKC声明6820（6027普通/734data-only/59VM），283section/292成员，分组1728signature/2311额外类型；首section parser193条/C处理6view后缺kh_zstart。其同Bus上游kalloc_init新增731条/C生产22项size、kalloc.16及永久10B请求，停8085170缺thread；真正kh_zstart writer8026980须先完成zone创建。证据research/typed_heap/{bootkc_views,data_heap_init}.md及Q/{bootkc-typed-views,typed-data-heap-init}/。
 - 固定eiln/ane原ane_submit已编译运行2次，目标OutputHost64新4输入28条实际产segment后接原C构造BAR/BTSP；高64位IOVA在社区u32边界停，原生TM/AP205尚缺，旧Bus未注入。证据research/ane_ap_notify/community_ane.md及Q/ane-community-code/。
 - 固定eiln/avd原仿真器对目标198/1a0两reset执行34665条，实际清BSS/产启动日志后停WFI，10组新检查通过；124次写请求保留，最终revision/共享内存/IRQ仍缺。上游固定IRQ入口不适用，目标IRQ4为默认WFI。证据research/avd/community_emulator.md及Q/avd-community-code/。
 - 恢复包均保存在recovery-data/、使用Q相对路径：20261210的sep-vfs-native-progress/community-sep-state/sep-construct-transport，20261211的sep-typed-lifecycle/typed-policy-continuation/community-ane-avd-typed（均.tar.gz）；源码/检查点/原字/必要RAM保留，可重编译so排除，详细内容见5bac184及此前提交。
-- 同策略Bus真实CPU/thread生产458条原字及既有可读C通过：三条MSR发布TPIDR，原永久allocator消费自身thread并将抢占0→1，停8085184的LDADDA缺zone1 ticket@ab61080；未迁入其他Bus RAM或库存。证据research/typed_heap/thread_inventory.md及Q/typed-thread-inventory/。
-- 完整BootKC parser同Bus上游kalloc_init新增731条原字/C通过：实际生产22项heap size，明确软件canary后生成kalloc.16并请求永久名字10B，停8085170缺thread；首zone callback真正写kh_zstart在8026980，zone-ID需真实zone创建。证据research/typed_heap/data_heap_init.md及Q/typed-data-heap-init/。
 - AVD从旧WFI续六个明确离线IRQ，新增24条Thumb及18条AP原字、12检查通过；IRQ1/2停共享队列头10002894/1000108c，IRQ5真实BX LR后unstack回WFI；AP实际产命令槽地址并停89602a8复制helper，原生投递/共享backing仍缺。证据research/avd/community_irq.md及Q/avd-community-irq/。
 - ANE新增246条原字通过：原DMA同源配置overlay后停8ea7ba4缺driver+360 mapper；独立有限原生事件1a400000经8队列×2槽NID查找得qid3/slot1，真实写槽+2290并接TYPE1a分派。社区固定qid4不当原生绑定，真实ANEH/槽发布者仍缺。证据research/ane_ap_notify/target_task.md及Q/ane-target-task/。
-- 上述线程、data-heap、AVD IRQ及ANE task现场79文件已保全于recovery-data/20261211-native-irq-task-thread.tar.gz（454517B，Q相对路径），生成so及可重提取固件排除。
+- 本批现场按Q相对路径保全于recovery-data/20261211-native-irq-task-thread.tar.gz（79文件454517B）及20261211-ordered-zone-avd-copy-mapper.tar.gz（38文件183455B）；含两条有序/诊断分支、线程/data-heap、AVD IRQ/copy和ANE task/mapper，生成so及可重提取固件排除。
+- 永久zone有序祖先17条原字/C通过：从抢占0现场，以真实ZALLOC/FIRST record ac70cb0为明确callback上下文，由8730cdc实际产phase6，停8053434缺logged@abc8120；构造/allocator均未进入。旧抢占1回补构造628条仅为依赖诊断（ticket0x144/flags0x400），不迁入有序分支。证据research/typed_heap/permanent_zone_{init,phase}.md及Q/typed-permanent-zone-{init,phase}/。
+- AVD复制链新增92条目标指令：同Bus base initializer实际写receiver+5a8 provider参数，helper消费后产24词复制状态，停89602d8读源packet600000；7项直接检查通过，共享SRAM仍未写、provider正文/vptr未生产。证据research/avd/community_irq_copy.md及Q/avd-community-queue/。
+- ANE真实mapper writer8eb4d44消费copyMapper(provider,1)；gate+11c写者8eb22fc在现有96B配置分配/OSString之后，原Bus单LDRB探针停29011c（1条尝试/0完成）。DMA/config/allocator三Frame保留，mapper/IOVA未发布。证据research/ane_ap_notify/mapper_association.md及Q/ane-mapper-association/。
 
 ## 当前假设与下一个实验
-- ANE/VM：新冷启动到sane_size实际读取；补同Bus mem_size/avail_start/gPhysBase生产后再进入zone_init/kalloc_init，原晚入扩展诊断保留。
+- typed/VM：从抢占0祖先续kernel_startup_log的logged生命周期，再按phase→永久zone→allocator顺序；ANE冷启动仍需同Bus sane_size/mem_size/avail_start/gPhysBase，原晚入扩展及抢占1回补构造均为诊断。
 - VFS：接zone_submap_init→kmem_suballoc的同Bus map/VA生产，再接metadata和永久区页库存；保留当前kfree/allocator/expander停点。
-- AVD：平台查询链需要自身thread/SMR/symbol与registry生命周期；原生mapper property publisher未知，实机IODARTMapper存在性单列为运行态观察。
+- AVD：复制链先补源packet及provider正文/vptr，再接实际共享SRAM/IRQ路由；平台查询仍缺自身thread/SMR/symbol/registry，mapper property publisher未知，实机IODARTMapper存在性单列。
 - VM/启动：补有来源的BootArgs physBase/memSize/heap_top/carveouts及RTBuddySeg/物理backing；再接arm_vm、SPTMArgs剩余字段和XNU handoff，现有无效LAB布局不移地址求通过。
 - SPTM/TXM：补同域world/SP/ASPSR/VBAR、共享MMU/SPRR及环境寄存器来源，才能接GENTER/SVC与跨monitor往返；保留各当前Frame。
 - SEP：继续同新Bus消费typed processed flags，补zone/percpu库存、锁组与真实映射生产，再完成endpoint注册/完整收发；manager panic buffer需要真实共享内存构造，MMIO原生副作用及SEP正文仍待实际输入。
