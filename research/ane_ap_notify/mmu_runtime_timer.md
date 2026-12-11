@@ -47,9 +47,14 @@ sample与请求时间之差生产+5c/+38。C逐项预测写入顺序，不调用
 后的 DAIF 和读取次数。原生频率、counter 当前值和增长时序仍缺。
 
 继承类对象需要映射非零+8时，执行到真正`96bd4→9cd18`映射服务调用
-边界；IRQ accounting 指针非零时，执行到实际 accounting callback 边界。
-这些服务返回值由调用者另行生产，C不会返回假成功。异常 vtable target
-也保留真实 call PC/target/arguments。
+边界。active IRQ accounting已接实际`a52d0/a57ec/a4b74`算法；开始时间、
+累计tick和进入次数由这些实际写者生产。trace关闭、抑制或phase不变时
+正常返回，需要新trace事件时停于`a4b40→a4880`真实transport边界。
+异常 vtable target也保留真实 call PC/target/arguments。
+
+完整新增范围、字段及11组/23次/3068条原字结果见
+[mmu_runtime_timer_accounting.md](mmu_runtime_timer_accounting.md)。共享C
+改动后用此前保存的50个target重比C，旧guest执行0；原API保持兼容。
 
 本批有效函数输入采用文件 timer 对象、实际 vtable、原 offset patchbay、
 显式软件频率/有限 counter 序列和显式 DAIF。IRQ未屏蔽案例将实际

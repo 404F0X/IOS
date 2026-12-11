@@ -851,3 +851,9 @@ timer类新增12组/50调用/2018条原字，涵盖94630/99950初始化与comman
 恢复包recovery-data/20261211-ane-device-mapper-chain.tar.gz含12文件/22599249B原始/631664B压缩，保存mapper两份input-target与C结果、整链input-target/C结果及检查；配置原source/stages仍保存在此前configuration恢复包，相对Q解压。
 
 下一实验在Q/ane-mmu-runtime-peripherals/experiment.json预先记录：原未知Device现场不变，由明确CLI声明5个各自独立的软件read32值，写只进有限sink，再续同Bus原caller到实际下一缺项。经一次Claude摘要咨询采用明确软件分支；两执行器各自从相同initial port恢复、独立消费与比较完整事务/位置，避免共享可变游标。频率直到实际MRS缺失后再另行声明，不推断硬件初值。
+
+## 2026-12-11 Timer真实IRQ accounting接通
+
+假设和新函数输入在Q/ane-mmu-runtime-timer-accounting/experiment.json；原字/C新增11组、23调用、3068词通过。946ac的a52d0真实写start、增加count，再执行phase；94700的a57ec重读active/start，以unsigned差累计total，按原顺序发布indicator1、total、start0、indicator0，再接实际phase0。timer使用真实算法完成两个连续区间，total1915→2905、count7→8，DAIF恢复；回绕得到total12/count0。
+
+缺累计字段时准确停a4b90并保留indicator1/start100，counter耗尽保留活动区间；trace关闭/抑制/phase相同实际返回，需要事件则在a4b40→a4880保留严格传输依赖，退出事件前累计20/清start已提交。独立ABI为明确单PE串行对象/有限clock输入，原生active对象和clock仍未知。共享timer C变更后旧50份target仅比较C，旧guest/主runtime均0。结果PASS_ACTIVE_TIMER_ACCOUNTING；恢复包20261211-ane-timer-accounting.tar.gz含122文件/121813B原始/67060B压缩，相对Q解压。

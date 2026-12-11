@@ -3,11 +3,17 @@
 #include "mmu_runtime_timer.h"
 #include <setjmp.h>
 #include <string.h>
+#include "mmu_runtime_timer_accounting.c"
 typedef timer_word U;
 typedef struct {
     timer_read_fn read; timer_write_fn write; timer_arch_fn arch;
     void *opaque; timer_result *r; jmp_buf boundary;
 } Timer;
+
+static unsigned irq_disable(Timer *t);
+static void irq_restore(Timer *t,unsigned enable);
+static void active_accounting_start(Timer *t,U object,U timestamp);
+static void active_accounting_end(Timer *t,U timestamp);
 
 static void halt(Timer *t,unsigned status,U pc,U missing,U size)
 {
@@ -61,7 +67,7 @@ static unsigned irq_disable(Timer *t)
             if(accounting){
                 U now=virtual_ticks(t,0xd9d08,0x946a0,0xa50d8,0xa50dc);
                 accounting=get(t,0x946a8,0x50ab18,8);
-                external(t,0x946ac,0xa52d0,accounting,now);
+                active_accounting_start(t,accounting,now);
             }
         }
     }
@@ -75,10 +81,47 @@ static void irq_restore(Timer *t,unsigned enable)
         U accounting=get(t,0x946e8,0x50ab18,8);
         if(accounting){
             U now=virtual_ticks(t,0xd9d08,0x946f8,0xa50d8,0xa50dc);
-            external(t,0x94700,0xa57ec,accounting,now);
+            active_accounting_end(t,now);
         }
     }
     t->r->daif&=~UINT64_C(0x80);
+}
+static U accounting_read(void *host,U pc,U address,unsigned width)
+{
+    return get(host,pc,address,width);
+}
+static void accounting_write(void *host,U pc,U address,unsigned width,U value)
+{
+    put(host,pc,address,width,value);
+}
+static U accounting_ticks(void *host,U vptr_pc,U slot_pc,U call_pc)
+{
+    return virtual_ticks(host,0xd9d08,vptr_pc,slot_pc,call_pc);
+}
+static unsigned accounting_disable_irq(void *host)
+{
+    return irq_disable(host);
+}
+static void accounting_external(void *host,U pc,U target,U a,U b)
+{
+    external(host,pc,target,a,b);
+}
+static timer_accounting_services accounting_services(Timer *t)
+{
+    timer_accounting_services s={t,accounting_read,accounting_write,
+        accounting_ticks,accounting_disable_irq,accounting_external};
+    return s;
+}
+static void active_accounting_start(Timer *t,U object,U timestamp)
+{
+    timer_accounting_services s=accounting_services(t);
+    timer_accounting_start(&s,object,timestamp);
+}
+static void active_accounting_end(Timer *t,U timestamp)
+{
+    timer_accounting_services s=accounting_services(t);
+    timer_accounting_end(&s,timestamp);
+    timer_accounting_phase(&s,0,0); /* original94704, after a57ec returns */
 }
 static U adjust(Timer *t,U o,U requested)
 {

@@ -27,8 +27,8 @@ typedef struct {
  * Memory and architectural reads have no defaults. Return1 from callbacks
  * on success,0 for an absent input; a failed write must commit nothing.
  * Only RAM/device writes are modeled, not this function ABI's private stack.
- * The inherited mapper and active IRQ-accounting callbacks stop as external
- * calls with exact PC/arguments. They are never given synthetic success.
+ * The inherited mapper and trace transport stop as external calls with
+ * exact PC/arguments. Active IRQ accounting runs its actual state algorithm.
  * On RETURNED, value is X0 and stop is caller_return. On a strict stop all
  * preceding writes and updated DAIF remain committed. No other GPR promise.
  * The same opaque memory context can be reused for an object's lifecycle. */

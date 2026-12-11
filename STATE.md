@@ -59,12 +59,12 @@
 - 控制类35输入/927词与完整23命令已实现；真实C mapper首次分割/初始化2048项/写34叶/35TLBI、复用引用1→2，各6348464B RAM通过。99d70整链接真实mapper后7顺序写/完整RAM/bank/domain一致，停99e68；alias服务/写回放/新guest0。社区ASC布局为跨代推断，native值未知；证据mmu_runtime_device_{dispatch,mapper,chain}*。
 - Device叶函数C新增18点故障续接：旧99ea8状态续9条至99ecc缺写，再2条返回99db8；31GPR/有序访存/完整RAM通过，前三写重放0。旧70词/dispatcher仅消费缓存比较改变的C；证据mmu_runtime_device_resume_check.py。
 - Device路由已默认接configuration恢复/快照，普通overlay不能充当寄存器；host通道/有限port恢复通过。实际99e68尝试1次退休0，完整800B Frame/全部RAM/架构保持，仍缺PA501600040；既有实机日志无bank值。证据mmu_runtime_io*。
-- timer类新增12组/50调用/2018词/C通过，初始化、offset/set-time、双向换算/溢出/除零及缺freq/counter均执行；旧SwitchState仅复用语义。原生频率/计数未知，mapper/active IRQ/panic严格外调；证据mmu_runtime_timer*。
+- timer类12组/50调用/2018词通过；再接真实active IRQ start/end/trace-prefix，新增11组/23调用/3068词/C通过，累计1915→2905、count7→8及回绕/缺字段保留通过，旧50例只比较C。原生clock未知，mapper/panic/trace传输a4880仍严格；证据mmu_runtime_timer*。
 - AVD真实DECODE wrapper/command/queue已到8919448缺mapped-base；通信构造实际产64KiB backing/tracker，正常IOBuffer/帧资源仍待VM。失败分支单列，成功frame资源0。证据research/avd/{decode_wrapper,communication_init}*。
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- recovery-data旧包保留；ane-runtime-device含11文件/14843B压缩、configuration-extent含107文件/2128064B压缩、callbacks含12文件/204652B压缩、control-timer-io含177文件/187611B压缩；device-mapper-chain含12文件/631664B压缩。原长状态在Git 0fff429，生成so/o/pyc排除。
+- recovery-data旧包保留；ane-runtime-device含11文件/14843B压缩、configuration-extent含107文件/2128064B压缩、callbacks含12文件/204652B压缩、control-timer-io含177文件/187611B压缩、device-mapper-chain含12文件/631664B压缩；timer-accounting含122文件/67060B压缩。原长状态在Git 0fff429，生成so/o/pyc排除。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验
