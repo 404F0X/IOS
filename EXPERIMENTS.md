@@ -521,3 +521,18 @@ Claude一次方案咨询后采用冷资源池单次初始化/资源守恒的判�
 新driver registry338069条通过：真实typed parser生产ExpansionData flags8064，zone assignment仍缺；明确allocator/锁域服务后实际完成H11 init的全部调用并返回1，vptr保持，两个dictionary/递归锁/service expansion由目标原写。持久written_ranges修复清trace后provider来源丢失；下一接同Bus真实provider/start，不迁入旧provider RAM。
 
 同Bus metaclass/config已接通：保存的base ctor原802711c Frame经真实allocator epilogue回857d8d4；真实preModLoad发布class-load context，base注册后85c03dc单次写derived vptr，91条/C通过，静态构造仍缺OSSymbol_zone。原7a90b68是pure_virtual，原失败分支保留。新derived alloc真实native zone停点保留，有限fresh分配接回同一virtual caller；factory/新consumer953条及真实caller145条原字/C通过，8eb228c实际写driver+388=a00000，停8eb2ff0缺旧driver vptr。恢复2561734B、原Frame/error/detail及pending native Frames通过，0 guest；旧输入未重跑。
+
+
+## 2026-12-11 ANE真实资源池、双堆与完整start；AVD完整command槽
+
+假设：原class/region consumer可在同Bus接实际RTKit线程发布、mutex及semaphore池；资源构造完成后再安装真实boot双heap，后续new走目标分配器。另从完整H11 start入口实际构造/init provider以进入initializer；AVD使用有完整Z_ZERO分配历史的新通信对象，补齐96B packet尾16B来源。缺native guard/region/thread/typed/mapped-base时保留原Frame，明确软件ABI；不迁移其他Bus RAM、不重跑已通过父链。
+
+结果：resource_pool_thread新增1184条原字/C通过，真实current writer9b584发布软件RTKit record7c300000，原mutex acquire/recursive/release/reacquire闭合；class/region实际再取两mutex。semaphore_pool真实构造2028项并发布508760，927878条新原字/C通过，原consumer取handle0/1后解锁并返回8570c；mutex余1019、semaphore余2026，外层receiver尚缺。
+
+root method_heap完整执行93db8并返回0，真实50ae20->50ad40及50a408->50a460均发布；明确软件CC region78000000+180000按目标分成512KiB/1MiB，再由实际940b4处理88B/32B并返回7817ff68/7817ff40，allocation-return服务0。1546条新增原字与全Frame/RAM/顺序写、独立C分割算法通过；父semaphore所有原RAM保持。原生d9cb0 guard缺失与method first-use owner缺失各保存Frame；软件guard/冷初值单列。恢复2238744B、原8570c Frame与两heap检查通过，guest0。
+
+driver_start新增1095条原字/C通过：新AppleARMIODevice4b0000由真实ctor及完整IOService init生产对象/双字典/锁，完整H11 start8eb30a4实际调用initializer，原STR写driver490000+1f0，真实snprintf产/arm-io/ane0，停8eb1388缺gIODTPlane。native provider typed allocation7b51b5c及start guard均保存；分配/counter/锁/early_random/logging有限ABI明确。原338069及377父输入未重跑。
+
+AVD command_packet新增324条原字/C通过：目标site.CAvdApCommCatnip大小8e0及Z_ZERO契约下新对象580000，实际ABORT tag41 writer/getter/memcpy写80B，末16B保留新零分配历史；独立C比较完整对象及96B槽。真实sender/helper认证新provider590000，停891941c缺590010 mapped-base。native typed构造、DECODE request、映射和硬件backing仍缺；旧对象/Frame保留，restore guest0。
+
+新增源码和上述五个Q目录的必要原字/Frame/RAM收于recovery-data/20261211-ane-heaps-thread-semaphore-avd-packet.tar.gz；编译产物及固件不重复归档。下一步并行接gIODTPlane真实生产和8570c outer factory receiver。
