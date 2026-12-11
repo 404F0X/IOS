@@ -586,3 +586,20 @@ AVD decode_wrapper新增3535条原字/独立C通过，真实wrapper5c0000/inner5
 AVD communication_init新增1486条原字/独立C/恢复通过：实际85ed560 Z_ZERO契约分配64KiB，89d9168发布；真实tracker构造后正常182条前缀停865323c缺IOBufferMemoryDescriptor metaclass aba3f60，options403/capacitybc000/alignment4000。page_size严格Frame先保存，4000/revision198为另列软件方法输入。明确8次factory分配失败分支执行完整ctor和清理，目标写modulus4并返回，但成功帧资源0；原完整DECODE caller保持8919448待mapped-base。后续继续正常分支真实meta/typed/VM构造，不以失败分支代替。
 
 新增源码及Q/ane-mmu-producer、ane-mmu-root、avd-communication-init必要现场收于recovery-data/20261211-ane-mmu-root-avd-communication.tar.gz；已通过父输入零重跑。
+
+
+## 2026-12-11 RTKit映射完整函数与owner、AP配置及AVD zone
+
+假设：实际94d54/94d68映射调用可消费已通过root组件，以原表页分配/填表/权限转换完成两个范围；原生SCTLR/AT缺口保留后，本地明确表页backing输入可支撑可执行函数模型，不当作真实boot完成。并行继续同Bus owner和AP/AVD正常生命周期。
+
+MMU结果：新增59577条原字/独立C通过，实际前缀产arena f8000/240页/used0，94cb0 MRS SCTLR严格Frame保留。新调用段ABI接真实外层寄存器生产结果，原94d54/68分别映射53页flags12d及271页flags11b。两次真实95dc4分配f8000/fc000；首次AT在967e8严格停，完整子表已存在且root entry仍0，该RAM/Frame单独保留。随后明确本地已分配已初始化表页identity backing/PAR其余位0的有限软件输入，原native配置Bus不改。原子表发布root=f8403、middle[0]=fc403，完整16+4096描述符与C一致，used2/critical0/DAIF80，停94d6c，TTBR尚未安装。当前/原生SCTLR/原生AT三个epoch host恢复164084/131296/147700B通过，guest0。
+
+原字oracle会在退出时截断其追加的architecture events；新独立旁路记录先比较事件序列，再恢复目标事件列表，修正最初事件对照错误。所有目标执行在对照前已保存，修正仅回放oracle，没有重跑目标。
+
+owner_native_chain新增332775条/C通过，真实1dc3c→341a0构造1024项spin pool并发布508748=7815a2a0；真实1dd0c→37680产owner78142130、30720B wrapper及1..127索引，停94644 CNTPCT。5087a0/TASKTERMINATOR尚未发布，0alloc/base返回服务，factory/config live栈保持。下一保留native时钟Frame，另开明确软件clock输入分支。
+
+AP driver_config_native新增1019条/47阶段/C通过，从真实8eb316c进入initializeANESoCConfig；空provider属性查询NULL，目标实际写初始字段并停870135c缺PE_state.bootArgs。后继采用已确认实机空boot_args内容和真实PE writer接组件容器，DT属性导入后以新完整方法调用读取新输入；不跳回改旧查询结果。
+
+AVD communication_frames143条/C真实构造IOBuffer基类metadata/context/classes，进入zone_create后缺TPIDR；communication_zone再464条/C实际生产CPU/thread并MSR发布ac15d88。原zone前缀真实preemption1，native all_zones_lock缺失Frame保留；明确冷锁分支CAS取锁后停808a37c缺num_zones。下一库存初始化若需同锁，回preemption0祖先安排，不在持锁现场晚初始化。
+
+本批源码及五个Q目录必要现场收于recovery-data/20261211-ane-mmu-mapping-owner-avd-zone.tar.gz。已通过且输入未变的父链未重跑。路线仍是补真实生产者和跨组件函数；早期MMU/物理布局、VM/zone库存与完整启动继续在整体目标内。
