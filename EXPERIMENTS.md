@@ -730,3 +730,14 @@ SPTM只读定位出真实metadata链：88af8早期发布594e0，89428在MMU切�
 结果：67个新软件输入和3个adapter调用/C全部通过，guest执行0/父案例重放0。已知invalid L1/2/3产80b/d/f，AF0/HA0产817；成功PA/Attr/SH以及NS UNKNOWN/实现选择按显式ClassicEL1NS输入产生，Device/NC和SCTLR.C0规则来自Arm原文；缺descriptor单字节/未知reg保持MissingInput且不发布新PAR。支持16KiB/T0SZ24/IPS40低VA三级page，block/stage2/MMUoff及扩展features未实现路径严格拒绝。原configuration 967e8等待其自身MMU祖先，完整旧Frame未动。
 
 现场和一手来源收于recovery-data/20261211-ane-same-bus-at-par.tar.gz：17文件/6928907B原始/775280B压缩。该API准备供reset runtime自然进入AT时使用，不移植其他Bus对象、页表或PA返回值。
+
+
+## 2026-12-11 同reset运行时缓存收尾与VM节点库存
+
+执行前假设见Q/ane-mmu-runtime-cache-tail/experiment.json：明确CTR应让原scalar/cache代码算最小行与容量，再沿本机已有MMU上下文进入运行时库存；新的架构输入和维护指令保持严格停止。
+
+结果：90390条新原字（33+77+90280），父cache前缀重放0、新RAM输入0。明确non-native CTR80040004使原两条MUL W产容量32768B、D/I最小行64B；原MMU-on分支发布50bf08 context，root-view VA fe1fc3f80与架构TTBR0 PA f7f80保持区别，全部32KiB表不变。随后原9db6c/9db70真实串8192个40B节点，head508540，50aae0仍为初始化进行中的1。
+
+三个新stage均通过Unicorn全GPR/SIMD/SP/PC/NZCV/完整RAM/写顺序及独立C完整RAM/Frame检查；最终C建模16429条写事务。真实停94754 CurrentEL缺失；同Bus SPSel由50c→9495c→94964实际产0，未从独立首线程Bus导入。下一实验见Q/ane-mmu-runtime-regions/experiment.json，从该Frame新增明确EL/DAIF软件profile继续原区间登记。
+
+本批现场收于recovery-data/20261211-ane-runtime-cache-tail.tar.gz：20文件/3660027B原始/224428B压缩。
