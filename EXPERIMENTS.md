@@ -710,3 +710,14 @@ SPTM只读定位出真实metadata链：88af8早期发布594e0，89428在MMU切�
 另一有序System Thread Bus上，实际4278常量caller新2027条经8734/940b4的runtime fallback真实分配2a8B对象D9080，7bc0保存receiver并完整进入1cb34/base构造，发布5085b8；VM对象D8f70发布508718。独立C完整heap4096B/config680B与Unicorn通过，原7c40/factory/stack保留；现967e8 AT S1E1R X8=38000未知，等待本Bus真实MMU/PAR，不能借runtime Bus的页表。两个父guest前缀重放0。
 
 现场收于recovery-data/20261211-ane-runtime-arena-configuration.tar.gz：93文件/3413815B原始/390772B压缩。下一优先让从reset开始的runtime自然产生heap/configuration与首线程，复用上述原字实现而不迁移状态。
+
+
+## 2026-12-11 同reset主线的DATA与非零缓存几何初始化
+
+执行前假设与输入分别在Q/ane-mmu-runtime-data/experiment.json、Q/ane-mmu-runtime-cache/experiment.json保存：cold/file-image初值使真正guard返回，原copy应生产DATA；随后以明确非零CLIDR及banked CCSIDR运行真实几何初始化，缺bank/CTR仍严格停止，保留原native未知现场。
+
+结果：DATA新1014条(11+28+975)实际返回cache guard并由95a0→936d0 memcpy生产3936B DATA，首写缺backing严格Frame保留后新增3932B CC storage，已有4B image初值保留。三阶段Unicorn全架构/RAM/写序列与独立C全DATA/RAM/Frame通过，原245773条父前缀未重放。
+
+新cache阶段164条(114+50)：显式CLIDR09000004、CCSIDR bank0=fe01a，由原CSSELR写选择bank0；先在95904真实缺bank，再以明确bank继续两次原MRS，生成sets128/ways4/line64，LoC/LoUU1及完整92B缓存几何表，现94ba8严格缺CTR。非零SIMD路径所需8B AND及2S DUP/MOVI/USHL/ADD由局部emitter实现，预编译不支持阶段guest0；Unicorn对比原字的全GPR/SIMD/SP/PC/NZCV/完整RAM/顺序写通过。独立C核对完整结构、原memset最后FP/LR保存位及全RAM；C栈预期修正消费已缓存target/oracle，未重放。host恢复和不同CCSIDR selector缺失/分档检查通过，原CLIDR未知Frame保留。
+
+现场收于recovery-data/20261211-ane-data-cache-geometry.tar.gz：38文件/6633067B原始/292960B压缩。下一在明确CTR输入下让该reset主线沿其原MMU bank自然进入heap/configuration，不把独立constructor Bus的对象或页表移入。
