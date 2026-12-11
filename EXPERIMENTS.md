@@ -654,3 +654,11 @@ AVD communication_zone_phase新增401条/C通过：明确SYSCTL完成尾ABI由87
 结果：data delta10000000/PARange5与24000000/PARange4各运行时120条、CPU函数251条，共742条新增原字/Unicorn通过。raw栈backing及文件patchbay范围由各自实际页表翻译到PA，CPU输出读取也走实际翻译；未翻译物理别名保持缺失。独立C以父32KiB表为输入核对每组11个实际地址，整表不变。主链均停95354 MRS MIDR_EL1，未提供本机MIDR；原已通过父前缀重放0。两组共8epoch host恢复通过，当前各98312B、guest0，source/checkpoint保留code/data布局。
 
 必要现场存入recovery-data/20261211-ane-runtime-relocated.tar.gz，124文件/692773B原始/222497B压缩；旧零偏移输入和父MMU原字均未重跑。
+
+## 2026-12-11 同Bus SVC调度与AP start完整物理资源
+
+假设及每次新增输入在各Q目录experiment.json先记。bootstrap_svc新增758条原字/Unicorn及1次SVC架构/C通过：在分离栈的明确初始化块ABI中运行949fc→94a04，VBAR92800由原ADR/MSR实际生产；恢复原9b764后真实SVC产ESR56000000/ELR9b768/SPSR80000084，FAR保持未知。真实vector保存TASKTERMINATOR全部348B context，scheduler选原priority13 worker d89d0，实际恢复context78076d08后停92d60 ERET。C核对完整context、64个head/3个node及全部worker寄存器，恢复2174709B/guest0通过。此前selector/native初始化与原IRQ缺口仍保留，不将组件块写者视为完整启动。
+
+driver_start_resources新增15578条/289阶段/3913原字绑定及独立C通过。真实五个IOSurface类metadata、listener/锁/thread_call生产后，原失败start由8eb42f8自然返回false，原先NULL查询不回溯改值。复用AVD DT解析/物理descriptor生产代码与独立C，以当前Bus原方法创建全部6项ANE DT资源、withCapacity6/setObject、真实registry属性发布；未搬AVD对象或RAM。首PA500000000/size2000000，数组1834000、index0真实返回descriptor182e000。改变provider输入后另起完整start，实际到map865e3b8读取缺kernel_task@7ad2790；driver+298 store8eb37fc未执行，没有VA结果。原allocator/typed/registration函数ABI及完整PE缺BootArgs+60保持。原有输入guest0，目标先保存、独立C消费保存结果。
+
+两目录必要现场收于recovery-data/20261211-ane-svc-driver-resources.tar.gz，382文件/37932018B原始/26799326B压缩。下一继续同Bus真实worker入口与kernel_task最短生产依赖。
