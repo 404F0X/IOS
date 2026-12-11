@@ -58,11 +58,12 @@
 - 同reset配置/VM新88117条/26段Unicorn完整CPU/SIMD/RAM/写序列通过；真实config d9638/VM d9528，C核对680B字段、分配、AT、递归映射及AIDR共8项。明确CC backing2031616B/冷文件槽32B/AIDR0软件输入；原AIDR未知Frame保留。现99e68读Device VA2e0000040→PA501600040缺硬件值，7c14未到；证据mmu_runtime_configuration*。
 - 第二extent前80000登记尾C核对完整非stack RAM/14次写通过，freehead d8900保留，guest0；原DATA未patch top700000经原对齐/VM产PA510000/len1f0000，原表Normal映射。证据mmu_runtime_extent*及20261211-ane-runtime-configuration-extent恢复包。
 - 同reset callback955bc的C注册算法已接真实C allocator/mutex，从当前heap50ad40计算16B分配d9368并发布head50ac58；18次有序非stack写/6348464B非stack RAM通过，receipt/写回放/新guest均0。证据mmu_runtime_callbacks*及20261211-ane-runtime-callbacks恢复包。
+- Device配置99e68..99ed0的五次RMW已实现C；显式有限read32三输入/70条原词核对31GPR/有序读写/完整对象与shadow页，耗尽停99ea8保留三写。社区ASC三偏移布局吻合为跨代推断；主runtime未注入读值，仍99e68。证据mmu_runtime_device*及Q/ane-runtime-device-register/community-asc*。
 - AVD真实DECODE wrapper/command/queue已到8919448缺mapped-base；通信构造实际产64KiB backing/tracker，正常IOBuffer/帧资源仍待VM。失败分支单列，成功frame资源0。证据research/avd/{decode_wrapper,communication_init}*。
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- 恢复包recovery-data/旧包保留；最新ane-runtime-heap含26文件/14305796B原始/412609B压缩，ane-unmap-at-adapter含35文件/2929475B压缩；ane-block-walk-tlbi含Arm原文。原长状态在Git 0fff429，生成so/o/pyc排除。
+- recovery-data旧包保留；新增ane-runtime-device含11文件/14843B压缩、configuration-extent含107文件/2128064B压缩、callbacks含12文件/204652B压缩；原长状态在Git 0fff429，生成so/o/pyc排除。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验

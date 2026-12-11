@@ -815,3 +815,11 @@ C复用既有generic heap算法，从本Bus已生产的extent记录找到base200
 9e2ac原MRS AIDR_EL1未知Frame保留；经一次Claude摘要咨询，新增无默认的--aidr参数，当前已声明non-native CPU/MMU分支显式选0，真实两次读/掩码写da416=da4f6=0。隔离输入0/4/8另执行18条原标量词及6次明确bank MRS，C核对每例完整4KiB RAM；未向主Bus移入另一分支。实际现场后续不再读AIDR，任何下游状态继承此软件profile归属。
 
 最终PC99e68/error1/VA2e0000040，PA501600040，SPea810/LR99db8；原表AttrIdx1/MAIR00为Device。该外设read/modify/write先读的硬件值缺失，7c14尚未到，首线程预备实现未作为本次已执行结果。下一实验Q/ane-runtime-device-register/并行对照目标99d70算法、已有社区寄存器及DT；DT确认地址位于ane,t8132exclave的第一资源，未提供寄存器初值。配置/extent/初始DT分析恢复包20261211-ane-runtime-configuration-extent.tar.gz含107文件/30946376B原始/2128064B压缩，排除so/o/pyc。
+
+## 2026-12-11 首Device配置叶函数的可执行还原
+
+假设及显式软件输入预先保存在Q/ane-mmu-runtime-device/experiment.json：99e68..99ed0的5次32位RMW应保留原掩码、字段宽度、每次独立read与耗尽严格停点。原字直接说明40位域15:8/bit0/19:16、400 bit10及80c OR60000001；Asahi M1 ASC原文固定commit3c033daae1e87ab6effc865653bc8a654d1b8fdc同时记录三个偏移，支持跨代布局推断，未提供T8132初值。原文和许可/取得receipt已保存Q/ane-runtime-device-register/。
+
+新增C以read/write回调运行全叶函数尾，输入31GPR/当前对象字段，缺输入保留先前写；首W9来源增加一次只读witness。两个完整新ABI各27条原词/5读5写，第三个新ABI16条后缺第4读，在99ea8保留三写；共70条。C与Unicorn原字的31GPR、完整有序读写、完整对象和Device观察shadow两页一致，SP/NZCV保留。有限观察序列独立消费，不从前次写推导设备readback；原target及C结果均在比较前保存。PASS_ORIGINAL_ASC_CONFIGURATION_LEAF，父重放/主runtime执行/设备实测输入0。原native 99e68现场未变，软件观察值未注入它；后继CNTFRQ仍缺。
+
+本批恢复包20261211-ane-runtime-device.tar.gz含11文件/147151B原始/14843B压缩，保存显式输入、原/C执行及固定社区原文/许可；配置native现场仍在上一恢复包。
