@@ -33,16 +33,41 @@ LAB = 'independent fresh H11ANEIn postallocation and metadata-counter software m
 
 class State(s.State):
     """Raw storage is writable; it is not initialized provider state."""
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        self.written=set()
+        self.restore_written(None)
+
+    def restore_written(self,ranges):
+        """Import saved write provenance, or derive legacy provenance once."""
+        if ranges is None:
+            for row in self.trace:
+                if row['op']=='store' and B<=row['pc']<B+0x10000000:
+                    self.written.update(range(row['address'],row['address']+row['width']))
+        else:
+            for row in ranges:
+                address=int(row['address'],16)
+                self.written.update(range(address,address+row['width']))
+
+    def snapshot_written(self):
+        rows=[]
+        for address in sorted(self.written):
+            if rows and int(rows[-1]['address'],16)+rows[-1]['width']==address:
+                rows[-1]['width']+=1
+            else:rows.append(dict(address=hex(address),width=1))
+        return rows
+
+    def store(self,address,width,value,pc):
+        super().store(address,width,value,pc)
+        if B<=pc<B+0x10000000:self.written.update(range(address,address+width))
+
     def load(self, address, width, pc):
         if pc == B+0x8eb194c and address == OBJECT+0x1f0:
             # Preserve target-produced initialization across checkpoint/resume.
             # Presence of CC raw allocation bytes alone never publishes a field.
-            writes = [row for row in self.trace if row['op']=='store'
-                and B <= row['pc'] < B+0x10000000
-                and row['address'] < address+width
-                and address < row['address']+row['width']]
-            if not all(any(row['address'] <= byte < row['address']+row['width']
-                for row in writes) for byte in range(address,address+width)):
+            if not all(byte in self.written for byte in range(address,address+width)):
+                self.restore_written(None) # legacy checkpoints retain their store trace
+            if not all(byte in self.written for byte in range(address,address+width)):
                 raise s.NeedInput('uninitialized_native_field', pc=pc, address=address,
                     width=width, producer='H11ANEIn provider initialization before initializeANESoCConfig',
                     raw_storage_is_not_initialized_pointer=True)
@@ -164,6 +189,7 @@ def load_checkpoint(path, artifacts):
                 raise ValueError('overlapping own checkpoint RAM')
             state.memory[address+j] = byte
     state.trace = list(saved['trace'])
+    state.restore_written(saved.get('written_ranges'))
     abi = s.load_abi(artifacts); frame = abi.Frame(); old = saved['frame']
     frame.x[:] = [int(value,16) for value in old['x']]
     frame.sp,frame.pc,frame.nzcv = (int(old[key],16) for key in ('sp','pc','nzcv'))

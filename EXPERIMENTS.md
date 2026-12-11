@@ -515,3 +515,7 @@ DIAG_LOCK后继新增6项551次原字/C，实际三次向TLB_OP+80写400并完�
 同Bus接入准备：真实2552479B config RAM的UC初始化由逐字节2552479次改为109个连续区间写，682页/完整字节/code先写RAM覆盖语义离线一致；可选memory_snapshot贯通factory/native Frame/缓存/最终checkpoint，默认接口保持。新config_matching以一份压缩base及每阶段delta运行，避免逐阶段复制大Bus。首次实际新上下文在85c1a04暴露已有OSSymbol元类的只读slot7a90b68缺绑定，待接真实alloc函数而不填假slot。
 
 Claude一次方案咨询后采用冷资源池单次初始化/资源守恒的判据；其将ANE地址翻译归入AP VM和把有限库存耗尽解释为未初始化的推断不采纳。目标原字新增确认1cb98将1024写至config+d8，1df00实际读取并经34960→347dc→34478构造mutex池；旧Bus唯一mutex是有限输入，已传播-1的历史保持。新冷资源池单独执行真实构造/队列/发布，不对在用池扩容，也不晚执行93dfc覆盖已有method heap。
+
+新cold池476683条及同Bus class client513条通过原字/C：cfg真实1024计数驱动全池构造和mutex初始化，caller返回；第三次取用由84d14真实发布5088d0，有效mutex取代旧分支-1，但旧现场未改。实际16/25消费者停9bae4缺固件current-thread d9e28，下一步在本Bus接线程生产者和锁生命周期。
+
+新driver registry338069条通过：真实typed parser生产ExpansionData flags8064，zone assignment仍缺；明确allocator/锁域服务后实际完成H11 init的全部调用并返回1，vptr保持，两个dictionary/递归锁/service expansion由目标原写。持久written_ranges修复清trace后provider来源丢失；下一接同Bus真实provider/start，不迁入旧provider RAM。
