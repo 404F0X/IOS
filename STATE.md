@@ -58,6 +58,11 @@
 - ANE variable首次声明实际生产flags806c，79条原字/C通过后停data-heap header。另开明确镜像初值/default-policy ABI，114条完成data-only链接，再24条实际选KHEAP_DATA_BUFFERS，停8026cc0缺kh_zstart@7ad5e76；共217条新增原字/C通过，设备committed policy仍未知，原ANE现场未注入。证据research/typed_heap/ane_variable.md及Q/ane-typed-variable{,-data}/。
 - 旧raw-group方法从strlen原现场续78条原字/C通过，真实复制IOKit及refcount1，停802b620缺startup_phase@7a92e04；compact-ID表、锁组及gIOMemoryLock尚未发布。证据research/sep_ap/lock_group_finish.md及Q/sep-lock-group-finish/。
 - 本轮typed排序/策略、ANE variable及锁组续接53份现场按Q相对路径保全于recovery-data/20261211-typed-policy-continuation.tar.gz（187275B），不含可重编译so；源码与各阶段PASS/停止Frame一并保留。
+- 同五view新pre-policy顺序4294条原字通过：PE实际发布BootArgs，两回调消费明确空串确认声明260/0，真实预算/29项qsort与公开XNU C一致；helper参数由预算生产为count1/size16，停8085170缺TPIDR_EL1。完整PE/设备committed policy/zone仍缺。证据research/typed_heap/policy_startup.md及Q/typed-policy-startup/。
+- 完整BootKC固定类型声明6820个：6027普通/734data-only/59VM，283section/292成员；公开规则完整分组1728signature/2311额外类型。真实完整首section parser193条原字/C通过，处理6view、写5scratch后停872e698缺data heap kh_zstart@7ad5e76，运行态全量摄入未完成。证据research/typed_heap/bootkc_views.md及Q/bootkc-typed-views/。
+- 固定eiln/ane原ane_submit已编译运行2次，目标OutputHost64新4输入28条实际产segment后接原C构造BAR/BTSP；高64位IOVA在社区u32边界停，原生TM/AP205尚缺，旧Bus未注入。证据research/ane_ap_notify/community_ane.md及Q/ane-community-code/。
+- 固定eiln/avd原仿真器对目标198/1a0两reset执行34665条，实际清BSS/产启动日志后停WFI，10组新检查通过；124次写请求保留，最终revision/共享内存/IRQ仍缺。上游固定IRQ入口不适用，目标IRQ4为默认WFI。证据research/avd/community_emulator.md及Q/avd-community-code/。
+- 本轮社区ANE/AVD原码及LICENSE、完整声明集合、策略与固件执行现场61份按Q相对路径保全于recovery-data/20261211-community-ane-avd-typed.tar.gz（637263B）；排除可重编译so和可由KC重提取的firmware.bin，RAM/寄存器/有效字节及trace保留。
 
 ## 当前假设与下一个实验
 - ANE/VM：新冷启动到sane_size实际读取；补同Bus mem_size/avail_start/gPhysBase生产后再进入zone_init/kalloc_init，原晚入扩展诊断保留。

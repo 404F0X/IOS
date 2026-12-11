@@ -415,3 +415,15 @@ VFS新同Bus子映射3811条原字/三分叉C通过：旧有限父map空范围�
 fixed实验从同Bus五个真实parser产物继续：有限helper的两路径39条原字/C通过，停永久分配器TPIDR_EL1；另以真实scratch/count进入qsort和iterator，三路径630条通过，实际生产skip list0..5、五个大小类频率各1。完整BootKC遍历未执行。create_zones_fixed先停缺stack guard；保留此现场后，新明确软件canary ABI再执行24条，通过并停872e094读kt_fixed_zones@79d1a22。真实TUNABLES/FIRST记录及callback8730e98已定位，下一沿其PE_state.bootArgs依赖生产policy，不将镜像默认值记作原生策略。
 
 锁组实验从已有raw-group方法的strlen入口续接78条原字/C通过，真实复制IOKit\0并保留refcount1；停802b620读startup_phase@7a92e04。全局compact-ID表/锁及真实IOLibInit分配仍缺。所有旧parser、DLUT、排序已通过前段和mapping输入均未重跑；现场分别保存于Q/sep-typed-zones{,-sort,-budget}/及Q/sep-lock-group-finish/。
+
+## 2026-12-11 社区代码接入及真实typed策略生产
+
+主线假设：同五view集合的create_zones可以在明确初始声明／空命令行的独立组件顺序中，先由PE_init_platform实际发布BootArgs指针，再调用两个真实TUNABLE回调确认策略，最后由真实distribute/redistribute预算计算生产helper参数。公开XNU原bootargs.c与预算算法用作独立参考；AArch64的UDIV零除结果0需要在host C移植时明确保存。预期预算数组一致并进入实际永久分配，首停仍为自身thread输入；没有完整BootKC或设备committed policy时不宣称原生启动完成。保留此前缺policy的现场，不将其填成成功。并行两路接入eiln/ane与eiln/avd原码，另一路推进完整BootKC声明摄入；不重跑旧通过案例。
+
+主线结果：23条原字由8702eb0发布BootArgs；两回调各43条真实消费空串并返回，保留镜像声明260/0。4116条实际执行distribute、完整29项qsort及redistribute，预算数组与公开C一致；随后69条以真实count1/size16进入永久分配，停8085170缺TPIDR_EL1。合计4294条全Frame/RAM/顺序访问通过。首次宿主断言误把永久分配器当作二参数接口，已按实际三参数zone/name32/alignment0修正，先前四段PASS直接恢复。设备完整PE初始化、committed policy和zone/stats仍未完成。
+
+完整集合结果：292个成员、283个固定类型section、6820个声明；普通fixed6027、data-only734、VM59。独立C与Python的完整声明遍历／分组一致，29类共1728个signature组、2311个额外类型。目标parser对完整首section新输入执行193条／C通过，处理6个声明、实际写5个scratch，停872e698缺KHEAP_DATA_BUFFERS.kh_zstart；其余section保持未执行。
+
+ANE社区结果：固定eiln/ane原ane_submit完整函数及原request/UAPI实际编译运行两次；四个新有限DMA-service ABI输入由目标OutputHost64执行28条原指令，低地址segment接入原C后实际构造BAR/BTSP，在软件enqueue交付边界返回-EINPROGRESS并解锁。目标完整保留高地址100004000，适配器在社区u32 IOVA边界停止；零task大小由原函数返回-EINVAL。原生TM/任务格式/AP205仍待目标绑定，旧AP/固件Bus未注入。
+
+AVD社区结果：固定eiln/avd原AVDEmulator已实际调用，目标0x198及0x1a0两份reset分别执行15672/18993条，共34665条；真实清BSS、产MainbootFwVn并停WFI。124次硬件写请求保留，读取未知寄存器即停。10组新增检查PASS，旧reset未为guard检查重跑；0x1a1与0x1a0是同一固件。目标IRQ4向量是默认WFI，上游固定0x619d入口不适用；最终revision、mailbox/共享内存及真实IRQ投递仍待各自生产者。
