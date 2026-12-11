@@ -686,3 +686,16 @@ SPTM新7类/326条完成同RAM主区间acquire8c2c8→release8c4f0，真实4→6
 上述8目录必要现场收于recovery-data/20261211-ane-context-runtime-sptm-caller-dart-wait.tar.gz，204文件/11228228B原始/1216450B压缩，含DART预检0guest记录。下一沿真实首线程采用/异常保存、原BSS DC ZVA、request屏障/TLBI继续，完整native启动不作为本批完成声明。
 
 SPTM同caller屏障后继新增2条原字/C通过：以现有CompletionMemory/OrderedArch完成93e0c DSB ISHST，覆盖已恢复的12次write和1次atomic，不把屏障当NOP。实际93e14首次读594e0 metadata数组base缺8B，严格保留Frame，外围kind8控制字2不变。完整RAM、13条完成库存及read fault host恢复通过，原caller/配对/屏障前缀均未重跑；映射/TLBI尚未执行，下一追真实base writer。现场收于recovery-data/20261211-sptm-request-barrier.tar.gz。
+
+
+## 2026-12-11 DART poll返回接回原scheduler
+
+假设：7acbc的poll返回1进入实际scheduler失败分支，释放a4a锁并返回0；外层7ab34按原逻辑重试，重新取同一BUSY状态并在已消费完的counter样本处严格停下。预期：不补任何硬件/CPU输入，保留owner及队列状态，完整RAM/Frame/顺序store与独立C一致；目标运行先保存，再对照检查，父30条前缀重放0。
+
+结果：DART新90条原字/C通过，先10条真实scheduler释放a4a锁、返回0，再80条原外层重试/重新取锁/再次读同一pre-command BUSY；7b1b8严格缺已耗尽的counter样本，owner7/queued1/inflight0保留。全部31GPR/SP/PC/NZCV、完整83871B RAM、16顺序store及两个epoch host恢复通过。Unicorn的64位store事件以有符号整数展示，checker按store宽度归一后读取已缓存target，未重放guest；新CPU/MMIO输入0，原postwrite缺状态现场保留。
+
+并行ANE首System Thread采用新3373条原字/Unicorn通过，实际factory返回7c34/D9830，产D94E0 context、registry D9450/cap8/ID0、current/TPIDRRO、ready count1/mask2，独立C完整context/record/64heads通过。显式CurrentEL4/SPSel1 profile，原未知Frame保留；再到7c40严格缺外层configuration receiver。新MMU runtime以显式DCZID4/EL1 allow执行43042条原字含10744次DC ZVA，原字完成完整343888B BSS清零，Unicorn全架构/RAM及独立C通过；原表保持，下一93560缺f8000..4b8000 runtime arena backing。两条主线父前缀重放0。
+
+SPTM只读定位出真实metadata链：88af8早期发布594e0，89428在MMU切换后更新VA alias；887ec/887f8从BootArgs.physBase/memSize产生5bb40/48，metadata按firstAvail/pool2预留而不是87334返回对象。现活动request没有同Bus88770启动祖先，缺BootArgs四字段/workspace/地区表/pool2库存，保留93e14不晚插初始化；新增guest0/C0/RAM改写0。
+
+本批4目录必要现场保存在recovery-data/20261211-ane-adopt-bss-dart-scheduler.tar.gz，140文件/5026048B原始/676568B压缩，排除so/o/pyc；完整启动及跨组件硬件路径继续未完成。
