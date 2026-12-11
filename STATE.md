@@ -47,6 +47,13 @@
 - SEP完整postMailbox单Bus方法ABI3路径571条原字/C通过：实际发包、计数递减、trace/解锁/状态读取；缺末尾control时保持已发已解锁，活跃trace停真实CAS且保持锁。新构造→发送Bus以84+94条实际认证目标构造产出的vptr，真实返回offline后停951ae44；未填vptr、未执行provider start。零指令恢复通过。证据research/sep_ap/pipeline.md及Q/sep-{pipeline,constructor-pipeline}/。
 - SEP映射链262词/61条原字/C通过，实际atAddress0写map+28后getter返回0，makeMapping8661a04及metaclass/key/kernel_task/class-zone仍缺，DT PA不当VA；端点superclass/typed前缀160词/61条通过，实际写owner后缺未生产的action flags，另分配停view.zone。全局端点表仍未发布。证据research/sep_ap/{mapping,endpoint_init}*及Q/sep-{asc-mapping,endpoint-init}/。
 - 本轮构造、锁/中断、映射、端点和整链现场73文件以Q相对路径保全于recovery-data/20261210-sep-construct-transport.tar.gz（179362B）；可重编译so已排除，代码和恢复接口在research/sep_ap/。
+- fixed typed view新Bus实际生产2048B DLUT及四个view的KT_PROCESSED/size-class index，337789条新增原字/C通过；zone/stats写者8026a78/8026ae8/8026b0c已绑定，真实zone/percpu库存尚缺。声明低位只作pre-ingestion ABI，未填入旧SEP/ANE现场。证据research/typed_heap/sep_views.md及Q/sep-typed-views/。
+- SEP失败链新绑定173词、8个新输入303条原字/C通过；实际manager+f8是AppleSEPPanicBuffer，9518f38为发布者。原sender续6条停951ae5c缺该字段；独立descriptor ABI实际执行getBytesNoCopy两分支及状态31/32/索引槽，构造停typed view7d013d8，真实panic buffer未生产。两阶段零指令恢复通过，runner新调用只清error/detail。证据research/sep_ap/failure.md及Q/sep-panic-buffer{,-memory}/。
+- makeMapping新增链132条原字/C通过，停865c570缺gIOMemoryLock@abf7e90；真实initializer86685b8调用IORecursiveLockAlloc后由86685d8发布。独立初始化13条停85edf38缺锁组aba20b8，后续typed view7ae54a0。四份现场零指令恢复通过，有效VA尚未生产。证据research/sep_ap/make_mapping.md及Q/sep-make-mapping/。
+- 同新typed Bus的ASC MetaClass实际消费flags8064，42条新原字/C通过，生产allocator参数view7ae47a0/flags8004，停802711c缺view.zone；DLUT和四个parser未重跑。证据research/typed_heap/sep_views_meta.md及Q/sep-typed-views-meta/checks.json。
+- 锁组真实writer85ec004属于IOLibInit85ebfb4；70词/46条新原字/C通过。冷入口停802760c缺KT_LCK_GRP view7ad6f20的zone/stats；独立raw组init真实清58B/refcount1后停strlen7fc68c0，锁组/映射锁尚未发布。证据research/sep_ap/lock_group.md及Q/sep-lock-group/。
+- 同typed Bus第五个panic-buffer view实际parser再执行73条/C通过，生产flags8061/size-index02000028/count5；pending MetaClass完整Frame、740000..748000栈和IB/DA profile保留。旧parser栈本已分离，旧ABI归SUPERSEDED而非失败。证据research/typed_heap/sep_views_meta.md及Q/sep-typed-views-meta/fifth-checks.json。
+- 本轮typed/MetaClass、panic buffer、映射锁与锁组80份现场按Q相对路径保全于recovery-data/20261211-sep-typed-lifecycle.tar.gz（232944B）；排除可重编译so，含源码receipt/生成map和各PASS，代码在research/typed_heap/及research/sep_ap/。
 
 ## 当前假设与下一个实验
 - ANE/VM：新冷启动到sane_size实际读取；补同Bus mem_size/avail_start/gPhysBase生产后再进入zone_init/kalloc_init，原晚入扩展诊断保留。
@@ -54,7 +61,7 @@
 - AVD：平台查询链需要自身thread/SMR/symbol与registry生命周期；原生mapper property publisher未知，实机IODARTMapper存在性单列为运行态观察。
 - VM/启动：补有来源的BootArgs physBase/memSize/heap_top/carveouts及RTBuddySeg/物理backing；再接arm_vm、SPTMArgs剩余字段和XNU handoff，现有无效LAB布局不移地址求通过。
 - SPTM/TXM：补同域world/SP/ASPSR/VBAR、共享MMU/SPRR及环境寄存器来源，才能接GENTER/SVC与跨monitor往返；保留各当前Frame。
-- SEP：实际构造/单Bus运输已接；下一补MetaClass ExpansionData/typed heap、provider start与makeMapping生产，再完成endpoint注册/完整收发；保留各Bus当前Frame，MMIO原生副作用及SEP正文仍待实际输入。
+- SEP：继续同新Bus消费typed processed flags，补zone/percpu库存、锁组与真实映射生产，再完成endpoint注册/完整收发；manager panic buffer需要真实共享内存构造，MMIO原生副作用及SEP正文仍待实际输入。
 - 实机：用户触发sysdiagnose后再接收hw.memsize、/chosen dram-base/size、memory/reg；已结束的等待/历史日志不重跑。原生物理输入与live RAM仍待取得。
 
 ## 待办

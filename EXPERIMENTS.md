@@ -381,3 +381,21 @@ VFS新同Bus子映射3811条原字/三分叉C通过：旧有限父map空范围�
 主线新增24词并连接已有map，3组完整postMailbox上下文571条原字/C通过：写消息后正常解锁返回；缺control保留已发已解锁；活跃trace停真实CAS且仍持锁。第一次组合暴露XPACD语义尚未接入，按明确48位软件profile补上；原字oracle的AUTDA回写及MMIO页面映射也已修正。原有通过的组件案例没有重跑。
 
 新单Bus从Z_WAITOK_ZERO原始存储ABI执行84条构造，再进入94条实际发送链；vptr未预填，真实认证+590后postMailbox返回offline，随后停951ae44错误处理。普通端点5在state2实际进入状态错误日志，调用参数改为该状态支持的保留端点fe。已通过构造阶段保存后直接恢复继续发送；完整Frame/RAM/有序访问及可读C通过。最终停止现场零目标指令恢复通过，整个provider start/heap/原生映射仍未完成。
+
+## 2026-12-11 SEP失败后的panic buffer生命周期
+
+假设：当前951ae44是manager对AppleSEPPanicBuffer的状态检查，manager+f8由9518f38接收9523938构造结果；panic buffer通过共享内存channel同步后才读状态字节。直接恢复现有sender继续执行，不补manager+f8；另外用明确的空指针/非空channel方法ABI核对空返回、真实backing getter和typed构造边界。预期已有现场停缺manager+f8，非空输入沿真实format8到IOSlaveMemory backing/descriptor，不由冷对象或软件FIFO推断panic内存；构造必须停真实typed allocator。只执行这些新路径，已通过阶段不重跑。
+
+第一阶段结果：163个新目标词，5个新输入95条原字/C通过；原现场6条后严格停951ae5c，读取未生产的manager+f8。独立channel分别停IOSlaveMemory backing和descriptor vptr；构造实际请求view7d013d8/size28后停typed allocator，未生产panic buffer。
+
+下一假设：共享memory的descriptor +148实际绑定8651914，与公开IOBufferMemoryDescriptor::getBytesNoCopy的physical64/_ranges分支一致；以新有限descriptor ABI分别走两分支，继续状态31/32判断和真实sync索引槽。保持先前5份PASS，不把新ABI填回原sender。
+
+第二阶段结果：10个新目标词，3条新增路径208条原字/C通过。physical64/状态31返回0，ranges/状态32进入9536014，真实有效同步索引读完条目后停9523044缺channel vptr。两阶段共303条原字；原sender仍缺manager+f8，其现场未接入有限descriptor ABI。
+
+## 2026-12-11 共用typed view与映射锁
+
+并行的fixed view实验从独立pre-ingestion ABI执行真实DLUT生成及四个view parser，生产2048B表与KT_PROCESSED/size-class index；337789条原字/C通过，主要指令为DLUT循环。zone/stats真实写者已绑定但库存仍缺。同Bus接ASC MetaClass后实际消费flags8064并形成flags8004分配参数，新增42条原字/C通过，停802711c缺view.zone；四个parser/DLUT未重跑。
+
+映射实验从真实makeMapping推进到gIOMemoryLock，132条新原字/C通过；锁initializer继续到IOLockGroup。再追IOLibInit写者85ec004，新增46条/C通过，实际typed分配停802760c缺KT_LCK_GRP view7ad6f20的zone/stats；独立组方法ABI写清零58B/refcount1后停真实strlen，锁组未发布。
+
+同Bus第五panic-buffer声明实际解析73条，生产flags8061/size-index02000028/count5；保留pending MetaClass完整Frame、独立栈及完整IB/DA profile。root曾误认两栈重叠，实际旧SP727f00与MetaClass SP747e90原已分离；旧输入有效，按SUPERSEDED_EXPLICIT_STACK_ABI保全。新显式SP723f00案例保留，不重跑先前DLUT/四parser/meta。后续需要真实zone/stats生产，再恢复pending allocation。
