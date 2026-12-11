@@ -4,7 +4,11 @@
 从31个输入GPR和当前配置对象读取字段，经read/write回调访问Device。
 正常返回原X30，本现场为99db8；缺输入按原PC/address/width暂停，保留已提交写入。
 第一读的base来自保存X8，其后的base均重新读取对象+8。
-入口以一次只读witness核对W9与其原99e64生产者object+20的字段。
+兼容入口以一次只读witness核对W9与其原99e64生产者object+20的字段。
+
+`runtime_device_resume_reference(entry_pc, registers, ...)` 可以从18个原访存故障点或
+RET续接，直接消费保存的GPR，不重复前序写或witness。计数只包含本次续接，
+输入与输出GPR允许原地复用；缺读取通过临时变量隔离，失败不会破坏目标寄存器。
 
 | 原读取PC | 寄存器偏移 | 写入算法 |
 |---|---|---|
@@ -51,6 +55,13 @@ python -B research/ane_ap_notify/mmu_runtime_device_check.py
 这些read32序列是明确的软件输入，未作为设备实测值，也未注入主runtime。
 主配置仍停99e68，7c14首线程尚在硬件依赖之后。接通它需要该bank真实读取或
 有依据的硬件模型；后继94630另需要CNTFRQ_EL0。
+
+完整命令分派见[99d70控制类](mmu_runtime_device_dispatch.md)。新增故障续接检查
+直接恢复旧第三例已生产的99ea8状态：再执行9条原指令、提交第4写后缺最后一写，
+停99ecc；接收该写后执行2条原字返回99db8。C与原字全部31GPR、有序访存和完整
+对象/观察shadow一致，原前三写没有重放。证据为
+Q/ane-mmu-runtime-device-resume/checks.json的PASS_DEVICE_FAULT_CONTINUATION。
+共享C算法改变后，仅对保存的旧叶函数及dispatcher原结果重新比较C，原字执行0。
 
 全部新输入、原执行、C结果及固定社区原文保存在
 `recovery-data/20261211-ane-runtime-device.tar.gz`：11文件、147151B原始、

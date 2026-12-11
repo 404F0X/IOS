@@ -823,3 +823,21 @@ C复用既有generic heap算法，从本Bus已生产的extent记录找到base200
 新增C以read/write回调运行全叶函数尾，输入31GPR/当前对象字段，缺输入保留先前写；首W9来源增加一次只读witness。两个完整新ABI各27条原词/5读5写，第三个新ABI16条后缺第4读，在99ea8保留三写；共70条。C与Unicorn原字的31GPR、完整有序读写、完整对象和Device观察shadow两页一致，SP/NZCV保留。有限观察序列独立消费，不从前次写推导设备readback；原target及C结果均在比较前保存。PASS_ORIGINAL_ASC_CONFIGURATION_LEAF，父重放/主runtime执行/设备实测输入0。原native 99e68现场未变，软件观察值未注入它；后继CNTFRQ仍缺。
 
 本批恢复包20261211-ane-runtime-device.tar.gz含11文件/147151B原始/14843B压缩，保存显式输入、原/C执行及固定社区原文/许可；配置native现场仍在上一恢复包。
+
+## 2026-12-11 控制类完整分派与计时器生命周期
+
+预先假设/输入见Q/ane-mmu-runtime-device-dispatch/experiment.json与ane-mmu-runtime-timer/experiment.json。99d70的完整23项表、96ba8基类及返回路径已实现C，新增35个有限输入/927条原字，覆盖全部命令/越界、读回字段→改控制→apply→已初始化基类→apply，同对象状态连续保留。C比较有序非stack读写/invoke参数、返回与完整对象/metadata/output/Device观察shadow；9cd18保持外部映射调用，显式软件alias案例未充作native成功。
+
+timer类新增12组/50调用/2018条原字，涵盖94630/99950初始化与command、94644 counter offset、99a9c设时、双向换算及纯虚方法严格边界。48MHz/有限samples连续生产offset1890，counter130返回2020，再以32768Hz完成单位换算；正负溢出、零除数、mode、IRQ mask恢复与counter/frequency缺失均实际执行。C比较全部非stack RAM/有序写、X0/DAIF与硬件输入消费；原counter/IRQ操作复用旧SwitchState语义而非旧状态。mapper、active accounting及panic仍外调；主runtime及旧例重放0。
+
+## 2026-12-11 MMU Device通道与原Native缺输入守卫
+
+已有8个设备目录/24文件和P/notes的26文件没有PA501600040或本地bank40/400/80c寄存器转储；目标资料仅含静态资源映射和panic摘要，不重复采集。新host假设见Q/ane-mmu-runtime-io*/experiment.json。给独立恢复Bus的Device PA明确加普通缓存poison，旧read确实返回它，复现Normal/Device未区分缺陷。
+
+新增mmu_runtime_io按当前原PTE/MAIR路由Device到显式port，Normal/取指走原路径；配置恢复默认安装、快照保存port状态，恢复非空状态必须有factory。先host绑定检查，再连接配置恢复/快照，有限读耗尽、写不改RAM、状态消费位置、无factory严格失败均通过。最后从保留Frame通过实际Native回调尝试99e68一次，普通缓存仍有冲突poison却严格缺Device，退休0；完整800B Frame、全部RAM及架构保持。结果PASS_NATIVE_DEVICE_ROUTER_MISSING_INPUT_GUARD，原启动前缀/持久化主checkpoint未变。
+
+## 2026-12-11 Device故障后续接而不重发前序写
+
+原C叶函数新增按18个访存故障点/RET恢复的API，复用同一算法，GPR可原地复用。预先假设Q/ane-mmu-runtime-device-resume/experiment.json，直接恢复已通过第三例99ea8的原/C各自GPR和RAM，前三次写不重放。新增9条至99ecc，在最后写缺接收处保留新第4写；再2条完成最后写并返回99db8。31GPR、有序剩余访存与全部对象/Device观察shadow相同；完整前缀及主runtime执行0。共享C改动后只用保存原结果比较旧叶函数和dispatcher的C输出，原字0次重跑。结果PASS_DEVICE_FAULT_CONTINUATION。
+
+本批control/timer/Device路由与故障续接现场保存为recovery-data/20261211-ane-control-timer-io.tar.gz，177文件/1269114B原始/187611B压缩，保留新输入、原执行与C结果，排除生成so/o/pyc；相对Q解压。原native缺Device现场仍由configuration恢复包保存。

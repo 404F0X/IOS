@@ -2,7 +2,7 @@
 还原并实现M4 iPad Pro／T8132／iPadOS 17.6.1（21G101，必要时对照21G93）的系统代码、状态与跨组件行为；完整启动、硬件边界、SEP及驱动均在目标内，整体未完成。
 
 ## 已确认事实
-- 本文件是唯一当前状态；已确认的完整历史事实见Git 0fff429:STATE.md及更早提交，直接复用，不重新审计。下列各组件文档保存完整输入边界和停点。
+- 本文件是唯一当前状态；已确认的完整历史事实见Git df676f7:STATE.md及更早提交，直接复用，不重新审计。下列各组件文档保存完整输入边界和停点。
 - R=C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS；P为同级recovered-artifacts；Q=C:/Users/Color_Fox/apple-research-generated/20261210。GitHub 404F0X/IOS，work/m4-state-continuation，草稿PR #1，已授权私有推送。
 - WSL Codex-AppleResearch/researcher的VHD在G:/Hackergame/research/Codex-AppleResearch/ext4.vhdx，与Docker分开；venv已有Unicorn/Capstone/gcc，Windows Python无Unicorn。证据research/recovery/。
 - F盘恢复路线结束：旧WSL重启后RAM已失、swap有效区域全0；完整旧Ghidra/总报告未找回，核心源码与现场已恢复。证据Git d7151e6:STATE.md及recovery-data/，不再扫描F或旧内存。
@@ -45,8 +45,6 @@
 - 显式non-native CPU/DCZID分支已由reset原表续runtime，43042条/DC10744次清343888B BSS；再按Mach-O _rtk_page_tables/240可写原PTE接CC backing，新245773条/DC61438次真实清3932160B arena，Unicorn全架构/RAM及独立C通过。随后cold-file-image物化未写d9d70四字节，按__data接3932B CC backing，新1014条真实copy3936B DATA后停CLIDR。父重放0，原native CPU/DC/guard未知Frame保留。证据mmu_runtime_{cpu,bss,zva,arena,data}*。
 - 同reset Bus新164条真实CLIDR/SIMD/CSSELR/两次CCSIDR产92B cache几何表，显式non-native L1 unified profile为sets128/ways4/line64，缺bank先严格停95904；独立C完整RAM/Unicorn全GPR/SIMD/写序列通过。现94ba8 CTR_EL0未知，原CLIDR Frame保留；新支持8B AND与2S DUP/MOVI/USHL/ADD。证据mmu_runtime_cache*。
 - 同Bus明确non-native CTR80040004后新90390条/C与Unicorn通过，原MUL W产32768B容量；原MMU-on分支产50bf08 context并保留TTBR0=f7f80，原9db6c/70实际串8192个40B节点、head508540。新RAM0/父重放0，现94754缺CurrentEL；SPSel由本机50c/9495c/94964原MSR产0。证据mmu_runtime_cache_tail*及Q/ane-mmu-runtime-cache-tail/。
-- 同Bus明确CurrentEL4/resetDAIF3c0经原MSR史产2c0，1133新runtime词/C完整RAM/Frame与Unicorn通过；另5原CPU组件词核准EL/SPSel/DAIF。原登记链真实取3节点，桶0/1/4、freehead5084c8、锁归0，实际到95e20。证据mmu_runtime_regions*。
-- 同Bus映射新277词/Unicorn完整CPU/RAM/写序列通过，独立C核对完整非stack RAM；原95e20→9638c→964c8将PAf43c0从0写600000f0000445，首32MiB L2 block映射VA/PAf0000000。现96640缺TLBI VAALE1IS语义，50a548仍持锁1；完整256MiB请求未完。证据mmu_runtime_map*。
 - 同Bus AT S1E1R/PAR初版67软件输入+3adapter/C通过，guest0；ClassicEL1NS/UNKNOWN实现选择必填，原独立configuration967e8 Frame未动。新L2 block分支28调用/C通过，VAf0012345产PARf0012900，AF0产815；原page路径不变，L1block/stage2/MMUoff等仍strict。接口mmu_at*，证据Q/ane-mmu-at*/。
 - 普通访存新增mmu_block同Bus walker，16KiB page及32MiB L2 block、AF/AP/APTable/PXN/WXN/PAN与缺字节strict；34输入/C通过，实际block读写可译、执行FSC14。新访存不从其他Bus取表或补PA数据；证据Q/ane-mmu-block/。
 - TLBI明确软件域实现VAALE1IS/VMALLE1IS、IS成员过滤、leaf/中间项区别、旧访问退休、DSB完成/ISB状态；27+4+2隔离案例/C通过，guest0。修复pending旧访问ID复用导致误等新访问，旧输入未重放；证据mmu_tlbi*及Q/ane-mmu-tlbi-component/。
@@ -58,16 +56,19 @@
 - 同reset配置/VM新88117条/26段Unicorn完整CPU/SIMD/RAM/写序列通过；真实config d9638/VM d9528，C核对680B字段、分配、AT、递归映射及AIDR共8项。明确CC backing2031616B/冷文件槽32B/AIDR0软件输入；原AIDR未知Frame保留。现99e68读Device VA2e0000040→PA501600040缺硬件值，7c14未到；证据mmu_runtime_configuration*。
 - 第二extent前80000登记尾C核对完整非stack RAM/14次写通过，freehead d8900保留，guest0；原DATA未patch top700000经原对齐/VM产PA510000/len1f0000，原表Normal映射。证据mmu_runtime_extent*及20261211-ane-runtime-configuration-extent恢复包。
 - 同reset callback955bc的C注册算法已接真实C allocator/mutex，从当前heap50ad40计算16B分配d9368并发布head50ac58；18次有序非stack写/6348464B非stack RAM通过，receipt/写回放/新guest均0。证据mmu_runtime_callbacks*及20261211-ane-runtime-callbacks恢复包。
-- Device配置99e68..99ed0的五次RMW已实现C；显式有限read32三输入/70条原词核对31GPR/有序读写/完整对象与shadow页，耗尽停99ea8保留三写。社区ASC三偏移布局吻合为跨代推断；主runtime未注入读值，仍99e68。证据mmu_runtime_device*及Q/ane-runtime-device-register/community-asc*。
+- 控制类99d70/96ba8完整分派新增35输入/927条原字/C通过，覆盖1..23与越界、读回→修改→apply同对象生命周期；9cd18 mapper仍严格invoke。社区ASC三偏移布局为跨代推断，native值未知；证据mmu_runtime_device_dispatch*。
+- Device叶函数C新增18点故障续接：旧99ea8状态续9条至99ecc缺写，再2条返回99db8；31GPR/有序访存/完整RAM通过，前三写重放0。旧70词/dispatcher仅消费缓存比较改变的C；证据mmu_runtime_device_resume_check.py。
+- Device路由已默认接configuration恢复/快照，普通overlay不能充当寄存器；host通道/有限port恢复通过。实际99e68尝试1次退休0，完整800B Frame/全部RAM/架构保持，仍缺PA501600040；既有实机日志无bank值。证据mmu_runtime_io*。
+- timer类新增12组/50调用/2018词/C通过，初始化、offset/set-time、双向换算/溢出/除零及缺freq/counter均执行；旧SwitchState仅复用语义。原生频率/计数未知，mapper/active IRQ/panic严格外调；证据mmu_runtime_timer*。
 - AVD真实DECODE wrapper/command/queue已到8919448缺mapped-base；通信构造实际产64KiB backing/tracker，正常IOBuffer/帧资源仍待VM。失败分支单列，成功frame资源0。证据research/avd/{decode_wrapper,communication_init}*。
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- recovery-data旧包保留；新增ane-runtime-device含11文件/14843B压缩、configuration-extent含107文件/2128064B压缩、callbacks含12文件/204652B压缩；原长状态在Git 0fff429，生成so/o/pyc排除。
+- recovery-data旧包保留；ane-runtime-device含11文件/14843B压缩、configuration-extent含107文件/2128064B压缩、callbacks含12文件/204652B压缩；新增control-timer-io含177文件/187611B压缩。原长状态在Git 0fff429，生成so/o/pyc排除。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验
-- ANE runtime：配置后继严格停99e68外设读取；用目标99d70算法、社区寄存器和DT识别501600040的设备状态接口，再续7c14首线程。Device不补普通RAM；软件CPU/AIDR/未patch容量输入归属保留。
+- ANE runtime：原配置仍99e68缺真实Device值；现连接9cd18实际mapper的区域查找/分割/PTE查询及已有递归C映射，复用保存原执行核对首次与复用路径。控制类/计时器已可调用，Device/频率/IRQ输入仍严格；7c14首线程待同Bus硬件依赖。
 - ANE调度：configuration同Bus以7c14分界，再执行7c30真实首线程factory；本机SPSel0会走EL1t/DAIF检查与SVC，不能移植旧SPSel1绕过路径。trap桥待实际当前线程/context/CPU bank，constructor context不当运行中保存态；独立AT与AP/VM依赖保留。
 - AVD：从有序祖先接zone_submap_init→kmem_suballoc→真实map/页库存，保留当前zone+20活动expander；不从其他Bus移植map或在持锁现场晚初始化。
 - VM/VFS/typed：接有来源BootArgs内存/DT/video与kernel_map/pmap，再生产zone_submap、metadata、percpu/永久区，续原UPL/free和allocator；相同未知输入不重跑。

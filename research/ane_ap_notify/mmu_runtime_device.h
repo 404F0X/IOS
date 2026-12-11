@@ -43,4 +43,19 @@ int runtime_device_reference(const device_word registers[31],
                              device_read_fn read, device_write_fn write,
                              void *opaque, device_result *result);
 
+/* Resume the same leaf at a retained fault instruction, without repeating
+ * its earlier accesses or the legacy entry witness. Supported entry PCs:
+ * 99e68,99e70,99e74,99e78,99e7c,99e88,99e8c,99e90,99e94,99e9c,
+ * 99ea0,99ea4,99ea8,99eb8,99ebc,99ec4,99ecc and99ed0(RET).
+ * registers is the exact retained GPR bank; it may alias result->registers.
+ * reads/writes report this continuation's successful accesses only. On
+ * another fault, use its new stop/registers for a subsequent continuation.
+ * Invalid entries return DEVICE_INVALID_ARGUMENT with no callback access.
+ * RET requires only registers; read/write may be NULL for that entry. */
+int runtime_device_resume_reference(device_word entry_pc,
+                                    const device_word registers[31],
+                                    device_read_fn read,
+                                    device_write_fn write,
+                                    void *opaque, device_result *result);
+
 #endif

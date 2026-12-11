@@ -5,7 +5,7 @@ from pathlib import Path
 import mmu_runtime_heap as prior
 import config_native_chain as config
 
-boot,pool,snapshot=prior.boot,prior.pool,prior.snapshot
+boot,pool=prior.boot,prior.pool
 EXTRA=config.EXTRA+config.native.NATIVE+((0x323c4,0x3273c),(0x1cb34,0x1cf40),(0x7bd8,0x7c40),
                                         (0x93ac8,0x93b4c),(0x93bec,0x93ca8),(0x9f688,0x9f6f4),(0xa5874,0xa5884),
                                         (0x2a458,0x2a52c),(0x28ccc,0x28d78),(0x1d88c,0x1d940),(0x9eb80,0x9ec20),
@@ -27,9 +27,19 @@ def build(args):
     return types.FunctionType(prior.build.__code__,dict(vars(prior),EXTRA=prior.EXTRA+EXTRA+shared))(args)
 
 
-def restore_checkpoint(payload,artifact_root,directory,stage=None):
+def snapshot(bus,arch,frame,**extra):
+    if hasattr(bus,'device_io'):
+        assert 'device_io'not in extra,'Device state must come from this Bus'
+        extra['device_io']=bus.device_io.state()
+    return prior.snapshot(bus,arch,frame,**extra)
+
+
+def restore_checkpoint(payload,artifact_root,directory,stage=None,port_factory=None):
     saved,bus,arch,frame,engine=prior.restore_checkpoint(payload,artifact_root,directory,stage)
     bus.initialized_data=tuple(map(tuple,saved['file_data_ranges']))
+    import mmu_runtime_io as io
+    if 'device_io'in saved:io.restore(bus,saved['device_io'],port_factory)
+    else:io.install(bus)
     return saved,bus,arch,frame,engine
 
 
