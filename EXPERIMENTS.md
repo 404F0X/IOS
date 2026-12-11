@@ -459,3 +459,5 @@ AVD provider结果：revision198绑定CAvdWrapCtrlCatnip；36条新增原字通�
 ANE NID结果：新增2954条原字/Unicorn通过，真实初始化容量63的池、ready63→62/outstanding0→1，77704分配NID1并由76f14写新descriptor，原槽发布与事件在同一Bus消费它并命中qid3/slot0；NID输入字节0，原1062条未重跑。完整方法仍停76f20缺object+1ff8 command backing，初始化及槽生产Frame分别保留6e984/76d70；有限heap/resource/thread/descriptor/clock ABI继续单列。
 
 ANE command实验假设：从6e984初始化Frame继续，现有heap余量应能供真实command backing分配，由原STR发布object+1ff8，再恢复76f20让NID1选择对应单元并执行关联；若尺寸或parsed metadata未提供，则保留真实缺失边界，不补command/ANEH/IOVA。
+
+AVD映射结果：37条新原指令通过，实际map构造写PAC vptr，原caller认证到IOMemoryMap::getVirtualAddress865debc，停865dec0缺fAddress@540028。service→descriptor→makeMapping→getter→provider绑定保留，原provider的+10与SP+48仍缺，未把PA替代VA。启动上游只读定位确认本目标SPTM路径814f6d8..6ec原样复制完整入口BootArgs到79d89e8，+60/+68没有在arm_init中做PA→VA转换；当前4d0000是组件ABI，不能冒充原生BootArgs复制结果。另一arm_vm路径的PE_slide_devicetree也不补本交接输入。
