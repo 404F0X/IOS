@@ -142,13 +142,17 @@ def install_s1e1r(bus,arch):
     The caller's emitter must pass the actual X8 value as archop argument a,
     as config_native_chain.build already does. A failed software/model lookup
     leaves an older PAR bank value untouched and propagates the strict error.
+    Unsupported adapter regimes use KeyError for the existing Native callback
+    ABI; direct translate_s1e1r callers still receive UnsupportedRegime.
     """
     if getattr(arch,'mmu_at_installed',False):raise ValueError('AT handler already installed on this architecture')
     if not isinstance(getattr(arch,'values',None),dict):raise MissingInput('mutable arch.values register bank required')
     previous=arch.operation
     def operation(pc,word,a,b):
         if(pc,word)!=(0x967E8,SYS_AT):return previous(pc,word,a,b)
-        par=translate_s1e1r(bus,arch,int(a))
+        try:par=translate_s1e1r(bus,arch,int(a))
+        except UnsupportedRegime as exc:
+            raise KeyError(('unsupported AT regime',exc.args))from exc
         arch.values['par_el1']=par
         if isinstance(getattr(arch,'events',None),list):
             arch.events.append(dict(pc=hex(pc),word=hex(word),va=hex(a),par_el1=hex(par),

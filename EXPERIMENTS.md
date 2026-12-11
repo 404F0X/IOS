@@ -767,3 +767,13 @@ TLBI域隔离组件27个VAALE案例、4个VMALL案例通过C，区分最终L2/L3
 资源映射具体范围见mmu_runtime_tlbi.md：完成首256MiB和其余四项；15个VAALE与2个VMALL全由原DSB SY完成。当前95eb4是下一原清映射函数的绑定入口，heap/config尚在后继。原native缺profile的Frame及历史code/AT边界均保留，UC不被称为硬件TLB缓存探测器。
 
 四目录现场收于recovery-data/20261211-ane-block-walk-tlbi.tar.gz：62文件/7728423B原始/586605B压缩；下一实验在Q/ane-mmu-runtime-unmap/保存，只消费本机页表和原调用栈。
+
+## 2026-12-11 同reset清映射、首heap登记与AT严格回调
+
+执行前假设在Q/ane-mmu-runtime-unmap/experiment.json：从原95eb4清映射函数继续真实caller，以本机页表、调用栈和初始化数据进入heap/config；新RAM与架构输入均0。结果新增416个不同绑定原字、实际770条，5段Unicorn全CPU/SIMD/RAM/写序列与独立C完整非stack RAM/26次写通过。原VA0项483→2，新增第18次TLBI由原DSB SY完成；原unmap返回后自然4278→8734→allocator，9f408发布50ae20=50ad40，99f98登记(d8900,1000)。当前936a8是STR而非读取，9a0e4请求清32B尾哨兵，首8B严格缺d98e0 backing；地址与范围来自9f388/9f390实际ADR和Mach-O _rtk_heap，未填成功值。
+
+另修通用AT安装器UnsupportedRegime转既有KeyError-only C回调。初始HPD0输入先使取指walker拒绝，已保存结果作为fetch guard直接消费；改为两个新负输入：保持取指输入、令AT操作数X8越界，以及直接通过Native原CFUNCTYPE回调隔离缺MAIR。实际AT尝试1次/原closure直接调用1次，两者均strict、原PAR/架构Frame/RAM保持，原AT无退休；Native.run只改error/detail诊断字段。完整target先于比较落盘，JSON形状修正消费缓存，旧HPD0及67/28输入未重跑。证据mmu_at_adapter*与Q/ane-mmu-at-adapter/checks.json。
+
+下一实验在Q/ane-mmu-runtime-heap/experiment.json预先记录：仅为目标声明且本机原表可写的4096B _rtk_heap提供明确CC软件存储，真实原指令生产哨兵/空闲链/首配置分配；该输入不冒充设备loader观测，原未知Frame保留。
+
+本批unmap与AT adapter已保存恢复包recovery-data/20261211-ane-unmap-at-adapter.tar.gz，35文件/86141206B原始/2929475B压缩，排除so/o/pyc，原未知Frame与失败输入一并保留。
