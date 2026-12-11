@@ -493,3 +493,9 @@ ANE配置后半段假设：原T8132配置Frame停在96B分配入口，可在保�
 实机补采结果：USB身份为iPhone17,2/t8140/27.2.1/24B156，和T8132目标不同，属性查询前终止，queries=[]。不重试，已有目标固件路线继续。
 
 并行实现结果：目标DART完成5方法与页移位/TTBR消费者共14项新增检查，753次原字访问、92次存储，跨页PA同固定m1n1；context到实际TCR写链未闭合。AVD fresh subrange1073条与后续OSArray生产295条通过原字/独立C，实际collection含child且引用计数正确，停gIODeviceMemoryKey。ANE软件region/synthetic guard分支3898条通过真实512KiB runtime注册、原allocator分配45704B、backing发布及原NID消费，停76f54缺manager queue字节；native BootArgs/entropy仍缺。结果按Q相对路径保存在新dart-native-ane-runtime-avd-publication恢复包，旧通过输入未重跑。
+
+现场序列化假设：target_task.pack_overlay在已完成config首段的2MiB连续RAM上逐字节拼接dict内hex字符串，造成平方开销。改用bytearray按区间一次编码；只读取已通过24条原字的真实初末RAM，要求新编码与旧保存逐区间完全一致，delta应用后恢复完整末RAM，不重跑目标指令。
+
+ANE配置新增C覆盖：169条原字/Unicorn及原changed-byte C已通过；原进程在最终RAM序列化处被SIGINT终止，恢复过程中另修复缓存Frame丢失host error/detail。现在仅以已保存初末RAM检查96B完整表和0xe128B表示窗口（含未变字段），缺失字节CC只在C比较buffer中使用、不提供target读；新coverage补齐旧changed-only未覆盖区域，目标169条不重跑。
+
+本批结果：ANE配置169条原字/Unicorn通过，真实产sensor表、+11c=1、AppleH16CamIn，停driver vptr；从已保存两个stage完成恢复，目标未重跑。C新增完整窗口覆盖及大RAM序列化一致性通过。ANE队列新增428条产8个ff状态并进入真实singleton factory。DART新增10项/201次原字访问，真实ops class3/request9已定位，SPTM软件方法原STR产TCR9/TTBR900001并由完整读取方法消费；kernel→SPTM私有结构仍缺。AVD symbol218条后，fresh registry1194条完整完成DT属性写入/读取/同值替换/再次读取，原DT caller到85f4470；原生receiver/VM生命周期保留。五目录现场存入config-dart-monitor-ane-queue-registry恢复包。

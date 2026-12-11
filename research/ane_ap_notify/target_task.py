@@ -23,14 +23,19 @@ OBJECT, STACK, RETURN = 0x74000000, 0x74010000, 0x74020000
 
 
 def pack_overlay(before, after):
-    rows = []
+    rows, start, previous, chunk = [], None, None, bytearray()
     for address in sorted(after):
         if before.get(address) == after[address]:
             continue
-        if rows and address == int(rows[-1]['address'], 16) + len(rows[-1]['data']) // 2:
-            rows[-1]['data'] += bytes([after[address]]).hex()
-        else:
-            rows.append(dict(address=hex(address), data=bytes([after[address]]).hex()))
+        if previous is not None and address != previous + 1:
+            rows.append(dict(address=hex(start), data=chunk.hex()))
+            chunk = bytearray()
+        if not chunk:
+            start = address
+        chunk.append(after[address])
+        previous = address
+    if chunk:
+        rows.append(dict(address=hex(start), data=chunk.hex()))
     return rows
 
 
