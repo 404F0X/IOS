@@ -483,3 +483,13 @@ DT策略结果：完整真实callback在同AVD Bus的新模板DT函数ABI上执�
 完整guard producer结果：AP实际handler/getter/lookup在有限OSData服务及plain-pointer PAC ABI上执行126条，两个entropy缺失点逐次保存/恢复；明确synthetic 8B+1B输入生成payload6d42b8e19300a54f，完整header/payload与9次服务调用顺序均同可读C。仅8B通过显式writeback值接口交给ANE功能分支，8条新原字实际memcpy发布guard并返回；原native strict及allocator/NID/slot均保留，堆库存未改。
 
 路线回看：本批已用完整DART转换、physical descriptor/segment、真实DT策略callback及AP→固件guard函数连接推动现有消费者；下一步仍以它们等待的真实producer闭合功能。ANE启动heap静态303词绑定83c8→2c644→8430→93db8，其中93df4固定512KiB经9f2ac进入runtime heap，其余空间属另一heap。下一实验沿明确功能分支执行真实库存注册与原command分配，native输入/原7096B块保持；并行补AVD完整subrange和目标DART寄存器编码。
+
+## 2026-12-11 AVD/DART 实机属性补采
+
+假设：先前采集只保留avd拓扑而漏查其属性，已有配对USB diagnostics_relay可一次读取avd/dart-ane/dart-avd/AppleT8110DART/IODARTMapper的IODeviceMemory与DART配置，给descriptor/subrange和寄存器映射提供原生资源依据。只查询这五项硬件属性，过滤设备标识；旧MCC/stackshot/sysdiagnose不重跑。预期取得物理range或明确无结果，服务/USB不在则保存终止状态并继续离线实现，不重复接入。
+
+ANE配置后半段假设：原T8132配置Frame停在96B分配入口，可在保留原allocator/DMA/config strict状态的独立功能分支，按已绑定Z_ZERO契约提供fresh storage返回ABI，再由真实8eb2200后继生产完整表及字段；OSString返回独立有限handle ABI，随后真实strlcpy与条件分派应写+11c=1并停在真实driver vptr/IORegistry方法依赖。不得预填该开关、mapper或配置表内容，不把服务ABI当原生allocator返回。全Frame/RAM/原字对照只覆盖新输入及后继，旧63/16条与gate探针不重跑。
+
+实机补采结果：USB身份为iPhone17,2/t8140/27.2.1/24B156，和T8132目标不同，属性查询前终止，queries=[]。不重试，已有目标固件路线继续。
+
+并行实现结果：目标DART完成5方法与页移位/TTBR消费者共14项新增检查，753次原字访问、92次存储，跨页PA同固定m1n1；context到实际TCR写链未闭合。AVD fresh subrange1073条与后续OSArray生产295条通过原字/独立C，实际collection含child且引用计数正确，停gIODeviceMemoryKey。ANE软件region/synthetic guard分支3898条通过真实512KiB runtime注册、原allocator分配45704B、backing发布及原NID消费，停76f54缺manager queue字节；native BootArgs/entropy仍缺。结果按Q相对路径保存在新dart-native-ane-runtime-avd-publication恢复包，旧通过输入未重跑。
