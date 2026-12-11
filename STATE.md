@@ -2,7 +2,7 @@
 还原并实现M4 iPad Pro／T8132／iPadOS 17.6.1（21G101，必要时对照21G93）的系统代码、状态与跨组件行为；完整启动、硬件边界、SEP及驱动均在目标内，整体未完成。
 
 ## 已确认事实
-- 本文件是唯一当前状态；已确认的完整历史事实见Git df676f7:STATE.md及更早提交，直接复用，不重新审计。下列各组件文档保存完整输入边界和停点。
+- 本文件是唯一当前状态；已确认的完整历史事实见Git b9f0e8d:STATE.md及更早提交，直接复用，不重新审计。下列各组件文档保存完整输入边界和停点。
 - R=C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS；P为同级recovered-artifacts；Q=C:/Users/Color_Fox/apple-research-generated/20261210。GitHub 404F0X/IOS，work/m4-state-continuation，草稿PR #1，已授权私有推送。
 - WSL Codex-AppleResearch/researcher的VHD在G:/Hackergame/research/Codex-AppleResearch/ext4.vhdx，与Docker分开；venv已有Unicorn/Capstone/gcc，Windows Python无Unicorn。证据research/recovery/。
 - F盘恢复路线结束：旧WSL重启后RAM已失、swap有效区域全0；完整旧Ghidra/总报告未找回，核心源码与现场已恢复。证据Git d7151e6:STATE.md及recovery-data/，不再扫描F或旧内存。
@@ -56,7 +56,7 @@
 - 同reset配置/VM新88117条/26段Unicorn完整CPU/SIMD/RAM/写序列通过；真实config d9638/VM d9528，C核对680B字段、分配、AT、递归映射及AIDR共8项。明确CC backing2031616B/冷文件槽32B/AIDR0软件输入；原AIDR未知Frame保留。现99e68读Device VA2e0000040→PA501600040缺硬件值，7c14未到；证据mmu_runtime_configuration*。
 - 第二extent前80000登记尾C核对完整非stack RAM/14次写通过，freehead d8900保留，guest0；原DATA未patch top700000经原对齐/VM产PA510000/len1f0000，原表Normal映射。证据mmu_runtime_extent*及20261211-ane-runtime-configuration-extent恢复包。
 - 同reset callback955bc的C注册算法已接真实C allocator/mutex，从当前heap50ad40计算16B分配d9368并发布head50ac58；18次有序非stack写/6348464B非stack RAM通过，receipt/写回放/新guest均0。证据mmu_runtime_callbacks*及20261211-ane-runtime-callbacks恢复包。
-- 控制类99d70/96ba8完整分派新增35输入/927条原字/C通过，覆盖1..23与越界、读回→修改→apply同对象生命周期；9cd18 mapper仍严格invoke。社区ASC三偏移布局为跨代推断，native值未知；证据mmu_runtime_device_dispatch*。
+- 控制类35输入/927词与完整23命令已实现；真实C mapper首次分割/初始化2048项/写34叶/35TLBI、复用引用1→2，各6348464B RAM通过。99d70整链接真实mapper后7顺序写/完整RAM/bank/domain一致，停99e68；alias服务/写回放/新guest0。社区ASC布局为跨代推断，native值未知；证据mmu_runtime_device_{dispatch,mapper,chain}*。
 - Device叶函数C新增18点故障续接：旧99ea8状态续9条至99ecc缺写，再2条返回99db8；31GPR/有序访存/完整RAM通过，前三写重放0。旧70词/dispatcher仅消费缓存比较改变的C；证据mmu_runtime_device_resume_check.py。
 - Device路由已默认接configuration恢复/快照，普通overlay不能充当寄存器；host通道/有限port恢复通过。实际99e68尝试1次退休0，完整800B Frame/全部RAM/架构保持，仍缺PA501600040；既有实机日志无bank值。证据mmu_runtime_io*。
 - timer类新增12组/50调用/2018词/C通过，初始化、offset/set-time、双向换算/溢出/除零及缺freq/counter均执行；旧SwitchState仅复用语义。原生频率/计数未知，mapper/active IRQ/panic严格外调；证据mmu_runtime_timer*。
@@ -64,11 +64,11 @@
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- recovery-data旧包保留；ane-runtime-device含11文件/14843B压缩、configuration-extent含107文件/2128064B压缩、callbacks含12文件/204652B压缩；新增control-timer-io含177文件/187611B压缩。原长状态在Git 0fff429，生成so/o/pyc排除。
+- recovery-data旧包保留；ane-runtime-device含11文件/14843B压缩、configuration-extent含107文件/2128064B压缩、callbacks含12文件/204652B压缩、control-timer-io含177文件/187611B压缩；device-mapper-chain含12文件/631664B压缩。原长状态在Git 0fff429，生成so/o/pyc排除。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验
-- ANE runtime：原配置仍99e68缺真实Device值；现连接9cd18实际mapper的区域查找/分割/PTE查询及已有递归C映射，复用保存原执行核对首次与复用路径。控制类/计时器已可调用，Device/频率/IRQ输入仍严格；7c14首线程待同Bus硬件依赖。
+- ANE runtime：原99e68 Device未知现场保留；另建显式有限5读/5写软件port支线，继续同reset caller到实际CNTFRQ或下一缺项，再以独立端口恢复核对Unicorn和C。软件输入归属继承至后续状态；7c14首线程待同Bus到达，原生Device/频率/IRQ仍缺。
 - ANE调度：configuration同Bus以7c14分界，再执行7c30真实首线程factory；本机SPSel0会走EL1t/DAIF检查与SVC，不能移植旧SPSel1绕过路径。trap桥待实际当前线程/context/CPU bank，constructor context不当运行中保存态；独立AT与AP/VM依赖保留。
 - AVD：从有序祖先接zone_submap_init→kmem_suballoc→真实map/页库存，保留当前zone+20活动expander；不从其他Bus移植map或在持锁现场晚初始化。
 - VM/VFS/typed：接有来源BootArgs内存/DT/video与kernel_map/pmap，再生产zone_submap、metadata、percpu/永久区，续原UPL/free和allocator；相同未知输入不重跑。

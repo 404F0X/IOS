@@ -48,6 +48,11 @@ python research/ane/ane_inspect.py --project <artifact-directory> --output runs/
 
 The ANE target member is `Firmware/ane/h16_ane_fw_leto_j7x.im4p`. The first target run decoded a 4,980,736-byte ARM64 Mach-O with UUID `ccdf9835-1b7b-3e14-b2f9-a57ed24f0167` and RTKit string `2419.140.12.release`.
 
+The [control-to-mapper C chain](research/ane_ap_notify/mmu_runtime_device_chain.md)
+computes its mapping from the current reset's region and page-table state, then
+reaches the same missing Device read as the saved target. First mapping and reuse
+are also checked separately against the cached original executions.
+
 Component software tests, instruction coverage and hardware execution are tracked separately. Full system boot, real device execution and SEP internal firmware reconstruction are open work.
 
 See [STATE.md](STATE.md) for current findings and [EXPERIMENTS.md](EXPERIMENTS.md) for the experiment record. External artifacts are required for the target-bound checks; each module documents its inputs. Public XNU reference snapshots remain a local cache, with upstream links in the XNU module documentation.

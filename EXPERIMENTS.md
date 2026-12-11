@@ -841,3 +841,13 @@ timer类新增12组/50调用/2018条原字，涵盖94630/99950初始化与comman
 原C叶函数新增按18个访存故障点/RET恢复的API，复用同一算法，GPR可原地复用。预先假设Q/ane-mmu-runtime-device-resume/experiment.json，直接恢复已通过第三例99ea8的原/C各自GPR和RAM，前三次写不重放。新增9条至99ecc，在最后写缺接收处保留新第4写；再2条完成最后写并返回99db8。31GPR、有序剩余访存与全部对象/Device观察shadow相同；完整前缀及主runtime执行0。共享C改动后只用保存原结果比较旧叶函数和dispatcher的C输出，原字0次重跑。结果PASS_DEVICE_FAULT_CONTINUATION。
 
 本批control/timer/Device路由与故障续接现场保存为recovery-data/20261211-ane-control-timer-io.tar.gz，177文件/1269114B原始/187611B压缩，保留新输入、原执行与C结果，排除生成so/o/pyc；相对Q解压。原native缺Device现场仍由configuration恢复包保存。
+
+## 2026-12-11 Device真实C映射器及完整控制调用链
+
+预先假设见Q/ane-mmu-runtime-device-mapper/experiment.json与ane-mmu-runtime-device-chain/experiment.json；输入使用已保存configuration原执行，未重跑guest。首次由原区域描述符拆分34页、分配并初始化2048项页表、生成34叶并完成35个TLBI；2097条原非栈store按STP拆分后对应2100次C写。复用路径自行查询实际PTE/policy，引用508550从1到2并发布返回VA，6写匹配。两条路径各6348464B完整非栈RAM、DAIF/PAR/domain和架构动作均相同，结果PASS_CACHED_DEVICE_MAPPER_FIRST_AND_REUSE。
+
+完整控制C组合从当前99d70 command1输入经真实9cd18 mapper复用映射，不提供alias返回或callee写。dispatcher自己发布96be0 VA与96bec flag，再进apply；7条有序非栈写、6348464B完整非栈RAM、bank/domain及动作匹配原428条缓存执行，严格停99e68缺Device VA2e0000040/PA501600040/4B。结果PASS_CACHED_DEVICE_DISPATCH_REAL_MAPPER_CHAIN；新guest/UC/父重放/Device输入0。内部mapper失败保留准确PC/地址/宽度。描述符耗尽、竞争、跨leaf区间和整L2维护仍有明确边界。
+
+恢复包recovery-data/20261211-ane-device-mapper-chain.tar.gz含12文件/22599249B原始/631664B压缩，保存mapper两份input-target与C结果、整链input-target/C结果及检查；配置原source/stages仍保存在此前configuration恢复包，相对Q解压。
+
+下一实验在Q/ane-mmu-runtime-peripherals/experiment.json预先记录：原未知Device现场不变，由明确CLI声明5个各自独立的软件read32值，写只进有限sink，再续同Bus原caller到实际下一缺项。经一次Claude摘要咨询采用明确软件分支；两执行器各自从相同initial port恢复、独立消费与比较完整事务/位置，避免共享可变游标。频率直到实际MRS缺失后再另行声明，不推断硬件初值。
