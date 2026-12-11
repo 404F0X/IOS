@@ -721,3 +721,12 @@ SPTM只读定位出真实metadata链：88af8早期发布594e0，89428在MMU切�
 新cache阶段164条(114+50)：显式CLIDR09000004、CCSIDR bank0=fe01a，由原CSSELR写选择bank0；先在95904真实缺bank，再以明确bank继续两次原MRS，生成sets128/ways4/line64，LoC/LoUU1及完整92B缓存几何表，现94ba8严格缺CTR。非零SIMD路径所需8B AND及2S DUP/MOVI/USHL/ADD由局部emitter实现，预编译不支持阶段guest0；Unicorn对比原字的全GPR/SIMD/SP/PC/NZCV/完整RAM/顺序写通过。独立C核对完整结构、原memset最后FP/LR保存位及全RAM；C栈预期修正消费已缓存target/oracle，未重放。host恢复和不同CCSIDR selector缺失/分档检查通过，原CLIDR未知Frame保留。
 
 现场收于recovery-data/20261211-ane-data-cache-geometry.tar.gz：38文件/6633067B原始/292960B压缩。下一在明确CTR输入下让该reset主线沿其原MMU bank自然进入heap/configuration，不把独立constructor Bus的对象或页表移入。
+
+
+## 2026-12-11 同Bus AT S1E1R/PAR有界实现
+
+执行前假设在Q/ane-mmu-at/experiment.json保存；新input.json和70次target.json API结果先于独立C检查保存。采用Arm原始ASL/PAR/MAIR定义及固定m1n1 DABORT_DFSC，提供translate_s1e1r(bus,arch,va)与精确967e8 adapter。实际MSR bank优先，仅读取传入Bus自己的物理descriptor；缺字节不得解释成有效translation fault，未知reg/未支持regime严格停止。
+
+结果：67个新软件输入和3个adapter调用/C全部通过，guest执行0/父案例重放0。已知invalid L1/2/3产80b/d/f，AF0/HA0产817；成功PA/Attr/SH以及NS UNKNOWN/实现选择按显式ClassicEL1NS输入产生，Device/NC和SCTLR.C0规则来自Arm原文；缺descriptor单字节/未知reg保持MissingInput且不发布新PAR。支持16KiB/T0SZ24/IPS40低VA三级page，block/stage2/MMUoff及扩展features未实现路径严格拒绝。原configuration 967e8等待其自身MMU祖先，完整旧Frame未动。
+
+现场和一手来源收于recovery-data/20261211-ane-same-bus-at-par.tar.gz：17文件/6928907B原始/775280B压缩。该API准备供reset runtime自然进入AT时使用，不移植其他Bus对象、页表或PA返回值。

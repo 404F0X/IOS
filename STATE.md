@@ -44,11 +44,12 @@
 - 同MMU runtime零偏移120条及另列CPU函数251条通过；未知SP_EL1由原MOV真实写eba70，文件patchbay是显式未patch组件。新接data delta10000000/24000000两组，共742条/C/Unicorn通过，栈与patchbay按原表放PA、零偏移别名缺失；独立C核对22地址及完整父表不变，8epoch恢复各98312B/guest0。三组主链都停95354 MIDR_EL1，CPU测试值不回填；code非零仍是父取指边界。证据mmu_runtime_boot*及Q/ane-mmu-runtime-relocated-*。
 - 显式non-native CPU/DCZID分支已由reset原表续runtime，43042条/DC10744次清343888B BSS；再按Mach-O _rtk_page_tables/240可写原PTE接CC backing，新245773条/DC61438次真实清3932160B arena，Unicorn全架构/RAM及独立C通过。随后cold-file-image物化未写d9d70四字节，按__data接3932B CC backing，新1014条真实copy3936B DATA后停CLIDR。父重放0，原native CPU/DC/guard未知Frame保留。证据mmu_runtime_{cpu,bss,zva,arena,data}*。
 - 同reset Bus新164条真实CLIDR/SIMD/CSSELR/两次CCSIDR产92B cache几何表，显式non-native L1 unified profile为sets128/ways4/line64，缺bank先严格停95904；独立C完整RAM/Unicorn全GPR/SIMD/写序列通过。现94ba8 CTR_EL0未知，原CLIDR Frame保留；新支持8B AND与2S DUP/MOVI/USHL/ADD。证据mmu_runtime_cache*。
+- 同Bus AT S1E1R/PAR实现已按Arm原始ASL/固定m1n1定义完成67软件输入+3adapter/C检查，guest0；16KiB/T0SZ24/IPS40三级page walk，invalid项产已知fault，缺字节/寄存器或unsupported保持strict。显式ClassicEL1NS/UNKNOWN实现选择必填，原configuration967e8 Frame未动。接口mmu_at.translate_s1e1r/install_s1e1r，证据Q/ane-mmu-at/。
 - AVD真实DECODE wrapper/command/queue已到8919448缺mapped-base；通信构造实际产64KiB backing/tracker，正常IOBuffer/帧资源仍待VM。失败分支单列，成功frame资源0。证据research/avd/{decode_wrapper,communication_init}*。
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- 恢复包recovery-data/旧包保留；最新ane-data-cache-geometry含2目录38文件/6633067B原始/292960B压缩。原长状态在Git 0fff429，生成so/o/pyc排除。
+- 恢复包recovery-data/旧包保留；最新ane-same-bus-at-par含1目录17文件/6928907B原始/775280B压缩，含Arm一手参考。原长状态在Git 0fff429，生成so/o/pyc排除。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验
