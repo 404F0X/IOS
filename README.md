@@ -52,6 +52,11 @@ The [control-to-mapper C chain](research/ane_ap_notify/mmu_runtime_device_chain.
 computes its mapping from the current reset's region and page-table state, then
 reaches the same missing Device read as the saved target. First mapping and reuse
 are also checked separately against the cached original executions.
+An explicitly [software-input peripheral branch](research/ane_ap_notify/mmu_runtime_peripherals.md)
+continues that same reset through control-object construction, IRQ programming
+and callback registration. Its five Device observations and 48 MHz frequency
+are declared software inputs; its next Device read and first-thread boundary
+remain open.
 
 Component software tests, instruction coverage and hardware execution are tracked separately. Full system boot, real device execution and SEP internal firmware reconstruction are open work.
 

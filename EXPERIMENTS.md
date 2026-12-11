@@ -857,3 +857,31 @@ timer类新增12组/50调用/2018条原字，涵盖94630/99950初始化与comman
 假设和新函数输入在Q/ane-mmu-runtime-timer-accounting/experiment.json；原字/C新增11组、23调用、3068词通过。946ac的a52d0真实写start、增加count，再执行phase；94700的a57ec重读active/start，以unsigned差累计total，按原顺序发布indicator1、total、start0、indicator0，再接实际phase0。timer使用真实算法完成两个连续区间，total1915→2905、count7→8，DAIF恢复；回绕得到total12/count0。
 
 缺累计字段时准确停a4b90并保留indicator1/start100，counter耗尽保留活动区间；trace关闭/抑制/phase相同实际返回，需要事件则在a4b40→a4880保留严格传输依赖，退出事件前累计20/清start已提交。独立ABI为明确单PE串行对象/有限clock输入，原生active对象和clock仍未知。共享timer C变更后旧50份target仅比较C，旧guest/主runtime均0。结果PASS_ACTIVE_TIMER_ACCOUNTING；恢复包20261211-ane-timer-accounting.tar.gz含122文件/121813B原始/67060B压缩，相对Q解压。
+
+## 2026-12-11 同reset有限外围输入与原初始化调用链
+
+预先假设和输入在Q/ane-mmu-runtime-peripherals/experiment.json；明确CLI五读值a5a50000/13579bde/2468ace0/1/80000002，分别匹配实际40/40/40/400/80c。五次写只进入有限sink；独立C叶消费同一实际初始Frame/对象和独立port，完整事务匹配，普通RAM未改。原caller实际到9739c。新增窗口第一次续跑因先restore再覆盖同路径map.so而命中dlopen旧handle，停同PC/退休0；原Frame/RAM/arch/port完整保留作host诊断，已改先build再restore。后继保留通过rows，避免runner写TARGET_STORED时丢失既有PASS。此诊断不计固件原字。
+
+真实控制器接本机mapper/堆分配130/4/1/40，产d9140/d9120/d9100/d90b8，初始化19个descriptor和FF掩码。原97b0c缺写现场保留后，明确CLI接受原函数37次write-only事务，Device新read0，返回原caller再到94638 CNTFRQ缺失；明确48MHz软件输入后继续实际94358 timer、97784 IRQ回调登记和hash节点生产。最终3097条新原字/十stage中九个有效续接完整Unicorn CPU/SIMD/SP/NZCV/RAM/有序写/bank/domain/port通过，父前缀Native重放0、新RAM0。所有Device事务按PC/VA/PA/width/MAIR核对，两执行器各自从相同initial port独立恢复，不共享游标。
+
+当前97acc/error1缺VA2e0001018→PA501601018的独立read32，47个事务已提交；之前的1018写入不充当readback。7c14未到。原99e68未知Device与94638未知频率Frame都保留，整个后继明确继承non-native输入归属。恢复包20261211-ane-peripheral-continuation.tar.gz含41文件/12331046B原始/960329B压缩，相对Q解压。
+
+## 2026-12-11 控制器构造与编程的真实C连接
+
+Q/ane-mmu-runtime-irq-controller/experiment.json先保存同reset9739c输入，再以真实C mapper及边界标签heap/mutex计算所有分配、字段和buffer；100原非栈store/135规范C写、6348464B完整非栈RAM、bank/domain/Device状态均匹配，严格停97b0c。新37写输入后从保留Frame续C，不重放constructor，按live SP+18读取返回地址，W0=0真实返回9e4f4；全部37写、47事务、完整非栈RAM/架构一致。后继caller到94638前无额外非栈store/arch动作，检查器明确此scope才使用该最终RAM对照。
+
+结果PASS_IRQ_CONTROLLER_CONSTRUCTION_AND_PROGRAMMING，guest/Unicorn/旧例/分配返回服务/callee写回放均0；恢复包20261211-ane-irq-controller.tar.gz含11文件/42440872B原始/1043249B压缩。原未知硬件Frame与未支持命令/竞争路径均按原边界保留。
+
+## 2026-12-11 架构timer、真实IRQ登记与enable整链
+
+Q/ane-mmu-runtime-arch-timer/experiment.json和irq-registration对应experiment先保存新输入。架构timer C从真实94358 receiverDA328读取明确48MHz，真实command3d写+2c/+30，发CNTP_CTL=0与Domain.dsb(sy)，在94498携[D9F70,70000,94600,DA328]进入97784；两次字段写/6348464B非栈RAM/全部事件及调用ABI匹配缓存。另7个新函数ABI/392原词比较单/双IRQ首调用、非整数MHz与缺freq/事件/backing，正常target先保存、再比较C；主guest0。恢复包20261211-ane-arch-timer.tar.gz含20文件/92762B原始/28331B压缩。
+
+97784 C实际解码/归一化IRQ、两次hash lookup，真实heap产16/16/32B分配d9098/d9078/d9050，在bucketd9240插入[key70000,payloadd9098,next0,prevlinkd9240]，返回9449c/W0=0。62原store/69规范C写、6348464B非栈RAM/DAIF/domain/port匹配。登记return-boundary检查的修正只消费已保存C结果，未重跑C或guest。
+
+完整94358 C caller通过定义参数mask F/7接真实登记与976b8 enable；64原store/71规范C写、全部6348464B非栈RAM、bank/domain及7架构事件均匹配四段保存原执行。外层pending-callee status5保留内部read status1，严格PC97acc/VA2e0001018/PA501601018/4B/MAIR00；47事务不变，新增Device供值/写0。结果PASS_IRQ_REGISTRATION_AND_ARCH_TIMER_CHAIN；分配/lookup返回服务、callee写回放、guest/UC/父重放均0。
+
+## 2026-12-11 CNTP控制写值与独立状态读取分界
+
+新架构timer绑定包含94544的CNTP_CTL MRS，而通用bank会将此前CNTP_CTL=0写值用作整寄存器readback。Q/ane-mmu-runtime-timer-read-guard/experiment.json预先声明host实验；在当前same-reset快照复现旧read返回0，再恢复相同bank。结合目标读点及QEMU v9.0.0 target/arm/helper.c的gt_ctl_write只更新低2控制位这一原实现，外围Architecture新增独立读取接口边界；保留已发出MSR记录，MRS准确抛缺输入，不伪造ISTATUS。
+
+host guard保持完整architecture和Device状态、访存0/guest0/父重放0，通过PASS_CNTP_CONTROL_WRITE_IS_NOT_READBACK；旧3097词和已通过C链未重跑。恢复包20261211-ane-irq-registration-timer-chain.tar.gz含14文件/55973575B原始/1484573B压缩，保全登记/完整链input-target、C结果与该host guard，相对Q解压。
