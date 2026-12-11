@@ -20,7 +20,15 @@ SVT=B+0x7A946B0;DVT=B+0x7A912D0;RETURN=0x7FFF9B00
 # Reuse the indexed strict executor unchanged except for its two missing PAC
 # opcodes. This adapts architecture handling, never guest instruction bytes.
 _source=inspect.getsource(shared_raw)
-_source=_source.replace("if op=='pacibsp':", "if op=='pacda':\n            setx(word&31,sign(x(word&31),x(word>>5&31),DA));uc.reg_write(A.UC_ARM64_REG_PC,pc+4)\n            events.append(dict(pc=pc,op=op))\n        elif op=='autibsp':\n            try:value=state.authenticate('IB',x(30),uc.reg_read(A.UC_ARM64_REG_SP),pc)\n            except NeedInput as exc:halt(exc.detail);return\n            setx(30,value);uc.reg_write(A.UC_ARM64_REG_PC,pc+4)\n            events.append(dict(pc=pc,op=op,authenticated=True))\n        elif op=='pacibsp':")
+# A component may explicitly select signing keys on its State. Existing States
+# have no pac_keys attribute and retain the original IB/DA behavior.
+_source=_source.replace("uc=unicorn.Uc(unicorn.UC_ARCH_ARM64,unicorn.UC_MODE_ARM)",
+    "pac_keys=getattr(state,'pac_keys',{})\n    uc=unicorn.Uc(unicorn.UC_ARCH_ARM64,unicorn.UC_MODE_ARM)")
+assert "pac_keys=getattr(state" in _source
+_source=_source.replace("uc.reg_read(A.UC_ARM64_REG_SP),IB)",
+    "uc.reg_read(A.UC_ARM64_REG_SP),pac_keys.get('IB',IB))")
+assert "pac_keys.get('IB',IB)" in _source
+_source=_source.replace("if op=='pacibsp':", "if op=='pacda':\n            setx(word&31,sign(x(word&31),x(word>>5&31),pac_keys.get('DA',DA)));uc.reg_write(A.UC_ARM64_REG_PC,pc+4)\n            events.append(dict(pc=pc,op=op))\n        elif op=='autibsp':\n            try:value=state.authenticate('IB',x(30),uc.reg_read(A.UC_ARM64_REG_SP),pc)\n            except NeedInput as exc:halt(exc.detail);return\n            setx(30,value);uc.reg_write(A.UC_ARM64_REG_PC,pc+4)\n            events.append(dict(pc=pc,op=op,authenticated=True))\n        elif op=='pacibsp':")
 assert "op=='pacda'"in _source
 exec(compile(_source,'<registry_object shared strict executor adapter>','exec'),globals())
 

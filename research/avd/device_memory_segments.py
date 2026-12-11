@@ -67,7 +67,16 @@ def raw_target(code,incoming,state,*,boundary=RETURN):
         page=address&~0xfff
         if page not in pages:uc.mem_map(page,4096);pages.add(page)
     for pc,word in code.items():admit(pc);uc.mem_write(pc,word)
-    for address,value in state.memory.items():admit(address);uc.mem_write(address,bytes([value]))
+    # Keep code-first / RAM-overwrites-code semantics and the same page set,
+    # while avoiding one Unicorn FFI call for every byte of a large Bus.
+    memory_start=None;memory_chunk=bytearray()
+    for address in sorted(state.memory):
+        admit(address)
+        if memory_chunk and address!=memory_start+len(memory_chunk):
+            uc.mem_write(memory_start,bytes(memory_chunk));memory_chunk=bytearray()
+        if not memory_chunk:memory_start=address
+        memory_chunk.append(state.memory[address])
+    if memory_chunk:uc.mem_write(memory_start,bytes(memory_chunk))
     for address in (0x762000,0x5A0000,boundary):admit(address)
     for j,value in enumerate(incoming['x']):uc.reg_write(getattr(A,f'UC_ARM64_REG_X{j}'),value)
     for j,value in enumerate(incoming['q']):uc.reg_write(getattr(A,f'UC_ARM64_REG_Q{j}'),value)
@@ -123,9 +132,12 @@ def raw_target(code,incoming,state,*,boundary=RETURN):
     except unicorn.UcError as exc:
         if stop is None:stop=dict(kind='unicorn_error',pc=uc.reg_read(A.UC_ARM64_REG_PC),error=str(exc))
     blocked=stop['kind'] in ('memory','write_backing','authentication','system_register')
-    return dict(frame=pre if blocked else registers(uc),stop=stop,
+    snapshot_memory=getattr(state,'snapshot_memory',None)
+    result=dict(frame=pre if blocked else registers(uc),stop=stop,
         retired_instructions=len(trace)-int(blocked),trace=trace,
         architecture_events=events,accesses=copy.deepcopy(state.trace))
+    if callable(snapshot_memory):result['memory']=snapshot_memory()
+    return result
 
 
 def frame_at(base,entry,args,sp=STACK):
@@ -149,7 +161,8 @@ def get_segment(state,base_frame,code,offset,length_pointer):
     if result['stop']['kind']=='returned':
         result['address']=result['frame']['x'][0]
         result['length']=int.from_bytes(bytes(state.memory[length_pointer+j]for j in range(8)),'little')
-    result['memory']=[dict(address=a,value=v)for a,v in sorted(state.memory.items())]
+    if 'memory' not in result:
+        result['memory']=[dict(address=a,value=v)for a,v in sorted(state.memory.items())]
     return result
 
 

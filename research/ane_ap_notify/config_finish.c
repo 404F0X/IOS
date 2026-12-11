@@ -1,9 +1,9 @@
-/* T8132 configuration suffix; allocation and OSString are explicit services. */
+/* T8132 configuration suffix; allocation and nameMatching are explicit services. */
 #include <stdint.h>
 #include <string.h>
 
 int ane_config_finish(uint8_t *driver, uint8_t *table, uint64_t table_pointer,
-                      uint64_t string_handle, const uint8_t *literals,
+                      uint64_t matching_dictionary, const uint8_t *literals,
                       const char *device_name)
 {
     const uint32_t sensors[6] = {
@@ -14,7 +14,7 @@ int ane_config_finish(uint8_t *driver, uint8_t *table, uint64_t table_pointer,
     memcpy(driver+0x35c8,&table_pointer,8);
     for (unsigned i=0;i<6;i++) memcpy(table+i*16,&sensors[i],4);
     memcpy(driver+0x35c4,&packed,4);
-    memcpy(driver+0x388,&string_handle,8);
+    memcpy(driver+0x388,&matching_dictionary,8);
     memcpy(driver+0xe4,literals,16);
     memcpy(driver+0xf4,literals+16,16);
     memcpy(driver+0x35f0,&policy,8);

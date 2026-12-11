@@ -507,3 +507,11 @@ ANE singleton新增2085条原字/C/Unicorn对照，实际生产guard、类池清
 ANE fresh H11ANEIn ctor新增5路径497条原字/C/Unicorn通过，真正产生vptr/refcount/字段零写并返回；counter服务ABI为已有计数1→2，cold0分支则实际缺parent。同Bus提前配置停+1f0初始化生产者，正确调用顺序固定为ctor→init/provider/registry→config。原字确认config尾vslot210→85f69a0为IORegistryEntry::setName(H11ANE,NULL)。匹配工厂861f9f4另已完整绑定为IOService::nameMatching，实际全函数、IONameMatch key发布、字典读写及替换引用新增922条通过；旧OSString语义已改正，旧stage标签只作恢复兼容。两组件各自key与主ANE不同，后继改为新输入下统一profile重新构造，不重签旧RAM。
 
 DART ERROR完整函数新增17项975次原字/C：W2与revision允许mask相与之后才单bit校验，80000004可规范为4。保留Frame在真实首次ERROR写入后停7c28c读回；软件W1C分支两次写4、最终80000020并返回，目标丢弃读回值而不轮询。入口先按W0查registry，7c1d0后X0才是context。DIAG_LOCK bit1路径真实停7aa9c，下一独立实验恢复该Frame；旧19/10/14项0重跑。
+
+统一上下文结果：nameMatching在新的主ANE APIA/APIB及pool APDA下重新构造，922条目标原字/独立C通过，真实返回caller8eb228c且SP/X19..X29保持；所有对象vptr均为新constructor原写，旧RAM/旧签名未搬入。driver-init新377条/C/Unicorn按统一profile重构driver/provider，safeMetaCast后8eb3158实际产+1f0，确认其为start的AppleARMIODevice provider入参；完整native init停registry flags，start和initializer停live guard，未将caller函数组件算作完整生命周期。
+
+DIAG_LOCK后继新增6项551次原字/C，实际三次向TLB_OP+80写400并完成DSB/feature检查，队列queued0/inflight1、owner7/调度锁1；写后状态资格失效，7b190严格暂停。BUSY至counter缺项、mode2正常释放owner返回分别保留。修复本组件未完成LDR的Unicorn目的寄存器污染，按旧有效地址恢复最早保存Frame，不重跑124条前缀。
+
+同Bus接入准备：真实2552479B config RAM的UC初始化由逐字节2552479次改为109个连续区间写，682页/完整字节/code先写RAM覆盖语义离线一致；可选memory_snapshot贯通factory/native Frame/缓存/最终checkpoint，默认接口保持。新config_matching以一份压缩base及每阶段delta运行，避免逐阶段复制大Bus。首次实际新上下文在85c1a04暴露已有OSSymbol元类的只读slot7a90b68缺绑定，待接真实alloc函数而不填假slot。
+
+Claude一次方案咨询后采用冷资源池单次初始化/资源守恒的判据；其将ANE地址翻译归入AP VM和把有限库存耗尽解释为未初始化的推断不采纳。目标原字新增确认1cb98将1024写至config+d8，1df00实际读取并经34960→347dc→34478构造mutex池；旧Bus唯一mutex是有限输入，已传播-1的历史保持。新冷资源池单独执行真实构造/队列/发布，不对在用池扩容，也不晚执行93dfc覆盖已有method heap。
