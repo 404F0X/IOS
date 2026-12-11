@@ -17,6 +17,172 @@ def save(path, value):
     path.write_text(json.dumps(value, indent=2)+'\n')
 
 
+def check_segment_bridge(source_root, fixture, output, *, ane_segments):
+    """Only new OutputHost64 -> checked access -> ANE consumer inputs."""
+    output.mkdir(parents=True,exist_ok=True)
+    if (output/'checks.json').exists():
+        raise ValueError('segment bridge results already exist; inspect the saved output')
+    save(output/'experiment.json',dict(
+        hypothesis='exact OutputHost64 descriptor bytes can reach the existing ANE consumer only after the whole r/w access passes',
+        expected='allow preserves high IOVA; denied/pending/unknown preserve their prefix and never decode for delivery; restored missing-byte input resumes the remaining pages only',
+        reject='substitute physical addresses, narrow IOVA, lose descriptor provenance, deliver a prefix, or replay an approved page',
+        old_permission_calls_executed=0,old_retention_cases_executed=0,old_translation_cases_executed=0))
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'ane_ap_notify'))
+    from community_ane_check import format_segment
+    from community_ane import TargetSegment, CommunityANE, NeedInput as ANENeedInput
+    from community import NeedInput
+    source=OriginalSource(source_root)
+    fixture_saved=json.loads(fixture.read_text())
+    address=int(fixture_saved['request']['iova'],16)
+    length=fixture_saved['request']['length']
+    existing=json.loads(ane_segments.read_text())
+    matching=next((r for r in existing['new_cases']
+        if struct.unpack('<QQ',bytes.fromhex(r['segment_bytes']))==(address,length)),None)
+    formatter_calls=0
+    origin='explicit software OutputHost64 segment matching accepted DART fixture; no native DMA mapping'
+    if matching is None:
+        discovery_path=Path(existing['target_discovery'])
+        discovery=json.loads(discovery_path.read_text())
+        function=next(f for f in discovery['functions'] if int(f['entry'],16)==0xfffffe0008656dc0)
+        save(output/'formatter-input.json',dict(address=hex(address),length=length,bits=64,
+            origin=origin,target_discovery=str(discovery_path),source_words=function['words']))
+        descriptor,trace=format_segment(discovery,address=address,length=length,bits=64,
+            label='new access-checked high-IOVA OutputHost64 ABI')
+        save(output/'formatter-target.json',trace)
+        formatter_calls=1
+    else:
+        descriptor=bytes.fromhex(matching['segment_bytes'])
+        save(output/'formatter-cached-source.json',dict(source=str(ane_segments),record=matching))
+    assert descriptor==struct.pack('<QQ',address,length) and address>0xffffffff
+    save(output/'segment-source.json',dict(descriptor=descriptor.hex(),iova=hex(address),length=length,
+        origin=origin,input_kind='software_abi',source_formatter='OutputHost64@fffffe0008656dc0',
+        accepted_dart_fixture=str(fixture),existing_ane_segment_receipt=str(ane_segments),
+        new_formatter_invocations=formatter_calls))
+    calls=Counter()
+    dart_file=str((Path(source_root)/'proxyclient/m1n1/hw/dart8110.py').resolve())
+    def profile(frame,event,arg):
+        if event=='call' and (frame.f_code.co_filename==dart_file or
+                frame.f_code is TargetSegment.decode.__code__):
+            calls[frame.f_code.co_qualname]+=1
+    def fresh():
+        translation=TranslationSession(source,fixture_saved['binding'],input_kind='software_abi')
+        translation.inputs=PhysicalInputs.restore(translation.binding,fixture_saved['inputs'])
+        translation.inputs.events=[]
+        return AccessSession(translation)
+    def replace(access,slot,**fields):
+        raw=bytes(access.inputs.memory[slot+n] for n in range(8))
+        pte=source.hw.PTE(int.from_bytes(raw,'little'))
+        for key,value in fields.items():
+            setattr(pte,key,value)
+        access.inputs.supply_physical(slot,int(pte).to_bytes(8,'little'),replace=True,
+            origin='explicit new segment-access software leaf '+repr(fields))
+    handoff=dict(handle=7,tile=0)
+    def run(name,access,kind):
+        save(output/(name+'-input.json'),dict(session=access.snapshot(),
+            invocation=dict(method='access_segment64',descriptor=descriptor.hex(),kind=kind,origin=origin),
+            handoff=handoff))
+        result=access.access_segment64(descriptor,kind,origin=origin)
+        save(output/(name+'-access-result.json'),result)
+        assert result['request']['segment64']==descriptor.hex()
+        assert result['request']['origin']==origin
+        return result
+    def deliver(name,access):
+        segment=access.to_ane_segment(**handoff)
+        consumed=segment.decode()  # existing actual ANE segment consumer
+        assert segment.descriptor==descriptor and segment.bits==64 and segment.origin==origin
+        assert consumed==(address,length)
+        assert consumed[0] != int(access.result['checked_ranges'][0]['physical_address'],16)
+        receipt=dict(descriptor=segment.descriptor.hex(),bits=segment.bits,origin=segment.origin,
+            handle=segment.handle,tile=segment.tile,decoded_iova=hex(consumed[0]),decoded_length=consumed[1])
+        save(output/(name+'-delivery.json'),receipt)
+        return segment
+    def blocked(name,access):
+        before=calls['TargetSegment.decode']
+        try:
+            access.to_ane_segment(**handoff)
+        except NeedInput as need:
+            save(output/(name+'-delivery-blocked.json'),need.state)
+            assert need.state['kind']=='ane_segment_access_not_allowed'
+            assert need.state['access_state']==(access.pending or access.result)
+        else:
+            raise AssertionError('incomplete access reached ANE segment delivery')
+        assert calls['TargetSegment.decode']==before
+    previous=sys.getprofile()
+    sys.setprofile(profile)
+    try:
+        access=fresh()
+        allowed=run('allowed-write',access,'w')
+        assert allowed['status']=='complete' and allowed['checked_length']==length
+        save(output/'allowed-checkpoint.json',access.snapshot())
+        segment=deliver('allowed-write',access)
+        restored=AccessSession.restore(source,json.loads(json.dumps(access.snapshot())))
+        deliver('allowed-restored',restored)
+        # Existing eiln/ane accepts only u32 IOVAs. Execute its real Python
+        # validation on this new checked segment, retaining its strict width
+        # boundary instead of substituting a translated PA or truncating it.
+        consumer=CommunityANE(ane_segments.parent/'build/community-original.so')
+        fields=dict(tsk_size=1,td_size=128,td_count=1,page_shift=14,
+            task_origin='new explicit software ANE submit ABI for checked high-IOVA boundary',
+            target_context=dict(scope='checked segment only; native program state absent'))
+        save(output/'high-iova-consumer-input.json',dict(fields=fields,
+            descriptor=segment.descriptor.hex(),origin=segment.origin,handle=segment.handle,tile=segment.tile))
+        try:
+            consumer.prepare([segment],**fields)
+        except ANENeedInput as need:
+            width_stop=need.detail
+            save(output/'high-iova-consumer-stop.json',width_stop)
+            assert width_stop['kind']=='community_32bit_IOVA_window' and int(width_stop['address'],16)==address
+        else:
+            raise AssertionError('existing u32 consumer narrowed the checked high IOVA')
+
+        access=fresh();replace(access,0x90000c000,WRPROT=1)
+        denied=run('denied-second-page',access,'w')
+        assert denied['status']=='denied' and denied['checked_length']==0x1000
+        assert denied['first_denied_iova']==hex((address & -0x4000)+0x4000)
+        blocked('denied-second-page',access)
+
+        access=fresh()
+        missing=0x90000c000+29
+        byte,byte_origin=access.inputs.memory.pop(missing),access.inputs.origins.pop(missing)
+        pending=run('missing-second-table-byte',access,'r')
+        assert pending['status']=='pending' and pending['checked_length']==0x1000
+        blocked('missing-second-table-byte',access)
+        checkpoint=access.snapshot()
+        save(output/'missing-byte-checkpoint.json',checkpoint)
+        access=AccessSession.restore(source,json.loads(json.dumps(checkpoint)))
+        assert access.request['segment64']==descriptor.hex() and access.request['origin']==origin
+        access.inputs.supply_physical(missing,bytes([byte]),origin=byte_origin+'; explicit segment-bridge byte producer')
+        save(output/'missing-byte-resume-input.json',access.snapshot())
+        before=len(access.inputs.events)
+        completed=access.resume()
+        save(output/'missing-byte-resume-result.json',completed)
+        assert completed['status']=='complete' and completed['checked_length']==length
+        page_reads=[e['physical_address'] for e in access.inputs.events[before:] if e.get('operation')=='physical_read']
+        assert page_reads==['0x90000c000'],page_reads
+        assert [p['descriptor_physical_address'] for p in completed['pte_sources']]==[
+            '0x90000bff8','0x90000c000','0x90000c008']
+        deliver('missing-byte-restored',access)
+        save(output/'missing-byte-complete-checkpoint.json',access.snapshot())
+        assert checkpoint['cursor']==hex((address & -0x4000)+0x4000)
+        assert checkpoint['request']['segment64']==descriptor.hex()
+
+        access=fresh();replace(access,0x900008000+2047*8,SP_START=1)
+        unknown=run('unknown-subpage',access,'r')
+        assert unknown['kind']=='unknown_t8110_partial_subpage_semantics'
+        blocked('unknown-subpage',access)
+    finally:
+        sys.setprofile(previous)
+    report=dict(status='PASS',new_segment_access_calls=4,new_access_resumes=1,
+        new_target_formatter_invocations=formatter_calls,new_target_formatter_instructions=7*formatter_calls,
+        original_calls=dict(calls),allowed_handoffs=3,blocked_handoffs=3,
+        original_descriptor_and_origin_preserved=True,high_iova_preserved=hex(address),
+        consumer_width_stop=width_stop,approved_page_replays_on_restore=0,
+        old_permission_calls_executed=0,old_retention_cases_executed=0,old_translation_cases_executed=0,
+        native_Bus_writes=0,actual_DMA_transactions=0)
+    save(output/'checks.json',report)
+    print(json.dumps(report))
+
+
 def check_snapshot_retention(source_root, fixture, output, *, expect_aliasing=False):
     """One new regression: retain live pending objects across both resumes."""
     directory = output/'snapshot-retention'/('before-fix' if expect_aliasing else 'after-fix')
@@ -248,11 +414,19 @@ if __name__=='__main__':
     parser.add_argument('--fixture',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--snapshot-retention-only',action='store_true')
+    parser.add_argument('--segment-bridge-only',action='store_true')
+    parser.add_argument('--ane-segments',type=Path)
     parser.add_argument('--expect-aliasing',action='store_true')
     args=vars(parser.parse_args())
     retention=args.pop('snapshot_retention_only')
+    segment_bridge=args.pop('segment_bridge_only')
+    ane_segments=args.pop('ane_segments')
     expect_aliasing=args.pop('expect_aliasing')
-    if retention:
+    if segment_bridge:
+        if retention or expect_aliasing or ane_segments is None:
+            parser.error('--segment-bridge-only requires --ane-segments and excludes retention flags')
+        check_segment_bridge(**args,ane_segments=ane_segments)
+    elif retention:
         check_snapshot_retention(**args,expect_aliasing=expect_aliasing)
     else:
         if expect_aliasing:

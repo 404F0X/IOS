@@ -247,6 +247,30 @@ static void first_current_accounting(Thread *t)
     query_clock_strict(t,active?0xa4c74:0xa4ce8);
 }
 
+/* Shared actual9B6E4..764 request tail. Its initial IRQ disable may itself
+ * need a fresh clock input; callers reach this helper only after it returns. */
+static U request_after_disable(Thread*t,U original_daif,U *current_result)
+{
+    Heap*h=&t->heap;U scheduler_lock=spin_take(t,0x50ac34);
+    U current=get(h,0xd9e28,8,0x9b6ec);if(current_result)*current_result=current;
+    if(current==4)stop(h,0x9b7c8,102);
+    U el=thread_architecture(t,MAPPER_MRS,0x94754,UINT64_C(0xd5384248),4);
+    if(!(el&12))stop(h,0x94770,102);
+    U spsel=thread_architecture(t,MAPPER_MRS,0x94760,UINT64_C(0xd5384208),0);
+    U el1t=!(spsel&1),in_exception=get(h,0x50ac29,1,0x9b704);
+    if(el1t){
+        current=get(h,0xd9e28,8,0x9b710);
+        U mode=get(h,current+0x2a,1,0x9b71c);
+        if(((!(original_daif&128))|in_exception)!=1)stop(h,0x9b814,102);
+        if((((original_daif>>7)&1)|in_exception)==1&&mode)stop(h,0x9b7e8,102);
+    }
+    if(in_exception&1){put(h,0x50ac2a,1,0,1,0x9b7c0);stop(h,0x9b774,102);}
+    put(h,0x50ac2a,0,0,1,0x9b750);
+    spin_drop(t,0x50ac34,scheduler_lock);
+    put(h,0x50ac28,1,0,1,0x9b75c);
+    return el1t?0x9b764:0x9b768;
+}
+
 static int thread_factory(const U arguments[6],U caller_return,U currentel,U spsel,
     U daif,thread_read_fn read,thread_write_fn write,thread_backed_fn backed,
     mapper_action_fn architecture,void*architecture_opaque,thread_result *out,U *final_daif)
@@ -348,17 +372,9 @@ static int thread_factory(const U arguments[6],U caller_return,U currentel,U sps
 
     /* The accounting-disabled input can reach the genuine EL1t request/SVC.
      * The ordinary feature-enabled input stops strictly at CNTPCT above. */
-    U original_daif=t->daif;(void)disable_irq(t);
-    U scheduler_lock=spin_take(t,0x50ac34);
-    U in_exception=get(h,0x50ac29,1,0x9b704);
-    U mode=get(h,thread+0x2a,1,0x9b71c);
-    if(((!(original_daif&128))|in_exception)!=1)stop(h,0x9b814,102);
-    if((((original_daif>>7)&1)|in_exception)==1&&mode)stop(h,0x9b7e8,102);
-    if(in_exception&1){put(h,0x50ac2a,1,0,1,0x9b7c0);stop(h,0x9b774,1);}
-    put(h,0x50ac2a,0,0,1,0x9b750);
-    spin_drop(t,0x50ac34,scheduler_lock);
-    put(h,0x50ac28,1,0,1,0x9b75c);
-    out->stop=0x9b764;*final_daif=t->daif;return 0;
+    U original_daif=thread_architecture(t,MAPPER_MRS,0x9b6d8,UINT64_C(0xd53b4237),t->daif);
+    (void)disable_irq(t);
+    out->stop=request_after_disable(t,original_daif,NULL);*final_daif=t->daif;return 0;
 }
 
 int runtime_thread_reference(const U registers[31],U sp,U currentel,U spsel,
@@ -515,8 +531,9 @@ static U resume_accounting_ticks(void*opaque,U vptr_pc,U slot_pc,U call_pc)
     if(fn!=0x94644){h->out->missing=fn;stop(h,call_pc,102);}
     return resume_ticks(s,0xd9d08,call_pc+4);
 }
+static U resume_disable_irq(AccountingResume*s);
 static unsigned resume_accounting_disable(void*opaque)
-{AccountingResume*s=opaque;return(unsigned)disable_irq(&s->thread);}
+{return(unsigned)resume_disable_irq(opaque);}
 static void resume_accounting_external(void*opaque,U pc,U target,U a,U b)
 {
     AccountingResume*s=opaque;(void)a;(void)b;
@@ -527,6 +544,20 @@ static void resume_phase(AccountingResume*s,unsigned phase,unsigned require_star
     timer_accounting_services services={s,resume_accounting_read,resume_accounting_write,
         resume_accounting_ticks,resume_accounting_disable,resume_accounting_external};
     thread_timer_accounting_phase_internal(&services,phase,require_started);
+}
+static U resume_disable_irq(AccountingResume*s)
+{
+    Thread*t=&s->thread;Heap*h=&t->heap;
+    U old=thread_architecture(t,MAPPER_MRS,0x9466c,UINT64_C(0xd53b4228),t->daif);
+    t->daif=old;(void)thread_architecture(t,MAPPER_DAIFSET,0x94670,2,0);t->daif|=128;
+    if(!(old&128)&&(get(h,0xb0380,1,0x94684)&4)&&get(h,0x50ab18,8,0x94690)){
+        U timestamp=resume_accounting_ticks(s,0x946a0,0xa50d8,0xa50dc);
+        U object=get(h,0x50ab18,8,0x946a8);
+        timer_accounting_services services={s,resume_accounting_read,resume_accounting_write,
+            resume_accounting_ticks,resume_accounting_disable,resume_accounting_external};
+        thread_timer_accounting_start_internal(&services,object,timestamp);
+    }
+    return !(old&128);
 }
 /* Actual A4F24 event2/4 path. A previous active range requires A4B74;
  * preserve that precise boundary outside this captured lifecycle. */
@@ -594,4 +625,65 @@ int runtime_thread_accounting_resume94644(const U registers[31],U sp,U daif,
         (void)thread_architecture(t,MAPPER_DAIFCLR,0x94708,2,0);t->daif&=~UINT64_C(128);
     }
     out->value=thread;out->stop=0x9b5e0;out->daif=t->daif;out->returned=1;return 0;
+}
+
+int runtime_thread_irq_accounting_resume94644(const U registers[31],U sp,U daif,
+    thread_read_fn read,thread_write_fn write,thread_backed_fn backed,
+    mapper_action_fn architecture,void*opaque,thread_accounting_result*out)
+{
+    if(!out)return 1;
+    memset(out,0,sizeof(*out));out->stop=0x94644;out->daif=daif;
+    if(!registers||!read||!write||!backed||!architecture){out->status=104;return 104;}
+    AccountingResume state={.out=out},*s=&state;Thread*t=&s->thread;Heap*h=&t->heap;
+    t->daif=daif;t->architecture=architecture;t->architecture_opaque=opaque;
+    h->read=read;h->write=write;h->backed=backed;h->out=&t->scratch;
+    int error=setjmp(h->escape);
+    if(error){out->stop=h->out->stop;out->missing=h->out->missing;
+        out->width=h->out->missing_size;out->daif=t->daif;out->status=(unsigned)error;return error;}
+    if(registers[30]!=0x94700||(daif&~UINT64_C(0x3c0)))stop(h,0x94700,102);
+    U now=resume_ticks(s,registers[0],registers[30]);out->timestamp=now;
+    timer_accounting_services services={s,resume_accounting_read,resume_accounting_write,
+        resume_accounting_ticks,resume_accounting_disable,resume_accounting_external};
+    out->accounting=get(h,0x50ab18,8,0xa57f0);
+    thread_timer_accounting_end_internal(&services,now);resume_phase(s,0,0);
+    (void)thread_architecture(t,MAPPER_DAIFCLR,0x94708,2,0);t->daif&=~UINT64_C(128);
+    /* Restore the real946C8 frame, not a constructor or another Bus frame. */
+    U return_pc=get(h,sp+0x18,8,0x9470c);out->thread=get(h,sp+8,8,0x94710);
+    if(return_pc!=0x9b5e0)stop(h,return_pc,102);
+    if(registers[27]&&(uint32_t)registers[21]>=(uint32_t)registers[20]){
+        out->value=out->thread;out->stop=0x9b450;out->daif=t->daif;out->returned=1;return 0;
+    }
+    /* Actual9B5EC ->9B6C0 reads the incoming DAIF before disabling IRQs. */
+    (void)thread_architecture(t,MAPPER_MRS,0x9b6d8,UINT64_C(0xd53b4237),t->daif);
+    (void)resume_disable_irq(s);
+    /* A complete request also needs scheduler state; the present input stops
+     * earlier at its independent counter, preserving that native boundary. */
+    out->stop=0x9b6e4;out->daif=t->daif;out->status=102;return 102;
+}
+
+int runtime_thread_request_resume94644(const U registers[31],U sp,U daif,
+    thread_read_fn read,thread_write_fn write,thread_backed_fn backed,
+    mapper_action_fn architecture,void*opaque,thread_accounting_result*out)
+{
+    if(!out)return 1;
+    memset(out,0,sizeof(*out));out->stop=0x94644;out->daif=daif;
+    if(!registers||!read||!write||!backed||!architecture){out->status=104;return 104;}
+    AccountingResume state={.out=out},*s=&state;Thread*t=&s->thread;Heap*h=&t->heap;
+    t->daif=daif;t->architecture=architecture;t->architecture_opaque=opaque;
+    h->read=read;h->write=write;h->backed=backed;h->out=&t->scratch;
+    int error=setjmp(h->escape);
+    if(error){out->stop=h->out->stop;out->missing=h->out->missing;
+        out->width=h->out->missing_size;out->daif=t->daif;out->status=(unsigned)error;return error;}
+    if(registers[30]!=0x946a8||(daif&~UINT64_C(0x3c0)))stop(h,0x946a8,102);
+    U now=resume_ticks(s,registers[0],registers[30]);out->timestamp=now;
+    U object=get(h,0x50ab18,8,0x946a8);out->accounting=object;
+    timer_accounting_services services={s,resume_accounting_read,resume_accounting_write,
+        resume_accounting_ticks,resume_accounting_disable,resume_accounting_external};
+    thread_timer_accounting_start_internal(&services,object,now);
+    U return_pc=get(h,sp+0x18,8,0x946b0);
+    if(return_pc!=0x9b6e0)stop(h,return_pc,102);
+    /* registers[23] was produced by the previous stage's actual9B6D8 MRS.
+     * The local94660 frame restores it unchanged; do not reread/replay MRS. */
+    out->stop=request_after_disable(t,registers[23],&out->thread);
+    out->daif=t->daif;return 0;
 }

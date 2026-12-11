@@ -26,19 +26,26 @@ def accounting_resume_check(args):
     from mmu_runtime_device_chain_check import plain
     from mmu_runtime_irq_registration_check import restore_result
     args.output.mkdir(parents=True,exist_ok=True)
-    source=load(args.targets/'source.json');name='actual-runtime-thread-counter-2-94644'
+    source=load(args.targets/'source.json');irq=args.irq_accounting_resume;request=args.request_resume
+    name=('actual-runtime-thread-counters-4-94644'if request else
+        'actual-runtime-thread-counter-3-94644'if irq else 'actual-runtime-thread-counter-2-94644')
     target=load(args.targets/(name+'.json.gz'));f=target['initial_frame'];bank=target['initial_architecture']
-    assert(f['pc'],f['x'][30])==('0x94644','0xa4cf0')
-    assert(target['frame']['pc'],target['frame']['x'][30],target['error'])==('0x94644','0x94700',3)
+    initial_lr,final_lr=('0x946a8',None)if request else('0x94700','0x946a8')if irq else('0xa4cf0','0x94700')
+    assert(f['pc'],f['x'][30])==('0x94644',initial_lr)
+    if request:assert(target['frame']['pc'],target['error'])==('0x9b764',0)
+    else:assert(target['frame']['pc'],target['frame']['x'][30],target['error'])==('0x94644',final_lr,3)
     raw=args.payload.read_bytes();memory=Memory(target,source,raw)
     arch=m.Architecture(source['words']);arch.restore(bank);memory.arch=arch;arch.bus=memory
     counter=bank['inputs']['counter_observations'];position=counter['position']
-    assert len(counter['observations'])==position+1
+    assert len(counter['observations'])>=position+1
     expected=[r for r in target['accesses']if r[0]=='w'and not memory.stack(r[2])]
-    experiment=dict(hypothesis='resume the first-current event1 timer query, consume exactly its new observation with the existing timer C algorithm, publish accounting and release the actual scheduler lock, then stop at the independent active IRQ-accounting timer read',
-        stage=name,scope=dict(entry='0x94644 LR=a4cf0',stop='0x94644 LR=94700'),
+    hypothesis=('resume the actual IRQ-disable accounting-start timer with one observation, execute the existing start/phase algorithms, restore the live94660 caller stack and run the shared real scheduler request to the first SVC without consuming later observations'
+        if request else'resume active IRQ-accounting end with its one new timer observation, accumulate elapsed ticks and restore IRQs, return through the actual factory stack to9B5E0, then execute the real9B6C0 disable-IRQ accounting-start path to its independent missing counter'
+        if irq else'resume the first-current event1 timer query, consume exactly its new observation with the existing timer C algorithm, publish accounting and release the actual scheduler lock, then stop at the independent active IRQ-accounting timer read')
+    experiment=dict(hypothesis=hypothesis,
+        stage=name,scope=dict(entry='0x94644 LR='+initial_lr,stop='0x9b764 before SVC'if request else'0x94644 LR='+final_lr),
         initial_frame=f,counter_input=counter,RAM_input='only this stage.initial_ram and existing own file backing',
-        stack_input='same saved A4BA8 frame, restore flags at SP+c/+10 and factory callee-saved registers at SP+40/+50/+68',
+        stack_input=('same saved94660 frame, actual9B6E0 caller return atSP+18; request incoming DAIF from original9B6D8 preserved inX23'if request else'same saved946C8 frame, factory thread atSP+8 and real caller return atSP+18'if irq else'same saved A4BA8 frame, restore flags at SP+c/+10 and factory callee-saved registers at SP+40/+50/+68'),
         guest_instructions=0,Unicorn_runs=0,parent_guest_replay=0,constructor_replay=0,allocation_return_services=0,callee_write_replay=0)
     save(args.output/'experiment.json',experiment)
     compressed(args.output/'input-target.json.gz',dict(**experiment,initial_architecture=bank,
@@ -51,7 +58,8 @@ def accounting_resume_check(args):
         assert not built.returncode,built.stderr
     lib=C.CDLL(str(library.resolve()));Read=C.CFUNCTYPE(U,U,C.c_uint)
     Write=C.CFUNCTYPE(None,U,U,U,C.c_uint);Backed=C.CFUNCTYPE(C.c_int,U,C.c_uint)
-    lib.runtime_thread_accounting_resume94644.argtypes=[C.POINTER(U),U,U,Read,Write,Backed,Action,C.c_void_p,C.POINTER(AccountingReference)]
+    reference=(lib.runtime_thread_request_resume94644 if request else lib.runtime_thread_irq_accounting_resume94644 if irq else lib.runtime_thread_accounting_resume94644)
+    reference.argtypes=[C.POINTER(U),U,U,Read,Write,Backed,Action,C.c_void_p,C.POINTER(AccountingReference)]
     failures=[];writes=[];actions=[];strict=[]
     @Read
     def read(address,width):
@@ -91,12 +99,13 @@ def accounting_resume_check(args):
         memory.blocks=[(int(r['address'],16),bytearray.fromhex(r['data']))for r in observed['final_ram']]
     else:
         registers=(U*31)(*(int(v,16)for v in f['x']))
-        status=lib.runtime_thread_accounting_resume94644(registers,int(f['sp'],16),bank['values']['daif'],
+        status=reference(registers,int(f['sp'],16),bank['values']['daif'],
             read,write,backed,action,None,C.byref(result))
         compressed(args.output/'C-target.json.gz',dict(status=status,result=plain(result),failures=failures,writes=writes,
             actions=actions,strict=strict,architecture=arch.state(),final_ram=snapshot(memory)))
     assert not failures,failures
-    assert(status,result.status,result.returned,result.stop,result.missing)==(103,103,0,0x94644,0),plain(result)
+    wanted=(0,0,0,0x9b764,0)if request else(103,103,0,0x94644,0)
+    assert(status,result.status,result.returned,result.stop,result.missing)==wanted,plain(result)
     canonical=[r[2:]for r in split_writes(expected)]
     assert writes==canonical,('ordered nonstack writes',len(writes),len(canonical),
         next(((i,a,b)for i,(a,b)in enumerate(zip(writes,canonical))if a!=b),None))
@@ -108,14 +117,15 @@ def accounting_resume_check(args):
         if memory.stack(a):continue
         assert data==wanted,('complete nonstack RAM',hex(a));compared+=len(data)
     assert arch.state()==target['architecture'],'complete architecture bank/events/inputs/domain'
-    assert result.counter_reads==1 and len(strict)==1 and len(actions)==3
+    assert result.counter_reads==1 and len(strict)==(0 if request else 1)and len(actions)==(5 if irq or request else 3)
     assert arch.inputs['counter_observations']['position']==position+1
-    report=dict(status='PASS_SAME_RESET_FIRST_CURRENT_ACCOUNTING_CONTINUATION_C',stage=name,scope=experiment['scope'],
+    report=dict(status=('PASS_SAME_RESET_REQUEST_TO_FIRST_SVC_C'if request else'PASS_SAME_RESET_IRQ_ACCOUNTING_END_TO_START_C'if irq else'PASS_SAME_RESET_FIRST_CURRENT_ACCOUNTING_CONTINUATION_C'),stage=name,scope=experiment['scope'],
         C=plain(result),ordered_nonstack_writes=len(writes),complete_nonstack_RAM_bytes=compared,
         successful_architecture_actions=len(actions),strict_counter_reads=len(strict),complete_architecture_equal=True,
-        first_query='A4BA8 event1 first-current accounting, A4CEC->94644, LR=A4CF0',
-        next_query='factory9B5DC scheduler lock release ->946C4 active IRQ accounting end,946FC->94644, LR=94700',
+        first_query=('request9B6DC/94660 disable IRQ active accounting start,946A4->94644, LR=946A8'if request else'factory9B5DC scheduler lock release ->946C4 active IRQ accounting end,946FC->94644, LR=94700'if irq else'A4BA8 event1 first-current accounting, A4CEC->94644, LR=A4CF0'),
+        next_query=('none; pending first SVC at9B764'if request else'factory9B5EC ->9B6C0 request ->9B6DC/94660 disable IRQ active accounting start,946A4->94644, LR=946A8'if irq else'factory9B5DC scheduler lock release ->946C4 active IRQ accounting end,946FC->94644, LR=94700'),
         counter_position=[position,position+1],guest_instructions=0,Unicorn_runs=0,parent_guest_replay=0,
+        unconsumed_counter_observations=len(counter['observations'])-position-1,
         constructor_replay=0,allocation_return_services=0,callee_write_replay=0,target_saved_before_compare=True)
     save(args.output/'checks.json',report);print(json.dumps(report,indent=2))
 
@@ -583,5 +593,7 @@ if __name__=='__main__':
     p.add_argument('--reserve-stages',nargs='+',help='new cached9C350 input and actual free continuation')
     p.add_argument('--adopt-prefix',action='store_true',help='only independent C against the saved actual7C14 stages; no guest/Unicorn')
     p.add_argument('--accounting-resume',action='store_true',help='only independent C from the saved new94644 counter Frame')
+    p.add_argument('--irq-accounting-resume',action='store_true',help='only independent C from the saved IRQ-accounting end counter Frame')
+    p.add_argument('--request-resume',action='store_true',help='only independent C from the saved IRQ-accounting start Frame to first SVC')
     args=p.parse_args()
-    (accounting_resume_check if args.accounting_resume else adopt_prefix_check if args.adopt_prefix else reserve_check if args.reserve_stages else factory_check if args.factory_stage else check)(args)
+    (accounting_resume_check if args.accounting_resume or args.irq_accounting_resume or args.request_resume else adopt_prefix_check if args.adopt_prefix else reserve_check if args.reserve_stages else factory_check if args.factory_stage else check)(args)

@@ -2,7 +2,7 @@
 还原并实现M4 iPad Pro／T8132／iPadOS 17.6.1（21G101，必要时对照21G93）的系统代码、状态与跨组件行为；完整启动、硬件边界、SEP及驱动均在目标内，整体未完成。
 
 ## 已确认事实
-- 本文件是唯一当前状态；已确认完整历史见Git cfc9d8a:STATE.md及更早提交，直接复用，不重新审计。各组件文档保存输入边界、实际scope和停点。
+- 本文件是唯一当前状态；已确认完整历史见Git 0ff30c8:STATE.md及更早提交，直接复用，不重新审计。各组件文档保存输入边界、实际scope和停点。
 - R=C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS；P为同级recovered-artifacts；Q=C:/Users/Color_Fox/apple-research-generated/20261210。GitHub 404F0X/IOS，work/m4-state-continuation，草稿PR #1，已授权私有推送。
 - WSL Codex-AppleResearch/researcher的VHD在G:/Hackergame/research/Codex-AppleResearch/ext4.vhdx，与Docker分开；venv已有Unicorn/Capstone/gcc，Windows Python无Unicorn。证据research/recovery/。
 - F盘恢复路线结束：旧WSL重启后RAM已失、swap有效区域全0；完整旧Ghidra/总报告未找回，核心源码与现场已恢复。证据Git d7151e6:STATE.md及recovery-data/，不再扫描F或旧内存。
@@ -24,7 +24,7 @@
 - 同caller新2条/C完成真实DSB ISHST，CompletionMemory/OrderedArch覆盖12次write和1次atomic，RAM不变；当前93e14读594e0缺8B metadata数组基址，映射/TLBI未执行。完整Frame/13条完成库存/读fault恢复通过，guest0；证据request_finish*及20261211-sptm-request-barrier恢复包。
 - SPTM真实metadata早期writer88af8、MMU后alias writer89428；5bb40/48由887ec/887f8从BootArgs产生，存储由firstAvail/pool2预留。当前request无同Bus88770启动祖先，缺BootArgs/workspace/地区表/库存，保留93e14；新guest0。证据request_metadata*及Q/sptm-request-metadata/。
 - TXM四组3700词和局部链已实现；fatal停5805c SVC，pre-TXM停SPTM60b14 MDSCR，world/MMU/SPRR/异常输入缺失，586e8未发布。证据research/txm_exception_entry/mdscr_producer.md。
-- DART target方法/寄存器/context/error已核对；DIAG_LOCK六输入551词/C向三实例写TLB_OP400，严格停7b190缺写后状态。社区AccessSession复用原叶PTE检查RD/WR和跨页首次拒绝，12新调用及旧快照隔离回归通过；partial-subpage语义unknown，native写0。证据research/dart/{target_driver,target_registers,context_handoff,error_status,diagnostic_lock,community_access}*。
+- DART target方法/寄存器/context/error已核对；DIAG_LOCK六输入551词/C向三实例写TLB_OP400，严格停7b190缺写后状态。社区AccessSession复用原叶PTE检查RD/WR和跨页拒绝，12新调用及快照隔离回归通过；再接真实64位segment/TargetSegment消费，4新检查/1恢复/7formatter词通过，高IOVA10001fff000保留到原u32边界。partial-subpage unknown/native写0。证据research/dart/{target_driver,target_registers,context_handoff,error_status,diagnostic_lock,community_access}*。
 - DART保留BUSY分支新30条原字/C通过：实际100/10^9秒等待，以明确24MHz软件频率/0,1,2有限counter和两次event执行WFE/比较/原poll返回7acbc(X0=1)。样本不会充当后续counter，事件消费后清0；完整83871B RAM未改、3epoch恢复guest0。原postwrite硬件状态缺口未接通。证据research/dart/busy_wait*及Q/dart-busy-wait-ns/。
 - DART同BUSY分支再90条/C真实scheduler失败返回0并释放锁，外层重试再取锁/读BUSY，停7b1b8缺新counter。owner7/queued1/inflight0保留，完整RAM/Frame/16顺序store及host恢复通过，新增输入0/父重放0。证据research/dart/busy_scheduler*。
 - SEP正文仍加密；AP收发/ASC-v6/锁/六层ctor/endpoint发现及panic-buffer分支已可执行。完整postMailbox三路571条通过；实际映射、endpoint表发布、typed库存/锁组/panic共享buffer待生产。证据research/sep_ap/及research/typed_heap/sep_*。
@@ -44,7 +44,7 @@
 - 同MMU runtime零偏移120条及另列CPU函数251条通过；未知SP_EL1由原MOV真实写eba70，文件patchbay是显式未patch组件。新接data delta10000000/24000000两组，共742条/C/Unicorn通过，栈与patchbay按原表放PA、零偏移别名缺失；独立C核对22地址及完整父表不变，8epoch恢复各98312B/guest0。三组主链都停95354 MIDR_EL1，CPU测试值不回填；code非零仍是父取指边界。证据mmu_runtime_boot*及Q/ane-mmu-runtime-relocated-*。
 - 显式non-native CPU/DCZID分支已由reset原表续runtime，43042条/DC10744次清343888B BSS；再按Mach-O _rtk_page_tables/240可写原PTE接CC backing，新245773条/DC61438次真实清3932160B arena，Unicorn全架构/RAM及独立C通过。随后cold-file-image物化未写d9d70四字节，按__data接3932B CC backing，新1014条真实copy3936B DATA后停CLIDR。父重放0，原native CPU/DC/guard未知Frame保留。证据mmu_runtime_{cpu,bss,zva,arena,data}*。
 - 同Bus明确non-native CTR80040004后新90390条/C与Unicorn通过，原MUL W产32768B容量；原MMU-on分支产50bf08 context并保留TTBR0=f7f80，原9db6c/70实际串8192个40B节点、head508540。新RAM0/父重放0，现94754缺CurrentEL；SPSel由本机50c/9495c/94964原MSR产0。证据mmu_runtime_cache_tail*及Q/ane-mmu-runtime-cache-tail/。
-- 同Bus SVC/ERET bank桥已接既有EL1State/WorkerState语义，缺VBAR的800B Frame/完整架构及容器身份原子保持，host-only guard通过/guest0；实际trap仍待本机后继到达。接口mmu_runtime_traps*，不导入旧WorkerState或默认FP bank。
+- 同Bus首SVC→完整context保存→selector/恢复→ERET已贯通；754原词/Unicorn及5段独立C通过，840B context含末32B保留区一致。实际D8948→worker D8AC0/context2000583C90，ERET到9C254/SP2000583C80/EL1t/DAIF0；worker尚未执行。显式软件FPSR11/FPCR01000000及4096B CC异常栈单列，原生FP未知现场保留。证据mmu_runtime_thread_{svc,schedule}*。
 - 同reset配置/VM新88117条/26段Unicorn完整CPU/SIMD/RAM/写序列通过；真实config d9638/VM d9528，C核对680B字段、分配、AT、递归映射及AIDR共8项。明确CC backing2031616B/冷文件槽32B/AIDR0软件输入；原AIDR未知Frame保留。现99e68读Device VA2e0000040→PA501600040缺硬件值，7c14未到；证据mmu_runtime_configuration*。
 - 控制类35输入/927词与完整23命令已实现；真实C mapper首次分割/初始化2048项/写34叶/35TLBI、复用引用1→2，各6348464B RAM通过。99d70整链接真实mapper后7顺序写/完整RAM/bank/domain一致，停99e68；alias服务/写回放/新guest0。社区ASC布局为跨代推断，native值未知；证据mmu_runtime_device_{dispatch,mapper,chain}*。
 - Device路由已默认接configuration恢复/快照，普通overlay不能充当寄存器；host通道/有限port恢复通过。实际99e68尝试1次退休0，完整800B Frame/全部RAM/架构保持，仍缺PA501600040；既有实机日志无bank值。证据mmu_runtime_io*。
@@ -59,17 +59,17 @@
 - cache controller96c14完整C真实mapper/tuning/heap/getters/setter返回9e564/W0=0，460写/6348464B RAM/407架构动作与port61通过；commands2..8新8ABI/2222词、active记账4ABI/612词、调谐RMW6ABI/772词通过。counter/trace/callback准确strict。证据mmu_runtime_cache_controller*及mmu_runtime_tunables_check*。
 - cold-file软件支线准入ECDB0的4B计数字、ECDD8/1696B调谐及D8890/8B常量slot；同UUID/S_REGULAR/无重定位/同Normal映射/无覆盖写，mutable RAM新增0，原预启动patch未知现场保留。两私有寄存器8原读写已定位且先读后setter，无原生初值。证据peripherals准入与Q/ane-private-register-source/。
 - 同reset调度初始化9c3fc实际C返回855c；priority将worker base/effective62→63，15写/19读/7架构事件一致；记录池真实0→2048/256次malloc256，7426规范写/6348464B RAM/1539架构事件及domain/Device通过。新guest/UC0。证据mmu_runtime_scheduler_init*。
-- 同resetA3988完整C经dispatcher/72B表/工厂/priority/command9返回8564，761写/6348472B RAM/20架构事件通过；worker ID0=D8ac0自分配stack800。registry cap8→256/新表2000582c60/旧表free通过。7c14实际adopt1495词/完整Unicorn通过，C前缀224写和计时续接6写/6348464B RAM/实际架构通过，产current D8948/context及TPIDRRO2000572110；一次独立100000100后停94644/LR94700缺下一counter。证据mmu_runtime_thread*、mmu_runtime_service_table*。
+- 同resetA3988完整C经dispatcher/72B表/工厂/priority/command9返回8564，761写/6348472B RAM/20架构事件通过；worker ID0=D8ac0自分配stack800。registry cap8→256/新表2000582c60/旧表free通过。7c14实际adopt1701词/完整Unicorn与四段C通过，产current D8948/context及TPIDRRO2000572110，实际到9B764首SVC；counter已消费至100000300，其余3个明确观测保留。证据mmu_runtime_thread*、mmu_runtime_service_table*。
 - AVD真实DECODE wrapper/command/queue已到8919448缺mapped-base；通信构造实际产64KiB backing/tracker，正常IOBuffer/帧资源仍待VM。失败分支单列，成功frame资源0。证据research/avd/{decode_wrapper,communication_init}*。
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- recovery-data旧包保留；新20261211-ane-scheduler-thread-runtime.tar.gz含387文件/248719080B原始/10514184B压缩，相对Q解压，保存外围45stage/adopt3stage、全部新C及DART权限/快照修前修后现场；生成so/o/pyc排除，前批见Git cfc9d8a。
+- recovery-data旧包保留；0ff30c8的20261211-ane-scheduler-thread-runtime.tar.gz保存387文件/248719080B原始/10514184B压缩；新20261211-ane-first-svc-dart-segment.tar.gz增量保存101文件/25711608B原始/2502184B压缩，相对Q解压，含新adopt两段/SVC/完整context/selector/ERET及C、DART段交付；so/o/pyc排除。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验
-- ANE runtime：当前栈adopt已1495词/Unicorn及两段C通过，真实event1首current记账已产timestamp100000100；下一步从保留94644/LR94700接IRQ accounting end，需另一个独立counter，再续首SVC。保留本机worker/registry256/记录池2048、SPSel0/DAIF280及TPIDRRO，不用旧分支/旧counter。原生输入与软件profile分列。
-- ANE调度：configuration同Bus以7c14分界，当前adopt在首SVC之前缺新counter；后续7c30 factory及trap桥继续用本机实际当前线程/context/CPU bank，不把独立worker的constructor当运行中保存态。独立AT与AP/VM依赖保留。
+- ANE runtime：同reset已ERET至worker入口9C254，下一实验从本机当前Frame/stack/context继续执行worker；预期启动信号/等待或下一精确缺项，保存新target后只检查新增原词/C。当前counter position6/7，100000600仅余一次；原生FP未知分支和全部同Bus产物沿用。
+- ANE调度：当前同步SVC的context保存和切换已对上完整寄存器/RAM/架构，后续按worker真实调用连接；native IRQ/独立AT/AP/VM依赖仍缺，原7C30 caller等待未来调度返回。不得把当前有界软件CPU/Device/profile当成原生完整启动。
 - AVD：从有序祖先接zone_submap_init→kmem_suballoc→真实map/页库存，保留当前zone+20活动expander；不从其他Bus移植map或在持锁现场晚初始化。
 - VM/VFS/typed：接有来源BootArgs内存/DT/video与kernel_map/pmap，再生产zone_submap、metadata、percpu/永久区，续原UPL/free和allocator；相同未知输入不重跑。
 - SPTM已定位metadata启动生产链，需有来源BootArgs/loader/pool2祖先再接93e14映射/PTE/TLBI，不能晚插88770到活动request。TXM/SEP待真实world/MMIO/映射库存；DART保留postwrite与counter未知现场，不重复BUSY循环。完整启动/SEP正文未完成。

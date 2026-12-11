@@ -117,4 +117,25 @@ int runtime_thread_accounting_resume94644(const thread_word registers[31],
     thread_word sp,thread_word daif,thread_read_fn read,thread_write_fn write,
     thread_backed_fn backed,mapper_action_fn action,void *architecture_opaque,
     thread_accounting_result *);
+/* Continue the next saved94644 Frame, LR94700, inside scheduler-lock IRQ
+ * restore. Execute timer/accounting end, restore IRQs and return through
+ * the real live stack to9B5E0. The reached9B6C0 request reads live DAIF and
+ * disables IRQs through the actual accounting-start algorithm; each new
+ * counter read requires its own action8 input. Same finite function scope
+ * and strict result ABI as the preceding accounting continuation. */
+int runtime_thread_irq_accounting_resume94644(const thread_word registers[31],
+    thread_word sp,thread_word daif,thread_read_fn read,thread_write_fn write,
+    thread_backed_fn backed,mapper_action_fn action,void *architecture_opaque,
+    thread_accounting_result *);
+/* Saved94644 LR946A8: finish the reached IRQ-accounting start using its
+ * one actual timer observation, restore the real94660 stack to9B6E0, and
+ * execute the shared scheduler request to9B764 (before SVC). registers[23]
+ * is the incoming request DAIF produced by9B6D8 in the preceding stage.
+ * CurrentEL/SPSel are read at94754/94760 through the current action bank.
+ * Status0/returned0 at9B764 denotes the genuine pending instruction, not
+ * an exception, a wait return, or a constructed live context. */
+int runtime_thread_request_resume94644(const thread_word registers[31],
+    thread_word sp,thread_word daif,thread_read_fn read,thread_write_fn write,
+    thread_backed_fn backed,mapper_action_fn action,void *architecture_opaque,
+    thread_accounting_result *);
 #endif

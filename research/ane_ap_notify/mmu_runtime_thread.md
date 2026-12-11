@@ -57,6 +57,12 @@ cached original-word/Unicorn checks cover complete CPU/SIMD/live-stack state.
   Bus's declared geometry and backing rules.
 - `runtime_thread_accounting_resume94644(registers,sp,daif,...,result)` is the
   new direct continuation described below; it consumes the saved live Frame.
+- `runtime_thread_irq_accounting_resume94644(registers,sp,daif,...,result)`
+  continues the following saved IRQ-accounting end Frame through its real
+  factory return and the next disable-IRQ accounting query.
+- `runtime_thread_request_resume94644(registers,sp,daif,...,result)` continues
+  that reached accounting-start query through the shared actual request tail
+  to the first SVC instruction.
 
 Status100 reports missing RAM with precise address/width;103 is the actual
 missing CNTPCT at `94644`;104 is an absent architecture operation. Earlier
@@ -158,10 +164,78 @@ Command: `python research/ane_ap_notify/mmu_runtime_thread_check.py
 --accounting-resume --targets ../../ane-mmu-runtime-thread/adopt
 --output ../../ane-mmu-runtime-thread/accounting-resume`.
 
+## IRQ accounting end to request accounting start
+
+`actual-runtime-thread-counter-3-94644.json.gz` starts at94644 withLR94700,
+SPea830 andDAIF280. Its single new non-native observation is100000200.
+The C entry `runtime_thread_irq_accounting_resume94644` uses only this stage's
+initial RAM, GPR/SP inputs and architecture bank, retaining the old prefixes.
+
+The existing real timer and accounting-end algorithms calculate the adjusted
+tick and elapsed100. They raise50AB09, add100 toD8A30+28, clearD8A30+20 and
+clear50AB09. The existing phase0 algorithm returns on actual state. Original
+94708 clears IRQ masking; the saved946C8 stack supplies the factory receiver
+atSP+8 and the actual return address9B5E0 atSP+18.
+
+The factory's reached9B5EC calls9B6C0. At their actual algorithm points C
+executes9B6D8 MRS DAIF,9466C MRS DAIF and94670 DAIFSet2. Its new
+`resume_disable_irq` helper runs real virtual-clock dispatch and delegates
+accounting start to the existing algorithm when an observation is available.
+This input reaches94644 through946A4, withLR946A8, and stops for a fresh
+counter observation before accounting-start writes.
+
+`Q/ane-mmu-runtime-thread/irq-accounting-resume/checks.json` records
+`PASS_SAME_RESET_IRQ_ACCOUNTING_END_TO_START_C`:4 ordered nonstack stores,
+6348464B complete nonstack RAM and5 successful architecture actions match.
+Full architecture values, inputs, events and domain match. Counter position
+advances2 to3; the next missing read preserves architecture. FinalDAIF280,
+strict103/94644. The C outcome was saved before comparison; new guest,
+Unicorn, constructor, parent-prefix and old-C executions are0.
+
+Command: `python research/ane_ap_notify/mmu_runtime_thread_check.py
+--irq-accounting-resume --targets ../../ane-mmu-runtime-thread/adopt
+--output ../../ane-mmu-runtime-thread/irq-accounting-resume`.
+
+The checker selects this target by its fixed name. Earlier `--adopt-prefix`
+and `--accounting-resume` selections remain fixed as later stages are appended.
+
+## Actual request reaches first SVC
+
+`actual-runtime-thread-counters-4-94644.json.gz` starts at94644,LR946A8,
+SPea7d0 and finishes at9B764, before executing SVC. Root independently
+declared four finite non-native observations100000300/400/500/600. This
+actual scope consumes only100000300: position3 to4, ledger length7. The
+remaining three entries retain their original values and order.
+
+`runtime_thread_request_resume94644` starts directly from this new live
+Frame. Existing timer C calculates adjusted ticks and the existing accounting
+start algorithm writesD8A30+20=100000300, increments+38 to1, and executes its
+real phase1 check. The saved94660 stack returns to9B6E0. Original request
+DAIF200 comes fromX23, already produced by the preceding stage's9B6D8 MRS.
+
+`request_after_disable` is shared with the factory's request tail. It takes
+the real scheduler lock, reads this Bus's current record and executes the
+actual94754/94760 MRS operations. CurrentEL4/SPSel0 selects EL1t. Actual
+50AC29=0, originalI=0 and current+2A=0 pass the original guards. C clears
+50AC2A, releases the scheduler lock and sets50AC28=1 before stopping9B764.
+
+`Q/ane-mmu-runtime-thread/request-resume/checks.json` records
+`PASS_SAME_RESET_REQUEST_TO_FIRST_SVC_C`:6 normalized ordered nonstack stores,
+6348464B complete nonstack RAM and5 successful architecture actions match.
+Full architecture values, inputs, events and domain match. Status0/returned0
+denotes the pending SVC instruction; finalDAIF280. All three unused counter
+observations remain unchanged. C output was saved before comparison; new
+guest, Unicorn, constructor, parent-prefix and old-C executions are0.
+
+Command: `python research/ane_ap_notify/mmu_runtime_thread_check.py
+--request-resume --targets ../../ane-mmu-runtime-thread/adopt
+--output ../../ane-mmu-runtime-thread/request-resume`.
+
 ## Remaining execution boundaries
 
-The next `94644` read has no independent observation. First live SVC remains
-pending. Event trace transport and previous active-range branches beyond the
+The actual reset lineage has reached its first live SVC at9B764. Its same-Bus
+exception entry and context-save continuation are implemented in
+[the SVC component](mmu_runtime_thread_svc.md). Event trace transport and previous active-range branches beyond the
 captured continuation retain strict boundaries. Other thread commands and a
 full native startup/IRQ provenance remain outside the checked function scopes.
 

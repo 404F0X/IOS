@@ -971,3 +971,39 @@ host guard保持完整architecture和Device状态、访存0/guest0/父重放0，
 DART修复结果：修前保留快照恢复错误输出45056B；_report/snapshot/restore深拷贝后，新单一回归的原会话与恢复分支各24576B、叶顺序/结果一致，旧pending/checkpoint全程序列化字节不变。只新增一次access和两次resume，旧12调用/11项执行0；原生Bus写0。结果保存在snapshot-retention/{before-fix,after-fix}/checks.json。
 
 本批恢复包recovery-data/20261211-ane-scheduler-thread-runtime.tar.gz含387文件/248719080B原始/10514184B压缩，相对Q解压。保全外围45stage、当前栈adopt1495词/三stage及所有新增C输入/结果、DART原码依据/权限与快照修前修后；旧包保留，so/o/pyc排除。配置/邮箱/cache/service真实返回，worker/registry256/记录池2048及current/TPIDRRO由同Bus产生；当前94644/LR94700缺下一独立counter，整体系统未完成。
+
+## 2026-12-11 当前栈线程IRQ记账结束与首SVC
+
+假设：在同Bus保留94644/LR94700/DAIF280现场后，独立声明一次非native CNTPCT=100000200，可以由原timer/accounting end消费本次值，完成scheduler锁释放并继续当前栈adopt到首9B764 SVC或下一真实缺项。前一100000100已消耗，不重复提供；频率仍为既有明确48MHz软件输入。预期只追加一次观测，原current D8948/context2000572110、worker/registry256/记录池2048及全部MMU/Device状态沿用本机实际产物，新target先存再做新增原词/独立C对照，父45stage/已通过adopt段不重放。
+
+## 2026-12-11 DART权限到ANE segment消费桥
+
+假设：复用现有OutputHost64的16B段和固定m1n1原walker后，AccessSession可将只有完整允许的r/w范围交付现有ANE TargetSegment消费者，拒绝/缺项/未知路径保持首停点和前缀。新接口保留原IOVA/长度/段字节/来源，PA仅为独立翻译结果；快照恢复不得重复已通过页。先保存新增输入，验证allow/deny/缺字节恢复及高IOVA保持；必要时现有formatter只运行一个新有限软件ABI，不改旧结果、不写native Bus。结果保存Q/dart-ane-segment-access，旧12权限/retention/11翻译不重跑。
+
+结果：100000200消费后新增84条原指令/完整Unicorn通过，adopt累计1579词；94644的下一调用来自LR946A8/SPea7d0，即原9B6DC禁IRQ时的accounting start。下一个实验显式声明有限独立counter观测100000300、100000400、100000500、100000600，四个值逐项绑定原94644/D53BE028；不由前样本生成、不默认延续，耗尽或不同请求严格停。该有限trace与Device有限port采用相同输入原则，避免每次锁切换单独重启工具。预期原禁/恢复IRQ及调度请求推进到首9B764 SVC或新缺项，未消费项保留在同Bus输入中。原native未知现场保留，先存admission/target，再仅检查新增stage；原45stage和已通过adopt不重放。
+
+有限counter结果：只消费100000300(position3→4,len7)，原94644/LR946A8后的122条原指令通过完整Unicorn对照，实际到9B764/error0首SVC，adopt累计1701词。新request续接C通过6条有序非栈写/6348464B RAM/5实际架构动作及完整bank/inputs/events/domain；CurrentEL/SPSel真实读4/0，DAIF280，未消费的100000400/500/600原样保留。此前IRQ-end C亦通过4写/5架构动作，累计+100及start清零。
+
+下一实验：用当前9B764的本机VBAR92800、SP_EL1 EBA70、SP_EL0当前EA7F0和TPIDRRO2000572110，调用已有mmu_runtime_traps的明确EL1t no-routing SVC规则，再执行本机原vector至首严格缺项/ERET。先保存SVC前后与vector target，再以原指令/独立C对照。新增RAM/寄存器值0，不导入旧WorkerState；FPSR/FPCR仍缺，若原vector读到则准确保留此前context写，不补0。新的exception routing ABI独立标为软件profile。
+
+SVC实际结果：既有同Bus架构桥投递到92800/SP EBA70，产生ELR9B768/SPSR80000284/ESR56000000，FAR未知保持。原vector第一条SUB后SP EB728，首STP在92804缺EB728 backing；1条新原指令/完整Unicorn通过。独立C的SVC转换、完整停止Frame、6414000B全部RAM及架构通过，无成功context写。该未知栈现场保留。
+
+下一实验：同UUID Mach-O明确_rtk_irq_stack=EAA70..EBA70/4096B，当前SP_EL1来自本机94960写SP及94964 outgoing-SP原事件。仅在同原writable Normal leaf、无先前Bus字节/写者且segment可写时，显式准入该完整栈区的CC原始storage；不填0/文件内容/CPU bank，不增加其它页。预期从原92804 Frame继续真实context保存至首缺bank/ERET，保留原SVC/首缺栈target，新target先保存后做原词及新C比较。资料不足的FPSR/FPCR继续严格缺失。
+
+原栈续接结果：新增35条原指令/完整Unicorn通过，原vector共36词；独立C从真实92804 Frame继续，37有序写/6418096B全部RAM/完整停止Frame及架构通过，真实context2000572110前280B GPR/SP/ELR/SPSR/CPACR已保存，严格92C20缺FPSR，FPCR尚未读。
+
+下一实验：保留该原native FP未知现场后，显式声明软件FPSR=11、FPCR=01000000（两者独立初始架构状态，非默认0/非设备观测），仅接原92C20/92C24读取，不从constructor或SIMD内容推导。预期原码完成本机0x348 context保存，先在真实92C70保存边界，再同Frame继续原selector/恢复链至92D60 ERET或首新缺项；原未消费3个counter观测继续按有限ledger消费。新增RAM0、不导入旧线程/CPU bank，所有target先存后做新增原词/独立C比较，旧scope不重放。
+
+软件FP分支实际结果：原92C20继续至92C70，再由同Frame执行原selector/context restore至92D60/error0 ERET。新增718条原指令/完整Unicorn通过，vector/schedule累计754词，旧36词只消费缓存。原selector从本机ready/current取得worker context2000583C90，实际恢复ELR9C254/SPSR4/SP_EL0 2000583C80、CPACR300000、FPSR/FPCR0，DAIF2C0，SP EBA70；两个独立counter100000400/500被消费，100000600仍保留。完整context及selector新C正在对照；原native FPSR缺口仍保留。
+
+下一实验：在原92D60已保存Frame上，用既有mmu_runtime_traps.eret规则及此前明确EL1t no-routing ABI执行真实ERET架构交付。输入全来自原selector/context restore产生的bank，新增RAM/寄存器值0；先保存before/after，不运行新worker代码。预期PC9C254/SP2000583C80、SPSel0/DAIF0，全部GPR/SIMD和RAM保持；以新独立C转换比较，不回放旧SVC/selector/context。
+
+最终结果：完整context新C通过20原词/66有序写/新增528B，整个840B对象（此前280B和末32B保留区）及6418096B RAM一致。实际selector/context restore独立C通过167规范非栈读beat/32写/6348464B非栈RAM/26架构动作，完整31GPR/32SIMD/SP/PC/NZCV和bank/inputs/events/domain一致；真实current D8948→worker D8AC0/context2000583C90。counter只消费100000400/500，position4→6，100000600保留。
+
+ERET及独立C结果：原92D60真实交付PC9C254/SP2000583C80/NZCV0/SPSel0/DAIF0，全部GPR/SIMD/bank/inputs/domain/6418096B RAM/Device一致，FAR未知保留。worker指令尚未执行，新增RAM/寄存器输入0；完整SVC链754原词已有Unicorn对照，5个C scope均通过，汇总checks状态PASS_SAME_RESET_FIRST_CONTEXT_SWITCH。原生FP缺失现场与显式软件FP分支分开保留。
+
+DART段交付结果：4次新segment访问/1次恢复、3允许交付/3阻止，原formatter一个新ABI共7原词通过。高IOVA10001fff000/6000及完整16B descriptor和来源原样送至现有TargetSegment，再到原eiln/ane prepare的u32边界；approved页恢复重放0、旧权限/快照/翻译调用0、native Bus写和实际DMA0。新增权限diff一次审查无真实缺陷。
+
+新增恢复包recovery-data/20261211-ane-first-svc-dart-segment.tar.gz含101文件/25711608B原始/2502184B压缩，相对Q解压；先保留0ff30c8及更早包作为父依赖。本包增量保存adopt两段及有限counter输入、新IRQ/request C、全部首SVC/FP/context/selector/ERET现场及C、DART段交付；生成so/o/pyc排除，旧包未覆盖。
+
+下一实验：从实际ERET后9C254 worker入口，使用同Bus当前Frame、2000583C80栈、2000583C90 context和剩余一次counter观测执行原worker。预期其真实startup signal/等待或下一缺项；不导入旧独立worker RAM/CPU bank，不重跑已通过adopt/SVC/selector，先保存新增target再比较。完整启动和硬件状态仍待继续还原。

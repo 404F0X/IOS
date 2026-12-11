@@ -121,3 +121,42 @@ the same missing byte. Both paths produce identical ordered leaves and
 `snapshot-retention/after-fix/checks.json` is PASS. This single new regression
 uses one access call and two resumes; the prior 12 calls and old 11 cases were
 not replayed. Run it with the existing command plus `--snapshot-retention-only`.
+
+## Permission-gated OutputHost64 -> ANE segment bridge
+
+```python
+state = access.access_segment64(descriptor16, 'r', origin=descriptor_source)
+# After a strict pending input, snapshot/restore and resume() retain the full
+# descriptor and resume at the first unchecked page.
+segment = access.to_ane_segment(handle=handle, tile=tile)
+address, length = segment.decode()   # existing community_ane.TargetSegment
+```
+
+The request stores the exact 16-byte `<QQ>` OutputHost64 descriptor, IOVA,
+length, access kind and original provenance before walking. These fields are
+deep-copied with the checkpoint. `to_ane_segment` requires complete allowed
+access to the whole descriptor and invokes the existing `TargetSegment.decode`.
+It passes the unchanged descriptor/origin with `bits=64`. Denied, pending and
+unknown-subpage paths raise `ane_segment_access_not_allowed` with their full
+access state and approved prefix before invoking that consumer. Translated
+physical ranges remain separate from the descriptor's IOVA.
+
+`Q/dart-ane-segment-access/checks.json` is PASS: 4 new segment-access calls,
+one restored resume, 3 allowed handoffs and 3 blocked handoffs. The source
+OutputHost64 formatter ran once on a new explicit software IOVA/length ABI:
+7 original target instructions, saved before/result in `formatter-input.json`
+and `formatter-target.json`. Other inputs/results and pending/complete
+checkpoints are saved alongside them.
+
+The high IOVA `0x10001fff000`, length `0x6000`, complete raw segment and original
+origin survive delivery and restoration. The missing-byte case resumes without
+replaying the approved first page and reads only the missing second leaf table.
+The existing eiln/ane `CommunityANE.prepare` receives that exact checked segment
+and stops at its original `community_32bit_IOVA_window` guard. Its u32 request
+format remains the downstream boundary. All native Bus writes/DMA transactions
+and old permission/retention/translation case executions are zero.
+
+The new checker entry uses `--segment-bridge-only --ane-segments
+Q/ane-community-code/target-segments.json`, the existing `--source-root` and
+`--fixture`, and `--output Q/dart-ane-segment-access`. It reuses the cached
+original community library and source bindings without running their old cases.

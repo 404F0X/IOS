@@ -6,11 +6,13 @@ units or endpoint semantics. A bit named UNCACHABLE is never a subpage bypass.
 """
 from __future__ import annotations
 from copy import deepcopy
+import struct
+import sys
 
 if __package__:
-    from .community import NeedInput, PAGE_SIZE, TranslationSession, uint
+    from .community import NeedInput, PAGE_SIZE, RESEARCH, TranslationSession, uint
 else:
-    from community import NeedInput, PAGE_SIZE, TranslationSession, uint
+    from community import NeedInput, PAGE_SIZE, RESEARCH, TranslationSession, uint
 
 LINUX_PIN = 'adc218676eef25575469234709c2d87185ca223a'
 LINUX_ROOT = 'https://github.com/torvalds/linux/blob/'+LINUX_PIN+'/'
@@ -44,6 +46,17 @@ class AccessSession:
         return self.translation.inputs
 
     def access(self, iova, length, kind, *, origin):
+        return self._begin(iova, length, kind, origin=origin)
+
+    def access_segment64(self, descriptor, kind, *, origin):
+        """Check the exact OutputHost64 <IOVA, length> bytes before handoff."""
+        descriptor = bytes(descriptor)
+        if len(descriptor) != 16:
+            raise ValueError('complete 16-byte OutputHost64 descriptor required')
+        iova, length = struct.unpack('<QQ', descriptor)
+        return self._begin(iova, length, kind, origin=origin, segment64=descriptor.hex())
+
+    def _begin(self, iova, length, kind, *, origin, segment64=None):
         uint(iova, 64, 'IOVA'); uint(length, 64, 'length')
         if kind not in ('r', 'w') or not origin or iova+length > 1 << 64:
             raise ValueError('explicit r/w, provenance and a nonwrapping range are required')
@@ -51,6 +64,8 @@ class AccessSession:
         if not lo <= iova <= iova+length <= lo+int(self.translation.binding['vm_size'], 16):
             raise ValueError('request outside archived DT aperture')
         self.request = dict(iova=hex(iova), length=length, access=kind, origin=origin)
+        if segment64 is not None:
+            self.request.update(segment64=segment64, descriptor_format='OutputHost64', address_space='IOVA')
         self.cursor, self.ranges, self.leaves = iova, [], []
         self.result = self.pending = None
         return self.resume()
@@ -154,6 +169,36 @@ class AccessSession:
         except NeedInput as need:
             self.pending = self._report('pending', **need.state)
             return self.pending
+
+    def to_ane_segment(self, *, handle, tile):
+        """Deliver only a fully allowed original descriptor to TargetSegment.
+
+        TranslationSession.to_ane_segment cannot be used here: its request is
+        the last per-page walk, whereas this request owns the full descriptor.
+        The same existing TargetSegment class performs the actual decoding.
+        """
+        if self.request is None or 'segment64' not in self.request:
+            raise ValueError('access_segment64 request required before ANE handoff')
+        if (self.result is None or self.result.get('status') != 'complete' or
+                self.result.get('access_permissions_checked') is not True or
+                self.cursor != int(self.request['iova'],16)+self.request['length'] or
+                self.result['checked_length'] != self.request['length']):
+            raise NeedInput('ane_segment_access_not_allowed',
+                access_state=deepcopy(self.pending if self.pending is not None else self.result),
+                source='complete allowed OutputHost64 request required before TargetSegment.decode')
+        descriptor = bytes.fromhex(self.request['segment64'])
+        expected = (int(self.request['iova'],16), self.request['length'])
+        if len(descriptor) != 16 or struct.unpack('<QQ', descriptor) != expected:
+            raise ValueError('saved descriptor differs from the checked IOVA/length')
+        directory = str(RESEARCH/'ane_ap_notify')
+        if directory not in sys.path:
+            sys.path.insert(0, directory)
+        from community_ane import TargetSegment
+        segment = TargetSegment(handle=handle, tile=tile, descriptor=descriptor,
+            bits=64, origin=self.request['origin'])
+        if segment.decode() != expected:
+            raise AssertionError('existing ANE segment decoder changed the checked IOVA/length')
+        return segment
 
     def snapshot(self):
         return deepcopy(dict(schema=1, linux_pin=LINUX_PIN, translation=self.translation.snapshot(),
