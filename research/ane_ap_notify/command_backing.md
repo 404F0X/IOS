@@ -27,6 +27,8 @@
 
 object+1ff8 继续缺失，原 `76f20` 没有取得 command 指针。本组件只在目标实际发布该字段后才恢复该消费 Frame。下一依赖是 runtime heap 获取路径的真实 guard/lock 状态及库存初始化；本次原 heap 余额不足已经由实际分配排除。ANEH/program backing、parsed descriptor 来源和 IOVA 仍保留原依赖。现有有限 heap/thread/parsed descriptor/clock-return ABI 继续标记，独立 AP DMA/config/allocator Bus 继续保留原停止点。
 
+启动库存现已定位：`83c8` 读取 `d9cd0`，以 `50c0d0` 为候选起点，经 `2c644` 取得区域，再由 `8430` 调 `93db8`。后者检查区域长度大于 `100000`，在 `93df4` 固定传入 `80000` 字节，由 `93df8→9f2ac` 加入runtime heap；剩余区域在 `93ea8→99f98` 加入另一heap（全局指针 `50a408`）。所以本分支7096B余额不足指向缺失的启动库存生产链。原字303词及输入边界在 `Q/ane-runtime-heap-boot/discovery.json`；`d9cd0`的镜像模板值`700000`尚未作为运行态输入。此结果是静态绑定，未执行区域分配或扩充原heap。
+
 ## 实际命令和检查
 
 初次调用不带 `--resume`，新增原字映射后仅续接停止 Frame：

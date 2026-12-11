@@ -31,7 +31,7 @@
 
 | 上游 | 实际公开内容 | 当前接入与适用边界 |
 |---|---|---|
-| [m1n1](https://github.com/AsahiLinux/m1n1) | `hw/sep.py`、ASC寄存器、DART、RTKit、DCP协议、GXF代码 | 本项目已直接执行固定提交的SEP原类收发/发现方法，并连接目标ASC叶函数；软件FIFO为本地环境模型，见research/sep_ap/community_session.py及community_target.py |
+| [m1n1](https://github.com/AsahiLinux/m1n1) | `hw/sep.py`、ASC寄存器、DART、RTKit、DCP协议、GXF代码 | 已直接执行固定提交SEP收发/发现与DART8110完整walker/ioread；DART接既有TargetSegment值接口，真实寄存器/页表仍缺。见research/sep_ap/community_session.py、community_target.py及research/dart/community.md |
 | [Asahi Linux内核](https://github.com/AsahiLinux/linux) | 独立编写的Linux驱动实现 | 复用协议/寄存器和硬件行为时须绑定芯片代际，不能直接当作目标KEXT代码 |
 | [eiln/ane](https://github.com/eiln/ane/tree/0dcea9976fae0b500a236a62fca69cd4d39f0809) | ANE内核模块、libane、Python绑定 | 原ane_submit及request/UAPI已真实编译接入有限目标segment；社区u32地址边界单列，见research/ane_ap_notify/community_ane.md |
 | [eiln/avd](https://github.com/eiln/avd/tree/e8dfcb70dcef9fbf6cc4f11443647d9d49c3d270) | 指令模型、C解析器、固件仿真器、跟踪工具 | 原仿真器经目标向量/SRAM适配实际执行两份reset至WFI，J293硬件默认值未接入，见research/avd/community_emulator.md |
