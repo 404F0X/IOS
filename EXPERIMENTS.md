@@ -503,3 +503,7 @@ ANE配置新增C覆盖：169条原字/Unicorn及原changed-byte C已通过；原
 2026-12-11后继结果：DART context_handoff新增19项/359次原字访问/57存储，真实AP页范围生产者和两端initializer闭合bit3；原SPTM allocator/backing发布child/root后同Bus产生TCR9/TTBR900001。request9参数更正为instance/单bit ERROR清除mask；segment读取补齐gate，停点推进到真实a8c8cdc GENTER。旧SID/count样例仅保留其历史寄存器输出，运行期约束不满足，未重跑旧检查。
 
 ANE singleton新增2085条原字/C/Unicorn对照，实际生产guard、类池清零及配置5085b8；有限mutex队列耗尽产生-1，配置翻译停AT S1E1R，singleton未发布。AVD registry consumer新增739条原字/C，实际从属性/OSArray取到child并进入map，停kernel_task；保留map返回后仍需真实driver X19的恢复契约。各新实验假设已分别保存在对应Q目录experiment*.json，旧通过路径重跑数0。
+
+ANE fresh H11ANEIn ctor新增5路径497条原字/C/Unicorn通过，真正产生vptr/refcount/字段零写并返回；counter服务ABI为已有计数1→2，cold0分支则实际缺parent。同Bus提前配置停+1f0初始化生产者，正确调用顺序固定为ctor→init/provider/registry→config。原字确认config尾vslot210→85f69a0为IORegistryEntry::setName(H11ANE,NULL)。匹配工厂861f9f4另已完整绑定为IOService::nameMatching，实际全函数、IONameMatch key发布、字典读写及替换引用新增922条通过；旧OSString语义已改正，旧stage标签只作恢复兼容。两组件各自key与主ANE不同，后继改为新输入下统一profile重新构造，不重签旧RAM。
+
+DART ERROR完整函数新增17项975次原字/C：W2与revision允许mask相与之后才单bit校验，80000004可规范为4。保留Frame在真实首次ERROR写入后停7c28c读回；软件W1C分支两次写4、最终80000020并返回，目标丢弃读回值而不轮询。入口先按W0查registry，7c1d0后X0才是context。DIAG_LOCK bit1路径真实停7aa9c，下一独立实验恢复该Frame；旧19/10/14项0重跑。

@@ -15,8 +15,12 @@ import program_variant as variant
 from target_task import pack_overlay
 
 B = variant.B
-TABLE, STRING_HANDLE = 0x6b100000, 0x6b101000
-OSSTRING, FINISH = B+0x861f9f4, B+0x8eb2ff0
+TABLE, MATCHING_DICTIONARY_HANDLE = 0x6b100000, 0x6b101000
+NAME_MATCHING, FINISH = B+0x861f9f4, B+0x8eb2ff0
+LEGACY_STAGE_LABELS = {
+    'matching dictionary return ABI -> config field writers and actual strlcpy':
+        ('OSString return ABI -> config field writers and actual strlcpy',),
+}
 
 
 def build(kernel, payload, artifact_root, base_map, output):
@@ -46,10 +50,11 @@ def build(kernel, payload, artifact_root, base_map, output):
     source = dict(words=words, service_ABIs=[
         dict(kind='fresh-zero-allocation-return', type_view=hex(B+0x7c2efc0),
              bytes=96, address=hex(TABLE), flags='Z_WAITOK | Z_ZERO; retained wrapper flags1f1004'),
-        dict(kind='string factory return at target 861f9f4', handle=hex(STRING_HANDLE),
-             object_body_supplied=False)],
+        dict(kind='matching dictionary factory return at target 861f9f4',
+             API='IOService::nameMatching(const char*, OSDictionary*)',
+             handle=hex(MATCHING_DICTIONARY_HANDLE),object_body_supplied=False)],
         prior_reference='typed-startup-log-runtime/map/source-receipt.json code boundaries only',
-        native_allocator_completed=False, native_OSString_constructed=False)
+        native_allocator_completed=False, native_matching_dictionary_constructed=False)
     (output/'source.json').write_text(json.dumps(source,indent=2)+'\n')
     core(payload,artifact_root,base_map,output/'source.json',output/'map',windows=windows)
 
@@ -106,10 +111,11 @@ def run(kernel, payload, artifact_root, q, output):
         return dict(frame_json(frame),error=int(frame.error),detail=hex(frame.detail))
     def stage(label,boundary=None):
         nonlocal frame
-        saved=next((row for row in prior_stages if row['label']==label),None)
+        labels=(label,*LEGACY_STAGE_LABELS.get(label,()))
+        saved=next((row for row in prior_stages if row['label'] in labels),None)
         if saved is None and (output/'last-target.json').exists():
             pending=json.loads((output/'last-target.json').read_text())
-            if pending['label']==label:
+            if pending['label'] in labels:
                 saved=pending
         if saved is None:
             print(label+': executing new target input',flush=True)
@@ -147,11 +153,11 @@ def run(kernel, payload, artifact_root, q, output):
             saved['oracle']=original(bus,arch,before,ram,after,dict(bus.bytes),accesses)
         stages.append(saved)
         (output/'stages.json').write_text(json.dumps(stages,indent=2)+'\n')
-    stage('fresh allocation ABI -> actual sensor table production',OSSTRING)
-    assert frame.pc == OSSTRING
-    string_argument = int(frame.x[0])
-    frame.pc,frame.x[0],frame.error,frame.detail=frame.x[30],STRING_HANDLE,0,0
-    stage('OSString return ABI -> config field writers and actual strlcpy')
+    stage('fresh allocation ABI -> actual sensor table production',NAME_MATCHING)
+    assert frame.pc == NAME_MATCHING
+    matching_name_argument = int(frame.x[0])
+    frame.pc,frame.x[0],frame.error,frame.detail=frame.x[30],MATCHING_DICTIONARY_HANDLE,0,0
+    stage('matching dictionary return ABI -> config field writers and actual strlcpy')
     assert frame.pc == FINISH and frame.error == 1 and frame.detail == driver
     assert bus.bytes[driver+0x11c] == 1
     get = lambda address,size: bytes(bus.bytes[address+n] for n in range(size))
@@ -176,7 +182,7 @@ def run(kernel, payload, artifact_root, q, output):
         subprocess.run(['gcc','-shared','-fPIC','-O2',str(Path(__file__).with_suffix('.c')),'-o',str(library)],check=True)
         function=C.CDLL(str(library)).ane_config_finish
         function.argtypes=[C.c_void_p,C.c_void_p,C.c_uint64,C.c_uint64,C.c_void_p,C.c_char_p]
-        assert function(driver_C,table_C,TABLE,STRING_HANDLE,constants,name) == 1
+        assert function(driver_C,table_C,TABLE,MATCHING_DICTIONARY_HANDLE,constants,name) == 1
         assert table_C.raw == get(TABLE,96)
         expected=bytes(bus.bytes.get(driver+n,0xcc) for n in range(0xe128))
         assert driver_C.raw == expected
@@ -188,7 +194,9 @@ def run(kernel, payload, artifact_root, q, output):
         functional_service_ABI=True,native_configuration_complete=False,
         native_allocator_completed=False,original_DMA_and_allocator_Frames_retained=True,
         table=hex(TABLE),table_bytes=get(TABLE,96).hex(),secondary_mapper_gate=1,
-        OSString_argument=hex(string_argument),copied_device_name=name.decode(),
+        matching_name_argument=hex(matching_name_argument),
+        matching_factory_API='IOService::nameMatching(const char*, OSDictionary*)',
+        matching_dictionary_handle=hex(MATCHING_DICTIONARY_HANDLE),copied_device_name=name.decode(),
         stop=hex(frame.pc),required=dict(address=hex(frame.detail),bytes=8,role='actual driver vptr for next registry virtual call'),
         readable_C='complete96B table and all target-written driver bytes',old_cases_reexecuted=0)
     (output/'checkpoint.json').write_text(json.dumps(dict(schema=1,frame=capture(),

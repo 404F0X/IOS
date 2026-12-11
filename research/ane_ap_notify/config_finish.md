@@ -21,8 +21,11 @@ Bus and their three original Frames. The functional branch supplies:
 - A fresh 96-byte zero-allocation return at `0x6b100000`, following the saved
   allocation request's `Z_ZERO` contract. The native typed allocator remains
   paused at `0xfffffe0008026c88`.
-- An opaque string-factory return handle `0x6b101000` for the actual call at
-  `0xfffffe000861f9f4`. The handle body and factory lifecycle remain absent.
+- An opaque matching-dictionary return handle `0x6b101000` for the actual
+  `IOService::nameMatching(const char*, OSDictionary*)` call at
+  `0xfffffe000861f9f4`, with C string `AppleT8132ANEHAL` and NULL table.
+  The suffix stores this matching dictionary at `driver+0x388`. The handle
+  body and factory lifecycle are supplied as a finite return ABI in this run.
 
 These are service ABIs. The native configuration Frame remains preserved at
 its allocation call, and its completion flag remains false.
@@ -61,3 +64,15 @@ bytes and exact delta restoration; new full encoding took 0.815 seconds.
 Cached Frame recovery also retains the host `error/detail` fields separately
 from architectural registers. `checkpoint.json` contains the final Frame,
 own RAM, PAuth profile, service origins and original pending Frames.
+
+The corrected stage name is `matching dictionary return ABI -> config field
+writers and actual strlcpy`. Its former saved label `OSString return ABI ->
+config field writers and actual strlcpy` remains a recovery alias in the code.
+Historical output files keep their original labels and field names.
+
+`matching_service.py/.md` now completes a separate fresh factory component:
+the real key is **IONameMatch**, yielding an OSDictionary containing the
+produced OSSymbol value `AppleT8132ANEHAL`. Its complete Frame/RAM are in
+`Q/ane-matching-service/completed-matching-dictionary.json`; integration
+boundaries and the existing opaque-handle distinction are documented there.
+The semantic rename does not execute the accepted 169 instructions again.
