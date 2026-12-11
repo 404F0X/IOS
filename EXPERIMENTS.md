@@ -536,3 +536,12 @@ driver_start新增1095条原字/C通过：新AppleARMIODevice4b0000由真实ctor
 AVD command_packet新增324条原字/C通过：目标site.CAvdApCommCatnip大小8e0及Z_ZERO契约下新对象580000，实际ABORT tag41 writer/getter/memcpy写80B，末16B保留新零分配历史；独立C比较完整对象及96B槽。真实sender/helper认证新provider590000，停891941c缺590010 mapped-base。native typed构造、DECODE request、映射和硬件backing仍缺；旧对象/Frame保留，restore guest0。
 
 新增源码和上述五个Q目录的必要原字/Frame/RAM收于recovery-data/20261211-ane-heaps-thread-semaphore-avd-packet.tar.gz；编译产物及固件不重复归档。下一步并行接gIODTPlane真实生产和8570c outer factory receiver。
+
+
+## 2026-12-11 ANE原生method heap释放与库存复用
+
+假设：已生产的两个method allocation可由真实93b4c的ownership/mutex/free路径回收；先释放中间88B块，再释放32B块应合并前后邻居，随后新88B请求应复用原地址。保留同一软件region/guard/RTKit ABI及8570c原caller，不换库存或迁移RAM；原parent1546条不重跑。
+
+结果：新增1184条原指令PASS。真实delete分别290/389条，实际next/previous unlink各一次；真实new175条返回7817ff68，再delete330条。独立boundary-tag/free-list C逐步比较完整1MiB及context free-head，结果一致；最终可用1048512B，全部method mutex已释放，父级其余已知RAM保持。alloc/free-return服务均0，runtime fallback未进入。新原字UC比较全部Frame/RAM/有序写通过；恢复2304280B及原8570c Frame通过，guest0。
+
+新增research/ane_ap_notify/method_heap_lifetime.py/.c/.md及Q/ane-method-heap-lifetime；必要现场收于同名恢复包。有效指针生命周期已闭合；native region/熵/调度、fallback和争用路径仍未完成。并行factory receiver与driver DeviceTree、AVD DECODE继续。
