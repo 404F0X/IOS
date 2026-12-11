@@ -684,3 +684,5 @@ AP map当前kernel_task依赖只做离线最短定位，guest新增0。8059160�
 SPTM新7类/326条完成同RAM主区间acquire8c2c8→release8c4f0，真实4→6→4、0→2→0、独占0→2→1→0，竞争保留2→4后诊断。新实际93c60内部caller三类/253条真实外围区间查询第二记录并调用获取/释放，getter外围路径不加引用，kind25保持4，kind8保留真实4→2；当前93e0c DSB ISHST缺完成域。三类caller与七类配对的完整Frame/RAM/有序操作和独立C通过，已通过父案例0重跑；完整入口前驱和native world仍缺。
 
 上述8目录必要现场收于recovery-data/20261211-ane-context-runtime-sptm-caller-dart-wait.tar.gz，204文件/11228228B原始/1216450B压缩，含DART预检0guest记录。下一沿真实首线程采用/异常保存、原BSS DC ZVA、request屏障/TLBI继续，完整native启动不作为本批完成声明。
+
+SPTM同caller屏障后继新增2条原字/C通过：以现有CompletionMemory/OrderedArch完成93e0c DSB ISHST，覆盖已恢复的12次write和1次atomic，不把屏障当NOP。实际93e14首次读594e0 metadata数组base缺8B，严格保留Frame，外围kind8控制字2不变。完整RAM、13条完成库存及read fault host恢复通过，原caller/配对/屏障前缀均未重跑；映射/TLBI尚未执行，下一追真实base writer。现场收于recovery-data/20261211-sptm-request-barrier.tar.gz。

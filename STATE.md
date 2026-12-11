@@ -21,6 +21,7 @@
 - SPTM页状态/TLBI/PAC/异常/SP bank/GENTER等有界实现存在；native boot仍停890b0，TTBR未执行。SPTMArgs真实写11字段84B/5611条通过后停75fa4缺BootKC-ro物理转换。证据research/sptm*/及research/sptm_boot_args/continuation.py。
 - SPTM新完整8c4f0..8c570 metadata release：14个新输入238条原字/完整Frame/RAM/有序读写/独立C通过，共享6→4/2→0、独占清零和旁路均执行；异常0→fffe/3→1先真实减引用再停94a84。缺输入Frame续接8词真实返回；原native request连接未完成。证据research/sptm_request_continuation/。
 - SPTM acquire8c2c8→release同RAM配对新增7输入326条/C通过，共享4→6→4、0→2→0、独占0→2→1→0；竞争保留2→4再诊断。实际93c60内93d98 caller新3输入253条，外围区间真实查询第二记录后直接返回metadata、不加引用；kind25保持4，kind8实际4→2，停93e0c DSB ISHST。证据sptm_request_continuation/{lifecycle,request_caller}*。
+- 同caller新2条/C完成真实DSB ISHST，CompletionMemory/OrderedArch覆盖12次write和1次atomic，RAM不变；当前93e14读594e0缺8B metadata数组基址，映射/TLBI未执行。完整Frame/13条完成库存/读fault恢复通过，guest0；证据request_finish*及20261211-sptm-request-barrier恢复包。
 - TXM四组3700词和局部链已实现；fatal停5805c SVC，pre-TXM停SPTM60b14 MDSCR，world/MMU/SPRR/异常输入缺失，586e8未发布。证据research/txm_exception_entry/mdscr_producer.md。
 - DART target方法/寄存器/context/error已核对；DIAG_LOCK六输入551次原字/C实际向三实例写TLB_OP400，严格停7b190缺写后状态。原DMA Bus写入0，MMIO/计时/world仍缺。证据research/dart/{target_driver,target_registers,context_handoff,error_status,diagnostic_lock}*。
 - DART保留BUSY分支新30条原字/C通过：实际100/10^9秒等待，以明确24MHz软件频率/0,1,2有限counter和两次event执行WFE/比较/原poll返回7acbc(X0=1)。样本不会充当后续counter，事件消费后清0；完整83871B RAM未改、3epoch恢复guest0。原postwrite硬件状态缺口未接通。证据research/dart/busy_wait*及Q/dart-busy-wait-ns/。
@@ -51,7 +52,7 @@
 - ANE调度：完成真实System Thread采用与首次异常保存，不能把constructor context当factory快照；改变输入后的有序后继以新RAM执行。AP/VM的BootArgs/kernel_task/zone真实依赖保留。
 - AVD：从有序祖先接zone_submap_init→kmem_suballoc→真实map/页库存，保留当前zone+20活动expander；不从其他Bus移植map或在持锁现场晚初始化。
 - VM/VFS/typed：接有来源BootArgs内存/DT/video与kernel_map/pmap，再生产zone_submap、metadata、percpu/永久区，续原UPL/free和allocator；相同未知输入不重跑。
-- SPTM从真实93e0c caller继续DSB完成域、映射/PTE与TLBI；完整入口前驱/页表删除路径仍待实现。TXM/SEP/DART继续真实硬件/启动输入、异常往返、MMIO读回及映射/typed库存，完整启动和SEP正文未完成。
+- SPTM追594e0 metadata数组base真实writer及5bb40/48范围来源，再续93e14后的映射/PTE/TLBI；完整入口前驱/页表删除路径未完成。TXM/SEP/DART继续真实硬件/启动输入、异常往返、MMIO读回及映射/typed库存，完整启动和SEP正文未完成。
 - 实机：等待目标M4换回通知，再按已授权身份先行的只读采集补输入；已完成历史日志/sysdiagnose不自动重跑。
 
 ## 待办
