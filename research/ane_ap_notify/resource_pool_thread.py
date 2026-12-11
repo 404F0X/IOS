@@ -35,7 +35,7 @@ class Architecture(client.Architecture):
         return super().operation(pc,word,a,b)
 
 
-def original(bus,arch,initial,ram,final,expected,accesses,trace):
+def original(bus,arch,initial,ram,final,expected,accesses,trace,stop_pc_visits=1):
     # Add only the known RTKit IRQ-mask operations to the reused original-word
     # oracle. Ordinary words and all RAM effects still execute in Unicorn.
     helper=inspect.getsource(client.heap.original)
@@ -49,12 +49,23 @@ def original(bus,arch,initial,ram,final,expected,accesses,trace):
             return
 '''
     source=inspect.getsource(pool.oracle)
+    assert stop_pc_visits >= 1
+    source=source.replace('    source=inspect.getsource(original_check)',
+        "    source=inspect.getsource(original_check).replace('if pc == final_pc:', 'if pc == final_pc and next(stop_occurrences):')\n"
+        "    source=source.replace(\"expected_frame['x'], 'GPR'\", \"expected_frame['x'], ('GPR', hex(uc.reg_read(A.UC_ARM64_REG_PC)), [(j,hex(uc.reg_read(r)),expected_frame['x'][j]) for j,r in enumerate(registers) if hex(uc.reg_read(r))!=expected_frame['x'][j]])\")")
     marker="    marker='        executed.append(pc)'"
+    if stop_pc_visits > 1:
+        # Unicorn's implicit end address would also stop after an earlier
+        # successful invocation of this same instruction. The code hook owns
+        # the stop for a repeated-PC fault boundary.
+        source=source.replace(marker,
+            "    source=source.replace('final_pc + 4, count=', '0, count=')\n"+marker)
     source=source.replace(marker,"    source=source.replace('        if pc in arch.format_sites:',dc_hook+'        if pc in arch.format_sites:')\n"+marker)
     source=source.replace('source=inspect.getsource(original_check)',"source=inspect.getsource(original_check).replace('<< 28 | 4)','<< 28 | 4 | initial_daif)')")
-    source=source.replace('tracked=TRACK)','tracked=TRACK,irq_sites=irq_sites,initial_daif=initial_daif)')
+    source=source.replace('tracked=TRACK)','tracked=TRACK,irq_sites=irq_sites,initial_daif=initial_daif,stop_occurrences=stop_occurrences)')
     irq_sites={0x9466C:(0xD53B4228,8,False),0x94670:(0xD50342DF,None,True),0x94708:(0xD50342FF,None,True)}
-    namespace=dict(pool.__dict__,dc_hook=dc_hook,irq_sites=irq_sites,initial_daif=0x80)
+    namespace=dict(pool.__dict__,dc_hook=dc_hook,irq_sites=irq_sites,initial_daif=0x80,
+        stop_occurrences=iter([False]*(stop_pc_visits-1)+[True]))
     exec(compile(source,__file__+':existing-original','exec'),namespace)
     result=namespace['oracle'](bus,arch,initial,ram,final,expected,accesses,[],trace)
     result['architecture']='explicit software RTKit DAIF80/DC ZVA64; original UC ordinary words/serial CAS'

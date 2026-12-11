@@ -545,3 +545,18 @@ AVD command_packet新增324条原字/C通过：目标site.CAvdApCommCatnip大小
 结果：新增1184条原指令PASS。真实delete分别290/389条，实际next/previous unlink各一次；真实new175条返回7817ff68，再delete330条。独立boundary-tag/free-list C逐步比较完整1MiB及context free-head，结果一致；最终可用1048512B，全部method mutex已释放，父级其余已知RAM保持。alloc/free-return服务均0，runtime fallback未进入。新原字UC比较全部Frame/RAM/有序写通过；恢复2304280B及原8570c Frame通过，guest0。
 
 新增research/ane_ap_notify/method_heap_lifetime.py/.c/.md及Q/ane-method-heap-lifetime；必要现场收于同名恢复包。有效指针生命周期已闭合；native region/熵/调度、fallback和争用路径仍未完成。并行factory receiver与driver DeviceTree、AVD DECODE继续。
+
+
+## 2026-12-11 真实factory/DeviceTree/DECODE与前置冷上下文
+
+factory receiver：实际3d2a0 caller及原分配器产生c8a8对象78173690，4293条新原字/C通过；真实构造产class1/2、regions2..6并消费2mutex/5semaphore，余1017/2021。内对象ctor进入323c4→32e04→bc60，停bc64缺50858c。旧资源Bus曾用323c4 base-return服务，callback却已真实登记；不能给guard0清已有callback或给1冒充生产史。严格Frame保留，整体factory/singleton未完成。
+
+一次Claude事实摘要咨询后选择新前置冷Bus，先建最小软件线程上下文和真实双heap，再让完整base/registry先于callback登记。cold_heap_context新增1308条原字/C通过：实际thread ID/current发布，93db8完整返回0，method余1048512B；结束时50858c、四callback、两个pool全局全部不存在。软件record/finite registry/DAIF80/region/guard仍明确，旧RAM导入0，alloc/base-return服务0；原生entropy缺失Frame保留。恢复1643214B及全部缺省全局检查通过，guest0。完整资源构造已交并行分支。
+
+新顺序揭示原字对照器按首次相同PC停止：9bae8有3次成功读取，第四次才缺method mutex。目标已保存；给原字oracle新增stop_pc_visits，并消除重复PC时Unicorn的隐式end地址提前终止，离线对照新target通过，target未重跑。缺省仍1。
+
+AP DeviceTree：在完整driver start同Bus新增8447条原字/C，通过makePlane/root/新字典/13symbols后由85ef894真实发布gIODTPlane。空live registry的ane0..3四次查询NULL，8eb13bc实际写driver+e148=1，停858321c缺OSArray meta。归档DT未导入活态，native zone/SMR/锁等仍保存严格Frame；13symbol/plane/root/driver完整字节及恢复检查通过。
+
+AVD：新增268条原字/C完成72B软件request实际复制、slot0/tag42、通用DECODE命令580630及整个96B槽。独立transport经真实provider停891941c缺mapped-base；full caller尚缺wrapper+248，未作为原consumer已推进。真实wrapper writer8974cfc来自ctor8974cc8参数X1，正在并行接完整caller链；codec/IOVA与descriptor软件参数边界明确。
+
+新增源码及四个Q目录必要现场归档于recovery-data/20261211-ane-prepool-factory-dt-avd-decode.tar.gz；旧输入重跑0。
