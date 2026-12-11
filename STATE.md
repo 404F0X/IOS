@@ -53,15 +53,16 @@
 - 同reset新47715条/Unicorn全Frame/stack/RAM/domain通过，C核对完整非stack RAM及4124顺序写；真实分配f8000/fc000两张表并初始化4096项、完成资源映射，17 TLBI全由原DSB SY完成。50a548归0/50aae0=2/50bf18=2；现95eb4新函数入口，heap未入，新RAM0/父重放0；证据mmu_runtime_tlbi*。
 - 同reset原unmap后继新770条/5段Unicorn全CPU/SIMD/RAM与C完整非stack RAM及26写通过；VA0描述符483→2、第18次TLBI完成，真实进入4278→8734并发布50ae20=50ad40、首extent(d8900,1000)。现936a8 STR缺d98e0可写backing，原Mach-O _rtk_heap/4096B已定位；证据mmu_runtime_unmap*。
 - 通用AT安装器修复UnsupportedRegime逃出KeyError-only Native回调；新增越界VA原AT尝试及缺MAIR真实C回调各1次，均strict/PAR与全架构RAM保留、退休0。旧HPD0结果按取指guard消费，旧67/28输入不重放；证据mmu_at_adapter*及Q/ane-mmu-at-adapter/。
+- 同reset按Mach-O _rtk_heap/原可写映射接明确CC backing4096B后，新402条/4段Unicorn全CPU/RAM与C全部非stack RAM/23写通过；原边界标签allocator真实产d9638/request2a8，freehead d8900/headerd31、allocatedheader2b2、锁归0，停7b84构造入口。原native缺backing Frame保留；证据mmu_runtime_heap*。
 - AVD真实DECODE wrapper/command/queue已到8919448缺mapped-base；通信构造实际产64KiB backing/tracker，正常IOBuffer/帧资源仍待VM。失败分支单列，成功frame资源0。证据research/avd/{decode_wrapper,communication_init}*。
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- 恢复包recovery-data/旧包保留；最新ane-unmap-at-adapter含35文件/86141206B原始/2929475B压缩；ane-block-walk-tlbi含Arm原文/targets/oracles。原长状态在Git 0fff429，生成so/o/pyc排除。
+- 恢复包recovery-data/旧包保留；最新ane-runtime-heap含26文件/14305796B原始/412609B压缩，ane-unmap-at-adapter含35文件/2929475B压缩；ane-block-walk-tlbi含Arm原文。原长状态在Git 0fff429，生成so/o/pyc排除。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验
-- ANE runtime：原资源映射与清映射已完成，同Bus真实进入heap注册；按_rtk_heap原声明与自身可写页表接显式raw backing，从936a8继续真实allocator→7b84配置构造，再沿本机config/首线程推进。原native CPU/config及独立AT未知Frame保留。
+- ANE runtime：原资源映射、清映射与首heap注册/分配已完成，实际d9638到7b84；从该同Bus入口继续完整config/VM/首线程，继承自身页表与原调用栈。原native CPU/config及独立AT未知Frame保留。
 - ANE调度：让reset runtime自然进入已实现的configuration/首线程采用，再执行首次运行中异常保存，不能拿constructor context当factory快照。独立configuration Bus的AT与AP/VM的BootArgs/kernel_task/zone真实依赖保留。
 - AVD：从有序祖先接zone_submap_init→kmem_suballoc→真实map/页库存，保留当前zone+20活动expander；不从其他Bus移植map或在持锁现场晚初始化。
 - VM/VFS/typed：接有来源BootArgs内存/DT/video与kernel_map/pmap，再生产zone_submap、metadata、percpu/永久区，续原UPL/free和allocator；相同未知输入不重跑。

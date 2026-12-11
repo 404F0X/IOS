@@ -777,3 +777,13 @@ TLBI域隔离组件27个VAALE案例、4个VMALL案例通过C，区分最终L2/L3
 下一实验在Q/ane-mmu-runtime-heap/experiment.json预先记录：仅为目标声明且本机原表可写的4096B _rtk_heap提供明确CC软件存储，真实原指令生产哨兵/空闲链/首配置分配；该输入不冒充设备loader观测，原未知Frame保留。
 
 本批unmap与AT adapter已保存恢复包recovery-data/20261211-ane-unmap-at-adapter.tar.gz，35文件/86141206B原始/2929475B压缩，排除so/o/pyc，原未知Frame与失败输入一并保留。
+
+## 2026-12-11 同reset首个heap区间完成与真实配置分配
+
+执行前假设见Q/ane-mmu-runtime-heap/experiment.json。按目标Mach-O _rtk_heap的d8900/1000/fileoffdc900和本机可写原表，提供4096B明确CC软件backing；新增零字节0，未转移外部对象或Frame。原936a8四次STR完成32B哨兵，原99f98注册尾/9a17c合并与插链、9f300首用返回、9a3c4 malloc均实际执行，配置请求2a8由祖先栈取回；高端split真实产d9638，锁50ac70归0，返回7b84/error0。补三个实际codegap只接保存Frame，父前缀重放0。
+
+四段新增402条（66+39+287+10），Unicorn完整CPU/SIMD/RAM/提交写序列和架构domain通过；独立C从初始GPR/栈及RAM预测全部非stack RAM与23条写，未读取target final作输出。实际free headerd31/footerd30，allocatedheader2b2，首extent数1/总长1000，18次TLBI状态沿用。第三段最初只因host walk计数断言失败，之前的架构/RAM/提交写比较已通过；现保留双方1387/1388，从已保存trace核算原失败CAS分类hook额外probe1。前两段通过oracle直接复用，后续诊断核算guest/C重跑0。
+
+结果PASS_SAME_RESET_HEAP_REGISTRATION_AND_CONFIGURATION_ALLOCATION，原生缺backing父Frame保留；下一实验从同Bus7b84消费本机新配置指针继续构造，不能换成旧独立configuration组件的d9080。
+
+本批现场保存recovery-data/20261211-ane-runtime-heap.tar.gz，26文件/14305796B原始/412609B压缩；代码和既有现场保留，生成so/o/pyc排除。
