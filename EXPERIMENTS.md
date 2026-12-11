@@ -787,3 +787,9 @@ TLBI域隔离组件27个VAALE案例、4个VMALL案例通过C，区分最终L2/L3
 结果PASS_SAME_RESET_HEAP_REGISTRATION_AND_CONFIGURATION_ALLOCATION，原生缺backing父Frame保留；下一实验从同Bus7b84消费本机新配置指针继续构造，不能换成旧独立configuration组件的d9080。
 
 本批现场保存recovery-data/20261211-ane-runtime-heap.tar.gz，26文件/14305796B原始/412609B压缩；代码和既有现场保留，生成so/o/pyc排除。
+
+## 2026-12-11 当前bank的SVC/ERET桥与实际线程分界
+
+静态定位以7c14划分配置/VM与首线程：7c30在7b84构造器内部调用9b200，不能等整个构造器8794返回再接首线程。本机SPSel0在9b6fc→94754进入EL1t/DAIF检查，与旧独立组件SPSel1绕过路径不同；后续真实counter或诊断分支由当前Bus决定。
+
+mmu_runtime_traps.py只复用既有EL1State/WorkerState函数语义，将values/inputs映射到当前bank，在Frame副本与本地bank写集合上先完成检查再提交。明确路由profile独立于MMU/TLBI profile；未知VBAR/SP/返回寄存器及FP bank不补值。新增missing-VBAR host guard保持完整800B Frame、bank/input/events/domain及容器身份，guest0；旧758/664例未重跑。实际SVC/ERET目标字验证仍待该same-reset线程路径到达。README组件总览同步当前边界，详细事实仍以STATE为准。

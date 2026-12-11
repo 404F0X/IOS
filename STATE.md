@@ -54,6 +54,7 @@
 - 同reset原unmap后继新770条/5段Unicorn全CPU/SIMD/RAM与C完整非stack RAM及26写通过；VA0描述符483→2、第18次TLBI完成，真实进入4278→8734并发布50ae20=50ad40、首extent(d8900,1000)。现936a8 STR缺d98e0可写backing，原Mach-O _rtk_heap/4096B已定位；证据mmu_runtime_unmap*。
 - 通用AT安装器修复UnsupportedRegime逃出KeyError-only Native回调；新增越界VA原AT尝试及缺MAIR真实C回调各1次，均strict/PAR与全架构RAM保留、退休0。旧HPD0结果按取指guard消费，旧67/28输入不重放；证据mmu_at_adapter*及Q/ane-mmu-at-adapter/。
 - 同reset按Mach-O _rtk_heap/原可写映射接明确CC backing4096B后，新402条/4段Unicorn全CPU/RAM与C全部非stack RAM/23写通过；原边界标签allocator真实产d9638/request2a8，freehead d8900/headerd31、allocatedheader2b2、锁归0，停7b84构造入口。原native缺backing Frame保留；证据mmu_runtime_heap*。
+- 同Bus SVC/ERET bank桥已接既有EL1State/WorkerState语义，缺VBAR的800B Frame/完整架构及容器身份原子保持，host-only guard通过/guest0；实际trap仍待本机后继到达。接口mmu_runtime_traps*，不导入旧WorkerState或默认FP bank。
 - AVD真实DECODE wrapper/command/queue已到8919448缺mapped-base；通信构造实际产64KiB backing/tracker，正常IOBuffer/帧资源仍待VM。失败分支单列，成功frame资源0。证据research/avd/{decode_wrapper,communication_init}*。
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
@@ -63,7 +64,7 @@
 
 ## 当前假设与下一个实验
 - ANE runtime：原资源映射、清映射与首heap注册/分配已完成，实际d9638到7b84；从该同Bus入口继续完整config/VM/首线程，继承自身页表与原调用栈。原native CPU/config及独立AT未知Frame保留。
-- ANE调度：让reset runtime自然进入已实现的configuration/首线程采用，再执行首次运行中异常保存，不能拿constructor context当factory快照。独立configuration Bus的AT与AP/VM的BootArgs/kernel_task/zone真实依赖保留。
+- ANE调度：configuration同Bus以7c14分界，再执行7c30真实首线程factory；本机SPSel0会走EL1t/DAIF检查与SVC，不能移植旧SPSel1绕过路径。trap桥待实际当前线程/context/CPU bank，constructor context不当运行中保存态；独立AT与AP/VM依赖保留。
 - AVD：从有序祖先接zone_submap_init→kmem_suballoc→真实map/页库存，保留当前zone+20活动expander；不从其他Bus移植map或在持锁现场晚初始化。
 - VM/VFS/typed：接有来源BootArgs内存/DT/video与kernel_map/pmap，再生产zone_submap、metadata、percpu/永久区，续原UPL/free和allocator；相同未知输入不重跑。
 - SPTM已定位metadata启动生产链，需有来源BootArgs/loader/pool2祖先再接93e14映射/PTE/TLBI，不能晚插88770到活动request。TXM/SEP待真实world/MMIO/映射库存；DART保留postwrite与counter未知现场，不重复BUSY循环。完整启动/SEP正文未完成。
