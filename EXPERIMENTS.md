@@ -699,3 +699,14 @@ SPTM同caller屏障后继新增2条原字/C通过：以现有CompletionMemory/Or
 SPTM只读定位出真实metadata链：88af8早期发布594e0，89428在MMU切换后更新VA alias；887ec/887f8从BootArgs.physBase/memSize产生5bb40/48，metadata按firstAvail/pool2预留而不是87334返回对象。现活动request没有同Bus88770启动祖先，缺BootArgs四字段/workspace/地区表/pool2库存，保留93e14不晚插初始化；新增guest0/C0/RAM改写0。
 
 本批4目录必要现场保存在recovery-data/20261211-ane-adopt-bss-dart-scheduler.tar.gz，140文件/5026048B原始/676568B压缩，排除so/o/pyc；完整启动及跨组件硬件路径继续未完成。
+
+
+## 2026-12-11 原runtime arena与configuration生产者
+
+假设/预期见两条执行前保存的Q/ane-mmu-runtime-arena/experiment.json与Q/ane-bootstrap-configuration/experiment.json：runtime原caller和Mach-O共同确定arena原始backing，原memset应清零后继续；外层原常量caller应真实分配/构造configuration，保留缺AT输入而不补对象。
+
+结果：runtime新245773条含61438次真实DC ZVA，按240个原PTE可写页补CC raw backing，实际清全部3932160B arena；完整Unicorn架构/RAM/顺序写及独立C全arena/480个页端点通过。页表、stack、BSS未改变，现95978读d9d70 cache guard缺数据。只读局部分析发现其真正writer94af8位于94ac0 CLIDR输入之后，当前guard使用image初值；Mach-O __data relocation0且无dyld fixup，后续明确cold image子分支可按本机页表物化初始四字节，原未知Frame保留。Claude就该来源取舍咨询一次，同意以本Bus/pristine/no-fixup为边界，禁止覆盖运行值及跨Bus。
+
+另一有序System Thread Bus上，实际4278常量caller新2027条经8734/940b4的runtime fallback真实分配2a8B对象D9080，7bc0保存receiver并完整进入1cb34/base构造，发布5085b8；VM对象D8f70发布508718。独立C完整heap4096B/config680B与Unicorn通过，原7c40/factory/stack保留；现967e8 AT S1E1R X8=38000未知，等待本Bus真实MMU/PAR，不能借runtime Bus的页表。两个父guest前缀重放0。
+
+现场收于recovery-data/20261211-ane-runtime-arena-configuration.tar.gz：93文件/3413815B原始/390772B压缩。下一优先让从reset开始的runtime自然产生heap/configuration与首线程，复用上述原字实现而不迁移状态。

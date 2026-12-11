@@ -39,18 +39,19 @@
 - 同Bus bootstrap_eret复用WorkerState.eret，独立C及664条新原字通过，真实返回9c254/SP78138000/EL1t，TASKTERMINATOR注册TLS key0后等待50aa20、state3/ready count2→1。当前9b764 SVC严格缺VBAR，恢复2109173B/guest0；原IRQ/context-save缺口未接通。证据bootstrap_eret*与Q/ane-bootstrap-eret/，现场另存20261211-ane-bootstrap-eret恢复包。
 - 同Bus bootstrap_svc新增758条及SVC架构/C通过：原949fc→94a04组件真实产VBAR92800；SVC产ESR56000000/ELR9b768，完整348B TASKTERMINATOR context与C相同，真实scheduler选worker d89d0/context78076d08，当前92d60 ERET。恢复2174709B/guest0，native初始化与早先IRQ缺口保留；证据bootstrap_svc*。
 - worker新4348条/C真实startup signal/wait/SVC保存，有限bootstrap+48为0停94878。更早有序首线程工厂1404条产d9830/d94e0；新3373条在显式CurrentEL4/SPSel1下真实返回7c34/D9830，产registry d9450/cap8/ID0、ready1/mask2/current/TPIDRRO，C核对context/record/64heads。现7c40缺外层configuration receiver，constructor不是运行中保存态；原native Frame保留。证据bootstrap_{worker,context,adopt}*。
+- ANE新configuration caller4278→8734原940b4/runtime fallback真实分配D9080/2a8B，7bc0保存receiver，完整1cb34/base构造发布5085b8；VM对象D8f70真实发布508718。新2027条/Unicorn/C完整heap4096B/config680B通过，原factory/stack保留；现967e8 AT S1E1R X8=38000缺同Bus MMU/PAR输入。证据bootstrap_configuration*。
 - ANE独立早期MMU新增55224条/C，三组明确cold输入实际reset228→94920，32KiB表/14输出一致；启用后fetch/data均走本机原表。非零code输入严格停10000500。原native config SCTLR/AT仍独立未知，未搬RAM或PAR。证据mmu_bootstrap*及mmu_mapping*。
 - 同MMU runtime零偏移120条及另列CPU函数251条通过；未知SP_EL1由原MOV真实写eba70，文件patchbay是显式未patch组件。新接data delta10000000/24000000两组，共742条/C/Unicorn通过，栈与patchbay按原表放PA、零偏移别名缺失；独立C核对22地址及完整父表不变，8epoch恢复各98312B/guest0。三组主链都停95354 MIDR_EL1，CPU测试值不回填；code非零仍是父取指边界。证据mmu_runtime_boot*及Q/ane-mmu-runtime-relocated-*。
-- 显式non-native CPU子分支MIDR610f0300/MPIDR10000新129条返回94a10；原表22片段接343888B CC backing后10条清首64B。新DCZID4/EL1 allow分支43042条含10744次真实DC ZVA，完整BSS由原字清零，Unicorn全架构/RAM及独立C通过。现93560第三次memset缺f8000..4b8000 runtime arena backing；原native MIDR/DC Frame保留，父前缀重放0。证据mmu_runtime_{cpu,bss,zva}*。
+- 显式non-native CPU/DCZID分支已由reset原表续runtime，43042条/DC10744次清343888B BSS；再按Mach-O _rtk_page_tables/240可写原PTE接CC backing，新245773条/DC61438次真实清3932160B arena，Unicorn全架构/RAM及独立C通过。现95978缺d9d70 cache guard字；其writer94af8在CLIDR之后，下一接明确cold image初值→95a0 DATA copy。父重放0，原native CPU/DC未知Frame保留。证据mmu_runtime_{cpu,bss,zva,arena}*。
 - AVD真实DECODE wrapper/command/queue已到8919448缺mapped-base；通信构造实际产64KiB backing/tracker，正常IOBuffer/帧资源仍待VM。失败分支单列，成功frame资源0。证据research/avd/{decode_wrapper,communication_init}*。
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- 恢复包recovery-data/旧包保留；最新ane-adopt-bss-dart-scheduler含4目录140文件/5026048B原始/676568B压缩。原长状态在Git 0fff429，生成so/o/pyc排除。
+- 恢复包recovery-data/旧包保留；最新ane-runtime-arena-configuration含2目录93文件/3413815B原始/390772B压缩。原长状态在Git 0fff429，生成so/o/pyc排除。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验
-- ANE runtime：同Bus BSS清零后追原第三次memset runtime arena的声明/backing和后继heap初始化，按原表物理布局执行；原native CPU/config/AT未知现场保留。
+- ANE runtime：同Bus BSS/arena已清，按明确cold/file-image来源续cache guard和95a0 DATA copy，再接真实cache/heap/config初始化；原native CPU/config/AT未知现场保留。
 - ANE调度：完成真实System Thread采用与首次异常保存，不能把constructor context当factory快照；改变输入后的有序后继以新RAM执行。AP/VM的BootArgs/kernel_task/zone真实依赖保留。
 - AVD：从有序祖先接zone_submap_init→kmem_suballoc→真实map/页库存，保留当前zone+20活动expander；不从其他Bus移植map或在持锁现场晚初始化。
 - VM/VFS/typed：接有来源BootArgs内存/DT/video与kernel_map/pmap，再生产zone_submap、metadata、percpu/永久区，续原UPL/free和allocator；相同未知输入不重跑。
