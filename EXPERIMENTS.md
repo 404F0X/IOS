@@ -752,3 +752,18 @@ SPTM只读定位出真实metadata链：88af8早期发布594e0，89428在MMU切�
 映射后继新增277条（13+81+183）/Unicorn通过，独立C从首段initial RAM核对完整非stack RAM，UC覆盖全部stack与CPU。原调用95e20→9638c→964c8把PAf43c0的无效项0写为600000f0000445，首32MiB L2 block覆盖VA[f0000000,f2000000)→同PA；整个请求256MiB仍在进行，50a548持锁1。真实停96640/D50883F6 TLBI VAALE1IS，未加RAM、PAR或maintenance成功输入，父重放0。
 
 两模块现场收于recovery-data/20261211-ane-runtime-regions-map.tar.gz：45文件/9393607B原始/573177B压缩。下一实验采用明确封闭单PE/uncached软件观察域实现TLBI请求/旧访问完成/DSB和ISB状态，配合真实L2 block walker；人工旧TLB仅属隔离组件，不回填原机器。
+
+
+## 2026-12-11 同reset block walker、AT与TLBI完成链
+
+执行前假设在Q/ane-mmu-runtime-tlbi/experiment.json保存：明确封闭EL1NS单PE/uncached软件域下，原VAALE1IS请求须在DSB后完成，完整mapper应继续使用自身页表和arena；人工缓存条目仅用于隔离组件，不导入主线。Arm原始寄存器描述已保存在该目录sources/。
+
+结果：新增mmu_block普通权限walker的34输入/C通过；AT新增L2 block路径28调用/C通过，旧67输入未重放。普通read/write/fetch与AT Read的PAN语义分别处理。实际新block的执行访问产生L2 permission/FSC14；主Memory将这类已知fault与不支持模式转换为既有Native只捕KeyError的严格接口，不让异常逃出ctypes回调。
+
+TLBI域隔离组件27个VAALE案例、4个VMALL案例通过C，区分最终L2/L3 leaf与中间walkcache、IS成员、全ASID、在途旧访问和屏障范围。另一个实际反例发现退休ID被新访问复用会误阻塞旧请求；现pending引用期间拒绝复用、完成后允许，新2案例/28次完整状态比较通过，旧31案例未重放。各输入和Python target先于C保存。
+
+同reset实际后继新增47715条（1+23740+6+26+6+23936）/Unicorn全CPU/stack/RAM/写序列与domain通过；独立C从首段initial RAM及真实Frame建模完整资源表caller、剩余block/page、两次95dc4表页分配、4096项初始化和发布，核对完整非stack RAM与4124条有序写。所有阶段只恢复先前Frame，没有父277或更早前缀重放、新RAM0。原AT实际查询自身arena页后发布下级表，f8000/fc000由真实allocator产生；50bf18=2，50aae0=2，50a548锁归0。
+
+资源映射具体范围见mmu_runtime_tlbi.md：完成首256MiB和其余四项；15个VAALE与2个VMALL全由原DSB SY完成。当前95eb4是下一原清映射函数的绑定入口，heap/config尚在后继。原native缺profile的Frame及历史code/AT边界均保留，UC不被称为硬件TLB缓存探测器。
+
+四目录现场收于recovery-data/20261211-ane-block-walk-tlbi.tar.gz：62文件/7728423B原始/586605B压缩；下一实验在Q/ane-mmu-runtime-unmap/保存，只消费本机页表和原调用栈。

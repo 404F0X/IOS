@@ -1,7 +1,7 @@
 """Bounded architectural AT S1E1R, using only the supplied physical Bus/bank.
 
 Arm DDI0601(2024-03-26)64-bit PAR fields and MAIR rules; classic EL1&0,
-Non-secure, stage1-only,16KiB/T0SZ24/IPS40, table-table-page walks.
+Non-secure, stage1-only,16KiB/T0SZ24/IPS40, L2-block or L3-page walks.
 No absent physical byte, register, or CPU feature is replaced by a fault/result.
 """
 from __future__ import annotations
@@ -108,17 +108,20 @@ def translate_s1e1r(bus,arch,va):
     for level,shift,entries in((1,36,16),(2,25,2048),(3,14,2048)):
         descriptor=_physical_u64(bus,table+((va>>shift)&(entries-1))*8)
         if not descriptor&1:return _fault(profile,4+level)
-        if descriptor&3!=3:
+        block=level==2 and descriptor&3==1
+        if descriptor&3!=3 and not block:
             if level==3:return _fault(profile,7) # L3 has pages, not blocks
             raise UnsupportedRegime(('valid block descriptor not modeled',level,hex(descriptor)))
         if descriptor&0x3000:raise UnsupportedRegime(('unmodeled descriptor alignment/reserved bits13:12',level))
         if descriptor&(15<<48):raise UnsupportedRegime(('extended/reserved descriptor bits51:48',level))
         base=descriptor&PAGE_MASK
         if base>=1<<40:return _fault(profile,level) # descriptor OA address-size fault
-        if level<3:
+        if level<3 and not block:
             table=base;continue
+        if block and base&((1<<25)-1):
+            raise UnsupportedRegime('L2 block has nonzero reserved output bits24:14')
         if descriptor>>59:raise UnsupportedRegime('extended leaf attributes outside profile')
-        if not descriptor&(1<<10):return _fault(profile,11) # level3 access flag fault; no HA update
+        if not descriptor&(1<<10):return _fault(profile,8+level) # leaf AF fault; no HA update
         shareability=descriptor>>8&3
         if shareability==1:raise UnsupportedRegime('reserved leaf SH=01')
         attribute=mair>>((descriptor>>2&7)*8)&255
@@ -127,7 +130,7 @@ def translate_s1e1r(bus,arch,va):
             raise UnsupportedRegime(('MAIR attribute requires unsupported feature/UNPREDICTABLE encoding',hex(attribute)))
         if not device and not sctlr&4:attribute=0x44 # S1Translate: SCTLR.C=0 -> Normal NC
         if device or attribute==0x44:shareability=2 # mandatory Device and inner+outer NC
-        pa=base|(va&0x3FFF)
+        pa=base|(va&((1<<shift)-1))
         # PAR reports OA[47:12], including VA offset bits13:12 for16KiB pages.
         return(attribute<<56)|(pa&0xFFFFFFFFF000)|(1<<11)|(profile['success_impl_bit10']<<10)|(profile['ns_unknown_bit']<<9)|(shareability<<7)
     raise AssertionError('unreachable walk termination')
