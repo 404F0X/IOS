@@ -45,16 +45,18 @@
 - 显式non-native CPU/DCZID分支已由reset原表续runtime，43042条/DC10744次清343888B BSS；再按Mach-O _rtk_page_tables/240可写原PTE接CC backing，新245773条/DC61438次真实清3932160B arena，Unicorn全架构/RAM及独立C通过。随后cold-file-image物化未写d9d70四字节，按__data接3932B CC backing，新1014条真实copy3936B DATA后停CLIDR。父重放0，原native CPU/DC/guard未知Frame保留。证据mmu_runtime_{cpu,bss,zva,arena,data}*。
 - 同reset Bus新164条真实CLIDR/SIMD/CSSELR/两次CCSIDR产92B cache几何表，显式non-native L1 unified profile为sets128/ways4/line64，缺bank先严格停95904；独立C完整RAM/Unicorn全GPR/SIMD/写序列通过。现94ba8 CTR_EL0未知，原CLIDR Frame保留；新支持8B AND与2S DUP/MOVI/USHL/ADD。证据mmu_runtime_cache*。
 - 同Bus明确non-native CTR80040004后新90390条/C与Unicorn通过，原MUL W产32768B容量；原MMU-on分支产50bf08 context并保留TTBR0=f7f80，原9db6c/70实际串8192个40B节点、head508540。新RAM0/父重放0，现94754缺CurrentEL；SPSel由本机50c/9495c/94964原MSR产0。证据mmu_runtime_cache_tail*及Q/ane-mmu-runtime-cache-tail/。
+- 同Bus明确CurrentEL4/resetDAIF3c0经原MSR史产2c0，1133新runtime词/C完整RAM/Frame与Unicorn通过；另5原CPU组件词核准EL/SPSel/DAIF。原登记链真实取3节点，桶0/1/4、freehead5084c8、锁归0，实际到95e20。证据mmu_runtime_regions*。
+- 同Bus映射新277词/Unicorn完整CPU/RAM/写序列通过，独立C核对完整非stack RAM；原95e20→9638c→964c8将PAf43c0从0写600000f0000445，首32MiB L2 block映射VA/PAf0000000。现96640缺TLBI VAALE1IS语义，50a548仍持锁1；完整256MiB请求未完。证据mmu_runtime_map*。
 - 同Bus AT S1E1R/PAR实现已按Arm原始ASL/固定m1n1定义完成67软件输入+3adapter/C检查，guest0；16KiB/T0SZ24/IPS40三级page walk，invalid项产已知fault，缺字节/寄存器或unsupported保持strict。显式ClassicEL1NS/UNKNOWN实现选择必填，原configuration967e8 Frame未动。接口mmu_at.translate_s1e1r/install_s1e1r，证据Q/ane-mmu-at/。
 - AVD真实DECODE wrapper/command/queue已到8919448缺mapped-base；通信构造实际产64KiB backing/tracker，正常IOBuffer/帧资源仍待VM。失败分支单列，成功frame资源0。证据research/avd/{decode_wrapper,communication_init}*。
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- 恢复包recovery-data/旧包保留；最新ane-runtime-cache-tail含20文件/3660027B原始/224428B压缩，前包ane-same-bus-at-par含Arm一手参考。原长状态在Git 0fff429，生成so/o/pyc排除。
+- 恢复包recovery-data/旧包保留；最新ane-runtime-regions-map含45文件/9393607B原始/573177B压缩，ane-same-bus-at-par含Arm一手参考。原长状态在Git 0fff429，生成so/o/pyc排除。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验
-- ANE runtime：同Bus BSS/arena/DATA/cache与8192节点库存已产；新明确CurrentEL4和resetDAIF3c0经原MSR史产2c0，原登记链已到95e20映射入口，独立C/Unicorn检查中；接本机原页表、heap/config，保留原native CPU/config/AT未知现场。
+- ANE runtime：原区间登记已返回、首L2 block已产；实现明确封闭单PE/uncached软件域的TLBI请求与DSB完成状态、正确block walker，再续96640到映射/heap/config；原native CPU/config/AT未知Frame保留。
 - ANE调度：让reset runtime自然进入已实现的configuration/首线程采用，再执行首次运行中异常保存，不能拿constructor context当factory快照。独立configuration Bus的AT与AP/VM的BootArgs/kernel_task/zone真实依赖保留。
 - AVD：从有序祖先接zone_submap_init→kmem_suballoc→真实map/页库存，保留当前zone+20活动expander；不从其他Bus移植map或在持锁现场晚初始化。
 - VM/VFS/typed：接有来源BootArgs内存/DT/video与kernel_map/pmap，再生产zone_submap、metadata、percpu/永久区，续原UPL/free和allocator；相同未知输入不重跑。

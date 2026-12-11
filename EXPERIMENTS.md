@@ -741,3 +741,14 @@ SPTM只读定位出真实metadata链：88af8早期发布594e0，89428在MMU切�
 三个新stage均通过Unicorn全GPR/SIMD/SP/PC/NZCV/完整RAM/写顺序及独立C完整RAM/Frame检查；最终C建模16429条写事务。真实停94754 CurrentEL缺失；同Bus SPSel由50c→9495c→94964实际产0，未从独立首线程Bus导入。下一实验见Q/ane-mmu-runtime-regions/experiment.json，从该Frame新增明确EL/DAIF软件profile继续原区间登记。
 
 本批现场收于recovery-data/20261211-ane-runtime-cache-tail.tar.gz：20文件/3660027B原始/224428B压缩。
+
+
+## 2026-12-11 同reset页区间登记与首个L2 block生产
+
+执行前假设见Q/ane-mmu-runtime-regions/experiment.json和Q/ane-mmu-runtime-map/experiment.json：让同Bus原登记链取其已生产节点并进入真正映射调用，新的EL/DAIF须明确软件输入，锁和未知架构操作不得替换成功。
+
+结果：明确CurrentEL4，SPSel沿本机真实写者0；明确resetDAIF3c0经原DAIFSet3/Clr4产2c0。新增1133条runtime原词（8+878+4+243）/独立C完整RAM/Frame及Unicorn全CPU/RAM/顺序写通过；另5条隔离CPU组件原词核准EL/SPSel/DAIF，不导回运行时。原登记取3个40B节点，freehead5084c8，桶0/1/4分别由算法生产，锁归0。历史a5028绑定缺口和guest0旧dlopen缓存诊断保留；修正build先于restore后从原Frame续4条，已执行前缀未重放。
+
+映射后继新增277条（13+81+183）/Unicorn通过，独立C从首段initial RAM核对完整非stack RAM，UC覆盖全部stack与CPU。原调用95e20→9638c→964c8把PAf43c0的无效项0写为600000f0000445，首32MiB L2 block覆盖VA[f0000000,f2000000)→同PA；整个请求256MiB仍在进行，50a548持锁1。真实停96640/D50883F6 TLBI VAALE1IS，未加RAM、PAR或maintenance成功输入，父重放0。
+
+两模块现场收于recovery-data/20261211-ane-runtime-regions-map.tar.gz：45文件/9393607B原始/573177B压缩。下一实验采用明确封闭单PE/uncached软件观察域实现TLBI请求/旧访问完成/DSB和ISB状态，配合真实L2 block walker；人工旧TLB仅属隔离组件，不回填原机器。
