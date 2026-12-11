@@ -575,3 +575,14 @@ AP driver_array新增349条、driver_collections新增3621条原字/C通过，�
 AVD decode_wrapper新增3535条原字/独立C通过，真实wrapper5c0000/inner5e0000写者执行，原89755dc完整DECODE caller经enqueue/kick/provider至8919448缺mapped-base590010；独立transport调用0。原comm ctor停85ed560 size10000分配，尚未完成；软件request/modulus4/日志及既有分配ABI明确。
 
 源码及六个Q目录必要原字/Frame/RAM收于recovery-data/20261211-ane-native-pools-collections-avd-wrapper.tar.gz。下一并行接同Bus owner→factory、AP SoC config与AVD communication构造；AT/PAR严格保留。
+
+
+## 2026-12-11 RTKit真实MMU根与AVD通信构造
+
+假设：从固件可执行段定位自身EL1翻译配置生产者，先还原真正root initializer/descriptor fill，而不是给config的AT伪造成功。静态扫描保留全部TTBR/TCR/SCTLR/MAIR/AT/PAR站点；实际966cc调用/9633c填表以全新function memory执行，原生config Bus不改。
+
+结果：mmu_root新增23032条原字/独立C、七输入通过。实际94cd0 caller读取file-backed40位参数，229条产完整32B context50bf20及16初始invalid描述符，root50a560/stride36/basepage0/pages4000000；后续94d70才消费root作TTBR，尚未执行。36位有限表页分配22590条产生完整2048项表；耗尽37条实际到9f270诊断且context尾保持CC。四组填表覆盖0项、attr过滤/stride、全地址位sentinel和物理mask回绕。两份host-only恢复65712/65604B通过，guest0。native config仍停967e8，PAR未供值；下一生产者为94d54/94d68映射链。
+
+AVD communication_init新增1486条原字/独立C/恢复通过：实际85ed560 Z_ZERO契约分配64KiB，89d9168发布；真实tracker构造后正常182条前缀停865323c缺IOBufferMemoryDescriptor metaclass aba3f60，options403/capacitybc000/alignment4000。page_size严格Frame先保存，4000/revision198为另列软件方法输入。明确8次factory分配失败分支执行完整ctor和清理，目标写modulus4并返回，但成功帧资源0；原完整DECODE caller保持8919448待mapped-base。后续继续正常分支真实meta/typed/VM构造，不以失败分支代替。
+
+新增源码及Q/ane-mmu-producer、ane-mmu-root、avd-communication-init必要现场收于recovery-data/20261211-ane-mmu-root-avd-communication.tar.gz；已通过父输入零重跑。
