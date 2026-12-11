@@ -12,7 +12,7 @@ KC 为 `P/firmware/build-21G93/kernel/kernelcache.release.ipad16.payload`。Appl
 2. 原初始化器在 `814b9b8` 对 `ops+0x20` 执行认证构造调用；静态 fixup 指向 `816d998`，认证 modifier 为 `0x7813`。执行保留在此停点，见 `constructor-auth-frame.json`。
 3. 显式的“构造成功后返回位置”软件 ABI 另进入 `814b9c4..814b9d8`。真实 `STR` 将 ops 写入 `[context]`、来源字段写入 `[context+8]`、context 写入 `[driver+0xc50]`。构造器本身仍为依赖。
 4. 原请求生产者 `9651308..9651330` 对 command+0x10 的两个 u32 执行 `REV64`，写入请求，再以 opcode `0x8111`、长度8调用 `814bbf8`。原包装器从 `[context]` 取得 ops，在 `814bc40 BRAA` 处保留 Frame；modifier 为 `0x5070`。
-5. 单独以显式回调 ABI 进入原 `816b874`，复用刚产生的请求。revision=0x201、instance=7、SID=11、count=0x44 均有软件输入标签。它实际执行 `816b95c → 8727654`，生成 `X16=0x300000009`、`X0=7/X1=11/X2=0x44`，在 `fffffe000a8c8cc4` 缺指令 backing 停止。见 `protected-request-frame.json`。
+5. 单独以显式回调 ABI 进入原 `816b874`，复用刚产生的请求。软件样例 revision=0x201、句柄7及请求字段11/0x44 实际经 `816b95c → 8727654` 生成 `X16=0x300000009`、`X0=7/X1=11/X2=0x44`，本轮停在 `fffffe000a8c8cc4`。后续完整接收端已确认 X1 是 DART instance index、X2 是单bit ERROR清除掩码；该旧样例不满足目标实例/单bit约束，旧 SID/count 解释已更正。见 `protected-request-frame.json` 和 [后续接收端](context_handoff.md)。
 
 `actual-getter-table.json` 保存 getter 所指表的原始 fixup，`+0x48 → 816b874`。表中值是镜像元数据；运行期构造、签名认证和当前设备选择仍停在真实边界。原候选 `816ec8c`、`816f05c` 的完整方法已分别执行并返回 `0x12`，它们不是此请求的接收器。
 
@@ -37,7 +37,7 @@ SPTM class3 分派入口 `8f034` 使用静态表 `58ab8`。request9 指向 `7c19
 
 ## 剩余依赖
 
-kernel context 的 child 指针位于 `+0x170`、层级 flags 位于 child+0x14；SPTM 对象使用 `+0x168` 和 child+0x18。**这两个布局之间的初始化/复制 writer 尚未定位**。当前应沿 class3 request5 初始化器 `7dba4` 的参数与 private child 生产者继续，闭合 kernel bit3 → private flags → TCR；原生 constructor/PAC、保护域 gate backing 与 live MMIO 映射也继续保留真实停点。
+kernel context 的 child 指针位于 `+0x170`、层级 flags 位于 child+0x14；SPTM 对象使用 `+0x168` 和 child+0x18。[后续原字执行](context_handoff.md)已接通两端实际生产者：同一 aperture 页范围分别生成 bit3，无整字复制；原 SPTM allocator/backing writer 又在同 Bus 发布 child/root 并产生 TCR/TTBR。该后续实验也补齐 gate 的 segment backing，原生切换停点推进到 `a8c8cdc GENTER`，仍需目标世界 bank/MMU/PAC、live registry 和 MMIO 输入。
 
 归档21G93与21G101 DeviceTree 身份一致直接采信，待取得的是 live 运行配置。
 

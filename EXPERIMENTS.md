@@ -499,3 +499,7 @@ ANE配置后半段假设：原T8132配置Frame停在96B分配入口，可在保�
 ANE配置新增C覆盖：169条原字/Unicorn及原changed-byte C已通过；原进程在最终RAM序列化处被SIGINT终止，恢复过程中另修复缓存Frame丢失host error/detail。现在仅以已保存初末RAM检查96B完整表和0xe128B表示窗口（含未变字段），缺失字节CC只在C比较buffer中使用、不提供target读；新coverage补齐旧changed-only未覆盖区域，目标169条不重跑。
 
 本批结果：ANE配置169条原字/Unicorn通过，真实产sensor表、+11c=1、AppleH16CamIn，停driver vptr；从已保存两个stage完成恢复，目标未重跑。C新增完整窗口覆盖及大RAM序列化一致性通过。ANE队列新增428条产8个ff状态并进入真实singleton factory。DART新增10项/201次原字访问，真实ops class3/request9已定位，SPTM软件方法原STR产TCR9/TTBR900001并由完整读取方法消费；kernel→SPTM私有结构仍缺。AVD symbol218条后，fresh registry1194条完整完成DT属性写入/读取/同值替换/再次读取，原DT caller到85f4470；原生receiver/VM生命周期保留。五目录现场存入config-dart-monitor-ane-queue-registry恢复包。
+
+2026-12-11后继结果：DART context_handoff新增19项/359次原字访问/57存储，真实AP页范围生产者和两端initializer闭合bit3；原SPTM allocator/backing发布child/root后同Bus产生TCR9/TTBR900001。request9参数更正为instance/单bit ERROR清除mask；segment读取补齐gate，停点推进到真实a8c8cdc GENTER。旧SID/count样例仅保留其历史寄存器输出，运行期约束不满足，未重跑旧检查。
+
+ANE singleton新增2085条原字/C/Unicorn对照，实际生产guard、类池清零及配置5085b8；有限mutex队列耗尽产生-1，配置翻译停AT S1E1R，singleton未发布。AVD registry consumer新增739条原字/C，实际从属性/OSArray取到child并进入map，停kernel_task；保留map返回后仍需真实driver X19的恢复契约。各新实验假设已分别保存在对应Q目录experiment*.json，旧通过路径重跑数0。
