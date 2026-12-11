@@ -449,3 +449,13 @@ AVD社区结果：固定eiln/avd原AVDEmulator已实际调用，目标0x198及0x
 首日志结果：新增映射补齐真实strnlen与memset，已保存29条前缀独立对照后直接恢复，续98条进入early trace；28条真实写debugid并严格停CNTVCTSS，index仍0、timestamp缺失。明确单次软件counter=100000再执行25条，真实产记录、index1、logged1并返回8730ce8；合计180条完整Frame/RAM/顺序访问与Unicorn一致，独立可读C一致。counter不是实机时间；排序/CPU/thread与首分派未重跑，callback及游标推进由下一链完成。
 
 AVD provider的具体假设：revision198路由8965fd8→8965ffc选择8919120，返回后8966164发布driver+b0，再经89669a0→899f36c→89d90c4传入receiver+5a8。执行真实构造/发布producer后，已保存helper应越过89602dc，在缺失mapped-base/更早typed或SMR处保存原Frame。
+
+启动DT实验假设：当前startup Bus继承原publish-command-line阶段的PE发布状态及其未覆盖栈，可以恢复该同祖先PE Frame继续8702eb4；若BootArgs+60的真实DT地址缺失，保持原DT callback与PE两个Frame，明确最早缺失输入，不补0或搬用ANE旧Bus RAM。目标内联SecureDTInit的代码/公开C可作为独立显式参数组件实现，固件DT模板组件结果与原生PE continuation分别保存。AVD映射实验沿8964740的map+78 getter与真实IOMemoryMap状态，未知VA不以DT PA替代。
+
+结果：同完整startup表Bus自然执行3个普通tunable并推进cursor到ac6f2a0，48+226=274条新增原字/C/Unicorn通过；第四callback停8700a94缺DTInitialized。root恢复同祖先PE Frame与未覆盖栈，首次读BootArgs.deviceTreeP@4d0060即严格缺8B，尝试1/退休0，两个Frame及RAM均保留；43词后继已绑定。未接固件模板分支。Claude一次咨询采纳同祖先PE为主线、静态模板与运行态分离；Unicorn缺失read hook会改目的寄存器，独立对照因此止于该未退休指令边界，原target现场直接恢复。
+
+AVD provider结果：revision198绑定CAvdWrapCtrlCatnip；36条新增原字通过，真实constructor生产vptr及模式字段，旧helper准确续进8919414方法，停891941c读provider+10的mapped-base。真实typed分配另停runtime flags，构造参数与原发布尚缺；新组件未提供未知X1或硬件backing。
+
+ANE NID结果：新增2954条原字/Unicorn通过，真实初始化容量63的池、ready63→62/outstanding0→1，77704分配NID1并由76f14写新descriptor，原槽发布与事件在同一Bus消费它并命中qid3/slot0；NID输入字节0，原1062条未重跑。完整方法仍停76f20缺object+1ff8 command backing，初始化及槽生产Frame分别保留6e984/76d70；有限heap/resource/thread/descriptor/clock ABI继续单列。
+
+ANE command实验假设：从6e984初始化Frame继续，现有heap余量应能供真实command backing分配，由原STR发布object+1ff8，再恢复76f20让NID1选择对应单元并执行关联；若尺寸或parsed metadata未提供，则保留真实缺失边界，不补command/ANEH/IOVA。

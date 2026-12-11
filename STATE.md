@@ -59,17 +59,17 @@
 - 固定eiln/avd原仿真器对目标198/1a0两reset执行34665条，实际清BSS/产启动日志后停WFI，10组新检查通过；124次写请求保留，最终revision/共享内存/IRQ仍缺。上游固定IRQ入口不适用，目标IRQ4为默认WFI。证据research/avd/community_emulator.md及Q/avd-community-code/。
 - 恢复包均保存在recovery-data/、使用Q相对路径：20261210的sep-vfs-native-progress/community-sep-state/sep-construct-transport，20261211的sep-typed-lifecycle/typed-policy-continuation/community-ane-avd-typed（均.tar.gz）；源码/检查点/原字/必要RAM保留，可重编译so排除，详细内容见5bac184及此前提交。
 - AVD从旧WFI续六个明确离线IRQ，新增24条Thumb及18条AP原字、12检查通过；IRQ1/2停共享队列头10002894/1000108c，IRQ5真实BX LR后unstack回WFI；AP实际产命令槽地址并停89602a8复制helper，原生投递/共享backing仍缺。证据research/avd/community_irq.md及Q/avd-community-irq/。
-- ANE事件246条原字通过，原DMA仍缺driver+360 mapper；后续真实slot预留/descriptor复制/发布/事件同Bus新增1062条通过，queue2的active0→1→3、两个0x488B描述符实际发布，事件找到slot1。NID2d/2e与clock-return为明确软件ABI，真实NID pool/ANEH与DMA backing仍缺。证据research/ane_ap_notify/{target_task,task_slot_producer}.md及Q/ane-task-slot-producer/。
+- ANE事件246条与slot发布1062条通过后，同保留Bus新增2954条原字/Unicorn通过：真实建立容量63的池、分配NID1并由76f14写descriptor，ready63→62/outstanding0→1，实际发布后事件命中qid3/slot0。新NID输入字节0；heap/resource/thread/parsed descriptor/clock仍为有限ABI，停76f20缺object+1ff8 command backing；旧DMA/config/allocator未注入。证据research/ane_ap_notify/{task_slot_producer,nid_producer}.md及Q/ane-nid-producer/。
 - 本批现场按Q相对路径保全于recovery-data/20261211-native-irq-task-thread.tar.gz（79文件454517B）及20261211-ordered-zone-avd-copy-mapper.tar.gz（38文件183455B）；含两条有序/诊断分支、线程/data-heap、AVD IRQ/copy和ANE task/mapper，生成so及可重提取固件排除。
 - 永久zone有序祖先17条原字/C通过：从抢占0现场，以真实ZALLOC/FIRST record ac70cb0为明确callback上下文，由8730cdc实际产phase6，停8053434缺logged@abc8120；构造/allocator均未进入。旧抢占1回补构造628条仅为依赖诊断（ticket0x144/flags0x400），不迁入有序分支。证据research/typed_heap/permanent_zone_{init,phase}.md及Q/typed-permanent-zone-{init,phase}/。
-- AVD复制链92条/7项通过后，新packet链182条原字通过：真实ABORT(tag0软件请求)生产80B，经getter/memcpy写this+5d0+slot*60，再由96B sender读首字2，停89602dc缺provider正文；DECODE停descriptor+10，剩余16B tail初始化未知，共享SRAM仍未写。证据research/avd/community_{irq_copy,packet}.md及Q/avd-community-packet/。
+- AVD复制92条后，packet182条真实产ABORT80B并由96B sender读首字2；provider再续36条绑定revision198的CAvdWrapCtrlCatnip，真实constructor产vptr，helper进入8919414写方法，停891941c缺provider+10 mapped-base。typed分配缺runtime flags，原映射/构造发布/DECODE backing及16B tail仍缺，共享SRAM未写。证据research/avd/community_{packet,provider}.md及Q/avd-community-provider/。
 - ANE真实mapper writer8eb4d44消费copyMapper(provider,1)；gate+11c写者8eb22fc在现有96B配置分配/OSString之后，原Bus单LDRB探针停29011c（1条尝试/0完成）。DMA/config/allocator三Frame保留，mapper/IOVA未发布。证据research/ane_ap_notify/mapper_association.md及Q/ane-mapper-association/。
-- 完整2782条startup表真实排序/首分派314329条原字通过，首log再续180条与Unicorn/可读C一致；严格停CNTVCTSS的Frame保留，显式软件counter100000分支实际产index1/logged1并返回8730ce8。初始cursor为format8静态声明，真实advance8730cf8尚未执行；未重跑旧排序/CPU/thread。证据research/typed_heap/startup_{cursor,log_runtime}.md及Q/typed-startup-{cursor,log-runtime}/。
+- 完整2782条startup表排序/首分派314329条、首log180条通过；软件counter100000分支续274条/C/Unicorn，自然完成3个tunable、真实advance到ac6f2a0，phase0/upto3，第4callback停8700a94缺DTInitialized。同祖先PE Frame恢复后首读BootArgs.deviceTreeP@4d0060缺8B（尝试1/退休0），两个Frame保留，未接固件模板。证据research/typed_heap/startup_{cursor,log_runtime,callback,dt_producer}.md及Q/typed-startup-*/。
 
 ## 当前假设与下一个实验
-- typed/VM：从完整表首log返回Frame续真实callback/游标，按实际phase→永久zone→allocator顺序；native counter仍缺、软件计时分支单列。ANE冷启动仍需同Bus sane_size/mem_size/avail_start/gPhysBase，原晚入扩展及抢占1回补构造均为诊断。
+- typed/VM：补原生BootArgs DT地址/长度与video来源，续同祖先PE→SecureDTInit→第4callback；保留native counter严格停点与软件计时分支。ANE冷启动仍需同Bus sane_size/mem_size/avail_start/gPhysBase，原晚入扩展及抢占1回补构造均为诊断。
 - VFS：接zone_submap_init→kmem_suballoc的同Bus map/VA生产，再接metadata和永久区页库存；保留当前kfree/allocator/expander停点。
-- AVD：复制链先补源packet及provider正文/vptr，再接实际共享SRAM/IRQ路由；平台查询仍缺自身thread/SMR/symbol/registry，mapper property publisher未知，实机IODARTMapper存在性单列。
+- AVD：接原生IOMemoryMap getter→provider mapped-base及构造剩余输入，再接共享SRAM/IRQ；typed/平台查询仍缺zone/thread/SMR/symbol/registry，mapper property publisher未知，实机IODARTMapper存在性单列。
 - VM/启动：补有来源的BootArgs physBase/memSize/heap_top/carveouts及RTBuddySeg/物理backing；再接arm_vm、SPTMArgs剩余字段和XNU handoff，现有无效LAB布局不移地址求通过。
 - SPTM/TXM：补同域world/SP/ASPSR/VBAR、共享MMU/SPRR及环境寄存器来源，才能接GENTER/SVC与跨monitor往返；保留各当前Frame。
 - SEP：继续同新Bus消费typed processed flags，补zone/percpu库存、锁组与真实映射生产，再完成endpoint注册/完整收发；manager panic buffer需要真实共享内存构造，MMIO原生副作用及SEP正文仍待实际输入。
