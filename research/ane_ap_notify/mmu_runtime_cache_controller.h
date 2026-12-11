@@ -26,9 +26,20 @@ typedef struct {
  * algorithm and955BC/A0224 callback writers execute directly. The optional
  * invoke must execute an unresolved virtual callee, never replay its result.
  * Missing memory/action/callee reports status1/2/3/4 at its real instruction.
- * Known private MRS getters stop with status3 and their raw opcode in missing;
- * no register value/default is selected (96EC4,D53FF4C0;970B0,D53DF700).
- * mapper.c and callbacks.c are linked once alongside this translation unit.
+ * Known getters/setters execute directly using MAPPER_MRS/MAPPER_MSR. MRS
+ * reads require independent architectural observations; missing actions stop
+ * status3/raw opcode/width8 (96EC4,D53FF4C0;970B0,D53DF700).
+ * Variant detection executes the actual95344 MIDR/MPIDR classification;
+ * Device64 reads and writes use the current Bus and retain strict failures.
+ * Command1 executes actual object spinlock/IRQ/MSR publication before return.
+ * Commands4/5 execute the actual policy/conditional invalidation/restore,
+ * CPU policy and Device RMW methods; command8 performs the actual indexed
+ * vtable query into X3. Commands2/3 and6/7 use their real return branches.
+ * CPU/private register actions and Device observations remain caller inputs.
+ * Active IRQ accounting reuses timer_accounting_start/end/phase and the
+ * actual94644 timer method; counter and trace transport remain strict inputs.
+ * Other unresolved callback callees remain strict.
+ * mapper.c, callbacks.c and timer.c are linked once alongside this unit.
  * No hardware register values or initial RAM are selected by this API. */
 int runtime_cache_controller(const mapper_bus *,const mapper_word registers[31],
     mapper_word ttbr0,mapper_word daif,cache_control_invoke,void *,cache_control_result *);

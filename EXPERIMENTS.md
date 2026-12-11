@@ -915,3 +915,59 @@ host guard保持完整architecture和Device状态、访存0/guest0/父重放0，
 缓存控制器完整C只用stage24初始RAM及这两个已声明文件范围，执行真实384页mapper、两次97218遍历、955BC/A0224回调和两次真实16/40B堆分配。451规范有序非栈写、6348464B完整非栈RAM、401架构动作、完整架构值和翻译域通过；严格停96ec4/status3/width8/private MRS，无默认寄存器值。五entry公共callback初始化为已实现准备路径，本次实际对象先前已经初始化；Device RMW调谐分支待单独输入。本次C一次，新guest/Unicorn0，结果Q/ane-mmu-runtime-cache-controller/command1-to-private-mrs/checks.json。
 
 本批恢复包recovery-data/20261211-ane-mailbox-tuning-runtime.tar.gz含299文件/139557152B原始/5476427B压缩，相对Q解压，保全28stage、所有新准入、函数ABI与C整链输入/目标/结果，排除生成so/o/pyc。旧包不变；尚未取得本机7c14目标的首线程准备文件不计入本批实现。
+
+## 2026-12-11 私有架构输入与缓存控制器后半链
+
+假设：在保留96EC4原未知MRS现场之后，显式声明单次非native S3_7_C15_C4_6读取值13579BDF2468ACE0，可由原getter实际返回并将低32位保存到本机receiver+34，继续到下一个真实依赖。该值只用于这次读取，不是复位值或此前MSR读回。预期原栈/heap/页表/Device 59事务保持、无新RAM，下一未知架构或Device读取严格停；每次新输入和target先保存，再比较完整Unicorn及独立C。不重跑已通过的28stage，后续读必须再次独立声明。
+
+结果：新增7条原字及完整Unicorn状态通过，原码真实存低32位后停970B0/D53DF700，端口仍59事务。下一假设：对该次S3_5_C15_C7_0另行声明非native读取89ABCDEF01234567，原getter返回后应保存receiver+38并续下一getter，任何Device读值仍严格缺失；此次声明不覆盖未来同寄存器读取。
+
+结果：再18条原字和完整Unicorn状态通过，原caller保存+38、执行零返回getter后停96EFC，缺Device VA2E03A8008/8B，59事务保持。下一实验显式声明该次Device64=0123456789ABCDEF；FiniteASC按原request宽度消费一次，预期原getter计算结果并保存+40，再进入variant getter；其新Device输入仍严格缺失。绑定已定位A5910..A5924五条实际helper词，目标函数真实组合offset51838，variant17才变51C18。
+
+结果：新增12条原字和完整Unicorn状态通过，port59→60，当前95440首次fetch缺绑定。仅增加其实际wrapper窗口95440..95460，已有95344..95430分类代码和TEXT内95430..95440四项跳表保持原字；预期真实MIDR/MPIDR分类后到96F84缺独立Device64。已把后续私有MSR设为显式有限write sink；到真实缺写后再声明，不预先接受。
+
+结果：新46条原字和完整Unicorn状态通过，真实分类/地址生产到96F84读VA2E00D9838/8B，等于当前base+51838，port仍60。下一次明确Device64=4000000000100000，其bit20=1、bit46=0；预期原variant getter按实际分类选择bit20、保存+48，再进入真实spin/setter并严格停在未接受的私有MSR。路线仍是接完整同reset初始化和首线程，不以独立ABI替代主链。
+
+结果：新53条原字/完整Unicorn通过，真实getter选bit20并进spin/setter，当前96EB0/D51FF4C8缺写接口，port60→61。下一实验仅接受当前MSR实际X8源值的有限write sink，无新读/无硬件副作用；预期原setter写shadow+34、真实unlock并返回初始化caller，未来MRS仍必须独立观测。
+
+结果：新1429条原字/完整Unicorn通过，缓存控制器真实返回，后续初始化到94644/D53BE028的首次CNTPCT_EL0缺输入。下一实验声明单次非native counter=100000000；它只作为当前MRS观测，后续每次读独立声明。预期原计时算法返回并继续配置caller，其他world/Device/counter缺口严格停；原未知counter现场保留。
+
+结果：新118条原字/完整Unicorn通过，当前9C3FC首次fetch缺绑定。缓存控制器完整C也已独立返回9E564/W0=0，460顺序非栈写/6348464B RAM/407架构动作及61事务一致，scope排除返回后1853条访问，新guest/UC0。下一步只绑定实际9C3FC..9C49C调度初始化窗口；原_rtk_threads地址4B8000/size0，预期原代码真实设置状态/回调后跳过空描述符工厂循环，返回855C，再续原caller。
+
+结果：新35条原字/完整Unicorn通过，空节路径真实返回855C后停A3988缺绑定。已定位该caller生产另一张DA220的72B/项服务表，随后9B200会构造独立stack800的worker；7C14是后续采用当前栈的System Thread入口，不能称所有线程的第一次创建。下一步绑定A3988/A3AFC及其9644/保护区/虚表跳转helper，预期沿原heap和表初始化推进到下一个真实依赖，不导入旧工厂/已运行context。
+
+结果：新21条原字/完整Unicorn通过，当前9684 literal LDR缺D8890/8B原文件视图。下一实验只准入同UUID的__const该8B slot，复用S_REGULAR/零重定位/同原Normal叶/无覆盖写检查，维持明确unpatched文件profile，不增加mutable RAM；预期9644从原slot取得对象后尾调真实command20，未知状态继续严格停。
+
+结果：新22条原字/完整Unicorn通过，原slot接入后进入command20，当前A56A4缺VA2E0000040/4B独立Device读取，port61保持。下一实验新声明read32=2468ACE1，并接收原99E2C的单次mask-write sink；原caller以X2=0清bit0，预期自行写2468ACE0后返回并继续真实72B表分配。此前同地址读/写不作为此次输入，C直接复用已有dispatcher原算法。
+
+结果：新405条原字/完整Unicorn通过，port61→63，原服务表真实分配72B并初始化，当前9B200缺代码。对应C从stage36初始RAM只加原slot及两笔新Device计划，真实realloc产D8B78、DA218=1/DA220=D8B78，6348472B非栈RAM/41规范写/架构/port一致；精确停实际factory args[CDA94,A3D18,DA1D8,0,800,3E]，50AC29仍1。C首次record -1写高32位错误由原MOV W11零扩展纠正，原guest不重跑。下一步只复用bootstrap_adopt既有窗口和新定位helper代码，保持本机SPSel0/保护区/堆/当前调用栈进入独立worker工厂，无旧constructor或bank输入。路线继续接完整同reset状态生产。
+
+结果：worker工厂真实构造并返回A39F0，再到9C150缺代码；新增3620条原字/完整Unicorn CPU/SIMD/RAM/写序列/架构与port63通过，无新硬件输入或RAM。下一步绑定9C150/9BF84及实际priority/ready helper，使用当前工厂自己产生的字段和标准寄存器写，预期真实priority请求3F后续原A3988 caller，未产生的current/context严格缺失，不把构造输出当运行中保存态。
+
+结果：新增233条原字/完整Unicorn通过，priority真实返回A3A04后到9BC20缺代码。worker factory C697规范写/6348464B非栈RAM通过，实际record D8AC0/context2000583C90，constructor未写TPIDRRO；组合service_table真实调用该C后发布50AB00=D8AC0，739规范写/6348472B RAM/port63通过，5个原架构事件的C钩子正在直接接入算法点。下一步绑定9BC20..9BEF0与9BF28..9BF84，排除9BEF0..9BF28的14个s32相对分发表；command9按原表/lookup执行，预期真实设置worker状态后退出保护区并续原配置caller。
+
+结果：新增263条原字/完整Unicorn通过，A3988实际完整返回，当前outer8584→9C350，LR8588。工厂5架构事件已由C算法点真实MRS/IRQ-disable钩子产生，独立scope与组合分别完整bank/inputs/events/domain通过，未输入target事件列表。下一步只绑定9C350..9C39C和真实锁/释放helper，本次X0=100要求线程registry由cap8/tableD8A30实际预留256项；沿原allocator/copy/free生产新表，不能导入旧独立registry保留结果。
+
+结果：新增635条原字/完整Unicorn通过，原扩容已经发布新表并进入旧表D8A30释放，当前9A4BC缺绑定。该址唯一原字30FFFF17即B9A17C，直接复用已绑定boundary-tag release/coalesce，下一步仅增加这一词。完整A3988 C761规范写/6348472B RAM/20实际架构事件及port63已贯通返回8564；后继reserve scope另用42初始RAM，不读取未来新表输出。
+
+结果：新131条原字/完整Unicorn通过，registry reserve已返回8588，当前9B0E8缺绑定。下一实验绑定9B0E8..9B128、9A890..9A950及调度锁helper，原caller W0=800/W1=1要求2048个32B调度记录；已有库存不足时由原allocator每次分配256B、串8记录，直到足够，绝不预填head/count或分配返回。当前路线仍以同Bus真实配置/堆/线程/调度库存生产为主，原生硬件缺项和非native profile保持分开。
+
+结果：新增139557条原字/完整Unicorn通过，累计175789条/45stage，真实配置constructor/caller返回到7C14/error0，port63保持。记录池实际0→2048、真实malloc256共256次；完整池C scope9B0E8→8594的7426规范write/6348464B非栈RAM/1539架构事件及bank/domain/Device通过，无返回服务。registry reserve256 C亦以42初始RAM完成真实分配/复制/30 DC ZVA/旧表free，298写/6348464B RAM/33架构动作通过。下一实验从该真实7C14 checkpoint进入当前栈System Thread/adopt，保持同Bus worker/registry256/记录池/页表/CPU bank，原生SPSel0与当前DAIF不改；预期生产自己的当前线程或到首次9B764 SVC/准确新缺项，不搬旧SPSel1 constructorcontext，目标先保存再比较。
+
+结果：实际7C14后新增632条原字，保存target后完整Unicorn对照通过，当前9B2E8/error1/detailD4120。该LDR X26所需8B为同UUID的__DATA,__const原文件slot，VA D4120/file D8120，内容70aa0d0000000000指向原_rtk_init_stack DAA70；section S_REGULAR/无重定位。下一实验只将该slot按既有Normal叶/无覆盖写谓词显式准入cold-file分支，不增加mutable RAM、不改SPSel0/DAIF200或stack-size0调用参数；预期原adopt按自己的原栈范围生产当前线程，遇到新架构或内存依赖则保存。原native未观测slot和632词现场保留，先存新target再比较，父45stage不重跑。
+
+结果：D4120的8B cold-file准入后新增658条原字，两个adopt stage累计1290条，完整Unicorn对照通过；父45stage重放0。实际9B2E8 literal取得DAA70并沿原栈采用路径推进，当前94644/error3/D53BE028缺一次新的CNTPCT_EL0观测；旧100000000样本已消费，不复用。原未知slot/计数器Frame均保存，独立C正在按该真实prefix接入，未声称已到SVC。
+
+独立C结果：实际7C14输入及D4120显式文件slot运行共享factory/adopt算法，224规范有序非栈写、6348464B全非栈RAM和10个真实算法点架构动作/完整bank、inputs、events、domain一致。实际thread D8948/context及TPIDRRO 2000572110、DAIF2C0，准确停94644/status103。新guest/UC/旧通过输入重放0。下一实验在该新counter缺失点独立声明一次非native CNTPCT=100000100，使用此前明确48MHz频率；旧100000000样本不复用。预期本机当前线程accounting执行真实时间换算，继续首SVC或下一精确缺项。只增加一次独立观测，RAM/CPU bank/分配返回不补值，原未知counter现场保留，target先存再对照。
+
+结果：新独立CNTPCT=100000100被原94644实际消费，随后新增205条原指令/完整Unicorn CPU、SIMD、栈、RAM、有序写、架构及Device对照通过，adopt累计1495词。当前再次94644/error3/D53BE028，等待另一次独立counter观测；没有把本次值保留为后续读的默认值。本批先将这段实际clock/accounting路径接入C，原未知停点保留，暂不追加下一样本。纯输入续接直接使用同windows既有map.so，未重新编译或重跑通过的stage。
+
+新增C已通过：runtime_thread_accounting_resume94644直接消费该Bus的真实initial Frame/live栈/RAM及一次独立counter，复用原timer/active-accounting实现。6条有序非栈写、6348464B完整非栈RAM、3个成功架构动作和完整bank/inputs/events/domain一致；timestamp100000100、counter position1→2、DAIF280，下一读取准确status103。第一次读取来自A4BA8(event1)的A4CEC调用，LR A4CF0；下一读取来自factory9B5DC释放scheduler锁时946C4的IRQ记账结束，946FC调用/LR94700。C先存后比较，constructor/父链/guest/UC/返回服务/写回放均0。本批保持下一counter未知，结果Q/ane-mmu-runtime-thread/accounting-resume/checks.json。
+
+## 2026-12-11 社区DART8110访问权限与快照隔离
+
+新增AccessSession复用固定m1n1原walker实际叶PTE，按T8110/DART2原码检查RDPROT/WRPROT及跨页首次拒绝，部分subpage语义无原码依据时保持unknown。12次新access/resume与原位掩码独立C对照通过，旧11项重跑0、native Bus写0。一次性权限diff审查发现真实别名问题：pending时保存的ranges/leaves仍与活动会话共享，后续resume会把旧range4096改为20480，使旧cursor与前缀冲突。下一实验仅修报告/snapshot深拷贝并保留旧pending/checkpoint，分别继续原会话和从旧checkpoint独立恢复；预期旧对象完整序列化字节不变，两条路径的顺序/首次拒绝/已检查前缀一致。不重跑原12调用或旧11项，输入/复现/修后结果保存Q/dart-community-access/snapshot-retention。
+
+DART修复结果：修前保留快照恢复错误输出45056B；_report/snapshot/restore深拷贝后，新单一回归的原会话与恢复分支各24576B、叶顺序/结果一致，旧pending/checkpoint全程序列化字节不变。只新增一次access和两次resume，旧12调用/11项执行0；原生Bus写0。结果保存在snapshot-retention/{before-fix,after-fix}/checks.json。
+
+本批恢复包recovery-data/20261211-ane-scheduler-thread-runtime.tar.gz含387文件/248719080B原始/10514184B压缩，相对Q解压。保全外围45stage、当前栈adopt1495词/三stage及所有新增C输入/结果、DART原码依据/权限与快照修前修后；旧包保留，so/o/pyc排除。配置/邮箱/cache/service真实返回，worker/registry256/记录池2048及current/TPIDRRO由同Bus产生；当前94644/LR94700缺下一独立counter，整体系统未完成。

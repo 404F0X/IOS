@@ -44,8 +44,32 @@ write：`c88`、16组`a00/a80`、`1000/1004`、两次`1018`。这些值均由目
 准入绑定同一payload UUID、S_REGULAR文件区间、零重定位且无动态fixup
 命令；整个范围在同一原16KiB Normal leaf内，PA=data_delta+VA，当前Bus
 没有写过其中字节。仅扩展只读文件视图`initialized_data`，新增可变RAM为0，
-原Frame/架构不变。此输入明确选择**未打补丁的冷文件支线**；原生预启动
+原Frame/架构不变。之后实际9684还按相同规则准入D8890的8B `__const`
+literal slot；新增文件视图共1708B，新增可变RAM仍为0。
+此输入明确选择**未打补丁的冷文件支线**；原生预启动
 patch值仍缺。`93440/94330`是后续电源恢复计数写者，不能晚插为初始化。
+
+## 逐次架构输入与64位Device访问
+
+`--sysreg-read VALUE`只在已保存的实际私有MRS故障处准入一次读，绑定
+PC、原字和寄存器编码。`Architecture`分别消费自己的有限观测计划，
+每次原读取生成一条事件；`self.values`中的先前MSR值不充当读取来源。
+当前软件声明为96EC4的13579BDF2468ACE0和970B0的89ABCDEF01234567。
+
+`--accept-sysreg-write`只在实际私有MSR故障处接收当前源寄存器值，记录
+一个有限write sink。后续同寄存器的读取仍需独立观测。目标setter在96EB0
+实际写1；后续功耗路径96E60/96E64的源是`MOV W8,#-1`，零扩展后为
+00000000FFFFFFFF。固件先读取并保存+34/+38，再写1，原生初值仍缺。
+
+`--device-read64 VALUE`在实际96EFC或96F84的LDR处按原基址/立即数或
+寄存器偏移重新计算地址，确认当前原页表路由到Device，再仅接一个8B
+观测。96F84的完整A5910 helper产生offset51838，variant17才是51C18；
+当前分支选bit20，另一变体选bit46。两次明确软件输入分别为
+0123456789ABCDEF和4000000000100000，均与先前write无关。
+
+`--counter-sample VALUE`只准入当前CNTPCT_EL0 MRS的一次样本，消费位置
+及完整事务随架构快照保存；样本耗尽立即严格停。首次明确软件样本是
+100000000，设备的原生计数器现场保留。各次准入均在新target执行前保存。
 
 快照包含完整port事务、位置、独立read值以及新增write计划。Native与
 Unicorn分别从相同initial port恢复并独立消费，最后比较完整port状态；
@@ -56,21 +80,28 @@ Unicorn分别从相同initial port恢复并独立消费，最后比较完整port
 原控制叶完成后，原caller调用 `9739c` 控制对象初始化：本机mapper复用
 Device区域，真实heap分配四项buffer，初始化19个descriptor与掩码，再调用
 `97b04`编程。随后原caller进入timer频率初始化与 `94358` 架构timer类，
-从 `97784`开始登记实际IRQ回调。首线程界限仍为 `7c14`。
+从 `97784`开始登记实际IRQ回调。`7c14`是当前栈System Thread/adopt界限；
+此前A3988已经真实构造独立栈worker，不能把两种线程创建路径混为一条。
 
 `Q/ane-mmu-runtime-peripherals/checks.json`保存最新逐段结果。原字对照覆盖
 完整GPR/SIMD/SP/PC/NZCV、完整RAM、有序写、架构bank/domain和完整Device
 事务。目标在对照前保存。通过的stage保留在checks.rows，后继仅检查新段。
 
-累计 **29184条新原指令通过**，28个保存stage中一个是零退休绑定诊断；
-本批在此前5894条结果之后新增23290条，旧段不重跑。两个邮箱初始化
-分别真实返回`9e534/9e544`，后继`96c14`完成6MiB映射、两次tuning遍历
-及回调/注册节点生产。邮箱`PA501604000`由原mapper变为`VA2e0004000`。
-当前严格停 **`96ec4 / D53FF4C0`**，实际读取私有寄存器
-`S3_7_C15_C4_6`，error3，值未知。
-端口保存59个已提交事务，其中独立读10次、write sink49次；此前`1018`
-与`a94`的每个观测都只用于各自那次读取。
-首线程 `7c14`尚未到达。
+累计 **175789条原指令通过**，45个保存stage中一个是零退休绑定诊断；
+本批在此前29184条结果之后新增146605条，旧段不重跑。两个邮箱初始化
+真实返回`9e534/9e544`，缓存控制器返回`9e564`，服务初始化返回`8564`，
+随后registry reserve和调度记录池预留均完成，原配置constructor/caller
+真实返回 **`7c14/error0`**。这份checkpoint是后续System Thread的真实父状态。
+
+同Bus已产生worker `D8AC0`、context `2000583C90`、自分配stack800；它的
+constructor没有写TPIDRRO。服务初始化真实把优先级62改为63、状态设为2，
+再退出保护区。registry由8项增长到256项，新表`2000582C60`保留worker ID0，
+旧表`D8A30`通过真实free/coalesce释放。调度32B记录库存0→2048，原代码
+执行256次malloc256，全部来自本机运行时heap。
+
+端口保存63个已提交事务，其中独立读13次、write sink50次；此前每个`1018`、
+`a94`、`40`及Device64观测仅用于各自那次读取。两个私有MRS、一个MSR sink和
+一个CNTPCT样本也是独立明确软件输入，原生未知现场仍保留。
 
 独立C已消费此支线实际输入：
 
@@ -98,8 +129,21 @@ Device区域，真实heap分配四项buffer，初始化19个descriptor与掩码�
   本机192B分配和cap12/count1已接邮箱；另22注册/2801原词覆盖多次扩容。
 - [缓存控制器](mmu_runtime_cache_controller.md)：从96c14完整C调用真实
   6MiB/384页mapper、两次tuning及955bc/A0224，实际分配16/40B节点；
-  451规范有序写、6348464B完整非栈RAM、401架构动作及bank/domain一致，
-  与原字同停96ec4未知私有MRS。C输入只增加上述两个已声明文件范围。
+  getters、Device64和锁/MSR setter均接入，真实返回9e564，460规范有序写、
+  6348464B完整非栈RAM、407架构动作及bank/domain/port61一致；commands2..8
+  新8ABI/2222原词、真实active IRQ记账4ABI/612原词通过。
+- [调谐RMW](mmu_runtime_tunables_check.md)：6新ABI/772原词覆盖32/64位
+  Device RMW、版本选择、count/sentinel与准确缺读/缺写；与主线输入分列。
+- [调度初始化与priority/记录池](mmu_runtime_scheduler_init.md)：真实空
+  `_rtk_threads`初始化、worker优先级62→63与库存0→2048；记录池完整C
+  scope7426规范写、6348464B RAM和1539架构事件一致，实际分配256次256B。
+- [线程与registry](mmu_runtime_thread.md)：实际worker工厂697规范写及5个
+  算法点架构动作一致；registry reserve256复用同一增长/heap算法，298写、
+  全RAM和33架构动作通过，包含30次真实DC ZVA。constructor与运行中保存态分列。
+- [完整服务初始化](mmu_runtime_service_table.md)：从A3988自己的初始RAM
+  经真实dispatcher、72B表、工厂、priority及command9返回8564；761规范写、
+  6348472B全非栈RAM、20实际架构事件/bank/domain/port63一致，没有callee
+  返回服务、写回放或来自后继阶段的RAM。
 
 `Architecture`将CNTP_CTL的MSR值作为已发出控制写保存，后续94544的MRS
 需要独立读取接口。交叉对照[QEMU v9.0.0的gt_ctl_write](https://github.com/qemu/qemu/blob/v9.0.0/target/arm/helper.c)，
@@ -129,10 +173,18 @@ bank直接读回先前写值0，修复后准确缺输入且架构/Device状态�
 `--accept-mailbox-write`；这些选项只匹配各自已保存的具体请求。
 实际后续97acc缺读可另加`--irq-read32 0`，每次都需独立声明；96c64和
 97284的冷文件分支分别需`--cold-power-word`与`--cold-tunables`。
+私有MRS、Device64和CNTPCT在各自实际缺失点使用前文逐次输入接口。
+实际A56A4的`--device-control-read32 0x2468ace1`仅接一次fresh读及随后99E2C
+的已绑定mask-write sink，原代码实际清bit0后写2468ACE0，旧40观测不复用。
+
+到达已保存的7c14后，由`mmu_runtime_thread.py --parent
+../../ane-mmu-runtime-peripherals --output ../../ane-mmu-runtime-thread/adopt`
+继续同Bus当前栈System Thread；该后继的具体已验证范围见线程文档和STATE。
 每次新target保存后再检查，原父前缀不重放。代码窗口、软件输入、原Frame、
 RAM和所有事务在 `source.json`、各target与admission中；当前停点以checks为准。
 
-恢复包[`20261211-ane-mailbox-tuning-runtime.tar.gz`](../../recovery-data/20261211-ane-mailbox-tuning-runtime.tar.gz)
-相对Q解压，含299文件/139,557,152B原始/5,476,427B压缩。保存本页28个
-stage、独立读/冷文件admission及新同步/回调/邮箱/缓存控制器整链和ABI
-输入结果；旧父恢复包继续保留，生成so/o/pyc排除。
+恢复包[`20261211-ane-scheduler-thread-runtime.tar.gz`](../../recovery-data/20261211-ane-scheduler-thread-runtime.tar.gz)
+相对Q解压，含387文件/248,719,080B原始/10,514,184B压缩。保存本页45个
+stage、独立架构/Device/冷文件admission，以及新增缓存控制器、调度/记录池、
+服务表/线程/registry和实际adopt三段输入/原字/C结果。还包含社区DART访问
+权限及快照隔离修前修后证据；旧恢复包继续保留，生成so/o/pyc排除。
