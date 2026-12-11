@@ -628,3 +628,21 @@ AVD新有序空库存函数组件612条/C通过，回preemption0祖先后走原z
 改变后的资源/owner/factory链真实登记bootstrap/TASKTERMINATOR/worker ID0/1/2，原header缺口已越过。当前进入semaphore wait，9ac24写wait record、9ac2c写state3；真实9ba40 unlink因bootstrap record缺runnable链接，在9ba6c写0严格停。没有补self-link或给wait返回值；完整前序写和两个live调用栈保留。host恢复2043578B/guest0通过。新增CAS XZR oracle解码修正局部使用，普通原字仍由Unicorn执行。下一补bootstrap scheduler原生产顺序。
 
 必要现场及新输入链保存为recovery-data/20261211-ane-registry-bootstrap.tar.gz，祖先未重跑；pool等代码在新RAM输入下的实际执行计入本次新增2504532条。
+
+## 2026-12-11 同一早期MMU后的RTKit运行时入口
+
+假设：原reset已真实生产的TCR/TTBR和递归表，可以由同一Bus上的94920运行时入口直接消费，原生CPU/物理布局未知仍属于父软件输入边界。预期：以该checkpoint零重放接入口，所有取指/访存沿原表walk，执行参数/全局/运行时MMU生产者；未知loader stack/data、BootArgs或硬件读数先严格停，不导入旧config RAM或identity PAR结果。独立C按实际新增生产的字段/表输出比较，父55224条不重跑。
+
+结果：mmu_runtime_boot主链新增120条原指令/Unicorn通过，零重放恢复父MMU，所有取指/访存沿同Bus原表walk。先保存loader stack、未知SP_EL1及原生patchbay缺口；随后明确栈backing和未修补文件patchbay组件输入。SPSel切换时未知SP_EL1保持不透明，仅允许紧随的原MOV SP,X8真实覆盖，再切回原SP_EL0；独立C核对两个bank和已知位，实际产SP_EL1=eba70，当前停95354 MRS MIDR_EL1。主链没有提供MIDR。十组另列CPU分类函数ABI新增251条，完整8B输出与C一致，8例返回原caller、2例到诊断；这些值不回填主链。四epoch恢复98304B/guest0通过。当前runtime组件显式只支持父code/data delta均0，其他父布局仍由早期MMU结果独立保留。
+
+原字oracle新增banked-SP回调；严格STP缺页时C按8B、Unicorn按16B提交访问请求，内部translation-attempt计数改为诊断字段，不作架构相等条件。全部GPR/SIMD/SP/PC/NZCV、完整RAM和已提交有序写仍比较。目标已先保存，oracle修正只消费缓存目标，父输入未重跑。
+
+并行bootstrap_scheduler新增892条主链原字/C通过，从有限表注入前的有序祖先以9b530组件真实入ready，再由原semaphore wait真实摘链、state3与wait record发布；未伪造self-link或wait返回值。334条独立软件分派诊断单独保留。明确selector组件选priority62的TASKTERMINATOR，实际恢复31GPR/32SIMD/6sysregs，严格停92d60 ERET；native IRQ到达及旧bootstrap context-save尚缺。host恢复2109149B/guest0通过，factory/config调用栈仍活跃。
+
+AP driver_start_context新增3309条/86阶段原字/C通过；真实CPU0/thread writer和MSR发布上下文，原registry锁完成1独占/6共享/7释放，完整CPU/thread/lock与C一致。原live config实际RETAB返回原start的8eb3170；getDeviceMemory(0)在缺provider资源时真实返回NULL，原失败清理续至a169024，缺IOSurface metadata adf6390。完整PE仍缺BootArgs+60；原start尚未返回，原失败调用不回溯改成成功。
+
+AVD communication_zone_phase新增401条/C通过：明确SYSCTL完成尾ABI由8730d08真实写phase15，实际发布IOBuffer zone38及派生vptr，static ctor返回。原正常factory进入真实allocator/expander，严格缺early_random所读guard。随后的communication_zone_entropy新增193803条原字/C通过，以明确首次熵函数ABI提供64B软件seed与唯一nonce，目标实际Args复制/发布、PE熵消费擦除、SHA256/HMAC-DRBG和814fe34 guard写者全部执行，再恢复原消费者。真实两次random选择3数据页/1guard/mask4/VA10000，最终严格停80859e0缺zone_submaps[2]@79d3b50。完整231548B恢复通过；native guard/counter缺口及原活动expander保留，成功frame资源0。软件seed/nonce不是设备采样，原生完整启动顺序仍待接通。
+
+本批五目录现场存入recovery-data/20261211-ane-runtime-scheduler-ap-context-avd-zone.tar.gz：376文件、21508315B原始内容、9728122B压缩包；排除生成so/o/pyc，保留原有资料。已通过且输入未变的祖先均未重跑。整体启动、设备映射、页库存与硬件行为仍属于未完成目标。
+
+同Bus ERET后继：bootstrap_eret复用项目原WorkerState.eret架构实现，独立C确认从原上下文返回9c254/SP78138000/EL1t，随后664条新增原字/Unicorn通过。TASKTERMINATOR实际完成TLS key0并等待50aa20，真实wait record78137f50、state3、ready count2→1/mask2000及完整64个head/节点与C一致；当前9b764 SVC #0严格缺VBAR_EL1，尚未投递。恢复2109173B/guest0通过，原config/factory栈和native ERET/SVC Frame保留；selector上游真实IRQ及旧bootstrap context-save仍缺。现场另存recovery-data/20261211-ane-bootstrap-eret.tar.gz，下一由本镜像实际writer生产VBAR，不能跨Bus复制寄存器。
