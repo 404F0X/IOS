@@ -59,7 +59,7 @@ class State(SegmentState):
     def store(self,a,n,v,pc):
         if not(0xA00000<=a and a+n<=0xA50000 or 0xB00000<=a and a+n<=0xB10000 or
             any(lo<=a and a+n<=hi for lo,hi in self.extra_write_ranges) or
-            a in (KEY,B+0xABA198C,B+0xABA1744,B+0xABA38C0,B+0xABA38B8) and n in (4,8)):
+            a in (KEY,B+0xABA198C,B+0xABA19B4,B+0xABA1744,B+0xABA38C0,B+0xABA38B8) and n in (4,8)):
             raise NeedInput('write_backing',pc=pc,address=a,width=n)
         put(self,a,v,n)
         self.trace.append(dict(op='store',pc=pc,address=a,width=n,value=v&((1<<(8*n))-1)))
@@ -115,7 +115,8 @@ def create_factory_component(args,*,memory=None,caller_frame=None,pac_profile=No
     # Exact fresh methods, constructors write each object's own vptr.
     fixups=[]
     for vt,slots in [(B+0x7A912D0,[0x20,0x28,0x48,0x50,0x58,0xA8,0xC0,0xD0,0xF0,0x128]),
-                     (B+0x7A92AD0,[0x20,0x28,0x48,0x50,0x58,0xA8])]:
+                     (B+0x7A92AD0,[0x20,0x28,0x48,0x50,0x58,0xA8]),
+                     (B+0x7A92BB8,[0x68])]:
         for off in slots:
             f=im.fixup(vt+off);assert (f['auth'],f['key'],f['addrdiv'])==(1,0,1)
             value=sign(f['target'],blend(f['field'],f['diversity']),s.pac_keys['IA'] if pac_profile is not None else IA)
@@ -226,6 +227,29 @@ def create_factory_component(args,*,memory=None,caller_frame=None,pac_profile=No
                 address=construct('key'if r['frame']['x'][19]==KEYLIT else'value')
                 frame=step(r,B+(0x85C18A4 if pc==B+0x85C1880 else 0x85C1A18),{0:address})
                 services.append(dict(service='actual_constructed_symbol_at_meta_allocation_return',native_stop=pc,value=address));continue
+            if stop['kind']=='memory'and pc==B+0x85BFEA0 and stop.get('address')==B+0x7A92A78:
+                # A completed derived-vptr writer allows the real virtual call
+                # to enter OSSymbol::MetaClass::alloc. Preserve its native zone
+                # stop and continue its own allocator-return Frame/stack.
+                text=r['frame']['x'][19]
+                assert text in (KEYLIT,NAMELIT),hex(text)
+                address=KEYSYM if text==KEYLIT else VALUE
+                zero(s,address,32)
+                services.append(dict(service='fresh_zero_symbol_at_actual_native_zone_allocation_return',
+                    address=address,size=32,native_stop=stop,native_frame=r['frame'],
+                    constructor_pc=B+0x85BFEB0,original_virtual_caller_preserved=True))
+                frame=step(r,B+0x85BFEB0,{0:address});continue
+            if stop['kind']=='memory'and pc==B+0x85BFEE0 and stop.get('address')==B+0xABA19B4:
+                # The real cold OSSymbol counter was produced as zero by its
+                # pending meta constructor. Preserve that value and let the
+                # first actual allocation propagate to its OSString parent.
+                counter=B+0xABA19B4
+                assert all(counter+j not in s.memory for j in range(4))
+                put(s,counter,1,4)
+                services.append(dict(service='detached_existing_parent_class_accounting',
+                    counter=counter,initial=1,parent='OSString',native_stop=stop,
+                    child_counter='retained target-produced value; never overwritten'))
+                frame=r['frame'];continue
             if stop['kind']=='unbound_code'and pc==B+0x8026C54:
                 native=call(name+'-native-buffer-'+str(i),r['frame'],override=native_code(0x8026C54,0x8026C8C))
                 assert native['stop']['kind']=='memory',native['stop']

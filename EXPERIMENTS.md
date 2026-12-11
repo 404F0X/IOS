@@ -519,3 +519,5 @@ Claude一次方案咨询后采用冷资源池单次初始化/资源守恒的判�
 新cold池476683条及同Bus class client513条通过原字/C：cfg真实1024计数驱动全池构造和mutex初始化，caller返回；第三次取用由84d14真实发布5088d0，有效mutex取代旧分支-1，但旧现场未改。实际16/25消费者停9bae4缺固件current-thread d9e28，下一步在本Bus接线程生产者和锁生命周期。
 
 新driver registry338069条通过：真实typed parser生产ExpansionData flags8064，zone assignment仍缺；明确allocator/锁域服务后实际完成H11 init的全部调用并返回1，vptr保持，两个dictionary/递归锁/service expansion由目标原写。持久written_ranges修复清trace后provider来源丢失；下一接同Bus真实provider/start，不迁入旧provider RAM。
+
+同Bus metaclass/config已接通：保存的base ctor原802711c Frame经真实allocator epilogue回857d8d4；真实preModLoad发布class-load context，base注册后85c03dc单次写derived vptr，91条/C通过，静态构造仍缺OSSymbol_zone。原7a90b68是pure_virtual，原失败分支保留。新derived alloc真实native zone停点保留，有限fresh分配接回同一virtual caller；factory/新consumer953条及真实caller145条原字/C通过，8eb228c实际写driver+388=a00000，停8eb2ff0缺旧driver vptr。恢复2561734B、原Frame/error/detail及pending native Frames通过，0 guest；旧输入未重跑。
