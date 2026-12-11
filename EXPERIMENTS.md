@@ -793,3 +793,25 @@ TLBI域隔离组件27个VAALE案例、4个VMALL案例通过C，区分最终L2/L3
 静态定位以7c14划分配置/VM与首线程：7c30在7b84构造器内部调用9b200，不能等整个构造器8794返回再接首线程。本机SPSel0在9b6fc→94754进入EL1t/DAIF检查，与旧独立组件SPSel1绕过路径不同；后续真实counter或诊断分支由当前Bus决定。
 
 mmu_runtime_traps.py只复用既有EL1State/WorkerState函数语义，将values/inputs映射到当前bank，在Frame副本与本地bank写集合上先完成检查再提交。明确路由profile独立于MMU/TLBI profile；未知VBAR/SP/返回寄存器及FP bank不补值。新增missing-VBAR host guard保持完整800B Frame、bank/input/events/domain及容器身份，guest0；旧758/664例未重跑。实际SVC/ERET目标字验证仍待该same-reset线程路径到达。README组件总览同步当前边界，详细事实仍以STATE为准。
+
+## 2026-12-11 第二extent登记尾的独立C连接
+
+假设在Q/ane-mmu-runtime-extent/experiment.json：相同边界标签/合并/插链算法应消费当前Bus新高VA extent并链接旧低地址free list。输入为配置模块真实保存的936a8 Frame，新增软件存储已由配置实验按原Normal映射提供；本检查不加RAM、不执行guest。
+
+C复用既有generic heap算法，从本Bus已生产的extent记录找到base2000510000/length80000，预测32B末哨兵清零、header/footer与相邻标记、双向链和累计长度。检查器直接消费新stage原accesses，并在caller9f2e8的原字fetch处截断；14次非stack写及对应完整非stack RAM相同，freehead仍d8900，返回stop9f2e8。范围排除外层解锁与后续method heap。PASS_SAME_RESET_SECOND_EXTENT_REGISTRATION，guest0/父重放0/新输入0；配置前段已通过结果沿用。
+
+## 2026-12-11 同reset callback注册接真实C堆与锁
+
+假设和确切输入见Q/ane-mmu-runtime-callbacks/input.json、heap-input.json：955bc注册函数应读取本Bus真实class4 head-slot，实际分配16B节点并加锁追加。先实现类型过滤及955f4..9563c注册核心，消费保存子调用记录验证两次直接写；此后新增mmu_runtime_callbacks_heap.c桥，复用已实现的allocate/take_lock/drop_lock，替换所有分配结果和子调用写回放。
+
+完整连接从同一初始RAM的heap50ad40自行算出节点d9368，写callback94b8/next0并发布head50ac58。18次有序非stack写（168B）与6348464B完整非stack RAM匹配保存原执行；分配receipt、callee写回放、新RAM、新guest、Unicorn及父前缀重放均0，旧receipt模式未重跑。结果PASS_INDEPENDENT_C_CALLBACK_HEAP_LIFECYCLE；缺backing、首次heap初始化、锁竞争和未知fatal路径保留strict。恢复包20261211-ane-runtime-callbacks.tar.gz含12文件/2369928B原始/204652B压缩，包含两份原target及所需source，排除生成so/o/pyc。
+
+## 2026-12-11 同reset配置/VM、扩展heap与首外设边界
+
+假设和预先保存输入见Q/ane-mmu-runtime-configuration/experiment.json及各admission文件：由实际d9638 receiver继续1cb34/base/VM构造，再沿原83c8 wrapper到首线程前7c14。最终26段新增88117条原指令、3052个新增绑定词通过Unicorn完整CPU/SIMD/RAM/提交写比较；旧PASS段缓存复用、父前缀重放0。真实VM分配d9528；独立C共8项，覆盖680B配置字段、首VM分配、AT、完整新heap递归映射表/页库存及隔离AIDR分支，其他CPU/栈/对象字段由原字Unicorn核对。
+
+原DATA未patch top700000、linker end50c0d0经过真实对齐/VM生产PA510000..700000，对应VA2000510000..2000700000。依两次实际heap caller分别给80000/170000范围明确CC Normal存储，共2031616B；零输入0，未当成实机容量。新递归映射真实初始化4096项/分配两页表、126次维护由原DSB完成。四个真实读取的无重定位__const槽各8B，共32B冷文件输入，只接文件槽本身。
+
+9e2ac原MRS AIDR_EL1未知Frame保留；经一次Claude摘要咨询，新增无默认的--aidr参数，当前已声明non-native CPU/MMU分支显式选0，真实两次读/掩码写da416=da4f6=0。隔离输入0/4/8另执行18条原标量词及6次明确bank MRS，C核对每例完整4KiB RAM；未向主Bus移入另一分支。实际现场后续不再读AIDR，任何下游状态继承此软件profile归属。
+
+最终PC99e68/error1/VA2e0000040，PA501600040，SPea810/LR99db8；原表AttrIdx1/MAIR00为Device。该外设read/modify/write先读的硬件值缺失，7c14尚未到，首线程预备实现未作为本次已执行结果。下一实验Q/ane-runtime-device-register/并行对照目标99d70算法、已有社区寄存器及DT；DT确认地址位于ane,t8132exclave的第一资源，未提供寄存器初值。配置/extent/初始DT分析恢复包20261211-ane-runtime-configuration-extent.tar.gz含107文件/30946376B原始/2128064B压缩，排除so/o/pyc。

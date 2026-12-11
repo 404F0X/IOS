@@ -55,6 +55,9 @@
 - 通用AT安装器修复UnsupportedRegime逃出KeyError-only Native回调；新增越界VA原AT尝试及缺MAIR真实C回调各1次，均strict/PAR与全架构RAM保留、退休0。旧HPD0结果按取指guard消费，旧67/28输入不重放；证据mmu_at_adapter*及Q/ane-mmu-at-adapter/。
 - 同reset按Mach-O _rtk_heap/原可写映射接明确CC backing4096B后，新402条/4段Unicorn全CPU/RAM与C全部非stack RAM/23写通过；原边界标签allocator真实产d9638/request2a8，freehead d8900/headerd31、allocatedheader2b2、锁归0，停7b84构造入口。原native缺backing Frame保留；证据mmu_runtime_heap*。
 - 同Bus SVC/ERET bank桥已接既有EL1State/WorkerState语义，缺VBAR的800B Frame/完整架构及容器身份原子保持，host-only guard通过/guest0；实际trap仍待本机后继到达。接口mmu_runtime_traps*，不导入旧WorkerState或默认FP bank。
+- 同reset配置/VM新88117条/26段Unicorn完整CPU/SIMD/RAM/写序列通过；真实config d9638/VM d9528，C核对680B字段、分配、AT、递归映射及AIDR共8项。明确CC backing2031616B/冷文件槽32B/AIDR0软件输入；原AIDR未知Frame保留。现99e68读Device VA2e0000040→PA501600040缺硬件值，7c14未到；证据mmu_runtime_configuration*。
+- 第二extent前80000登记尾C核对完整非stack RAM/14次写通过，freehead d8900保留，guest0；原DATA未patch top700000经原对齐/VM产PA510000/len1f0000，原表Normal映射。证据mmu_runtime_extent*及20261211-ane-runtime-configuration-extent恢复包。
+- 同reset callback955bc的C注册算法已接真实C allocator/mutex，从当前heap50ad40计算16B分配d9368并发布head50ac58；18次有序非stack写/6348464B非stack RAM通过，receipt/写回放/新guest均0。证据mmu_runtime_callbacks*及20261211-ane-runtime-callbacks恢复包。
 - AVD真实DECODE wrapper/command/queue已到8919448缺mapped-base；通信构造实际产64KiB backing/tracker，正常IOBuffer/帧资源仍待VM。失败分支单列，成功frame资源0。证据research/avd/{decode_wrapper,communication_init}*。
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
@@ -63,7 +66,7 @@
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验
-- ANE runtime：原资源映射、清映射与首heap注册/分配已完成，实际d9638到7b84；从该同Bus入口继续完整config/VM/首线程，继承自身页表与原调用栈。原native CPU/config及独立AT未知Frame保留。
+- ANE runtime：配置后继严格停99e68外设读取；用目标99d70算法、社区寄存器和DT识别501600040的设备状态接口，再续7c14首线程。Device不补普通RAM；软件CPU/AIDR/未patch容量输入归属保留。
 - ANE调度：configuration同Bus以7c14分界，再执行7c30真实首线程factory；本机SPSel0会走EL1t/DAIF检查与SVC，不能移植旧SPSel1绕过路径。trap桥待实际当前线程/context/CPU bank，constructor context不当运行中保存态；独立AT与AP/VM依赖保留。
 - AVD：从有序祖先接zone_submap_init→kmem_suballoc→真实map/页库存，保留当前zone+20活动expander；不从其他Bus移植map或在持锁现场晚初始化。
 - VM/VFS/typed：接有来源BootArgs内存/DT/video与kernel_map/pmap，再生产zone_submap、metadata、percpu/永久区，续原UPL/free和allocator；相同未知输入不重跑。
