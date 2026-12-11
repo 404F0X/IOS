@@ -603,3 +603,19 @@ AP driver_config_native新增1019条/47阶段/C通过，从真实8eb316c进入in
 AVD communication_frames143条/C真实构造IOBuffer基类metadata/context/classes，进入zone_create后缺TPIDR；communication_zone再464条/C实际生产CPU/thread并MSR发布ac15d88。原zone前缀真实preemption1，native all_zones_lock缺失Frame保留；明确冷锁分支CAS取锁后停808a37c缺num_zones。下一库存初始化若需同锁，回preemption0祖先安排，不在持锁现场晚初始化。
 
 本批源码及五个Q目录必要现场收于recovery-data/20261211-ane-mmu-mapping-owner-avd-zone.tar.gz。已通过且输入未变的父链未重跑。路线仍是补真实生产者和跨组件函数；早期MMU/物理布局、VM/zone库存与完整启动继续在整体目标内。
+
+## 2026-12-11 ANE早期物理表到递归映射
+
+假设：目标reset的278..688本身生产运行时所需TCR/TTBR及初始递归页表；以明确冷启动CPU/loader/MMIO输入执行原字，可以在独立同Bus内贯通物理建表和虚拟别名，替代先前运行时组件尚缺的生产链。预期：全部32KiB表缓冲、根/中间/叶表地址和代码/数据映射与独立C一致，MMU使能后的每次访存/取指通过实际表walk。严格保留未知CPU/MMIO现场；PARange、数据物理基址及文件初始化值逐项注明软件输入，结果不注入旧native配置Bus。若当前PC在启用后无有效映射，停在取指边界，不能靠链接VA或Unicorn默认物理访问绕过。
+
+结果：早期MMU新增55224条原字/C通过。三个代码基址0、data delta分别0/10000000/24000000、PARange2/5/4的明确cold输入，均由reset228实际跳94920；32KiB初始与最终表、14输出全部与独立C一致。每次使能后的取指/访存走同Bus表，递归linear=fe0000000/rootview=fe1fc3f80；第四输入code10000000/data20000000在使能后10000500取指缺映射，准确严格停止。MPIDR/SCTLR/MMIO/MMFR0未知现场先保存，再接显式软件值；没有给旧config AT结果。原字oracle两次宿主写页映射修正均消费保存target，目标前缀未重跑。16个当前/严格epoch恢复guest0通过。
+
+已执行固定m1n1原TCR和PTE类，14组新解码及10非法输入检查通过；其TG0/T0SZ/IPS/EPD1输出直接核对早期MMU结果。社区没有提供同一ANE CPU的reset实现，AP侧DART和gfx-ASC UAT不充当该代码。0x4b4选择VA0/4000映射运行镜像两页；任意加载地址下恒等的旧口头假设已由原字和第四输入排除。Claude只用于阶段取舍，不采纳其root/middle不得重叠或任意基址恒等的推断。
+
+并行owner软件clock后继221070条/C通过，原37c7c发布5087a0并返回1dd30，TASKTERMINATOR ID1、127索引真实完成；同Bus真实构造credit1024/dispatch64，factory消费后分别余1023/63。真实registry增长2→10并产80B数组，旧有限表7c301000缺原分配header，停9f7bc，未伪造free。host恢复2043586B/guest0。下一补首次表分配历史。
+
+AP新PE/DT配置29550条/202 phases/C通过，公开boot.h及原bootargs.c编译确认+6c空串；真实PE writer发布组件BootArgs指针，完整PE停缺+60。真实SecureDT/chip-revision及OSData setProperty把归档ane-type导入同provider，然后新完整8eb1904方法到8eb3040，产type100/variantc0/96B表和nameMatching字典。原start/config及原栈保留，仍停802dc28；没有将新方法返回当旧调用返回。开发两次修正480条单独标superseded。
+
+AVD新有序空库存函数组件612条/C通过，回preemption0祖先后走原zone_create_find，实际发布38→39/used1，完整690*c0数组一致、解锁/抢占0。停808a664缺startup_phase，正常IOBuffer/通信ctor未返回；此前native持锁live库存缺口独立保留。源码顺序不需先VM submap，未在持锁现场晚初始化。
+
+上述五个Q目录必要现场已保全到recovery-data/20261211-ane-early-mmu-owner-config-avd-inventory.tar.gz。父输入均0重跑；下一仍推进真实生产链与跨组件运行，整体启动/硬件/SEP/SPTM/TXM等范围保持未完成。
