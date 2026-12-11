@@ -31,12 +31,12 @@
 - bootstrap_scheduler主链新增892条/C真实ready入队/原wait摘链并写state3；334条软件分派诊断单列。显式selector组件选择priority62 TASKTERMINATOR，恢复31GPR/32SIMD/6sysregs后严格停92d60 ERET；native IRQ/旧context-save缺口保留。证据bootstrap_scheduler*，host恢复2109149B/guest0。
 - 同Bus bootstrap_eret复用WorkerState.eret，独立C及664条新原字通过，真实返回9c254/SP78138000/EL1t，TASKTERMINATOR注册TLS key0后等待50aa20、state3/ready count2→1。当前9b764 SVC严格缺VBAR，恢复2109173B/guest0；原IRQ/context-save缺口未接通。证据bootstrap_eret*与Q/ane-bootstrap-eret/，现场另存20261211-ane-bootstrap-eret恢复包。
 - ANE独立早期MMU新增55224条/C，三组明确cold输入实际reset228→94920，32KiB表/14输出一致；启用后fetch/data均走本机原表。非零code输入严格停10000500。原native config SCTLR/AT仍独立未知，未搬RAM或PAR。证据mmu_bootstrap*及mmu_mapping*。
-- 同MMU runtime新增120条通过，未知SP_EL1先严格停，再由实际MOV真实写eba70并切回SP_EL0；未修补文件patchbay是显式组件输入。主链停95354 MIDR_EL1；十组CPU分类函数ABI另执行251条/C，结果不回填主链。恢复98304B/guest0，当前仅支持父code/data delta0。证据mmu_runtime_boot*。
+- 同MMU runtime零偏移120条及另列CPU函数251条通过；未知SP_EL1由原MOV真实写eba70，文件patchbay是显式未patch组件。新接data delta10000000/24000000两组，共742条/C/Unicorn通过，栈与patchbay按原表放PA、零偏移别名缺失；独立C核对22地址及完整父表不变，8epoch恢复各98312B/guest0。三组主链都停95354 MIDR_EL1，CPU测试值不回填；code非零仍是父取指边界。证据mmu_runtime_boot*及Q/ane-mmu-runtime-relocated-*。
 - AVD真实DECODE wrapper/command/queue已到8919448缺mapped-base；通信构造实际产64KiB backing/tracker，正常IOBuffer/帧资源仍待VM。失败分支单列，成功frame资源0。证据research/avd/{decode_wrapper,communication_init}*。
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- 最新恢复包recovery-data/20261211-ane-runtime-scheduler-ap-context-avd-zone.tar.gz含五目录376文件/21508315B原始/9728122B压缩；旧包保留，原长状态在Git 0fff429。生成so/o/pyc排除。
+- 恢复包recovery-data/20261211-ane-runtime-scheduler-ap-context-avd-zone.tar.gz含五目录376文件/9728122B压缩；最新ane-runtime-relocated包含两新布局124文件/692773B原始/222497B压缩。旧包保留，原长状态在Git 0fff429，生成so/o/pyc排除。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验

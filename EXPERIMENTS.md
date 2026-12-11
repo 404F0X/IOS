@@ -646,3 +646,11 @@ AVD communication_zone_phase新增401条/C通过：明确SYSCTL完成尾ABI由87
 本批五目录现场存入recovery-data/20261211-ane-runtime-scheduler-ap-context-avd-zone.tar.gz：376文件、21508315B原始内容、9728122B压缩包；排除生成so/o/pyc，保留原有资料。已通过且输入未变的祖先均未重跑。整体启动、设备映射、页库存与硬件行为仍属于未完成目标。
 
 同Bus ERET后继：bootstrap_eret复用项目原WorkerState.eret架构实现，独立C确认从原上下文返回9c254/SP78138000/EL1t，随后664条新增原字/Unicorn通过。TASKTERMINATOR实际完成TLS key0并等待50aa20，真实wait record78137f50、state3、ready count2→1/mask2000及完整64个head/节点与C一致；当前9b764 SVC #0严格缺VBAR_EL1，尚未投递。恢复2109173B/guest0通过，原config/factory栈和native ERET/SVC Frame保留；selector上游真实IRQ及旧bootstrap context-save仍缺。现场另存recovery-data/20261211-ane-bootstrap-eret.tar.gz，下一由本镜像实际writer生产VBAR，不能跨Bus复制寄存器。
+
+## 2026-12-11 RTKit运行时消费非零数据物理布局
+
+假设：早期MMU已实际产生的非零data-delta页表可直接支撑同Bus94920运行时，只需将新栈backing与文件patchbay声明放在真实walk产出的PA，而非将VA当PA。预期：恢复两个既有非零父现场、零guest前缀重放，原runtime和CPU分类函数通过原字对照；新独立C三层walk核对栈/patchbay/输出地址，零偏移物理alias保持未初始化，完整父表不变。MIDR原生未知Frame保留，软件CPU分类不回填主链；原已通过零偏移输入不重跑。
+
+结果：data delta10000000/PARange5与24000000/PARange4各运行时120条、CPU函数251条，共742条新增原字/Unicorn通过。raw栈backing及文件patchbay范围由各自实际页表翻译到PA，CPU输出读取也走实际翻译；未翻译物理别名保持缺失。独立C以父32KiB表为输入核对每组11个实际地址，整表不变。主链均停95354 MRS MIDR_EL1，未提供本机MIDR；原已通过父前缀重放0。两组共8epoch host恢复通过，当前各98312B、guest0，source/checkpoint保留code/data布局。
+
+必要现场存入recovery-data/20261211-ane-runtime-relocated.tar.gz，124文件/692773B原始/222497B压缩；旧零偏移输入和父MMU原字均未重跑。

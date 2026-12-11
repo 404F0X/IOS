@@ -16,7 +16,7 @@ reset→94920现场，父guest重放0。TCR、TTBR和递归页表均为该Bus上
 3. 实际9495c/94960/94964建立SP_EL1并恢复SP_EL0=EA9D0，
    后续helper栈在SP_EL0上继续，当前SP=EA990。
 4. 首次 `_rtk_patchbay` 读取在94970严格缺失后，另接明确的**文件未patch模板组件**。
-   实际memcpy读取8B启动flags和两个1B CPU选项；VBAR由949a04写92800。
+   实际memcpy读取8B启动flags和两个1B CPU选项；VBAR由94a04写92800。
    设备AP加载后patchbay值、随机STKG和运输仍待真实输入。
 
 ## 未知SP bank的处理
@@ -59,3 +59,21 @@ Q的 `ane-mmu-runtime-boot/` 保存严格stack/SP bank/patchbay/MIDR现场、
 `saved,bus,architecture,Frame,Native`，保留banked-SP和文件输入范围，guest0。
 已保留的实机诊断没有给出ANE核MIDR；下一步须取得该CPU输入或其原生来源，
 再执行同Bus CPU初始化、BSS与运行时页表生产，原native配置Bus仍独立。
+
+## 非零数据物理布局
+
+后继已接通两个原早期MMU父现场：data delta `10000000/PARange5` 和
+`24000000/PARange4`。每组零重放恢复自己的父现场，运行时新增120条、
+CPU分类函数另251条，共 **742条新原字/Unicorn通过**。原零偏移输入没有重跑。
+代码基址仍为0；非零代码基址的父现场在MMU使能后原样保留取指缺映射边界。
+
+栈的VA仍为`DAA70..EAA70`，raw backing由同Bus实际walk放到
+`100DAA70`或`240DAA70`；patchbay文件声明相应放到`100DA860`或
+`240DA860`。CPU输出读取也经过实际翻译。未翻译的物理VA别名保持未初始化，
+缺失读取仍严格失败。独立C从父32KiB原表做三层walk，核对每组11个栈、
+patchbay、CPU输出、异常栈及取指地址，整份父表保持不变。
+
+两组各四epoch恢复通过，当前有效RAM98312B、guest0；layout写入source，
+恢复时重建原code/data布局，旧零偏移source缺该字段时按原布局读取。
+新结果分别在Q的`ane-mmu-runtime-relocated-10000000`与
+`ane-mmu-runtime-relocated-24000000`，主链均保留`95354 MIDR_EL1`未知停点。

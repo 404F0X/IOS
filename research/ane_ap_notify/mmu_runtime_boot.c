@@ -52,3 +52,28 @@ int rtkit_processor_info(uint64_t midr, uint64_t mpidr, uint32_t output[2]) {
     }
     return 0;
 }
+
+/* Walk the reset-produced 40-bit VA / 16KiB three-level tables.
+ * The complete input buffer is the saved parent's physical table storage;
+ * neither its descriptors nor its expected PA are supplied by Python.
+ */
+int rtkit_runtime_walk(uint64_t address, uint64_t root, uint64_t table_base,
+                       const unsigned char *table, uint64_t table_bytes,
+                       unsigned write, uint64_t *physical) {
+    const unsigned shifts[3]={36,25,14};
+    uint64_t base=root, count=16, descriptor=0;
+    if (address>=(UINT64_C(1)<<40) || table_bytes<8) return 1;
+    for (unsigned level=0;level<3;level++) {
+        uint64_t entry=base+((address>>shifts[level])&(count-1))*8;
+        if (entry<table_base || entry-table_base>table_bytes-8) return 2;
+        descriptor=0;
+        for (unsigned j=0;j<8;j++)
+            descriptor|=(uint64_t)table[entry-table_base+j]<<(j*8);
+        if ((descriptor&3)!=3) return 3;
+        base=descriptor&(((UINT64_C(1)<<42)-1)&~UINT64_C(0x3fff));
+        count=2048;
+    }
+    if (write && (descriptor&0x80)) return 4;
+    *physical=base|(address&0x3fff);
+    return 0;
+}

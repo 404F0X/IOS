@@ -97,8 +97,8 @@ class Runtime(boot.Bootstrap):
         self.out.mkdir(parents=True,exist_ok=True)
         self.saved,self.bus,parent_arch,self.frame,_=boot.restore_checkpoint(args.payload,args.artifact_root,args.parent)
         assert self.frame.pc==0x94920 and not self.frame.error
-        if self.bus.code_base or self.bus.data_delta:
-            raise ValueError('this runtime continuation currently binds the code0/data-delta0 reset case')
+        if self.bus.code_base:
+            raise ValueError('runtime requires the reset to reach linked94920; nonzero code remains a strict parent fetch boundary')
         binding,self.map_directory=build(args)
         self.code,self.words,self.raw,self.image=binding
         assert all(self.code[pc]==word for pc,word in self.bus.code.items())
@@ -112,6 +112,7 @@ class Runtime(boot.Bootstrap):
         self.engine=self.abi.Native(self.bus,self.arch,self.frame,self.map_directory/'map.so')
         self.rows,self.inputs=[],[]
         pool.write(self.out/'source.json',dict(words=self.words,UUID=self.image['uuid'],
+            code_base=hex(self.bus.code_base),data_delta=hex(self.bus.data_delta),
             same_machine_parent=str(args.parent),entry='actual94920, reached by originalreset228..688',
             physical_tables='same reset-produced root and tables, no old runtime mapping RAM'))
 
@@ -130,7 +131,7 @@ def processor_cases(args,n,reference):
         c.out.mkdir(exist_ok=True)
         c.arch=Architecture(n.words);c.arch.restore(n.arch.state())
         c.arch.inputs.update(midr_el1=midr,mpidr_el1=cluster<<16)
-        c.bus=Memory(n.raw,0,0,c.arch);c.bus.code=n.code
+        c.bus=Memory(n.raw,n.bus.code_base,n.bus.data_delta,c.arch);c.bus.code=n.code
         c.bus.bytes=dict(n.bus.bytes);c.bus.initialized_data=n.bus.initialized_data
         c.bus.mmio_input=n.bus.mmio_input
         c.frame=pool.restore_frame(c.abi,pool.frame_json(n.frame),int(n.frame.error),int(n.frame.detail))
@@ -143,7 +144,7 @@ def processor_cases(args,n,reference):
         end=0xA5324 if diagnostic else 0x95204
         f=c.stage('actual-processor-identification',end)
         assert not f.error and f.pc==end
-        assert bytes(output)==bytes(c.bus.bytes[pointer+j] for j in range(8))
+        assert bytes(output)==b''.join(c.bus.physical(c.bus.translate(pointer+j,'r'),1) for j in range(8))
         row=dict(status='PASS',MIDR=hex(midr),MPIDR=hex(cluster<<16),diagnostic=bool(diagnostic),
             output=list(output),whole8B_C=True,caller_returned=not diagnostic,
             new_original_instructions=sum(r['instructions'] for r in c.rows))
@@ -156,7 +157,8 @@ def restore_checkpoint(payload,artifact_root,directory,stage=None):
     current=pool.read(directory/'checkpoint.json.gz')
     source=pool.read(directory/'source.json')
     arch=Architecture(source['words']);arch.restore(saved['architecture'])
-    bus=Memory(payload.read_bytes(),0,0,arch)
+    bus=Memory(payload.read_bytes(),int(source.get('code_base','0'),16),
+               int(source.get('data_delta','0'),16),arch)
     bus.bytes=boot.unpack(saved['ram_overlay'])
     bus.code={int(a,16):bytes.fromhex(w) for a,w,_,_ in source['words']}
     # Each epoch's file-data admission is part of its input history.
@@ -167,6 +169,38 @@ def restore_checkpoint(payload,artifact_root,directory,stage=None):
     abi=pool.load_abi(artifact_root)
     f=pool.restore_frame(abi,saved['frame'],saved['error'],int(saved['detail'],16))
     return saved,bus,arch,f,abi.Native(bus,arch,f,directory/'map-0/map.so')
+
+
+def physical_layout(n,reference,stack_start,stack_size,patchbay,size):
+    """Check relocated backing against an independent walk of parent tables."""
+    table_base=n.bus.data_delta+boot.TABLE_BEGIN
+    parent=boot.unpack(n.saved['ram_overlay'])
+    tables=bytes(parent[table_base+j] for j in range(boot.TABLE_SIZE))
+    assert tables==bytes(n.bus.bytes[table_base+j] for j in range(boot.TABLE_SIZE))
+    buffer=(C.c_ubyte*len(tables)).from_buffer_copy(tables)
+    reference.rtkit_runtime_walk.argtypes=[C.c_uint64,C.c_uint64,C.c_uint64,C.c_void_p,
+                                          C.c_uint64,C.c_uint,C.POINTER(C.c_uint64)]
+    reference.rtkit_runtime_walk.restype=C.c_int
+    addresses=[(a,'w') for a in range(stack_start,stack_start+stack_size,0x4000)]
+    addresses.extend(((stack_start+stack_size-1,'w'),(int(n.frame.x[0]),'w'),
+                      (patchbay,'r'),(patchbay+0x34,'r'),(patchbay+size-1,'r'),
+                      (0x95354,'x'),(int(n.arch.values['sp_el1']),'w')))
+    rows=[]
+    for address,kind in addresses:
+        actual=C.c_uint64()
+        assert reference.rtkit_runtime_walk(address,n.arch.values['ttbr0_el1'],table_base,
+                    buffer,len(tables),kind=='w',C.byref(actual))==0
+        assert actual.value==n.bus.translate(address,kind)
+        rows.append(dict(virtual=hex(address),physical=hex(actual.value),access=kind))
+    if n.bus.data_delta:
+        assert not any(a in n.bus.bytes for a in range(stack_start,stack_start+stack_size))
+        assert not any(a in n.bus.bytes for a in range(patchbay,patchbay+size))
+        for address in (stack_start,patchbay):
+            try:n.bus.physical(address,1)
+            except KeyError:pass
+            else:raise AssertionError(('untranslated physical alias admitted',hex(address)))
+    return dict(status='PASS',entire_parent_table_unchanged_bytes=len(tables),
+                independent_C_addresses=rows,zero_offset_alias_unpopulated=bool(n.bus.data_delta))
 
 
 def run(args):
@@ -184,10 +218,14 @@ def run(args):
     stack_size=int.from_bytes(pool.read_va(n.raw,n.image['segments'],0xB0170,4),'little')
     assert parent_sp==0xEAA70 and stack_size==0x10000
     stack_start=parent_sp-stack_size
-    assert not any(a in n.bus.bytes for a in range(stack_start,parent_sp))
-    n.bus.put(stack_start,b'\xCC'*stack_size)
+    stack_physical=n.bus.translate(stack_start,'w')
+    assert all(n.bus.translate(stack_start+j,'w')==stack_physical+j
+               for j in range(0,stack_size,0x4000))
+    assert n.bus.translate(parent_sp-1,'w')==stack_physical+stack_size-1
+    assert not any(a in n.bus.bytes for a in range(stack_physical,stack_physical+stack_size))
+    n.bus.put(stack_physical,b'\xCC'*stack_size)
     n.inputs.append(dict(role='EXPLICIT_RAW_BOOT_STACK_BACKING',virtual_base=hex(stack_start),
-        physical_base=hex(n.bus.translate(stack_start,'w')),size=stack_size,
+        physical_base=hex(stack_physical),size=stack_size,
         source='actualreset SP and literalB0170 size; raw poison, subsequent stores are originalinstructions'))
     f=n.stage('actual-runtime-prologue-native-SP-EL1-boundary',0x94AC0)
     assert (f.error,f.pc)==(3,0x9495C)
@@ -201,8 +239,11 @@ def run(args):
     assert n.arch.values['sp_el1']==0xEBA70 and f.sp==parent_sp-0xA0
     section=next(s for s in pool.image_sections(n.raw) if s['name']=='_rtk_patchbay')
     lo=int(section['address'],16);size=int(section['size'],16)
-    n.bus.initialized_data+=((lo,lo+size),)
+    patchbay_physical=n.bus.translate(lo,'r')
+    assert n.bus.translate(lo+size-1,'r')==patchbay_physical+size-1
+    n.bus.initialized_data+=((patchbay_physical,patchbay_physical+size),)
     n.inputs.append(dict(role='EXPLICIT_UNPATCHED_FILE_PATCHBAY_COMPONENT',section=section,
+        virtual_base=hex(lo),physical_base=hex(patchbay_physical),
         source='target file template; AP-patched/live patchbay contents and transport remain unknown'))
     f=n.stage('actual-runtime-unpatched-patchbay-prefix',0x94AC0)
     assert (f.error,f.pc)==(3,0x95354)
@@ -218,11 +259,13 @@ def run(args):
                           banked['architecture']['values']['spsel'],3,0]
     classified=processor_cases(args,n,reference)
     result=dict(status='PASS_STRICT_RUNTIME_BOUNDARY',new_original_instructions=sum(r['instructions'] for r in n.rows),
+        code_base=hex(n.bus.code_base),data_delta=hex(n.bus.data_delta),
         stages=n.rows,inputs=n.inputs,pending=dict(pc=hex(f.pc),error=int(f.error),detail=hex(f.detail)),
         parent_guest_replay=0,old_config_RAM_loaded=False)
     result.update(independent_C_banked_stack=True,processor_classification=classified,
                   processor_original_instructions=sum(c['new_original_instructions'] for c in classified),
                   native_MIDR_supplied=False,native_runtime_advanced_after_MIDR=False)
+    result['physical_layout']=physical_layout(n,reference,stack_start,stack_size,lo,size)
     pool.write(n.out/'checks.json',result)
     pool.write(n.out/'checkpoint.json.gz',dict(frame=pool.frame_json(f),error=int(f.error),detail=hex(f.detail),
         ram_overlay=pool.pack_overlay({},n.bus.bytes),architecture=n.arch.state(),mmio_input=n.bus.mmio_input,

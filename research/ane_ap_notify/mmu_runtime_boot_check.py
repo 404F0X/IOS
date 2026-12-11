@@ -18,6 +18,8 @@ def check(args):
         assert bus.bytes==runtime.boot.unpack(saved['ram_overlay']) and arch.state()==saved['architecture']
         assert arch.banked_sp and bus.arch is arch
         assert bus.mmio_input==saved['mmio_input'] and bus.mmio_writes==saved['mmio_writes']
+        assert bus.code_base==int(summary.get('code_base','0'),16)
+        assert bus.data_delta==int(summary.get('data_delta','0'),16)
         rows.append(dict(epoch=stage or 'current',status='PASS',pc=hex(f.pc),RAM_bytes=len(bus.bytes),
                          SPSel=arch.values['spsel'],SP_EL1=arch.values.get('sp_el1'),guest_instructions=0))
     result=dict(status='PASS',epochs=rows,guest_instructions=0)
