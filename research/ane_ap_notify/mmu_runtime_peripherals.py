@@ -9,7 +9,7 @@ boot,pool=prior.boot,prior.pool
 snapshot=prior.snapshot
 EXTRA=((0x94358,0x94718),(0x99950,0x99b98),(0x9739c,0x975ac),(0x97b04,0x97b84),
        (0xa58c8,0xa58d4),(0x976b8,0x976f8),(0x97784,0x9783c),(0x97954,0x97b04),(0xa55d8,0xa55e8),
-       (0xa28ec,0xa2af4))
+       (0xa28ec,0xa2af4),(0x99b98,0x99d70),(0x97b84,0x97d98),(0x98124,0x98480),(0xa5538,0xa5554))
 BOUNDARY=0x7c14
 
 
@@ -37,7 +37,7 @@ class FiniteASC:
         self.saved=copy.deepcopy(saved)
         assert saved['kind']==self.KIND and saved['native_observation'] is False
         assert len(saved['reads'])==5 and all(0<=v<1<<32 for v in saved['reads'])
-        assert 0<=saved['position']<=len(self.PLAN)+len(saved.get('extra_writes',[]))
+        assert 0<=saved['position']<=len(self.PLAN)+len(saved.get('extra_writes',[]))+len(saved.get('irq_enable_transactions',[]))+len(saved.get('mailbox_initial_write',[]))
         assert len(saved['transactions'])==saved['position']
 
     @classmethod
@@ -51,8 +51,8 @@ class FiniteASC:
             kind,pc,offset=self.PLAN[i]
             expected=(kind,pc,0x2e0000000+offset,0x501600000+offset,4,0)
         else:
-            j=i-len(self.PLAN);extra=self.saved.get('extra_writes',[])
-            if j==len(extra):raise KeyError('finite ASC transaction input exhausted')
+            j=i-len(self.PLAN);extra=self.saved.get('extra_writes',[])+self.saved.get('irq_enable_transactions',[])+self.saved.get('mailbox_initial_write',[])
+            if j>=len(extra):raise KeyError('finite ASC transaction input exhausted')
             event=extra[j]
             expected=tuple(event[key]for key in ('operation','pc','VA','PA','width','MAIR'))
         actual=(operation,request['pc'],request['VA'],request['PA'],request['width'],request['MAIR'])
@@ -65,7 +65,11 @@ class FiniteASC:
 
     def read(self,request):
         i=self.expected(request,'r')
-        data=self.saved['reads'][i//2].to_bytes(4,'little')
+        if i<len(self.PLAN):value=self.saved['reads'][i//2]
+        else:
+            event=self.saved['irq_enable_transactions'][i-len(self.PLAN)-len(self.saved.get('extra_writes',[]))]
+            value=event['read32']
+        data=value.to_bytes(4,'little')
         self.commit(request,data)
         return data
 
@@ -83,6 +87,22 @@ class FiniteASC:
         writes.extend(((0x97b54,0x1000),(0x97b5c,0x1004),(0x97b74,0x1018),(0x97b7c,0x1018)))
         self.saved['extra_writes']=[dict(operation='w',pc=pc,VA=base+offset,PA=physical+offset,width=4,MAIR=0)for pc,offset in writes]
         return copy.deepcopy(self.saved['extra_writes'])
+
+    def admit_irq_enable(self,value,base,physical):
+        assert type(value)is int and 0<=value<1<<32
+        assert self.saved['position']==len(self.PLAN)+37
+        assert len(self.saved.get('extra_writes',[]))==37 and not self.saved.get('irq_enable_transactions')
+        common=dict(VA=base+0x1018,PA=physical+0x1018,width=4,MAIR=0)
+        self.saved['irq_enable_transactions']=[dict(common,operation='r',pc=0x97acc,read32=value),
+                                               dict(common,operation='w',pc=0x97ae8)]
+        return copy.deepcopy(self.saved['irq_enable_transactions'])
+
+    def admit_mailbox_initial_write(self,request):
+        assert self.saved['position']==49 and not self.saved.get('mailbox_initial_write')
+        assert(request['pc'],request['VA'],request['PA'],request['width'],request['MAIR'],request['operation'])==(
+            0xa56e4,0x2e0004100,0x501604100,4,0,'w')
+        self.saved['mailbox_initial_write']=[copy.deepcopy(request)]
+        return copy.deepcopy(self.saved['mailbox_initial_write'])
 
 
 def build(args):
@@ -116,7 +136,7 @@ def run(args):
     # Build before restore loads map.so: dlopen retains an already loaded
     # handle even when a compiler subsequently replaces that same pathname.
     previous_source=p.read(args.output/'source.json')if args.resume else None
-    if(args.resume and(args.accept_irq_programming or args.frequency is not None)
+    if(args.resume and(args.accept_irq_programming or args.accept_mailbox_write or args.frequency is not None or args.irq_enable_read32 is not None)
        and previous_source['peripheral_added_windows']==[[hex(a),hex(b)]for a,b in EXTRA]):
         words=previous_source['words'];code={int(pc,16):bytes.fromhex(word)for pc,word,_,_ in words}
         directory=args.output/'map-0'
@@ -129,10 +149,40 @@ def run(args):
     else:
         assert args.read32 is None,'restore the saved transaction position, do not supply reads again'
         assert frame.error==2 or(frame.pc,frame.error,frame.detail)==(0x94638,3,0xd53be008)or(
-            args.accept_irq_programming and frame.pc==0x97b0c and frame.error==1)
+            args.accept_irq_programming and frame.pc==0x97b0c and frame.error==1)or(
+            args.irq_enable_read32 is not None and(frame.pc,frame.error,frame.detail)==(0x97acc,1,0x2e0001018))or(
+            args.accept_mailbox_write and(frame.pc,frame.error,frame.detail)==(0xa56e4,1,0x2e0004100))
     assert all(code[pc]==word for pc,word in bus.code.items())
     arch=Architecture(words);arch.restore(oldarch.state());arch.bus=bus;bus.arch=arch;bus.code=code
     source=p.read((args.output if args.resume else args.parent)/'source.json')
+    if args.accept_mailbox_write:
+        assert args.resume and(frame.pc,frame.error,frame.detail)==(0xa56e4,1,0x2e0004100)
+        assert args.frequency is None and args.irq_enable_read32 is None and not args.accept_irq_programming
+        assert frame.x[19]==0xda380
+        bus.pc=frame.pc;request=bus.device_io.request(frame.x[9]+frame.x[10],4,'w')
+        plan=bus.device_io.port.admit_mailbox_initial_write(request)
+        admission=dict(hypothesis='accepting the actual mailbox mask write lets its same-reset initializer continue through real IRQ registrations',
+            native_observation=False,source='explicit CLI --accept-mailbox-write at actuala56e4',
+            input_frame=p.frame_json(frame),writes=plan,value32=frame.x[8]&0xffffffff,
+            Device_read_inputs_added=0,ordinary_RAM_inputs_added=0)
+        assert not(args.output/'mailbox-write-admission.json').exists(),'retain the previous admission'
+        p.write(args.output/'mailbox-write-admission.json',admission)
+        source['peripheral_mailbox_write_acceptance']=admission
+    if args.irq_enable_read32 is not None:
+        assert args.resume and(frame.pc,frame.error,frame.detail)==(0x97acc,1,0x2e0001018)
+        assert args.frequency is None and not args.accept_irq_programming
+        assert frame.x[4]==0 and frame.x[9]==2 and frame.x[11]==0x1018
+        base=int(frame.x[10]);bus.pc=frame.pc
+        request=bus.device_io.request(base+0x1018,4,'r')
+        assert request is not None and request['MAIR']==0 and request['PA']==0x501601018
+        plan=bus.device_io.port.admit_irq_enable(args.irq_enable_read32,base,request['PA']-0x1018)
+        admission=dict(hypothesis='an independently declared Device read lets the actual IRQ enable complete and its timer caller continue toward first-thread creation',
+            native_observation=False,source='explicit CLI --irq-enable-read32 at actual97acc',
+            input_frame=p.frame_json(frame),transactions=plan,
+            readback_inferred_from_previous_writes=False,ordinary_RAM_inputs_added=0)
+        assert not(args.output/'irq-enable-admission.json').exists(),'retain the previous admission'
+        p.write(args.output/'irq-enable-admission.json',admission)
+        source['peripheral_irq_enable_observation']=admission
     if args.accept_irq_programming:
         assert args.resume and frame.pc==0x97b0c and frame.error==1 and frame.x[1]==1
         base=int(frame.x[8]);bus.pc=frame.pc
@@ -158,7 +208,7 @@ def run(args):
                   peripheral_added_windows=[[hex(a),hex(b)]for a,b in EXTRA],
                   peripheral_profile_native=False,native_unknown_checkpoint=str(args.parent/'checkpoint.json.gz'))
     p.write(args.output/'source.json',source)
-    mode='frequency'if args.frequency is not None else'irq-writes'if args.accept_irq_programming else'code'
+    mode='mailbox-write'if args.accept_mailbox_write else'irq-enable'if args.irq_enable_read32 is not None else'frequency'if args.frequency is not None else'irq-writes'if args.accept_irq_programming else'code'
     name='actual-finite-device-caller'if not stages else'actual-finite-device-caller-'+str(len(stages))+'-'+mode+'-'+hex(frame.pc)[2:]
     assert name not in stages,'a saved target must not rerun'
     initial=p.frame_json(frame);ram=p.pack_overlay({},bus.bytes);before=arch.state()
@@ -187,5 +237,7 @@ if __name__=='__main__':
     p.add_argument('--read32',nargs=5,type=lambda s:int(s,0),help='five independent software observations; no default')
     p.add_argument('--frequency',type=lambda s:int(s,0),help='explicit non-native CNTFRQ, only after its actual strict read')
     p.add_argument('--accept-irq-programming',action='store_true',help='explicit finite write-sink acceptance, only at the actual97b0c missing write')
+    p.add_argument('--irq-enable-read32',type=lambda s:int(s,0),help='independent non-native Device read at actual97acc; no default or inference from prior writes')
+    p.add_argument('--accept-mailbox-write',action='store_true',help='explicit single write sink for the actuala56e4 mailbox mask store; supplies no reads')
     p.add_argument('--resume',action='store_true')
     run(p.parse_args())

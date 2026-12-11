@@ -83,7 +83,8 @@ def check(args):
     last=p.read(args.output/(source['peripheral_stages'][-1]+'.json.gz'))
     report=dict(status='PASS_SAME_RESET_FINITE_DEVICE_CONTINUATION',rows=rows,
                 new_original_instructions=sum(r['instructions']for r in rows),profile_native=False,
-                parent_guest_replay=0,new_RAM_inputs=0,Device_read_observations=5,
+                parent_guest_replay=0,new_RAM_inputs=0,
+                Device_read_observations=sum(event['request']['operation']=='r'for event in last['device_io']['port']['transactions']),
                 pending=dict(pc=last['frame']['pc'],error=last['error'],detail=last['detail']))
     p.write(args.output/'checks.json',report)
     saved=p.read(args.output/'checkpoint.json.gz');saved['check']=report;p.write(args.output/'checkpoint.json.gz',saved)

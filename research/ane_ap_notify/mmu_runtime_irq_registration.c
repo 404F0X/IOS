@@ -161,3 +161,30 @@ int runtime_irq_enable(const mapper_bus*bus,const U args[3],U daif,U return_pc,i
     if(out->status){out->stop=out->services.stop;out->missing=out->services.missing;out->width=out->services.width;}
     free(c);return out->status;
 }
+static __attribute__((noinline)) void reg_enable_resume(IRQController*c,irq_enable_frame*f)
+{
+    f->x[8]=(uint32_t)irq_read(c,0x97acc,f->x[10]+f->x[11],4);f->pc=0x97ad0;
+    uint32_t test=(uint32_t)f->x[8]&(uint32_t)f->x[9];
+    f->nzcv=(test>>31?8:0)|(test==0?4:0);f->pc=0x97ad4;
+    f->x[8]=(f->nzcv&4)!=0;f->pc=0x97ad8;
+    f->pc=0x97ae8;
+    irq_write(c,0x97ae8,f->x[10]+f->x[11],(uint32_t)f->x[9],4);f->pc=0x97aec;
+    if((uint32_t)f->x[4]){
+        f->x[10]=UINT32_MAX;f->pc=0x97af4;
+        f->x[9]=irq_read(c,0x97af4,f->x[0]+64,8);f->pc=0x97af8;
+        irq_write(c,0x97af8,f->x[9],(uint32_t)f->x[10],4);
+    }
+    f->pc=0x97afc;f->x[0]=(uint32_t)f->x[8];f->pc=0x97b00;f->pc=f->x[30];
+    c->out->value=f->x[0];c->out->returned=1;c->out->stop=f->pc;
+}
+int runtime_irq_enable_resume97acc(const mapper_bus*bus,irq_enable_frame*frame,irq_registration_result*out)
+{
+    memset(out,0,sizeof(*out));
+    if(!bus||!frame||frame->pc!=0x97acc||frame->nzcv>15){out->status=4;out->stop=frame?frame->pc:0x97acc;return 4;}
+    IRQController*c=irq_begin(bus,&out->services);if(!c){out->status=4;return 4;}
+    if(!setjmp(c->escape))reg_enable_resume(c,frame);
+    out->status=out->services.status;
+    if(out->status){out->stop=out->services.stop;out->missing=out->services.missing;out->width=out->services.width;}
+    else{out->value=out->services.value;out->returned=out->services.returned;out->stop=out->services.stop;}
+    free(c);return out->status;
+}

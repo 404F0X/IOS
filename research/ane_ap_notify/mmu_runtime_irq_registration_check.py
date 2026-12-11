@@ -12,6 +12,8 @@ import mmu_runtime_io as io
 
 class Result(C.Structure):
     _fields_=[('services',ControllerResult)]+[(n,U)for n in ('value','stop','missing','width','daif','normalized_irq','payload','context_payload','bucket','entry','lookups','inserted','updated','frees')]+[('status',C.c_uint),('returned',C.c_uint)]
+class EnableFrame(C.Structure):
+    _fields_=[('x',U*31),('sp',U),('pc',U),('nzcv',U)]
 
 def restore_result(structure,values):
     for name,_ in structure._fields_:
@@ -261,6 +263,130 @@ def check_timer_chain(args):
     save(args.output/'combined-checks.json',dict(status='PASS_IRQ_REGISTRATION_AND_ARCH_TIMER_CHAIN',registration=load(args.output/'checks.json'),timer_chain=report))
     print(json.dumps(report))
 
+def check_enable_resume(args):
+    """Only97ACC's new read/write successor, preserving its actual GPR bank."""
+    args.output.mkdir(parents=True,exist_ok=True)
+    source=load(args.targets/'source.json');raw=args.payload.read_bytes()
+    name='actual-finite-device-caller-10-irq-enable-97acc'
+    target=load(args.targets/(name+'.json.gz'));f=target['initial_frame']
+    memory=Memory(target,source,raw);return_pc=int(f['x'][30],16)
+    end=next(i for i,r in enumerate(target['accesses'])if fetch(r)and r[1]==return_pc)
+    rows=target['accesses'][:end]
+    native_io=[r for r in rows if r[0]in ('r','w')and not fetch(r)and not memory.stack(r[2])]
+    expected=[r for r in native_io if r[0]=='w']
+    observation=source['peripheral_irq_enable_observation']
+    read32=observation['transactions'][0]['read32']
+    inputs=dict(hypothesis='resume the actual97ACC bank, read the independently admitted Device observation, retire TST/CSET and the97AE8 write, and return the real X30 without registration/allocation replay',
+        stage=name,initial_frame=f,initial_architecture=target['initial_architecture'],initial_device_io=target['initial_device_io'],
+        independent_observation=observation,scope_end_before=hex(return_pc),
+        finite_function_ABIs=[dict(fresh_read32=x,native=False,source='independent finite read occurrence; never prior writeback')for x in (0,2)],
+        register_transport='all31 GPRs/SP/PC/packed low4 NZCV; caller retains SIMD/system banks/diagnostics',
+        new_guest_instructions=0,Unicorn_runs=0,registration_replay=0,allocation_replay=0,parent_guest_replay=0,new_RAM_inputs=0)
+    save(args.output/'resume-enable-experiment.json',inputs)
+    compressed(args.output/'resume-enable-input-target.json.gz',dict(**inputs,initial_ram=target['initial_ram'],original_scope_accesses=rows,
+        original_ordered_IO=native_io,later_native_frame=target['frame'],later_native_error=target['error'],later_native_detail=target['detail']))
+    cdir=Path(__file__).parent;path=args.output/'resume-enable.so'
+    if not args.cached:
+        command=['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC']+[str(cdir/n)for n in ('mmu_runtime_irq_registration.c','mmu_runtime_device_mapper.c')]+['-o',str(path)]
+        built=subprocess.run(command,text=True,capture_output=True);(args.output/'resume-enable-build.log').write_text(built.stdout+built.stderr)
+        assert built.returncode==0,built.stderr
+    lib=C.CDLL(str(path.resolve()));lib.runtime_irq_enable_resume97acc.argtypes=[C.POINTER(Bus),C.POINTER(EnableFrame),C.POINTER(Result)]
+    memory.arch.inputs=copy.deepcopy(target['initial_architecture']['inputs']);memory.arch.domain=domain=Domain.restore(target['initial_architecture']['translation_domain'])
+    memory.pc=0;memory.code={};memory.accesses=[];memory.walk_count=0;memory.mmio_writes=[]
+    io.restore(memory,target['initial_device_io'],FiniteASC)
+    writes=[];strict=[];errors=[]
+    @Read
+    def read(_,pc,address,width,out):
+        memory.pc=pc
+        try:out[0]=int.from_bytes(memory.read(address,width),'little');return 1
+        except KeyError as exc:strict.append(['read',hex(pc),hex(address),width,str(exc)]);return 0
+        except Exception as exc:errors.append(['read',str(exc)]);return 0
+    @Read
+    def physical(_,pc,address,width,out):
+        try:out[0]=int.from_bytes(memory.physical(address,width),'little');return 1
+        except Exception as exc:errors.append(['physical',str(exc)]);return 0
+    @Write
+    def write(_,pc,address,width,value):
+        memory.pc=pc
+        try:
+            data=int(value).to_bytes(width,'little');memory.write(address,data);writes.append(['w',pc,address,width,data.hex()]);return 1
+        except KeyError as exc:strict.append(['write',hex(pc),hex(address),width,str(exc)]);return 0
+        except Exception as exc:errors.append(['write',str(exc)]);return 0
+    @Action
+    def action(_,kind,pc,operand,out):strict.append(['unexpected action',kind,hex(pc)]);return 0
+    def initial_frame():
+        return EnableFrame((U*31)(*(int(v,16)for v in f['x'])),int(f['sp'],16),int(f['pc'],16),int(f['nzcv'],16))
+    def expected_frame(value):
+        expected=plain(initial_frame());mask=expected['x'][9]&0xffffffff
+        test=value&mask;previous=int(test==0)
+        expected['x'][8]=expected['x'][0]=previous;expected['pc']=expected['x'][30]
+        expected['nzcv']=(8 if test&0x80000000 else 0)|(4 if test==0 else 0)
+        assert expected['x'][4]==0,'different retained W4 needs its additional native branch oracle'
+        return expected
+    bus=Bus(None,read,physical,write,action);result=Result();frame=initial_frame()
+    if args.cached:
+        observed=load(args.output/'resume-enable-C-observed.json.gz');status=observed['status']
+        restore_result(result,observed['result']);restore_result(frame,observed['frame'])
+        writes,strict,errors=(observed[k]for k in ('writes','strict','errors'))
+        memory.blocks=[(int(r['address'],16),bytearray.fromhex(r['data']))for r in observed['final_ram']]
+        memory.arch.values=copy.deepcopy(observed['architecture_values']);memory.arch.domain=domain=Domain.restore(observed['translation_domain'])
+        io.restore(memory,observed['device_io'],FiniteASC);memory.accesses=observed['Device_accesses'];memory.mmio_writes=observed['Device_writes']
+    else:
+        status=lib.runtime_irq_enable_resume97acc(C.byref(bus),C.byref(frame),C.byref(result))
+        observed=dict(status=status,result=plain(result),frame=plain(frame),writes=writes,strict=strict,errors=errors,final_ram=snapshot(memory),
+            architecture_values=memory.arch.values,translation_domain=domain.state(),device_io=memory.device_io.state(),
+            Device_accesses=memory.accesses,Device_writes=memory.mmio_writes)
+        compressed(args.output/'resume-enable-C-observed.json.gz',observed)
+    assert not errors and not strict,(errors,strict)
+    assert(status,result.status,result.returned,result.value,result.stop)==(0,0,1,0,return_pc),plain(result)
+    assert result.services.allocation_count==0 and result.lookups==0
+    assert plain(frame)==expected_frame(read32),('all31 GPR/SP/PC/NZCV',plain(frame),expected_frame(read32))
+    assert[list(r)for r in memory.accesses]==native_io and writes==expected,('complete ordered IO',memory.accesses,native_io)
+    assert memory.device_io.state()==target['device_io']and memory.device_io.port.state()['position']==49
+    prior_writes=target['initial_architecture']['mmio_writes']
+    assert memory.mmio_writes==target['mmio_writes'][len(prior_writes):]and len(memory.mmio_writes)==1
+    assert not[r for r in target['accesses'][end:]if r[0]=='w'and not memory.stack(r[2])]
+    assert not target['architecture']['events'][len(target['initial_architecture']['events']):]
+    finals={int(r['address'],16):bytes.fromhex(r['data'])for r in target['ram_overlay']};compared=0
+    for base,block in memory.blocks:
+        if any(a<=base and base+len(block)<=b for a,b,_ in memory.stacks):continue
+        assert bytes(block)==finals[base],('complete final nonstack RAM',hex(base));compared+=len(block)
+    assert compared==6348464
+    assert memory.arch.values==target['architecture']['values']and domain.state()==target['architecture']['translation_domain']
+    assert observation['readback_inferred_from_previous_writes']is False and read32==2
+    assert[hex(r[1])for r in rows if fetch(r)]==['0x97acc','0x97ad0','0x97ad4','0x97ad8','0x97ae8','0x97aec','0x97afc','0x97b00']
+    # Additional changed inputs exercise both actual return branches without
+    # guest execution or a persistent register/readback model.
+    if args.cached and(args.output/'resume-enable-ABI-C-observed.json').exists():abi_rows=load(args.output/'resume-enable-ABI-C-observed.json')
+    else:
+        abi_rows=[]
+        for fresh in (0,2):
+            finite_io=[]
+            @Read
+            def finite_read(_,pc,address,width,out):
+                if(pc,address,width)!=(0x97acc,int(f['x'][10],16)+int(f['x'][11],16),4)or finite_io:return 0
+                out[0]=fresh;finite_io.append(['r',pc,address,width,fresh]);return 1
+            @Write
+            def finite_write(_,pc,address,width,value):
+                if(pc,address,width)!=(0x97ae8,int(f['x'][10],16)+int(f['x'][11],16),4)or len(finite_io)!=1:return 0
+                finite_io.append(['w',pc,address,width,int(value)]);return 1
+            finite_bus=Bus(None,finite_read,Read(),finite_write,Action());finite_frame=initial_frame();finite_result=Result()
+            finite_status=lib.runtime_irq_enable_resume97acc(C.byref(finite_bus),C.byref(finite_frame),C.byref(finite_result))
+            abi_rows.append(dict(fresh_read32=fresh,status=finite_status,result=plain(finite_result),frame=plain(finite_frame),ordered_IO=finite_io))
+        save(args.output/'resume-enable-ABI-C-observed.json',abi_rows)
+    for case in abi_rows:
+        fresh=case['fresh_read32'];assert case['status']==0 and case['result']['returned']==1
+        assert case['frame']==expected_frame(fresh)
+        assert case['result']['value']==int(not(fresh&2))
+        assert[(r[0],r[4])for r in case['ordered_IO']]==[('r',fresh),('w',2)]
+    report=dict(status='PASS_CACHED_IRQ_ENABLE_RETAINED_FRAME_RESUME',entry='0x97acc',return_PC=hex(result.stop),fresh_Device_read32=read32,W0=result.value,
+        all31_GPR_SP_PC_NZCV=True,SIMD_and_architecture_banks='retained by caller; no instruction in this scope modifies SIMD/system banks',
+        ordered_Device_reads=1,ordered_Device_writes=1,Device_transactions=49,complete_nonstack_RAM_bytes=compared,full_architecture_bank=True,full_translation_domain=True,
+        finite_ABI_returns=[dict(read32=r['fresh_read32'],W0=r['result']['value'])for r in abi_rows],native_scope_instructions=8,
+        subsequent_native_PC=target['frame']['pc'],subsequent_scope_excluded=True,new_guest_instructions=0,Unicorn_runs=0,
+        registration_replay=0,allocation_replay=0,parent_guest_replay=0,new_RAM_inputs=0)
+    save(args.output/'resume-enable-checks.json',report);print(json.dumps(report))
+
 if __name__=='__main__':
     p=argparse.ArgumentParser();q=Path(__file__).resolve().parents[4]
     p.add_argument('--targets',type=Path,default=q/'ane-mmu-runtime-peripherals')
@@ -268,4 +394,5 @@ if __name__=='__main__':
     p.add_argument('--output',type=Path,default=q/'ane-mmu-runtime-irq-registration')
     p.add_argument('--cached',action='store_true',help='compare already saved C output without executing it again')
     p.add_argument('--timer-chain',action='store_true',help='new complete timer ->registration ->enable composition')
-    args=p.parse_args();(check_timer_chain if args.timer_chain else check)(args)
+    p.add_argument('--resume-enable',action='store_true',help='only the new retained97ACC Frame successor')
+    args=p.parse_args();(check_enable_resume if args.resume_enable else check_timer_chain if args.timer_chain else check)(args)

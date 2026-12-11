@@ -100,3 +100,59 @@ Conditional commands, only when related code/input changes:
 .venv/bin/python research/ane_ap_notify/mmu_runtime_irq_registration_check.py --cached
 .venv/bin/python research/ane_ap_notify/mmu_runtime_irq_registration_check.py --timer-chain
 ```
+
+## Retained97ACC continuation with an independent observation
+
+`resume-enable-checks.json` adds
+`PASS_CACHED_IRQ_ENABLE_RETAINED_FRAME_RESUME`. This new check starts only at
+`actual-finite-device-caller-10-irq-enable-97acc.json.gz` initial; it does not
+call the timer initializer, registration, lookup or target heap. Root explicitly
+declared `--irq-enable-read32 2` and a subsequent write-only admission. The
+source receipt says `readback_inferred_from_previous_writes=False`.
+
+`runtime_irq_enable_resume97acc(bus,irq_enable_frame*,result*)` consumes an
+explicit named-field transport containing all31GPRs, SP, PC and packed low4
+NZCV. It requires PC97ACC and a valid packedNZCV, constructs no CPU bank and
+claims no binary compatibility with the full NativeFrame. SIMD, system banks
+and historical error/detail remain owned by the caller.
+
+The actual retained X9=2, X10=2E0000000, X11=1018 are used directly. C retires
+97ACC LDRW8,97AD0 TST,97AD4 CSET,97AD8 branch,97AE8 STRW9,97AEC CBZ,
+97AFC MOVW0 and97B00 RET. The independent read2 gives W0=0, X8=0, NZCV=0 and
+PC944B4 from the actual X30; all other GPRs and SP are preserved. The oracle
+for this return-boundary register view is the actual initial bank plus these
+eight bound instruction semantics and the declared read input. The cached
+target's later99B98 Frame is retained separately; it is not substituted for a
+snapshot at944B4.
+
+The C callbacks' **one read followed by one write2** match the complete native
+ordered IO slice. Port position is49. All **6,348,464 nonstack RAM bytes**,
+complete architecture bank and translation domain match. The checker verifies
+that the later timer caller has no additional nonstack store or architectural
+event before using its final RAM as this narrower scope's oracle.99B98 and its
+successors are outside the C continuation.
+
+Two additional finite C function ABIs declare fresh independent reads0 and2:
+they return1 and0 respectively, both writing mask2 after their read. They use
+no persistent register/readback model and run no guest. Their inputs are in
+`resume-enable-experiment.json`; outputs are saved in
+`resume-enable-ABI-C-observed.json` before assertions.
+
+The continuation preserves partially retired state on failure: missing97ACC
+input leaves the register view unchanged; missing97AE8 write keeps completed
+LDR/TST/CSET effects and PC97AE8. A retained nonzeroW4 follows its real
+97AF0..97AF8 selected-IRQ reset branch, with missing memory kept strict; the
+current checked Frame has W4=0. No registration/heap operation is repeated.
+
+`resume-enable-input-target.json.gz` and `resume-enable-C-observed.json.gz`
+retain the complete source Frame/input, original IO, computed register view,
+RAM and Device state. The actual C continuation ran once. A tuple/list-only
+checker correction consumed that saved result with `--cached`; only the new
+finite function ABIs were then executed. Existing passed checks were not run.
+
+Conditional commands for this new successor:
+
+```
+.venv/bin/python research/ane_ap_notify/mmu_runtime_irq_registration_check.py --resume-enable
+.venv/bin/python research/ane_ap_notify/mmu_runtime_irq_registration_check.py --resume-enable --cached
+```

@@ -885,3 +885,15 @@ Q/ane-mmu-runtime-arch-timer/experiment.json和irq-registration对应experiment�
 新架构timer绑定包含94544的CNTP_CTL MRS，而通用bank会将此前CNTP_CTL=0写值用作整寄存器readback。Q/ane-mmu-runtime-timer-read-guard/experiment.json预先声明host实验；在当前same-reset快照复现旧read返回0，再恢复相同bank。结合目标读点及QEMU v9.0.0 target/arm/helper.c的gt_ctl_write只更新低2控制位这一原实现，外围Architecture新增独立读取接口边界；保留已发出MSR记录，MRS准确抛缺输入，不伪造ISTATUS。
 
 host guard保持完整architecture和Device状态、访存0/guest0/父重放0，通过PASS_CNTP_CONTROL_WRITE_IS_NOT_READBACK；旧3097词和已通过C链未重跑。恢复包20261211-ane-irq-registration-timer-chain.tar.gz含14文件/55973575B原始/1484573B压缩，保全登记/完整链input-target、C结果与该host guard，相对Q解压。
+
+## 2026-12-11 同reset IRQ enable独立读值续接
+
+假设：在保留97acc未知读现场后，显式声明独立软件read32=2及随后97ae8的write sink，可完成当前IRQ enable并推进真实timer caller至7c14或下一个严格依赖。该2不从先前1018写值推导。预期新增两个有序Device事务、沿用同Bus堆/对象/架构；若新硬件输入缺失则保存原PC/完整Frame，不补默认值。先保存admission及target，再用独立port运行新段Unicorn和C；旧段不重跑。
+
+结果：同reset新增6个stage、2797条原字通过完整Unicorn CPU/SIMD/SP/NZCV/RAM/有序写/架构bank/domain与独立Device port对照，累计5894词/16stage（含旧0退休绑定诊断）。IRQ enable独立read2后真实返回，clock mux发布DA008=D9D08/DA010=DA328；原mapper把邮箱PA501604000/4000映为VA2e0004000。再明确准入A56E4的单次write11至PA501604100后，真实IRQ登记和分配继续，当前97acc缺新VA2e0000a94→PA501600a94/4B/MAIR00。总端口50事务=6独立read+44write sink；首线程7c14未到，原未知Frame及软件归属均保留。
+
+新C：保留97acc现场续接8词，31GPR/SP/PC/NZCV、IO和6348464B非栈RAM一致，port47→49；fresh read0/2对应返回1/0。clock mux完整八command及时间包装器新增21组ABI/1607词，并接真实timer C，实际两次字段写/完整非栈RAM通过。邮箱command1→98124→真实mapper→IRQ登记/enable完成145原store/159规范C写、两次登记和六次真实heap分配，全部非栈RAM/bank/domain/端口一致，严格停同PA501600a94，callee结果服务/写回放/新guest均0。98480和未走分支已有C实现，尚待后续实际路径验证。
+
+新增三条SIMD绑定首次build在执行前拒绝SHL/CMLT/BSL；补生产codegen后49新例/51原字与Unicorn全部32向量寄存器一致，覆盖别名、符号边界、SHL0/1/31和高64位清零。旧cache/父主线未重跑。首线程C的准备改动只通过静态编译，尚未获得本机7c14目标，不计入已恢复运行链。
+
+恢复包recovery-data/20261211-ane-mailbox-clock-runtime.tar.gz包含125文件/60871986B原始/2498751B压缩，相对Q解压；保留新stage、完整输入/Frame/RAM/架构/端口、C结果和检查结果，排除so/o/pyc。

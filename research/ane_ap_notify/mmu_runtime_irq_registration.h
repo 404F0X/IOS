@@ -18,4 +18,12 @@ int runtime_irq_registration(const mapper_bus *,const mapper_word arguments[4],
  * the mask write; an earlier write-only admission supplies no readback. */
 int runtime_irq_enable(const mapper_bus *,const mapper_word arguments[3],
     mapper_word daif,mapper_word return_pc,irq_registration_result *);
+/* Explicit general-register view of the saved97ACC native Frame. SIMD,
+ * system-register banks and diagnostics remain owned by the caller. This is
+ * a named field transport, not a claim of binary NativeFrame compatibility. */
+typedef struct {mapper_word x[31],sp,pc,nzcv;} irq_enable_frame;
+/* Retires only97ACC..97B00. Missing reads leave this Frame untouched; a
+ * missing store preserves the completed read/TST/CSET and stops at97AE8. */
+int runtime_irq_enable_resume97acc(const mapper_bus *,irq_enable_frame *,
+    irq_registration_result *);
 #endif

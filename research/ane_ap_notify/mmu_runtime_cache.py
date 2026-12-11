@@ -48,6 +48,17 @@ def build(args):
                 registers=[int(p.strip()[1:].split('.')[0])for p in op.split(',')]
                 d,l,r=registers
                 body=f'for(unsigned j=0;j<8;j++)s->q[{d}][j]=s->q[{l}][j]&s->q[{r}][j];memset(s->q[{d}]+8,0,8);break;'
+            elif instruction.mnemonic == 'shl' and op.count('.2s')==2:
+                destination,left,immediate=op.split(',')
+                d=int(destination.strip()[1:].split('.')[0]);l=int(left.strip()[1:].split('.')[0]);shift=int(immediate.strip()[1:],0)
+                assert 0<=shift<32
+                body=f'for(unsigned j=0;j<2;j++){{uint32_t lane,out;memcpy(&lane,s->q[{l}]+j*4,4);out=lane<<{shift};memcpy(s->q[{d}]+j*4,&out,4);}}memset(s->q[{d}]+8,0,8);break;'
+            elif instruction.mnemonic == 'cmlt' and op.count('.2s')==2 and op.split(',')[-1].strip()=='#0':
+                destination,left,_=op.split(',');d=int(destination.strip()[1:].split('.')[0]);l=int(left.strip()[1:].split('.')[0])
+                body=f'for(unsigned j=0;j<2;j++){{uint32_t lane,out;memcpy(&lane,s->q[{l}]+j*4,4);out=(lane>>31)?UINT32_MAX:0;memcpy(s->q[{d}]+j*4,&out,4);}}memset(s->q[{d}]+8,0,8);break;'
+            elif instruction.mnemonic == 'bsl' and op.count('.8b')==3:
+                d,l,r=[int(p.strip()[1:].split('.')[0])for p in op.split(',')]
+                body=f'for(unsigned j=0;j<8;j++){{uint8_t mask=s->q[{d}][j],left=s->q[{l}][j],right=s->q[{r}][j];s->q[{d}][j]=(mask&left)|((uint8_t)~mask&right);}}memset(s->q[{d}]+8,0,8);break;'
             elif instruction.mnemonic == 'prfm':""")
         return text
     inspect.getsource=source
