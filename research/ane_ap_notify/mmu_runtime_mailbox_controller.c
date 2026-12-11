@@ -61,7 +61,9 @@ static uint32_t mb_shift(uint32_t value,unsigned shift)
 {return value<<(shift&31);}
 static U mb_initialize(Mailbox*m,U object,U entry)
 {
-    U mode,index,physical;
+    U mode,index,physical,controller,key;
+    if(entry==0x981c8)goto register_more38;
+    if(entry==0x981f8)goto register_more3c;
     if(entry!=0x98280){
         mode=mb_read(m,0x98130,object+0x94,1);
         if(mode){if(mb_read(m,0x9813c,object+0x18,1)&1)goto register_irqs;}
@@ -132,10 +134,10 @@ layout:
     }else mb_write(m,0x98470,object+0xcc,0,4);
     mb_write(m,0x98474,object+0xd0,0,8);mb_write(m,0x98478,object+0xd8,0,4);
 register_irqs:;
-    U controller=mb_read(m,0x98158,object+0x20,8);
+    controller=mb_read(m,0x98158,object+0x20,8);
     if(!controller){controller=0xd9f70;mb_write(m,0x98168,object+0x20,controller,8);}
     if(!mb_read(m,0x9816c,object+0x8c,1))mb_apply(m,object);
-    U key=mb_read(m,0x98178,object+0x30,4);
+    key=mb_read(m,0x98178,object+0x30,4);
     if(key)mb_virtual(m,0x98194,controller,0x38,key,0x985c4,object,15,0x98198);
     key=mb_read(m,0x98198,object+0x34,4);
     if(key){
@@ -143,12 +145,14 @@ register_irqs:;
         controller=mb_read(m,0x981b8,object+0x20,8);key=mb_read(m,0x981bc,object+0x34,4);
         mb_virtual(m,0x981c4,controller,0x28,key,1,0,7,0x981c8);
     }
+register_more38:
     key=mb_read(m,0x981c8,object+0x38,4);
     if(key){
         controller=mb_read(m,0x981d0,object+0x20,8);mb_virtual(m,0x981e4,controller,0x38,key,0x98600,object,15,0x981e8);
         controller=mb_read(m,0x981e8,object+0x20,8);key=mb_read(m,0x981ec,object+0x38,4);
         mb_virtual(m,0x981f4,controller,0x28,key,1,0,7,0x981f8);
     }
+register_more3c:
     key=mb_read(m,0x981f8,object+0x3c,4);
     if(key){
         controller=mb_read(m,0x98200,object+0x20,8);mb_virtual(m,0x98214,controller,0x38,key,0x9860c,object,15,0x98218);
@@ -178,4 +182,30 @@ returned:out->returned=1;out->stop=registers[30];
     }
     if(c->out->status){out->status=c->out->status;out->stop=c->out->stop;out->missing=c->out->missing;out->width=c->out->width;}
     out->daif=c->daif;irq_active=previous;free(c);return out->status;
+}
+int runtime_mailbox_controller_resume97acc(const mapper_bus*bus,irq_enable_frame*frame,
+    U ttbr,U daif,mailbox_invoke_fn invoke,void*opaque,mailbox_resume_result*out)
+{
+    memset(out,0,sizeof(*out));mailbox_controller_result*chain=&out->chain;
+    if(!frame||frame->pc!=0x97acc||(frame->x[30]!=0x981c8&&frame->x[30]!=0x981f8)){
+        chain->status=4;chain->stop=frame?frame->pc:0x97acc;return 4;
+    }
+    int status=runtime_irq_enable_resume97acc(bus,frame,&out->retained_enable);
+    out->caller_frame=*frame;
+    if(status){
+        chain->status=status;chain->stop=out->retained_enable.stop;
+        chain->missing=out->retained_enable.missing;chain->width=out->retained_enable.width;
+        chain->daif=daif;return status;
+    }
+    IRQController*c=irq_begin(bus,&chain->services);if(!c){chain->status=4;return 4;}
+    c->ttbr=ttbr;c->daif=daif;Mailbox m={c,chain,invoke,opaque,0};
+    IRQController*previous=irq_active;irq_active=c;
+    if(!setjmp(c->escape)){
+        chain->value=mb_initialize(&m,frame->x[19],frame->pc);
+        /* 98124's native callee-save frame remains on this same live stack. */
+        chain->stop=irq_read(c,0x9823c,frame->sp+24,8);chain->returned=1;
+    }
+    if(c->out->status){chain->status=c->out->status;chain->stop=c->out->stop;
+        chain->missing=c->out->missing;chain->width=c->out->width;}
+    chain->daif=c->daif;irq_active=previous;free(c);return chain->status;
 }

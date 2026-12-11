@@ -24,4 +24,12 @@ int runtime_clock_mux_reference(const timer_word registers[31],timer_word sp,
                                  timer_write_fn write,timer_arch_fn architecture,
                                  arch_timer_invoke_fn invoke,void *opaque,
                                  clock_mux_result *result);
+/* Actual9ccb0 deadline query: lock50aac8, earliest queue headDA248,
+ * original clock conversion, caller output write and conditional unlock.
+ * Same strict services and result semantics as the dispatcher. */
+int runtime_clock_deadline_reference(timer_word output,timer_word caller_return,
+                                      timer_word daif,timer_read_fn read,
+                                      timer_write_fn write,timer_arch_fn architecture,
+                                      arch_timer_invoke_fn invoke,void *opaque,
+                                      clock_mux_result *result);
 #endif

@@ -74,7 +74,9 @@ def reference(lib,memory,call,daif,initial_frame=None):
         values=[0x1110000000000000+i for i in range(31)]
         values[:4]=[OBJECT,call['x1'],call.get('x2',0),call.get('x3',0)];values[30]=t.RETURN;sp=t.SP
     regs=(U*31)(*values);result=Result()
-    lib.runtime_clock_mux_reference(regs,sp,daif,read,write,arch,invoke,None,C.byref(result))
+    if call['entry']==0x9ccb0:
+        lib.runtime_clock_deadline_reference(call.get('output',t.OUTPUT),t.RETURN,daif,read,write,arch,invoke,None,C.byref(result))
+    else:lib.runtime_clock_mux_reference(regs,sp,daif,read,write,arch,invoke,None,C.byref(result))
     observed={n:int(getattr(result,n))for n in ('value','stop','missing','width','daif','reads','writes','calls','status','returned')}
     observed.update(ordered_writes=writes,counter_reads=used,frequency_reads=frequency_reads,
         call=dict(pc=hex(result.call.pc),target=hex(result.call.target),arguments=list(result.call.arguments),mask=result.call.defined_argument_mask),
@@ -115,13 +117,84 @@ def main_case(args,lib):
     return dict(status='PASS_ACTUAL_SAME_RESET_CLOCK_MUX',nonstack_RAM_bytes=len(nonstack(bus.bytes)),ordered_stores=len(writes),
         return_pc=hex(result.stop),guest_replay=0,Device_state_equal=True)
 
+def deadline_cases():
+    return [
+        dict(name='empty-queue',head=0),dict(name='head-conversion',ticks=48000048),
+        dict(name='fractional-deadline',ticks=95),dict(name='u64-conversion',ticks=t.MASK),
+        dict(name='missing-head-pointer',missing=[(0xda248,8)]),
+        dict(name='missing-head-timestamp',missing=[(0x600090,8)]),
+        dict(name='missing-output',output=0),dict(name='missing-conversion-ratio',missing=[(0xd9d08+0x58,4)]),
+        dict(name='missing-lock',missing=[(0x50aac8,4)]),
+        dict(name='occupied-lock-is-not-released',lock=7),
+        dict(name='irq-enabled-empty',head=0,daif=0),dict(name='irq-enabled-head',daif=0),
+        dict(name='irq-accounting',daif=0,accounting=True,counter=[100,160]),
+        dict(name='irq-accounting-counter-exhausted',daif=0,accounting=True,counter=[100]),
+        dict(name='irq-accounting-missing-total',daif=0,accounting=True,counter=[100,160],missing=[(0x5e0028,8)]),
+        dict(name='mux-command4-empty',mux=True,head=0),dict(name='mux-command4-head',mux=True),
+        dict(name='mux-command4-reference-clock',mux=True,fields=[(0x20,8,0xd9d08),(0x38,8,0xd9d08)],counter=[96000048]),
+        dict(name='mux-command4-event-boundary',mux=True,fields=[(0x28,8,0xda328)]),
+    ]
+
+def deadline_check(args,lib,raw,image):
+    import mmu_runtime_timer_accounting_check as accounting
+    output=args.output/'deadline';output.mkdir(parents=True,exist_ok=True)
+    plans=deadline_cases()
+    t.save(output/'experiment.json',dict(hypothesis='Actual9ccb0 produces the earliest deadline through live lock, head, conversion and output writes, and command4 consumes that actual result',
+        input_origin='new serialized function ABIs; finite software DAIF/counter and explicit queue/lock/accounting fields',
+        plans=plans,old_function_guest_replay=0,parent_guest_replay=0,callee_return_services=0))
+    code={};words=[]
+    for a,b in RANGES+accounting.EXTRA+((0x9ccb0,0x9cd18),(0x9c850,0x9c85c),(0x9c95c,0x9c968),
+        (0x968a4,0x96900),(0xa5120,0xa512c),(0xa5068,0xa5074)):
+        for i in t.Cs(t.CS_ARCH_ARM64,0).disasm(t.read_va(raw,image['segments'],a,b-a),a):
+            code[i.address]=bytes(i.bytes);words.append([hex(i.address),i.bytes.hex(),i.mnemonic,i.op_str])
+    t.save(output/'source.json',dict(uuid=image['uuid'],words=words))
+    lib.runtime_clock_deadline_reference.argtypes=[U,U,U,t.READ,t.WRITE,t.ARCH,INVOKE,C.c_void_p,C.POINTER(Result)]
+    rows=[]
+    for plan in plans:
+        t.OBJECT=OBJECT
+        memory=seed(raw,image,dict(fields=plan.get('fields',[])))
+        put(memory,0x50aac8,plan.get('lock',0),4);put(memory,0xda248,plan.get('head',0x600080))
+        put(memory,0x600090,plan.get('ticks',48000048));put(memory,0xb0380,4 if plan.get('accounting')else 0,1)
+        if plan.get('accounting'):
+            memory.update({0x5e0000+j:0xcc for j in range(0x40)})
+            put(memory,0x50ab18,0x5e0000);put(memory,0x5e0020,0);put(memory,0x5e0028,5);put(memory,0x5e0038,6)
+            put(memory,0x50ab09,0,1)
+        for address,width in plan.get('missing',[]):
+            for j in range(width):memory.pop(address+j,None)
+        call=dict(entry=0x99b98 if plan.get('mux')else 0x9ccb0,x1=4,output=plan.get('output',t.OUTPUT),counter=plan.get('counter',[]))
+        t.OBJECT=OBJECT if plan.get('mux')else call['output']
+        target_path=output/(plan['name']+'-target.json.gz')
+        if target_path.exists():target=t.load_json(target_path)
+        else:
+            target=accounting.active_target()(code,memory,call,plan.get('daif',0x80),48000000)
+            t.save(target_path,target)
+        before=t.unpack(target['initial_ram']);observed=reference(lib,before,call,plan.get('daif',0x80))
+        t.save(output/(plan['name']+'-C.json'),observed)
+        status=observed['callee']['status']if observed['status']==5 and observed['callee']['status']else observed['status']
+        assert status==target['status'],(plan['name'],'status',observed,target['status'])
+        assert observed['stop']==target['stop'],(plan['name'],'stop',observed,target['stop'])
+        if not status:assert observed['value']==target['value'],(plan['name'],'return',observed,target['value'])
+        elif status!=5:assert observed['missing']==target['missing']and observed['width']==target['missing_size'],(plan['name'],'missing',observed,target['missing'])
+        nonstack=lambda m:{a:b for a,b in m.items()if not t.STACK<=a<t.STACK+0x10000}
+        assert nonstack(before)==nonstack(t.unpack(target['ram_overlay'])),(plan['name'],'RAM')
+        assert t.flatten(observed['ordered_writes'])==t.flatten(target['writes']),(plan['name'],'ordered writes')
+        assert observed['daif']==target['daif']and observed['counter_reads']==target['counter_reads'],(plan['name'],'architecture',observed,target['daif'])
+        rows.append(dict(case=plan['name'],status=status,instructions=len(target['trace']),counter_reads=observed['counter_reads']))
+    report=dict(status='PASS_CLOCK_DEADLINE_PRODUCER_AND_MUX',cases=rows,new_function_instructions=sum(r['instructions']for r in rows),
+        old_function_guest_replay=0,parent_guest_replay=0,deadline_output_services=0,callee_return_services=0)
+    t.save(output/'checks.json',report);print(json.dumps({k:v for k,v in report.items()if k!='cases'},indent=2))
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name,value in [('payload','../recovered-artifacts/firmware/h16_ane_fw_leto_j7x.im4p.payload'),
         ('artifact-root','../recovered-artifacts'),('parent','../../ane-mmu-runtime-peripherals'),('output','../../ane-mmu-runtime-clock-mux')]:parser.add_argument('--'+name,type=Path,default=Path(value))
+    parser.add_argument('--deadline',action='store_true',help='only new9ccb0 and command4 behavior; preserve old21 targets/checks')
     args=parser.parse_args();args.output.mkdir(parents=True,exist_ok=True)
-    t.save(args.output/'experiment.json',dict(hypothesis='Actual99b98 switch and clock wrapper arithmetic match independent C on finite function ABIs and the saved same-reset constructor',
-        cases=cases(),parent_guest_replay=0,native_hardware_observations=False,unknown_callees='strict target-entry stop; no return services'))
+    if not args.deadline and(args.output/'checks.json').exists():
+        print(json.dumps(dict(status='BASELINE_ALREADY_SAVED',next='--deadline',guest_instructions=0)));return
+    if not args.deadline:
+        t.save(args.output/'experiment.json',dict(hypothesis='Actual99b98 switch and clock wrapper arithmetic match independent C on finite function ABIs and the saved same-reset constructor',
+            cases=cases(),parent_guest_replay=0,native_hardware_observations=False,unknown_callees='strict target-entry stop; no return services'))
     command=['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',str(Path(__file__).with_name('mmu_runtime_clock_mux.c')),
         str(Path(__file__).with_name('mmu_runtime_timer.c')),'-o',str(args.output/'reference.so')]
     build=subprocess.run(command,text=True,capture_output=True);(args.output/'build.log').write_text(build.stdout+build.stderr)
@@ -129,6 +202,7 @@ def main():
     lib=C.CDLL(str((args.output/'reference.so').resolve()))
     lib.runtime_clock_mux_reference.argtypes=[C.POINTER(U),U,U,t.READ,t.WRITE,t.ARCH,INVOKE,C.c_void_p,C.POINTER(Result)]
     raw=args.payload.read_bytes();image=t.macho(raw);code={};words=[]
+    if args.deadline:deadline_check(args,lib,raw,image);return
     for a,b in RANGES:
         for i in t.Cs(t.CS_ARCH_ARM64,0).disasm(t.read_va(raw,image['segments'],a,b-a),a):
             code[i.address]=bytes(i.bytes);words.append([hex(i.address),i.bytes.hex(),i.mnemonic,i.op_str])

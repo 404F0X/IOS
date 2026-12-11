@@ -897,3 +897,21 @@ host guard保持完整architecture和Device状态、访存0/guest0/父重放0，
 新增三条SIMD绑定首次build在执行前拒绝SHL/CMLT/BSL；补生产codegen后49新例/51原字与Unicorn全部32向量寄存器一致，覆盖别名、符号边界、SHL0/1/31和高64位清零。旧cache/父主线未重跑。首线程C的准备改动只通过静态编译，尚未获得本机7c14目标，不计入已恢复运行链。
 
 恢复包recovery-data/20261211-ane-mailbox-clock-runtime.tar.gz包含125文件/60871986B原始/2498751B压缩，相对Q解压；保留新stage、完整输入/Frame/RAM/架构/端口、C结果和检查结果，排除so/o/pyc。
+
+## 2026-12-11 邮箱IRQ后半初始化续接
+
+假设：在保留当前97acc/PA501600a94未知读现场后，独立声明单次软件read32=0及随后97ae8写sink，可以沿原caller继续余下IRQ登记与同步对象初始化。该0不是先前write/read的推导值，不自动覆盖下一次同地址读取。预期仅增加该次read/write两个事务，真实堆与caller继续，下一未知输入严格保存；每段target先存后比较完整Unicorn状态及独立C，旧前缀不重放。
+
+结果：在实际四个缺读处分别声明0，并接第二邮箱的一次实际mask写后，同reset两个邮箱真实返回9e534和9e544，后继cache controller96c14完成6MiB映射、调谐遍历与回调节点生产。本批新增23290条原指令、12个stage，累计29184条/28stage（保留旧零退休绑定诊断）；完整Unicorn GPR/SIMD/SP/PC/NZCV、全部RAM、有序写、架构bank/domain及独立Device port通过。端口59事务为10个独立读和49个write sink。当前96ec4/error3/D53FF4C0，实际MRS X0,S3_7_C15_C4_6缺值，7c14尚未到达。原未知Device/频率/寄存器现场继续保留。
+
+真实C续接：9a97c信号/post以明确单PE串行profile执行CAS0→1、返回20001；8个新ABI/184原词含竞争严格边界通过，且接上本机DA420/DA500。A3BCC/A3C68/9F4E8回调向量使用真实heap/realloc/copy/free，本机192B/cap12/count1与全部非栈RAM通过；22次新注册2801原词覆盖cap12→22→32、搬移及原地扩容。第二邮箱完整C从stage18自己的初始RAM执行第一信号和实际caller参数生产，再完成两个mapper、三IRQ登记、九heap分配及最终信号；255原store/295规范C写、6348464B完整非栈RAM、14架构动作、bank/domain与port54→59一致，返回9e544/W0=0。新guest/UC/父重放/分配返回服务/callee写回放均0。结果见Q/ane-mmu-runtime-{sync,callback-vector,mailbox-controller,mailbox-lifecycle}/。
+
+另接9ccb0真实deadline生产者与command4，按当前DA248队列、head+10、原vtable+30进行转换，执行真实锁/IRQ记账及恢复。新增19ABI/1664原词通过，旧21ABI和主线guest不重跑；缺counter、输出、锁等保留真实故障PC。结果PASS_CLOCK_DEADLINE_PRODUCER_AND_MUX。
+
+## 2026-12-11 电源计数与调谐声明的冷文件支线
+
+预先缺输入停点为96c64读ECDB0和97284读ECDDC。一次Claude摘要咨询采用“同一来源/映射谓词成立时准入完整记录或section”，保留bootloader/runtime/hardware写者归属，避免逐4B试值。目标证明：ECDB0属于S_REGULAR _rtk_power，文件偏移F0DB0、原值00000000；ECDDC属于S_REGULAR _rtk_tunables ECDD8..ED478/1696B，文件偏移F0DDC、版本FFFFFFFF。两区无重定位，Mach-O无动态fixup命令，同一原16KiB Normal leaf内PA=data_delta+VA，当前Bus没有覆盖写。明确CLI仅增加4B计数字和1696B完整调谐section的只读文件视图，mutable RAM新增0，Frame/arch不变；admission先于原指令执行保存。原生预启动patch值仍缺，旧未知现场保留。版本FFFFFFFF经真实unsigned比较跳过，不改写成0；93440/94330后续计数写者不晚插为初始化。
+
+缓存控制器完整C只用stage24初始RAM及这两个已声明文件范围，执行真实384页mapper、两次97218遍历、955BC/A0224回调和两次真实16/40B堆分配。451规范有序非栈写、6348464B完整非栈RAM、401架构动作、完整架构值和翻译域通过；严格停96ec4/status3/width8/private MRS，无默认寄存器值。五entry公共callback初始化为已实现准备路径，本次实际对象先前已经初始化；Device RMW调谐分支待单独输入。本次C一次，新guest/Unicorn0，结果Q/ane-mmu-runtime-cache-controller/command1-to-private-mrs/checks.json。
+
+本批恢复包recovery-data/20261211-ane-mailbox-tuning-runtime.tar.gz含299文件/139557152B原始/5476427B压缩，相对Q解压，保全28stage、所有新准入、函数ABI与C整链输入/目标/结果，排除生成so/o/pyc。旧包不变；尚未取得本机7c14目标的首线程准备文件不计入本批实现。

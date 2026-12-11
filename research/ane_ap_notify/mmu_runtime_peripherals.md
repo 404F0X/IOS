@@ -27,6 +27,26 @@ write：`c88`、16组`a00/a80`、`1000/1004`、两次`1018`。这些值均由目
 `VA2e0004100 → PA501604100`；写值由原指令的X8产生，不新增读值。
 两次admission均在目标继续前保存，原未知现场保存在各自前序stage。
 
+随后每次实际`97acc/PA501600a94`缺读，`--irq-read32 0`只准入该次独立
+软件读及其随后`97ae8`写sink。本批在port位置50、52、55、57分别声明，
+四个0互不推导、各消费一次。第二邮箱在位置54的实际`a56e4`再准入一次
+`--accept-mailbox-write`，写值仍由本机对象和原指令产生。后续事务按
+`continuation_transactions`的原时间顺序追加，不能把所有读和写重新分组。
+
+## 明确的未打补丁文件输入
+
+实际`96c64`读`ECDB0/4B`和`97284`读`ECDDC/4B`先各自保留缺失现场。
+之后`--cold-power-word`准入原文件中的4字节零值，`--cold-tunables`
+准入整个`_rtk_tunables ECDD8..ED478`、1696字节声明区。前者属于
+`_rtk_power ECA70..ECDD8`，文件偏移F0DB0；后者文件偏移F0DD8，版本字
+`ECDDC=FFFFFFFF`。原码按unsigned比较将该版本排除，未把它改为0。
+
+准入绑定同一payload UUID、S_REGULAR文件区间、零重定位且无动态fixup
+命令；整个范围在同一原16KiB Normal leaf内，PA=data_delta+VA，当前Bus
+没有写过其中字节。仅扩展只读文件视图`initialized_data`，新增可变RAM为0，
+原Frame/架构不变。此输入明确选择**未打补丁的冷文件支线**；原生预启动
+patch值仍缺。`93440/94330`是后续电源恢复计数写者，不能晚插为初始化。
+
 快照包含完整port事务、位置、独立read值以及新增write计划。Native与
 Unicorn分别从相同initial port恢复并独立消费，最后比较完整port状态；
 两个执行器不共享可变游标。快照恢复使用显式 `FiniteASC` factory。
@@ -42,12 +62,14 @@ Device区域，真实heap分配四项buffer，初始化19个descriptor与掩码�
 完整GPR/SIMD/SP/PC/NZCV、完整RAM、有序写、架构bank/domain和完整Device
 事务。目标在对照前保存。通过的stage保留在checks.rows，后继仅检查新段。
 
-累计 **5894条新原指令通过**，十六个保存stage中一个是零退休绑定诊断。
-后继真实执行clock mux默认字段发布、邮箱区域映射和IRQ登记；邮箱
-`PA501604000`由原mapper变为`VA2e0004000`。
-当前严格停 `97acc`，缺 `VA2e0000a94 → PA501600a94` 的4字节Device读取。
-端口保存50个已提交事务，其中独立读6次、write sink44次；`1018`的观测
-只用于此前那次读取，不覆盖本次`a94`。
+累计 **29184条新原指令通过**，28个保存stage中一个是零退休绑定诊断；
+本批在此前5894条结果之后新增23290条，旧段不重跑。两个邮箱初始化
+分别真实返回`9e534/9e544`，后继`96c14`完成6MiB映射、两次tuning遍历
+及回调/注册节点生产。邮箱`PA501604000`由原mapper变为`VA2e0004000`。
+当前严格停 **`96ec4 / D53FF4C0`**，实际读取私有寄存器
+`S3_7_C15_C4_6`，error3，值未知。
+端口保存59个已提交事务，其中独立读10次、write sink49次；此前`1018`
+与`a94`的每个观测都只用于各自那次读取。
 首线程 `7c14`尚未到达。
 
 独立C已消费此支线实际输入：
@@ -60,12 +82,24 @@ Device区域，真实heap分配四项buffer，初始化19个descriptor与掩码�
 - [IRQ enable续接](mmu_runtime_irq_registration.md)：从保留97acc现场消费
   独立read2，真实8词返回944b4；完整GPR/SP/PC/NZCV、IO和非栈RAM一致。
 - [clock mux](mmu_runtime_clock_mux.md)：八项command和时间包装器已实现；
-  21组新ABI/1607词，主线两次字段写与6348464B非栈RAM通过。
+  原21组ABI/1607词保留；本批再接真实deadline生产者、锁/IRQ记账，
+  19组新ABI/1664词通过。
 - [SIMD补充](mmu_runtime_peripheral_vectors.md)：新SHL/CMLT/BSL的49例/51词
   完整32向量寄存器对照通过，包含别名和64位向量高半清零。
 - [邮箱初始化](mmu_runtime_mailbox_controller.md)：command1经真实mapper、
-  IRQ登记/enable，145原store/159规范C写及全部非栈RAM/bank/domain/port
-  一致；两次登记和六次实际heap分配后，同样严格缺PA501600a94读。
+  IRQ登记/enable及真实signal/post，第一对象已返回`9e534`。
+- [第二邮箱整链](mmu_runtime_mailbox_lifecycle.md)：从同Bus实际caller生产
+  `DA460`参数；两个mapper、三次IRQ登记、九次真实heap分配及最终signal
+  返回`9e544/W0=0`，255原store/295规范C写、6348464B完整非栈RAM、
+  14架构动作及bank/domain/port54→59一致。
+- [信号同步](mmu_runtime_sync.md)：9a97c真实CAS、返回及竞争边界，8组新
+  ABI/184词；显式单PE串行执行条件，已接实际DA420/DA500对象。
+- [回调向量](mmu_runtime_callback_vector.md)：真实heap/realloc/copy/free，
+  本机192B分配和cap12/count1已接邮箱；另22注册/2801原词覆盖多次扩容。
+- [缓存控制器](mmu_runtime_cache_controller.md)：从96c14完整C调用真实
+  6MiB/384页mapper、两次tuning及955bc/A0224，实际分配16/40B节点；
+  451规范有序写、6348464B完整非栈RAM、401架构动作及bank/domain一致，
+  与原字同停96ec4未知私有MRS。C输入只增加上述两个已声明文件范围。
 
 `Architecture`将CNTP_CTL的MSR值作为已发出控制写保存，后续94544的MRS
 需要独立读取接口。交叉对照[QEMU v9.0.0的gt_ctl_write](https://github.com/qemu/qemu/blob/v9.0.0/target/arm/helper.c)，
@@ -93,9 +127,12 @@ bank直接读回先前写值0，修复后准确缺输入且架构/Device状态�
 `--accept-irq-programming`，实际94638边界可再加 `--frequency 48000000`。
 实际97acc/1018边界可加`--irq-enable-read32 2`，实际a56e4边界可加
 `--accept-mailbox-write`；这些选项只匹配各自已保存的具体请求。
+实际后续97acc缺读可另加`--irq-read32 0`，每次都需独立声明；96c64和
+97284的冷文件分支分别需`--cold-power-word`与`--cold-tunables`。
 每次新target保存后再检查，原父前缀不重放。代码窗口、软件输入、原Frame、
 RAM和所有事务在 `source.json`、各target与admission中；当前停点以checks为准。
 
-恢复包[`20261211-ane-mailbox-clock-runtime.tar.gz`](../../recovery-data/20261211-ane-mailbox-clock-runtime.tar.gz)
-相对Q解压，含125文件/60,871,986B原始/2,498,751B压缩。保存本页16个stage、
-IRQ续接、clock mux、SIMD和邮箱C的输入与结果；旧父恢复包继续保留。
+恢复包[`20261211-ane-mailbox-tuning-runtime.tar.gz`](../../recovery-data/20261211-ane-mailbox-tuning-runtime.tar.gz)
+相对Q解压，含299文件/139,557,152B原始/5,476,427B压缩。保存本页28个
+stage、独立读/冷文件admission及新同步/回调/邮箱/缓存控制器整链和ABI
+输入结果；旧父恢复包继续保留，生成so/o/pyc排除。

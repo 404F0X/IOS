@@ -1,5 +1,6 @@
 /* Independent algorithm of T8132 ANE 99b98..99d70 and its clock wrappers. */
 #include "mmu_runtime_clock_mux.h"
+#include "mmu_runtime_timer_accounting.h"
 #include <setjmp.h>
 #include <string.h>
 
@@ -22,10 +23,15 @@ static CMWord cm_read(ClockMux *c,CMWord pc,CMWord address,unsigned width)
     if(width<8)value&=(UINT64_C(1)<<(8*width))-1;
     return value;
 }
+static void cm_write_width(ClockMux *c,CMWord pc,CMWord address,unsigned width,CMWord value)
+{
+    if(width<8)value&=(UINT64_C(1)<<(8*width))-1;
+    if(!c->write(c->opaque,pc,address,width,value))cm_stop(c,ARCH_TIMER_MISSING_WRITE,pc,address,width);
+    ++c->out->writes;
+}
 static void cm_write(ClockMux *c,CMWord pc,CMWord address,CMWord value)
 {
-    if(!c->write(c->opaque,pc,address,8,value))cm_stop(c,ARCH_TIMER_MISSING_WRITE,pc,address,8);
-    ++c->out->writes;
+    cm_write_width(c,pc,address,8,value);
 }
 static CMWord cm_call(ClockMux *c,CMWord pc,CMWord target,CMWord a0,CMWord a1,
                        CMWord a2,CMWord a3,CMWord mask,CMWord return_pc)
@@ -85,6 +91,91 @@ static CMWord cm_arm_at(ClockMux *c,CMWord object,CMWord timestamp,CMWord return
     vt=cm_read(c,0xa568c,object,8);fn=cm_read(c,0x9e0c0,vt+0x20,8);
     return cm_call(c,0xa5238,fn,object,ticks,0,0,3,return_pc);
 }
+static unsigned cm_irq_disable(ClockMux *c);
+static CMWord cm_accounting_read(void *host,CMWord pc,CMWord a,unsigned n)
+{
+    return cm_read(host,pc,a,n);
+}
+static void cm_accounting_write(void *host,CMWord pc,CMWord a,unsigned n,CMWord v)
+{
+    cm_write_width(host,pc,a,n,v);
+}
+static CMWord cm_accounting_ticks(void *host,CMWord vptr_pc,CMWord slot_pc,CMWord call_pc)
+{
+    ClockMux *c=host;
+    CMWord vt=cm_read(c,vptr_pc,0xd9d08,8),fn=cm_read(c,slot_pc,vt+0x18,8);
+    return cm_call(c,call_pc,fn,0xd9d08,0,0,0,1,call_pc+4);
+}
+static unsigned cm_accounting_disable(void *host)
+{
+    return cm_irq_disable(host);
+}
+static void cm_accounting_external(void *host,CMWord pc,CMWord target,CMWord a,CMWord b)
+{
+    ClockMux *c=host;
+    c->out->call=(arch_timer_call){pc,target,{a,b,0,0},3,pc+4};
+    c->out->callee=(arch_timer_callee_result){0,pc,target,0,TIMER_EXTERNAL_CALL,0};
+    cm_stop(c,ARCH_TIMER_PENDING_CALLEE,pc,target,0);
+}
+static timer_accounting_services cm_accounting(ClockMux *c)
+{
+    timer_accounting_services s={c,cm_accounting_read,cm_accounting_write,
+        cm_accounting_ticks,cm_accounting_disable,cm_accounting_external};
+    return s;
+}
+static unsigned cm_irq_disable(ClockMux *c)
+{
+    unsigned enabled=!(c->out->daif&0x80);
+    c->out->daif|=0x80;
+    if(enabled&&(cm_read(c,0x94684,0xb0380,1)&4)){
+        CMWord object=cm_read(c,0x94690,0x50ab18,8);
+        if(object){
+            CMWord now=cm_accounting_ticks(c,0x946a0,0xa50d8,0xa50dc);
+            object=cm_read(c,0x946a8,0x50ab18,8);
+            timer_accounting_services s=cm_accounting(c);
+            timer_accounting_start(&s,object,now);
+        }
+    }
+    return enabled;
+}
+static void cm_irq_restore(ClockMux *c,uint32_t enabled)
+{
+    if(!enabled)return;
+    if(cm_read(c,0x946dc,0xb0380,1)&4){
+        CMWord object=cm_read(c,0x946e8,0x50ab18,8);
+        if(object){
+            CMWord now=cm_accounting_ticks(c,0x946f8,0xa50d8,0xa50dc);
+            timer_accounting_services s=cm_accounting(c);
+            timer_accounting_end(&s,now);timer_accounting_phase(&s,0,0);
+        }
+    }
+    c->out->daif&=~UINT64_C(0x80);
+}
+static CMWord cm_deadline(ClockMux *c,CMWord output)
+{
+    unsigned enabled=cm_irq_disable(c);
+    uint32_t occupied=(uint32_t)cm_read(c,0x968b8,0x50aac8,4);
+    uint32_t acquire;
+    if(occupied)acquire=0x20002;
+    else{
+        cm_write_width(c,0x968d4,0x50aac8,4,enabled+1);
+        acquire=0;
+    }
+    CMWord head=cm_read(c,0x9cccc,0xda248,8),value=UINT64_C(0x80000010);
+    if(head){
+        CMWord vt=cm_read(c,0x9cce0,0xd9d08,8);
+        CMWord timestamp=cm_read(c,0x9cce4,head+0x10,8);
+        CMWord fn=cm_read(c,0x9cce8,vt+0x30,8);
+        CMWord converted=cm_call(c,0x9ccec,fn,0xd9d08,timestamp,0,0,3,0x9ccf0);
+        cm_write(c,0x9ccf4,output,converted);value=0;
+    }
+    if(!acquire){
+        uint32_t token=(uint32_t)cm_read(c,0x968e0,0x50aac8,4);
+        cm_write_width(c,0x968ec,0x50aac8,4,0);
+        cm_irq_restore(c,token-1);
+    }
+    return value;
+}
 static CMWord cm_max_signed(CMWord a,CMWord b)
 {
     return (int64_t)a>(int64_t)b?a:b;
@@ -113,7 +204,7 @@ static CMWord cm_dispatch(ClockMux *c,const CMWord r[31],CMWord sp)
         if(pointer){value=cm_init(c,pointer,0x99d60);if((uint32_t)value)return value;}
         return 0;
     case 0x99c3c:
-        value=cm_call(c,0x99c40,0x9ccb0,sp-0x38,0,0,0,1,0x99c44);
+        value=cm_deadline(c,sp-0x38);
         if((uint32_t)value)cm_write(c,0x99c48,object+0x50,0);
         else{
             timestamp=cm_read(c,0x99ca4,sp-0x38,8);
@@ -188,5 +279,20 @@ int runtime_clock_mux_reference(const CMWord r[31],CMWord sp,CMWord daif,
     c.invoke=invoke;c.opaque=opaque;c.out=out;
     if(setjmp(c.stop))return out->status;
     out->value=cm_dispatch(&c,r,sp);out->stop=r[30];out->returned=1;
+    return ARCH_TIMER_RETURNED;
+}
+int runtime_clock_deadline_reference(CMWord output,CMWord caller_return,CMWord daif,
+                                      timer_read_fn read,timer_write_fn write,
+                                      timer_arch_fn architecture,arch_timer_invoke_fn invoke,
+                                      void *opaque,clock_mux_result *out)
+{
+    if(!out)return ARCH_TIMER_INVALID_ARGUMENT;
+    memset(out,0,sizeof(*out));out->stop=0x9ccb0;out->daif=daif;
+    if(!read||!write||!architecture){out->status=ARCH_TIMER_INVALID_ARGUMENT;return out->status;}
+    ClockMux c;
+    memset(&c,0,sizeof(c));c.read=read;c.write=write;c.architecture=architecture;
+    c.invoke=invoke;c.opaque=opaque;c.out=out;
+    if(setjmp(c.stop))return out->status;
+    out->value=cm_deadline(&c,output);out->stop=caller_return;out->returned=1;
     return ARCH_TIMER_RETURNED;
 }
