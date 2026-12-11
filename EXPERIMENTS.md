@@ -670,3 +670,17 @@ driver_start_resources新增15578条/289阶段/3913原字绑定及独立C通过�
 AP map当前kernel_task依赖只做离线最短定位，guest新增0。8059160实际发布kernel_task之前需要footprint policy、max_mem、proc_task_zone与真实分配，80591fc才由kernel_map发布task+28的带PAC map。当前Bus这些字段均缺、无可执行完整native启动祖先，保留865e3b8 map/descriptor/start Frame，停止扩大。现有producer绑定来自research/typed_heap/kernel_task_producer.py，不重扫内核。
 
 上述SPTM执行现场与AP依赖证据收于recovery-data/20261211-sptm-release-ane-vm-dependency.tar.gz，32文件/521344B原始/51023B压缩。SPTM源码在research/sptm_request_continuation/，AP最短依赖说明在driver_start_vm.md。
+
+## 2026-12-11 DART BUSY的真实计时与WFE等待
+
+假设：保留的pre-command BUSY分支可在显式时钟/事件函数ABI下执行目标截止时间计算及等待循环；有限counter样本消费后必须重新缺输入，WFE也必须实际消费明确事件，不能当NOP或自动提供TLB完成。预期：零重放恢复7b1b8严格counter现场，原字生成deadline，经缺frequency/缺event/缺下个counter边界，执行一次不足deadline及一次抵达deadline的真实路径；独立C核对计时/标志，完整RAM不变，原postwrite MMIO分支保持未知。
+
+结果：新增30条已退休原字/C通过。实际父Frame X13=10^9/X14=0/X15=100/X9=1，原caller是100ns的一次poll；首软件时钟方案按2400tick预检被C拒绝，guest执行0，保存其experiment后另用新output提供0/1/2counter和24MHz显式软件频率。原字算deadline2，经过缺frequency、缺WFE事件状态、缺后续counter、未到deadline重新等待四个严格边界；两次明确local event分别消费清0后，原尾部RETAB真实返回7acbc，X0=1。没有TLB命令写入，原postwrite缺readback现场不变。独立C核对截止时间/比较NZCV/poll返回，完整RAM83871B未改；三个epoch恢复counter cursor/event flag/pending与完整RAM，guest0通过。
+
+并行同Bus worker新增4348条/C：真实trampoline/owner slot查到manager，startup signal唤醒bootstrap，worker gate wait后原SVC/vector保存全部348B context；实际scheduler读取旧有限bootstrap+48为0，在94878停，factory未返回。更早真实首线程工厂新1404条/24stage由原allocator分配B0 record d9830与348B context d94e0，9b29c实际写+48；当前9b3a0 CurrentEL未知。首System Thread entry sentinel1的初始context不充当运行中factory快照，旧worker Bus/有序首次selector前Frame/两live栈保留。
+
+同MMU CPU caller从已完成分类器的真实95204返回现场新129条/C通过，显式MIDR610f0300/MPIDR10000与保存ABI匹配，零重放分类器/父链；实际caller返回94a10，原runtime产BSS4b8180/53f50，再停首STNP缺backing。随后按实际walk的22物理片段登记343888B CC backing，新10条真实清首64B，停93588 DC ZVA缺几何/允许执行profile；剩余343824B仍CC。独立C完整核对BSS/物理RAM/stack/寄存器，父页表不变，原native MIDR严格现场不动。
+
+SPTM新7类/326条完成同RAM主区间acquire8c2c8→release8c4f0，真实4→6→4、0→2→0、独占0→2→1→0，竞争保留2→4后诊断。新实际93c60内部caller三类/253条真实外围区间查询第二记录并调用获取/释放，getter外围路径不加引用，kind25保持4，kind8保留真实4→2；当前93e0c DSB ISHST缺完成域。三类caller与七类配对的完整Frame/RAM/有序操作和独立C通过，已通过父案例0重跑；完整入口前驱和native world仍缺。
+
+上述8目录必要现场收于recovery-data/20261211-ane-context-runtime-sptm-caller-dart-wait.tar.gz，204文件/11228228B原始/1216450B压缩，含DART预检0guest记录。下一沿真实首线程采用/异常保存、原BSS DC ZVA、request屏障/TLBI继续，完整native启动不作为本批完成声明。
