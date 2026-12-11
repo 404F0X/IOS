@@ -399,3 +399,19 @@ VFS新同Bus子映射3811条原字/三分叉C通过：旧有限父map空范围�
 映射实验从真实makeMapping推进到gIOMemoryLock，132条新原字/C通过；锁initializer继续到IOLockGroup。再追IOLibInit写者85ec004，新增46条/C通过，实际typed分配停802760c缺KT_LCK_GRP view7ad6f20的zone/stats；独立组方法ABI写清零58B/refcount1后停真实strlen，锁组未发布。
 
 同Bus第五panic-buffer声明实际解析73条，生产flags8061/size-index02000028/count5；保留pending MetaClass完整Frame、独立栈及完整IB/DA profile。root曾误认两栈重叠，实际旧SP727f00与MetaClass SP747e90原已分离；旧输入有效，按SUPERSEDED_EXPLICIT_STACK_ABI保全。新显式SP723f00案例保留，不重跑先前DLUT/四parser/meta。后续需要真实zone/stats生产，再恢复pending allocation。
+
+## 2026-12-11 ANE variable view的data-only生产分支
+
+假设：H11ANEThermalSensorEntry@7c2efc0的编译期flags6c必须经VAR=2分支处理；同一新typed Bus的真实parser应写flags806c，并以data heap index0调用872d97c，固定view的scratch count保持5。只加入该view的首次声明flags，heap/stats/zone未填；保留pending MetaClass Frame、740000栈及完整PAC profile。预期停872d9e4读取未生产data-heap header79d74b0，而不是把VAR加入fixed列表或返回分配成功。DLUT、前5parser和MetaClass不重跑。
+
+结果：67个新目标词，79条新原字/C通过；真实flags806c、VAR2、data heap0及scratch count5符合，严格停872d9e4读取2B kh_zstart。热传感器view尚未链接，原ANE分配现场保留。Q/ane-typed-variable/checkpoint.json.gz保留pending MetaClass Frame/栈及完整IB/DA profile。
+
+下一实验：Claude一次取舍咨询支持把已绑定镜像初值作为新组件的显式入口声明，并保留设备committed policy未知。另开初始data-heap/默认kt方法ABI：index0 header与view.stats初始NULL来自真实镜像，kt_options=0只作为该有限default-policy输入；zone/物理页/真实heap stats仍缺。预期真实VAR赋值写heap_start0、链入data-heap list并返回，scratch count仍5；其后独立96B tagged allocation入口应消费flags806c/已生产heap_start并选KHEAP_DATA，严格停首次缺失heap字段。此ABI与原缺header现场分开，原ANE allocator不注入这些输入。
+
+结果：独立默认策略入口114条新原指令实际完成flags806c、heap_start0和data-heap视图链入，保存已通过生产阶段后，后继96B consumer再执行24条，真实选择KHEAP_DATA_BUFFERS@7ad5e60，停8026cc0读未生产的kh_zstart@7ad5e76。新绑定28词，两个阶段完整Frame/RAM/顺序访问及独立C通过。设备实际策略保持未知，分配尚未完成。Q/ane-typed-variable-data/保留PASS与两份完整现场。
+
+## 2026-12-11 fixed排序、预算策略与锁组名字
+
+fixed实验从同Bus五个真实parser产物继续：有限helper的两路径39条原字/C通过，停永久分配器TPIDR_EL1；另以真实scratch/count进入qsort和iterator，三路径630条通过，实际生产skip list0..5、五个大小类频率各1。完整BootKC遍历未执行。create_zones_fixed先停缺stack guard；保留此现场后，新明确软件canary ABI再执行24条，通过并停872e094读kt_fixed_zones@79d1a22。真实TUNABLES/FIRST记录及callback8730e98已定位，下一沿其PE_state.bootArgs依赖生产policy，不将镜像默认值记作原生策略。
+
+锁组实验从已有raw-group方法的strlen入口续接78条原字/C通过，真实复制IOKit\0并保留refcount1；停802b620读startup_phase@7a92e04。全局compact-ID表/锁及真实IOLibInit分配仍缺。所有旧parser、DLUT、排序已通过前段和mapping输入均未重跑；现场分别保存于Q/sep-typed-zones{,-sort,-budget}/及Q/sep-lock-group-finish/。

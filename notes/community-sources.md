@@ -27,4 +27,15 @@
 
 同一固定提交的123份m1n1 Python源码及LICENSE现保存在P的 `sources/m1n1-1c6e5d8914628250709350418546f6bdc426f8cd/`，与取得记录、codec结果及接收恢复检查一起保存于 [社区SEP源码恢复包](../recovery-data/20261210-community-sep-codec.tar.gz)；本包相对Q解压。项目已实际执行原始Register64及SEPMessage类，对现有目标切片消息完成43次解码/回编、27项范围检查。具体复用接口见 [community_codec.md](../research/sep_ap/community_codec.md)，ASC硬件及SEP启动部分继续按目标版本接入。
 
+2026-12-11直接读取上游仓库README／目录及论文全文确认的代码入口：
+
+| 上游 | 实际公开内容 | 当前接入与适用边界 |
+|---|---|---|
+| [m1n1](https://github.com/AsahiLinux/m1n1) | `hw/sep.py`、ASC寄存器、DART、RTKit、DCP协议、GXF代码 | 本项目已直接执行固定提交的SEP原类收发/发现方法，并连接目标ASC叶函数；软件FIFO为本地环境模型，见research/sep_ap/community_session.py及community_target.py |
+| [Asahi Linux内核](https://github.com/AsahiLinux/linux) | 独立编写的Linux驱动实现 | 复用协议/寄存器和硬件行为时须绑定芯片代际，不能直接当作目标KEXT代码 |
+| [eiln/ane](https://github.com/eiln/ane) | ANE内核模块、libane、Python绑定 | 新确认源码入口；尚未声明已接入该项目驱动 |
+| [eiln/avd](https://github.com/eiln/avd) | 指令模型、C解析器、固件仿真器、跟踪工具 | README的测试硬件为J293AP，M4支持需要逐项匹配 |
+| [maderix/ANE](https://github.com/maderix/ANE) | 私有API调用、MIL图和性能/训练实验代码 | README要求macOS15+、测试M4；用于用户态与编译接口研究，目标iPadOS17.6.1适配未完成 |
+| [论文实验exclaves_dylib](https://github.com/Moritz209/exclaves_dylib) | 论文明确链接的corespeechd注入实验dylib源码 | 作者README记录读取仍是全零；此仓库覆盖实验客户端，SPTM/TXM正文中的伪代码按反编译材料使用 |
+
 [固件恢复工具](../research/recovery/firmware_restore.py)按21G101 BuildManifest从Apple CDN读取指定ZIP成员，恢复kernelcache、SPTM、TXM、ANE、Exclave、设备树和TrustCache。工具固定目标UUID并检查ZIP CRC；原始固件作为外部输入保存，Git保留代码、来源索引、项目文档和上述21份PDF/HTML/JSON等原文的压缩恢复包。

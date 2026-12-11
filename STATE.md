@@ -54,6 +54,10 @@
 - 锁组真实writer85ec004属于IOLibInit85ebfb4；70词/46条新原字/C通过。冷入口停802760c缺KT_LCK_GRP view7ad6f20的zone/stats；独立raw组init真实清58B/refcount1后停strlen7fc68c0，锁组/映射锁尚未发布。证据research/sep_ap/lock_group.md及Q/sep-lock-group/。
 - 同typed Bus第五个panic-buffer view实际parser再执行73条/C通过，生产flags8061/size-index02000028/count5；pending MetaClass完整Frame、740000..748000栈和IB/DA profile保留。旧parser栈本已分离，旧ABI归SUPERSEDED而非失败。证据research/typed_heap/sep_views_meta.md及Q/sep-typed-views-meta/fifth-checks.json。
 - 本轮typed/MetaClass、panic buffer、映射锁与锁组80份现场按Q相对路径保全于recovery-data/20261211-sep-typed-lifecycle.tar.gz（232944B）；排除可重编译so，含源码receipt/生成map和各PASS，代码在research/typed_heap/及research/sep_ap/。
+- 同五view Bus的有限helper两路径39条、真实qsort/iterator三路径630条原字/C通过，实际排序并生产skip list0..5及五类频率；完整BootKC遍历未完成。新软件canary入口再执行24条，停872e094缺kt_fixed_zones@79d1a22；真实TUNABLES/FIRST callback8730e98读PE_state.bootArgs@7ad5568。证据research/typed_heap/sep_zones{,_sort,_budget}.md及Q/sep-typed-zones{,-sort,-budget}/。
+- ANE variable首次声明实际生产flags806c，79条原字/C通过后停data-heap header。另开明确镜像初值/default-policy ABI，114条完成data-only链接，再24条实际选KHEAP_DATA_BUFFERS，停8026cc0缺kh_zstart@7ad5e76；共217条新增原字/C通过，设备committed policy仍未知，原ANE现场未注入。证据research/typed_heap/ane_variable.md及Q/ane-typed-variable{,-data}/。
+- 旧raw-group方法从strlen原现场续78条原字/C通过，真实复制IOKit及refcount1，停802b620缺startup_phase@7a92e04；compact-ID表、锁组及gIOMemoryLock尚未发布。证据research/sep_ap/lock_group_finish.md及Q/sep-lock-group-finish/。
+- 本轮typed排序/策略、ANE variable及锁组续接53份现场按Q相对路径保全于recovery-data/20261211-typed-policy-continuation.tar.gz（187275B），不含可重编译so；源码与各阶段PASS/停止Frame一并保留。
 
 ## 当前假设与下一个实验
 - ANE/VM：新冷启动到sane_size实际读取；补同Bus mem_size/avail_start/gPhysBase生产后再进入zone_init/kalloc_init，原晚入扩展诊断保留。
