@@ -2,7 +2,7 @@
 还原并实现M4 iPad Pro／T8132／iPadOS17.6.1（21G101，必要时21G93）的系统内部代码、状态与跨组件行为；完整启动、硬件、SEP及驱动均在范围内，整体未完成。
 
 ## 已确认事实
-- 本文件是唯一当前状态；此前完整事实、恢复包依赖与组件历史沿用Gita1601aa:STATE.md及更早提交，不重新审计；各组件md保存详细输入、实现范围与停点。
+- 本文件是唯一当前状态；此前完整事实、恢复包依赖与组件历史沿用Gita2ded73:STATE.md及更早提交，不重新审计；各组件md保存详细输入、实现范围与停点。
 - R=C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS；P为同级recovered-artifacts；Q=C:/Users/Color_Fox/apple-research-generated/20261210。私有404F0X/IOS的work/m4-state-continuation，草稿PR#1，已授权私有推送。
 - WSL Codex-AppleResearch/researcher的VHD在G:/Hackergame/research/Codex-AppleResearch/ext4.vhdx，与Docker分开；venv已有Unicorn2.1.4/Capstone/gcc。证据research/recovery/。
 - F盘恢复路线结束；旧RAM/swap无可恢复输入，保留已有环境，不再扫描F或旧内存。核心代码/现场已恢复，旧完整Ghidra/总报告未找回。证据Gitd7151e6及recovery-data/。
@@ -60,18 +60,18 @@
 - 新pmap_bootstrap8141ACC真实锁组/静态compact-ID/kernel_pmap并直接调用814CA24，9scope5402词/C通过，原native停8727330读7AD64D0；SPTM debug四case3586词、shared Args两case69词、AP libsptm_init五case170词/C通过，真实130稀疏表、138/140 IO及ready由writer发布。完整静态页/字段事实沿用5ac5287:STATE.md及pmap_initialize/sptm_debug_header/sptm_shared_args/libsptm_initialize.md。
 - 新完整软件SPTM shared writer→COPY→AP libsptm_init→VM/layout/PE/DT/offsets→pmap/data共178015词，27421新词/150594读证明复用；C2匹配43092访问/512439B RAM/架构/strict。earliest旧ready/row指针删除为raw输出，IO为显式空软件库存；停7FC0C20写FFFFFE0040200000/8B缺backing。原生IO/DRAM仍待产。证据Q/arm-vm-pmap-composed/checks.json；callee-entry比较修正未重跑target。
 - 新真实SPTM IO查询/校验与明确POST复制7case178561词、87334 allocator16case8817词、87100叶查询/877A8权限12case838词全部独立C通过；权限真实写87820后停87824未知DSB，成功service为0，POST未接成allocator返回。证据6134f9a及Q/sptm-{io-ranges,boot-allocate,page-permissions}/checks.json。
-- 新直接复用Apple Libc a61a593的qsort，按SPTM原字调整depth/预算/u32分区，真实DT88/7/8/重复/重叠五case38505原词、598比较与完整输出匹配；已确认非稳定排序。证据sptm_io_sort.md及Q/sptm-io-sort/C-v2/checks.json；当前为算法语义组件。
 - 新同Bus真实88行IO查询→87334→877A8/87100共89258词（1437新/87821读证明复用），10553公共访问/402393B RAM/C一致；产count88、pool2used1/kind2/16KiB zero，停8713C缺5BB30，IO pointer尚未发布。证据sptm_io_allocate_composed.md及Q/sptm-io-allocate-composed/checks.json。
-- 新前MMU88770复用原boot_layout.c+allocator.c，40505新词/307166B RAM匹配；73878工作区三case17528词、883D4十case172词、可复用bzero十九case9593词均PC-aware C通过。工作区真实clear256KiB，零页flags检查/部分写后故障保留。证据2f7b638及Q/sptm-{boot-layout-reuse,boot-workspace,boot-descriptor,bzero}/checks.json。
-- 新earliest软件workspace→三descriptor→layout→reserve/commit同Bus贯通：60740组成词全读证明复用，C只从earliest自产一次prefix；266354公共访问/587727B RAM/架构/strict一致。count原冷零、rows及workspace输出原A5，未安装root/PTE结果；默认库存组合此前新增93词。prefix为数据语义边界，原main caller控制流未接。证据4d9cca6及Q/sptm-boot-inventory{,-tables}-composed/。
-- 新87DE4 reserve/8810C commit3242新词/C2通过，自产root/L2/L3 PA3000024000/300002C000/30001AC000、leaf槽S+1AE000/PTE0060003000000603；pool0/2用量4/12、root metadata半字0200→0201，子表+6/+8均1/1。真实881DC写后停88208 DMB ISH action11未知，MMU bit8未发布。证据d8c4976及Q/sptm-boot-tables/C2/checks.json。
-- 新恢复包20261212-sptm-pre-mmu-inventory-tables.tar.gz保全八目录235成员/9374022B原文/1384397B压缩，源4d9cca6，依赖a1601aa及更早包；含全部输入/target/C/读证明/Frame/失败与RESTORE，排除so/o/pyc。本阶段72570新原词，整体未完成。
+- 新88208 DMB/8820C ISB显式软件域已接：单PE同步Normal RAM/固定取指上下文，193词读证明复用、10新词真实返回，35公共访问/323599B RAM及order/fetch epoch一致；默认unknown保留，TTBR/PAC/TLB未填。证据4a1ef42、vm_bootstrap/sptm_boot_barriers.md及Q/sptm-boot-barriers/。
+- 新88618区域合并12case4599有效原词/C通过；零page、双邻接、u32溢出与88750降序匹配，等pages行序7,1,2,3,4,5,6,0；直接复用AppleLibc qsort，明确算法边界。采集失败另55词保留，旧IO未重跑。证据sptm_boot_regions.md及Q/sptm-boot-regions/。 此前qsort五case38505原词/598比较结果沿用a2ded73，BSD许可和固定上游源码已保留。
+- 新88F14..890A4完整mapping315172原词/C通过58147公共访问/340087B RAM/6屏障；2528 reserve、3 commit、正常L3有240leaf/保护L3零leaf、2 region、pool0/1/2 used4/0/13、flags73→173。bit8属软件转换阶段，实际TTBR0/1写893A4/893B8。证据ec18c18及Q/sptm-boot-mapping/。
+- 新earliest冷零count/A5描述符与工作区→原workspace/三883D4→prefix→完整mapping，同Bus372670组成词全部CPU/原词/有序读证明复用；C从earliest自产一次prefix后接mapping，320289公共访问/604215B RAM/6个重算屏障一致，无targetRAM安装/成功服务。原main调度未接、prefix/qsort仍算法语义。证据sptm_boot_mapping_composed.md及Q同名目录。
+- 新恢复包20261212-sptm-mapping-phase.tar.gz保存四目录106成员/3638227B原文/456274B压缩，源ec18c18，依赖a2ded73及此前包/固件；含全部输入/target/C/Frame/读证明/失败与RESTORE，排除编译产物。阶段319781有效新原词，整体未完成。
 
 ## 当前假设与下一个实验
 - VM页：SPTM LAB所有权→AP页roundtrip已成链；原生准入仍缺有效BootArgs/物理范围与loader，保留EXCLUDED分类；不继续把LAB范围当作原生映射。
 - 早期map：完整函数ABI map/holes已返回；原caller两计数仍依赖vm_page_bootstrap→pmap_startup/steal→87364FC，原生最早缺814CA60 mem_size/BootArgs；kmem/submap的VA-only路径已排除，下一步仍需同祖先真实物理启动生产者。
 - typed context：永久zone1已构造，真实expander先需VM submap0；下一步同祖先生产kernel_map/submaps/metadata与原生页库存，再接permanent分配、data/shared-heap及view/stat writer、UPL。各原Bus保持独立。
-- SPTM前MMU软件生产链已从BootKC-rs查询/descriptor冷零推进到真实leaf/refcount和88208 DMB；下一步还原屏障状态、88F14外层遍历与MMU bit8发布，再接IO复制/排序/Args→pmap。原native BootArgs/loader与旧LAB EXCLUDED不变。
+- SPTM earliest软件链已到890A4并自产全部mapping/软件bit8；下一步890A4后SPTM-ro/BootKC-ro必需查询及loader范围，再接实际TTBR切换与IO后继/Args→pmap。native BootArgs仍缺、旧LAB EXCLUDED。
 - VFS真实mount/关联已接APFS，VREG fsnode初始化及source inode属性已推进到metadata/真实kalloc；下一步data/shared heap与native分配、metadata zone AE14D28/B-tree，再接formatter/vnode_initialize/A709690回链。volume仍需typed view7F6D4B0/container A71C278和setter；不拿root DIR或STAGED替代。
 - 实机等待M4换回通知，再按已授权身份先行只读采集；不重跑已结束历史日志/sysdiagnose。
 

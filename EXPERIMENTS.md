@@ -1482,3 +1482,5 @@ BootKC结果：属性名表原文件仍是chained pointer，直接使用原表�
 88F14..890A4实际315172新原词/C通过：2528次reserve、3次commit、2个region、1次比较，pool0/1/2 used=4/0/13，正常L3有240个leaf，protected L3保留零leaf；软件flags73→173。58147公共访问/340087B RAM与6次DMB/ISB事件一致，prefix40505词全读证明复用。只读products的root metadata+8输出使用raw halfword名称，避免把原0200标记算成512个新增entry。
 
 最终earliest workspace→descriptor→prefix→mapping六阶段组成372670原词，全部CPU/原词/全有序读证明复用；C从冷零count、A5行/工作区自产一次prefix后接完整mapping，320289逐PC公共访问/604215B适用RAM匹配。六屏障按当前recipient已证实的访问重新计算epoch，未继承硬件完成；新组合零guest执行、无targetRAM安装/成功服务。证据Q/sptm-boot-mapping-composed/{checks.json,C/checks.json}。本阶段319781有效新原词。下一步从890A4原后继补SPTM-ro/BootKC-ro查询及其loader范围，再接实际TTBR切换与IO后继；native BootArgs缺口和旧LAB EXCLUDED保持，整体goal未完成。
+
+恢复包20261212-sptm-mapping-phase.tar.gz保全四目录106成员/3638227B原文/456274B压缩，相对Q、源ec18c18，依赖a2ded73及更早包/原固件；包含原输入/target/C/故障前Frame/读证明/失败与RESTORE，排除so/o/pyc，打包未执行检查。
