@@ -55,6 +55,15 @@ def linked_case(parent):
         new_RAM=0,new_CPU=0)
     return c
 
+def original_callsite(trace,decoded,lr):
+    """A tail B preserves LR; its actual call boundary is the retired B PC."""
+    if trace:
+        pc=trace[-1]
+        if decoded[pc][0] in ('b','bl','br','blr','braa','brab','braaz','brabz',
+                              'blraa','blrab','blraaz','blrabz'):
+            return pc
+    return lr-4
+
 def original(c,words,decoded):
     machine=uc.Uc(uc.UC_ARCH_ARM64,uc.UC_MODE_ARM);machine.ctl_set_cpu_model(ar.UC_CPU_ARM64_MAX)
     cells=memory(c['blocks']);pages={a&~0xfff for a in cells}|{pc&~0xfff for pc in words}|{c['registers'][30]&~0xfff}
@@ -91,7 +100,7 @@ def original(c,words,decoded):
         if pc==c['registers'][30]:break
         if pc not in words:
             status=4;missing=pc;lr=machine.reg_read(ar.UC_ARM64_REG_LR)
-            pending.append(dict(pc=lr-4,target=pc,return_pc=lr,arguments=[machine.reg_read(r)for r in GPR[:8]]));break
+            pending.append(dict(pc=original_callsite(trace,decoded,lr),target=pc,return_pc=lr,arguments=[machine.reg_read(r)for r in GPR[:8]]));break
         op,args=decoded[pc];word=int.from_bytes(words[pc],'little');trace.append(pc)
         if op=='mrs':
             known='tpidr_el1'in c['architecture'];event=dict(kind=8,pc=pc,operand=word,known=known)

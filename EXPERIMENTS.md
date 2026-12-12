@@ -1367,3 +1367,21 @@ APFS恢复包20261212-apfs-pageout-entry.tar.gz为13成员/97874B原文/47887B�
 咨询Claude一次ABI边界取舍；checkpoint明确constructor未返回、函数ABI接缝及mount消费字段来源。8F8保留明确raw-zero入口，E0由真实publisher从caller参数写NULL；没有把它们称为真实volume/inode产物。静态证据定位主volume A781024→85ECCDC→8027108(view7F6D4B0,size22E8)、container A71C278、setter A7811A8→81CFF58；VREG fsnode A708E08用AE14D20分配，A708E0C构造，A709054建参数→vnode_initialize，A709690回链。root DIR inode不代替VREG。
 
 恢复包recovery-data\20261212-vfs-mounted-pageout.tar.gz保全145成员/1307269B原文/570208B压缩，相对Q，依赖be11d59及此前包与本次源码；包含三实验目录和APFS静态生产者证据，排除so/o/pyc。本轮新增退休原指令总计2016，既有通过scope不重跑，整体goal继续active。
+
+## 2026-12-12 标签/只读对象与typed库存生产者
+
+前一目标轮次为progress，38c235b已接同Bus mount/关联至APFS真实inode缺口。本轮假设：真实8707C90会从KC empty_label和mount+9C8 owner生产32B模板，沿真实zalloc_ro zone4暴露stats/库存依赖；独立声明postallocator ABI仍须经过真实readonly源验证和pmap/libsptm路径，不能把RO元素直接写成完成标签。预期原字与独立C在逃逸模板、适用RAM、有序访问/架构/strict一致；stack_size由已有真实stack_init在更早recipient INPUT重算/读证明复用，不写常量当运行态。并行定位zone4真实startup生产者、推进data/shared heap以及APFS fsnode实际构造；不搬zone15..18库存，不制造分配成功。
+
+标签结果：从真实mount→8707C90 callee Frame续接18原词，实际复制32B empty_label后请求zone4；真实zalloc_ro续接10词，在808DE84缺AB61248 stats。独立postallocator owned-label分支26词真实写owner并停808DFF8缺runtime stack_size；更早同Bus真实stack_init73词按相同GPR/SP/NZCV/SIMD与全读取证明复用，C重算其stores，再续62新词到87269A4缺7AD6468/libsptm_state。共116新原词/C通过，逃逸32B模板/65970B RAM（组合case）与strict一致，RO目标32B仍为CC。完整分配/RO更新/回调及mount创建仍缺；没有把内部入口称作allocator返回。准备stack INPUT时发现每字节重建完整memory字典，观测PID17 elapsed64s/CPU58s后明确SIGINT该准备阶段；一次建表修复，三份已存target均复用，诊断保留。
+
+APFS fsnode：5新scope376原词/C完成真实清零/header/三RW与一mutex/accounting/flags(1<<44)，缺native AE14D20及group的停点保留，完整分配后片段使用明确软件caller group ABI。修正一个真实wrapper边界：A708E08 BL808DE20后的tail-B最终callsite为808DE30，LR仍A708E0C。只新增8原词/3读/456B RAM case，旧5scope不重跑，总384新原词。公共原指令oracle已据最后实际退役B/BL/BR/BLR记录call PC；用保存的APFS尾跳与MAC普通BL做零guest/C元数据检查，旧原target保留。
+
+zone4静态链：AC7F710(ZALLOC/FOURTH)→8731918(spec AC6F228,size20,flags02800000,id4)→808A2F8；真实原生顺序先zone_init8731AC0建立submaps/metadata、permanent zones1/2，再由808A6D0分配zone4.stats并写AB61248。readonly geometry/owner4与VM zones15..18各自独立，未建新fixture填库存；证据mac_label_zone.md与Q/mac-label-zone/。
+
+永久zone结果：在已有early-map祖先上新增真实zone_init调用块8731B5C、保留原生IA未知的171词停止现场；按继承的明确软件IA执行原permanent callback808ADB0与发布，新增55词真实产zone1 self/stats/flags B00/size1并归还锁与抢占。实际10B名称请求再执行30词，空库存真实pending808534C；共256新词/C匹配有序访问、251693B适用RAM与架构。旧构造前缀按全读证明复用，data/shared heap及kh_zstart仍未产生。
+
+后续假设：从上述allocator真实pending Frame继续808534C，应先暴露真实VM/页库存依赖；不以early-map页替换permanent库存。有效原target新增83456词，独立C直接链接已有permanent_inventory_readable.c的SHA/HMAC-DRBG与随机guard算法，真实选择10页、2 guard、mask200、请求30000/KMA100150，抢占恢复0，停80859E0读取zone_submaps[0]@79D3B40/8B。20项公共有序前缀访问、24B逃逸context、251725B适用RAM、架构/几何/counter/strict通过；crypto内部按算法语义及全部持久RAM比较，不冒称逐PC内存轨迹一致。最初通用镜像provider误接纳mutable submap零值的83459词诊断单列保留；有效provider拒绝该范围，未把零值安装为运行态。原256词scope重跑0。进程已结束且有效原target完整保存后遭遇agent流中断，恢复时只完成已存target的C对照，未重跑原83456词。
+
+真实zone1轨迹在steal/cram之前就需要VM submap0；其producer为zone_submap_init87321E0→kmem_suballoc80C8E84/guard映射→87323D8发布，既有组件可在真实kernel_map/BootArgs与metadata输入产生后复用。完整native启动顺序缺口保持，普通函数ABI map不替代kernel_map。Q/typed-data-heap-producer保留全部输入、原target、C、诊断与故障前Frame。本轮合计84212新增有效原指令，旧通过scope不重跑，整体goal继续active。
+
+恢复包20261212-readonly-fsnode-permanent-producers.tar.gz保全四目录97成员/1358025B原文/630003B压缩，相对Q、依赖38c235b及此前包与本次源码；保存有效与拒绝原target、C/初始输入/diagnostic/故障前Frame，排除so/o/pyc。

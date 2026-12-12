@@ -1,0 +1,17 @@
+#ifndef APFS_FSNODE_INITIALIZE_H
+#define APFS_FSNODE_INITIALIZE_H
+#include "vnode_reference.h"
+typedef struct {
+ service_table_call pending;
+ mapper_word value,stop,missing,width,reads,writes,actions,calls,sp,fsnode,flags;
+ unsigned status,returned,reached_boundary;
+} apfs_fsnode_initialize_result;
+/* Actual A708E00 preallocation read and A708E0C..A708EEC postallocation
+ * interior. X0 is caller-owned raw1A8 storage only for the POST entry.
+ * Globals/lock groups remain explicit prior dependencies on the same Bus.
+ * profile1 serializes LSE;2 declares PAuth inactive;4 opaque caller returns.
+ * The end boundary is not completed vnode/inode creation. */
+int apfs_fsnode_initialize_reference(const mapper_bus*,mapper_word entry,
+ const mapper_word x[31],mapper_word sp,unsigned profile,
+ service_table_invoke_fn,void*,apfs_fsnode_initialize_result*);
+#endif
