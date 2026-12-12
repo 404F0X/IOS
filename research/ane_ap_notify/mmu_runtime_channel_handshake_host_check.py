@@ -74,9 +74,9 @@ def finite_input(case,primary):
         normal_memory='explicit software header/outputs/cached mapper fields and private CC stack',
         primary_vtable_slots=[hex(a)for a in primary],hardware_observation=False)
 
-def original(code,data):
+def original(code,data,extra_scratch_pages=()):
     bus=LeafBus(data['ram'],data['port']);uc=Uc(UC_ARCH_ARM64,UC_MODE_ARM)
-    pages={address&~0xfff for address in bus.memory}|{pc&~0xfff for pc in code}|{DEVICE&~0xfff,RETURN,0x34000,0x29000,0x9b000,0x2b000,0x95000,0x93000}
+    pages={address&~0xfff for address in bus.memory}|{pc&~0xfff for pc in code}|{DEVICE&~0xfff,RETURN,0x34000,0x29000,0x9b000,0x2b000,0x95000,0x93000}|set(extra_scratch_pages)
     for page in pages:uc.mem_map(page,0x1000)
     for pc,word in code.items():uc.mem_write(pc,word)
     for row in data['ram']:uc.mem_write(number(row['address']),bytes.fromhex(row['data']))
@@ -171,7 +171,7 @@ def check(args):
         # Every raw original target is immutable on disk before the first C call.
         directory=Path(__file__).parent;library=args.output/'reference.so'
         command=['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC']+[
-            str(directory/(name+'.c'))for name in('mmu_runtime_channel_handshake','mmu_runtime_gpio_io')]+['-o',str(library)]
+            str(directory/(name+'.c'))for name in('mmu_runtime_channel_handshake','mmu_runtime_gpio_io','mmu_runtime_memory')]+['-o',str(library)]
         built=subprocess.run(command,text=True,capture_output=True)
         (args.output/'build.log').write_text(built.stdout+built.stderr);assert not built.returncode,built.stderr
         lib=C.CDLL(str(library.resolve()));lib.runtime_channel_host_reference.argtypes=[C.POINTER(Bus),U,C.POINTER(U),U,U,C.c_uint,Invoke,C.c_void_p,C.POINTER(Result)]

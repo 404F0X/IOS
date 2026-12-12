@@ -84,7 +84,7 @@ Their original bundle, input and source are preserved as
 The current AP ancestor already produced driver `+438 = CA9000` through
 `8EB1308/8EB1578` (`driver_collections.md`, line 39).
 The real `+418/+420/+428` producer is the resource factory
-`8EA7410..8EA7A60`, whose `8EA7928` publishes a 48-byte record. It depends on
+`8EA7410..8EA7A60`, whose `8EA7928` publishes a 72-byte record (0x48 bytes). It depends on
 IOSurface `+350`, mapper `+358`, and inventory `+368`; the original start path
 still stops at `865E3B8` for `kernel_task`, with `+298` unproduced.
 

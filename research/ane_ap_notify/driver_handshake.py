@@ -63,7 +63,8 @@ def make_cases():
 def encode_case(c):
     return dict(c,blocks=[dict(address=r['address'],data=r['data'].hex())for r in c['blocks']])
 
-def run_case(c,words):
+def run_case(c,words,*,strict_callees=None):
+    if strict_callees is None:strict_callees={B+0x85eccdc,B+0x85cbe00}
     machine=uc.Uc(uc.UC_ARCH_ARM64,uc.UC_MODE_ARM);pages=set()
     def map_bytes(a,data):
         for page in range(a&~0xfff,(a+len(data)+0xfff)&~0xfff,0x1000):
@@ -80,7 +81,7 @@ def run_case(c,words):
     def backed(a,n):return any(r['address']<=a and a+n<=r['address']+len(r['data'])for r in c['blocks'])
     def code(_,pc,size,user):
         if pc==RET or pc==B+0x8eccbb8:stop[0]=pc;machine.emu_stop();return
-        if pc==B+0x85eccdc:halt(pc,4);return
+        if pc in strict_callees and pc!=B+0x85cbe00:halt(pc,4);return
         if pc==B+0x85cbe00:
             args=[machine.reg_read(r)for r in GPR[:8]];calls.append(dict(pc=pc,arguments=args,return_pc=machine.reg_read(ar.UC_ARM64_REG_LR)))
             halt(pc,4);return

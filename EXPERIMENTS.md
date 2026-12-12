@@ -1085,3 +1085,21 @@ AP恢复包recovery-data/20261212-ane-ap-handshake-producer.tar.gz保存44文件
 7478主机描述块消费者后缀已恢复为独立runtime_channel_host_reference/result，保留原前缀API/cache布局。7新独立软件ABI合计1537条退休原指令，7次C均首跑通过：实际GPIO1/0取地址、3B73C cached-range映射、字段输出/非空与长度校验、94A8全局发布、count限幅/重叠标量及SIMD复制、3B860解除映射，正常路径至2C964→34A70实际资源获取边界。另含null IPC、额外区过短、缺header+60、缺第三输出写的真实诊断或fault停点；完整声明非栈RAM、有序访存、有限Device流水及pending参数/返回PC一致。主Native仍88F4；没有从AP writer或当前Bus引入RAM，没有ready应答或mapper返回服务。可选区域、IPC/pool、5700/6CD8和最终caller发布仍待后续。
 
 后缀恢复包recovery-data/20261212-ane-channel-host-consumer.tar.gz含25文件/101138B原文件/51056B压缩，相对Q解压，依赖本批源码及699b125/更早包；target均先于C保存，失败的原字harness取指页尝试保留，旧通过scope未重跑。下一实验实现实际2C920资源/锁与后继IPC映射，按原调用接口连接已有池/mapper算法；Native握手仍需AP真实VM/IOVM及资源记录producer后才消费应答。
+
+## 2026-12-12 资源池／IPC及AP共享资源工厂
+
+继续2C920资源获取与IPC初始化，同时恢复AP完整8EA7410工厂；只运行新增路径。AP记录长度的旧静态表述更正为72B：8EA78E4 MOV W2,#0x48，原先把十六进制48写成十进制48B；字段+10/+18/+20/+28定位不变，原生共享VM/IOVM依赖继续保留。
+
+本批结果：新增六组组件共41个明确函数/内部入口ABI、4536条退休原指令，与独立C通过；旧通过输入重跑0次。所有软件ABI与原native状态分开保存。
+
+1. 原935B4 memset及93544零填充：14ABI/714词，短写、64B边界、重叠尾写、1024B长填充均按原PC与8B存储次序执行。显式软件EL1/DCZID分支执行30次DC ZVA；缺写停936A8，缺ZVA动作停93588，保留之前八次真实store。Unicorn对ZVA的首字节重复hook单独保存receipt，只归并精确连续64字节清零形状，比较修复均复用首次C。host可选区域再接两新ABI/729词：真实映射后清65B至34A70，缺8B backing时准确停936A8。
+
+2. AP资源工厂：完整8EA7410..8EA7B0C控制流和prepare3/IOVM/CPU map/清理/发布已实现，8ABI/180词。两明确interior输入真实复制72B记录，四次PAC使用显式函数ABI，8EA7928发布后准确缺collection vptr；真实IOSurface、wrapper metadata和映射依赖未替换。三个原字harness的缺取指初始分类由原BL/PC/LR生成独立receipt，原target保留。
+
+3. IOMallocTypeImpl85ECCDC及kalloc_type_impl_external8027108前端：9ABI/166词，实际读取view+28/zone/stats、TPIDR_EL1/thread+1A0和signed16 CPU索引；显式zone0按view+2C低24位调用8026C54，zone非0到8088EB0。AP constructor/split通过新driver_handshake_alloc组合API同Bus直连该原typed调用，另4ABI/101词通过，保留外层和内层pending；缺flags/zone均准确暂停，allocator成功服务0。原9/11案例未重跑。
+
+4. IPC：真实34A70资源池/递归锁/2F0B0 deferred VM记录、5700全部八descriptor及6CD8四次真实heap分配，4ABI/2646词通过。未增加输入的保留host Bus严格停34664读pool630050。明确新软件pool/registry/deferred-VM/heap fixture真实返回7984/10020000，再执行1995词至32C7C，递归锁变体也返回。三个遗漏纯代码尾从原保存Frame续接，C复用缓存；早期由父返回前准备的caller诊断保留且EXCLUDED。即时映射3B2C4、启用VM2E08C及后继6BE0构造仍是实际边界。
+
+恢复包recovery-data/20261212-ane-ipc-shared-resources.tar.gz保存六组件169文件/589158B原文件/225881B压缩，相对Q解压，依赖4d10199及更早包，含原target、输入、C结果、构建源和诊断receipt，so/o/pyc排除。旧包和五份无关typed_turnstile文件保留。
+
+下一实验：从IPC软件fixture真实32C7C pending参数恢复原formatter及6BE0对象构建，复用已产descriptor/heap/调用栈，不模拟成功返回。原native仍88F4等待AP真实共享资源及GPIO应答；原AP仍865E3B8缺kernel_task/VM/IOVM，完整启动与硬件目标继续未完成。

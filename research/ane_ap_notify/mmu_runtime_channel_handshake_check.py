@@ -60,7 +60,7 @@ def check(args):
     directory=Path(__file__).parent;library=args.output/'reference.so'
     if not args.cached_reference:
         command=['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC']+[
-            str(directory/(name+'.c'))for name in ('mmu_runtime_channel_handshake','mmu_runtime_gpio_io')]+['-o',str(library)]
+            str(directory/(name+'.c'))for name in ('mmu_runtime_channel_handshake','mmu_runtime_gpio_io','mmu_runtime_memory')]+['-o',str(library)]
         built=subprocess.run(command,text=True,capture_output=True)
         (args.output/'build.log').write_text(built.stdout+built.stderr);assert not built.returncode,built.stderr
         lib=C.CDLL(str(library.resolve()))

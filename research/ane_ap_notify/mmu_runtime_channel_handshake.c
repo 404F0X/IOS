@@ -1,5 +1,6 @@
 #include "mmu_runtime_channel_handshake.h"
 #include "mmu_runtime_gpio_io.h"
+#include "mmu_runtime_memory.h"
 #include <setjmp.h>
 #include <stdlib.h>
 #include <string.h>
@@ -290,7 +291,11 @@ int runtime_channel_host_reference(const mapper_bus*bus,U entry,const U register
             hh_write(s,0x7948,output,8,mapped);
             if(!mapped)hh_assert(s,0x7a7c,0xc8,0xb4676);
             bytes=hs_read(h,0x7950,aux_count,4);
-            U a[8]={mapped,0,bytes};hh_boundary(s,0x7958,0x935b4,a,7,0x795c);
+            runtime_memory_result cleared;
+            (void)runtime_memory_fill(bus,mapped,0,bytes,0x795c,&cleared);
+            out->base.reads+=cleared.reads;out->base.writes+=cleared.writes;out->base.actions+=cleared.actions;
+            if(cleared.status||!cleared.returned)
+                hs_stop(h,cleared.status?cleared.status:4,cleared.stop,cleared.missing,cleared.width);
         }
         if(optional_heap){
             U object=hs_read(h,0x7964,s->mapper_slot,8);
