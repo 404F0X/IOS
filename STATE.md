@@ -5,7 +5,7 @@
 - 本文件是唯一当前状态；完整历史事实继承Git457cdb2:STATE.md及各组件md，默认采信，不重新审计；长过程仅在EXPERIMENTS.md和外部结果目录。
 - R=C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS；P=同级recovered-artifacts；Q=C:/Users/Color_Fox/apple-research-generated/20261210。
 - 新结果经Q同名junction落G:/Hackergame/research/apple-research-results-20261212；WSL Codex-AppleResearch/researcher的G盘VHD独立于Docker，venv有Unicorn2.1.4/Capstone/gcc；证据research/recovery/。
-- 私有404F0X/IOS的work/m4-state-continuation和草稿PR#1可授权私有推送；本批实现源d32d2b2已推送，保留无关typed_turnstile五个未跟踪文件。
+- 私有404F0X/IOS的work/m4-state-continuation和草稿PR#1可授权私有推送；本批实现源4e172ac已推送，保留无关typed_turnstile五个未跟踪文件。
 - F盘恢复路线结束，旧RAM/swap无可恢复输入，不再扫描；核心代码/现场已恢复，旧完整Ghidra/总报告未找回；证据Gitd7151e6及recovery-data/。
 - 目标内核10063.142.1~1，公开基线xnu-10063.141.1在P/sources；21G93/101全部292成员10743345执行词及SPTM/TXM/ANE/DT相同，AP用21G93 KC；证据research/recovery/{build_compare,rebind_21g93,rebind_data_21g93}.py。
 - 原iPad16,3/J717AP实机17.6.1/21G93，panic UUID54435f5f-1fb9-373a-9fef-d4640a2c54fb；最近USB为iPhone17,2/t8140/27.2.1，身份检查后已停采集，历史日志/sysdiagnose无新增BootArgs；证据Q/device-*。
@@ -42,6 +42,8 @@
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - 恢复包20261212-sptm-dt-main-source.tar.gz含八scope/517成员，源d192c0c、依赖749bab3及此前包，已随9ffb9c1推送；原target/失败/全栈/源码快照均保留，排除完整执行镜像及so/o/pyc。
 - 新恢复包20261212-sptm-entropy-workspace.tar.gz含383成员/8352591B原文/1146324B压缩，源457cdb2、依赖9ffb9c1及dt-main-source包，保存entropy/workspace全部原输入、target、C、失败与RESTORE。
+
+- 新恢复包20261212-sptm-main-entropy-asmb-workspace-range.tar.gz保存五scope的625证据文件/15084592B原文/2220519B压缩及MANIFEST/RESTORE；源4e172ac，依赖a889e7f此前包，原始输入/target/C/失败/全栈均已保全。
 
 ## 当前假设与下一个实验
 - 下一实现目标是73B4C image-descriptors的显式base/profile8与后续CTRR/mapping接续；source21实际main缺Aux停73AA0的边界保留，原生Aux/TrustCache/运行态ADT待其真实生产输入。
