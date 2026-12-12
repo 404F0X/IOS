@@ -1196,3 +1196,18 @@ vm_page_do_delayed_work：从此前真实mask308 work record入实际811097C，�
 TaskPool同Bus三轮实际调度：从已存9B764开始，继承原bank/ready/1055有限counter；三次SVC分别保存当前线程、真实selector选择及ERET。新Task在38738初始化六对accounting后实际wait，System Thread恢复并从38994→9A97C真实post；新Task重新入ready47、清wait pointer/mode0，再恢复wait epilogue并尾转原callback11F2C。9个普通段共6260新退休原词/完整Unicorn、6次架构转换及15段独立C通过，counter133→173，新增RAM/硬件观察/成功callee服务/旧前缀重跑均0。TaskPool record2000688150仍指thread200056A518/ID3，semaphore200069C2B8=0、ready count3。System Thread post在ELR9B768被抢占、外层38268未返回7CAC；独立ABI opaque为既有pool，后续callback需要真实channel输入。见research/ane_ap_notify/mmu_runtime_channel_task_schedule.md及Q/ane-channel-task-schedule。首次C把current-ID读取归属为9C194而非真实9C190，原错误诊断保留，修正后复用全部原target。
 
 恢复包recovery-data/20261212-task-schedule-upl-finish.tar.gz保存4目录205文件/28954231B原文件/3530260B压缩，相对Q解压，依赖9d07d40及更早包；包含新输入、原字/target、C、失败诊断和可恢复Bus，排除so/o/pyc。只纳入本批19个实现/文档/检查文件及状态，保留5份无关typed_turnstile。完整系统目标继续未完成。
+
+
+## 2026-12-12 真实channel worker与UPL collapse/unlock/return
+
+上一轮6d96c15已推送，本轮为progress：继续目标生产者与跨组件可执行连接，保留原生BootArgs/AP/SEP停点。
+
+UPL object collapse：原80E8418入口及明确锁持有内部ABI共31scope/1052fetch/1046退休词，独立C匹配完整非私有RAM与访问/pending。真实父ABI12新退休词停80E8448缺ABE9DB0，counter-only进一步缺kernel_object；明确NULL-shadow才真实返回81004F4。bypass实际更新shadow/offset/copy/refcount，空collapse与pager字段迁移已实现，后者15有序非私有store；resident/压缩器/锁/zone依赖保持strict。原字和C首错寄存器X22=0被错误代为全局基址的诊断保留，仅该C改正，已通过输入和全部原字未重跑。见object_collapse.md。
+
+object unlock：真实802E72C lck_rw_done与一/两次caller解锁7ABI/275新退休词，完整组合C首跑通过。原CC lock先CCCCCCCC→CCCCCCCB再停802E840 TPIDR；明确software shared2→1与exclusive/shared两对象返回810050C。wakeup/WFE/panic真实pending。一次尚未完成的新wakeup suffix因目的取指harness异常重复38词，诊断保留，旧通过例与caller重跑0。见object_unlock.md。
+
+root补UPL收尾810050C..810065C：15明确ABI/197退休原词与C通过，真实CASL mutex、vector empty/循环交付、context owner清零→zfree和0/5返回均已实现；thread/持锁库存作为明确内部ABI输入。Unicorn默认CPU首次LSE异常后给通用original添加可选unicorn_cpu_model（默认不变），新oracle显式MAX。MAX失败CASL会写回原值；初C遗漏该事务，两份失败C保留，修正后只重算两例，另外13例C与全部原字缓存复用。profile0原CAS PC strict，无新native CPU/线程/成功callee服务。见abort_return.md。
+
+root同Bus组合：abort_cleanup从相同初始ABI执行occupancy/activity→真实object unlock(s)→UPL mutex，两个明确software lock输入新增8退休词，旧57/117词不重跑，首次整体C通过。collapse_cleanup进一步从81000F0实际页状态→empty/activity→完整collapse→rwlock→UPL cleanup；原pageability ABI不变时复用101词精确停counter；单列NULL-shadow/counter storage/shared-lock2 ABI以每次旧成功读相同证明复用121词，新增43退休词/C首跑通过。实际collapse返回81004F4、rwlock2→1，末81005B8缺SP+20保存thread。新C不读取原target完成RAM或伪造callee返回，全部非私有RAM/有序访存/strict一致，caller前缀执行0。
+
+恢复包recovery-data/20261212-upl-collapse-unlock-cleanup.tar.gz保存3目录221文件/270150B原文件/148337B压缩，相对Q解压、依赖6d96c15及更早包；保留初始失败与输入/原target/C，排除so/o/pyc。五份无关typed_turnstile保持原样；ANE worker仍由其Agent完成本次新原字oracle后另行归档。

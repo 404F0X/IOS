@@ -85,6 +85,7 @@ def encode(c):return dict(c,blocks=[dict(address=r['address'],data=r['data'].hex
 
 def original(c,words,decoded):
     machine=uc.Uc(uc.UC_ARCH_ARM64,uc.UC_MODE_ARM);pages=set();memory={}
+    if 'unicorn_cpu_model' in c:machine.ctl_set_cpu_model(c['unicorn_cpu_model'])
     def mapped(a,n):
         for page in range(a&~0xfff,(a+n+0xfff)&~0xfff,4096):
             if page not in pages:machine.mem_map(page,4096);pages.add(page)
