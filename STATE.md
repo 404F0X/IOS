@@ -17,7 +17,7 @@
 - VM/VFS/UPL五模块、root mount/vnode及历史引用/回滚链已恢复；实际lookup/insert、多页UPL与979词同Bus lock→两次insert→unlock→UPL两次lookup/cleanup返回0见8d6c8eb与research/vm_upl_lifetime/page_lifecycle.md。
 - lookup软件CPU为Unicorn2.1.4 pauth_active=false，XPACI identity；错误猜strip已修，native/PAuth-active strip未支持。各Bus不迁移RAM/PAC/CPU bank/成功输出；真实未知保留Frame。证据page_lookup.md及各组件文档。
 - typed heap已有view分类/预算、BootKC6820声明及data-heap选择；kt_fixed_zones/kh_zstart/percpu库存仍缺。startup表2782项排序314329词通过，第4callback缺DTInitialized。证据research/typed_heap/及8d6c8eb。
-- SPTM页状态/PAC/TLBI/异常/GENTER有界实现存在；原native启动停890B0首次查询SPTM-ro，后继89164再查询BootKC-ro，SPTMArgs11字段84B/5611词已产；DT范围经73FF8..7406C及88770/88618产转换表，原生PA仍需同次BootArgs/loader。request acquire/release/DSB已接，93E14缺594E0 metadata数组基址。证据research/sptm*/及本轮EXPERIMENTS。
+- SPTM页状态/PAC/TLBI/异常/GENTER有界实现沿用research/sptm*/；93E14仍缺594E0 metadata。新loader直接执行固定m1n1 prepare_image三次及CL4一次，20源切片完整字节相等，原顺序产21范围/0x7058000B，独立C四case通过；native缺heap/RAM，软件256MiB止RTBuddySeg，4MiB payload止BootKC-rx，late字段/最终DT尚未发布。证据sptm_loader_plan.md及Q/sptm-loader-plan/。
 - TXM局部链存在，fatal5805C SVC与pre-TXM60B14 MDSCR/world/MMU输入仍缺；SEP/iBoot正文加密，SEP AP协议/构造/发现/发送已有实现，原生映射/共享buffer待产。证据research/{txm_exception_entry,sep_ap,boot}/。
 - DART真实DIAG_LOCK写三实例、BUSY等待/调度/重试已实现；当前7B1B8缺新counter、原postwrite硬件状态未产；社区AccessSession的RD/WR/跨页/64位segment已接。证据research/dart/及8d6c8eb。
 - ANE UUIDccdf9835-1b7b-3e14-b2f9-a57ed24f0167/RTKit2419.140.12；DT通知PA501660000已绑定。AP原start缺kernel_task及driver+298映射，握手表/buffer待AP/VM生产；kernel_task缺proc_task_zone等原库存。证据research/ane_ap_notify/driver_{start_vm,handshake}*。
@@ -64,14 +64,14 @@
 - 新88208 DMB/8820C ISB显式软件域已接：单PE同步Normal RAM/固定取指上下文，193词读证明复用、10新词真实返回，35公共访问/323599B RAM及order/fetch epoch一致；默认unknown保留，TTBR/PAC/TLB未填。证据4a1ef42、vm_bootstrap/sptm_boot_barriers.md及Q/sptm-boot-barriers/。
 - 新88618区域合并12case4599有效原词/C通过；零page、双邻接、u32溢出与88750降序匹配，等pages行序7,1,2,3,4,5,6,0；直接复用AppleLibc qsort，明确算法边界。采集失败另55词保留，旧IO未重跑。证据sptm_boot_regions.md及Q/sptm-boot-regions/。 此前qsort五case38505原词/598比较结果沿用a2ded73，BSD许可和固定上游源码已保留。
 - 新88F14..890A4完整mapping315172原词/C通过58147公共访问/340087B RAM/6屏障；2528 reserve、3 commit、正常L3有240leaf/保护L3零leaf、2 region、pool0/1/2 used4/0/13、flags73→173。bit8属软件转换阶段，实际TTBR0/1写893A4/893B8。证据ec18c18及Q/sptm-boot-mapping/。
-- 新earliest冷零count/A5描述符与工作区→原workspace/三883D4→prefix→完整mapping，同Bus372670组成词全部CPU/原词/有序读证明复用；C从earliest自产一次prefix后接mapping，320289公共访问/604215B RAM/6个重算屏障一致，无targetRAM安装/成功服务。原main调度未接、prefix/qsort仍算法语义。证据sptm_boot_mapping_composed.md及Q同名目录。
-- 新恢复包20261212-sptm-mapping-phase.tar.gz保存四目录106成员/3638227B原文/456274B压缩，源ec18c18，依赖a2ded73及此前包/固件；含全部输入/target/C/Frame/读证明/失败与RESTORE，排除编译产物。阶段319781有效新原词，整体未完成。
+- 新earliest冷零count/A5描述符与工作区→原workspace/三883D4→prefix→完整mapping，同Bus372670组成词全部CPU/原词/有序读证明复用；C从earliest自产一次prefix后接mapping，320289公共访问/604215B RAM/6个重算屏障一致，无targetRAM安装/成功服务。原main调度未接、prefix/qsort仍算法语义。证据sptm_boot_mapping_composed.md及Q同名目录。 新恢复包20261212-sptm-mapping-phase.tar.gz保存四目录106成员/3638227B原文/456274B压缩，源ec18c18，依赖a2ded73及此前包/固件；含全部输入/target/C/Frame/读证明/失败与RESTORE，排除编译产物。阶段319781有效新原词，整体未完成。
+- 新文件后备44原窗口/2816B、8未知边界/10overlay写probe通过；三完整RO查询+缺RTBuddySeg四case2911新原词/C匹配，真实pending94A44。ADT为prefix对象的函数ABI，非final boot DT；未接本loader域映射/TTBR。证据sptm_loader_backing.md、sptm_loader_queries.md及Q对应checks。
 
 ## 当前假设与下一个实验
 - VM页：SPTM LAB所有权→AP页roundtrip已成链；原生准入仍缺有效BootArgs/物理范围与loader，保留EXCLUDED分类；不继续把LAB范围当作原生映射。
 - 早期map：完整函数ABI map/holes已返回；原caller两计数仍依赖vm_page_bootstrap→pmap_startup/steal→87364FC，原生最早缺814CA60 mem_size/BootArgs；kmem/submap的VA-only路径已排除，下一步仍需同祖先真实物理启动生产者。
 - typed context：永久zone1已构造，真实expander先需VM submap0；下一步同祖先生产kernel_map/submaps/metadata与原生页库存，再接permanent分配、data/shared-heap及view/stat writer、UPL。各原Bus保持独立。
-- SPTM earliest软件链已到890A4并自产全部mapping/软件bit8；下一步890A4后SPTM-ro/BootKC-ro必需查询及loader范围，再接实际TTBR切换与IO后继/Args→pmap。native BootArgs仍缺、旧LAB EXCLUDED。
+- SPTM earliest旧软件域已到890A4；新source-loader域已产21完整范围并通过真实required查询。下一步补RTBuddySeg/运行时blob或其实际上游，再从同一loader域生产BootArgs/earliest页表并接890A4后续、真实TTBR/PA-backed取指。native heap/RAM仍缺，旧LAB EXCLUDED；不迁旧映射或CPU bank。
 - VFS真实mount/关联已接APFS，VREG fsnode初始化及source inode属性已推进到metadata/真实kalloc；下一步data/shared heap与native分配、metadata zone AE14D28/B-tree，再接formatter/vnode_initialize/A709690回链。volume仍需typed view7F6D4B0/container A71C278和setter；不拿root DIR或STAGED替代。
 - 实机等待M4换回通知，再按已授权身份先行只读采集；不重跑已结束历史日志/sysdiagnose。
 

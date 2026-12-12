@@ -1484,3 +1484,15 @@ BootKC结果：属性名表原文件仍是chained pointer，直接使用原表�
 最终earliest workspace→descriptor→prefix→mapping六阶段组成372670原词，全部CPU/原词/全有序读证明复用；C从冷零count、A5行/工作区自产一次prefix后接完整mapping，320289逐PC公共访问/604215B适用RAM匹配。六屏障按当前recipient已证实的访问重新计算epoch，未继承硬件完成；新组合零guest执行、无targetRAM安装/成功服务。证据Q/sptm-boot-mapping-composed/{checks.json,C/checks.json}。本阶段319781有效新原词。下一步从890A4原后继补SPTM-ro/BootKC-ro查询及其loader范围，再接实际TTBR切换与IO后继；native BootArgs缺口和旧LAB EXCLUDED保持，整体goal未完成。
 
 恢复包20261212-sptm-mapping-phase.tar.gz保全四目录106成员/3638227B原文/456274B压缩，相对Q、源ec18c18，依赖a2ded73及更早包/原固件；包含原输入/target/C/故障前Frame/读证明/失败与RESTORE，排除so/o/pyc，打包未执行检查。
+
+
+## 2026-12-12 完整固件驱动的loader物理库存
+
+上一目标轮次为progress：70003f2完成真实SPTM外层mapping与earliest软件组合。新查明后继890A8..89384已经有逐PC C实现sptm_debug_header.c，不重写。当前4MiB范围不足以容纳真实loader：固定m1n1顺序装至SPTM-ro需载荷0x66E4000，加heap_top后32MiB间隔需0x86E4000；native heap_top/BootArgs/RAM边界未知。
+
+本轮假设：直接复用固定m1n1 load_macos_sptm/prepare_image与真实完整MachO/CL4，可顺序产出loader PA/完整切片/DT字段；使用文件extents和prepare_image零填构建新的稀疏后备，不迁旧LAB或完成页表。原生缺heap/RAM时准确停；显式软件heap/RAM场景在首个容量不足项或缺失RTBuddySeg前保留已产前缀。文件TrustCache为显式source选择，原生运行时TrustCache仍未知。先保全上游实际原函数输出与少量原始字节窗口，再独立C验证范围，稀疏后备以这些原窗口校验；alignment padding和reserved runtime数据保持unknown，实际写入才可读。当前不以MMU-off寄存器演示冒充TTBR切换；后继必须同域PA-backed取指。
+结果：固定原MachO.prepare_image实际执行3次，原CL4 bundle执行1次，20个源切片全部逐64KiB比较通过；原load_macos_sptm顺序/分配源片段产21个范围、used0x7058000（112.34375MiB），到RTBuddySeg首次缺输入。独立C MachO/CL4解析及4种容量/缺输入case通过；4MiB payload保留4个范围后在完整BootKC-rx前停止。late slide/entry/virt/SPTM-rm字段须整轮完成后发布，当前computed_unpublished；DeviceTree只有预留容量。完整source输出先于C保存，原函数不重复执行。证据Q/sptm-loader-plan/。
+
+稀疏后备将完整切片保持为文件extents；44原源码窗口/2816B读取一致，8个padding/reservation/runtime/capacity边界严格保留，10次显式overlay重叠/跨页/合并写probe通过；源文件无改动、容量不增长、无全RAM字典。写probe是独立分析实例，不作为boot DT生产。证据Q/sptm-loader-backing/。
+
+原72858必需查询→726A0→strcmp在新source prefix对象的独立raw ADT函数ABI上执行四case2911新原词，独立C匹配；SPTM-ro/BootKC-ro/TXM-ro返回完整PA与长度376832/16252928/81920B，并按PA读到真实源字节；缺RTBuddySeg进入原94A44 pending，24B逃逸诊断栈保留。所有原target先保存，旧通过scope重跑0。该raw ADT是prefix对象序列化，尚非原loader后期最终DT/BootArgs；没有把旧earliest域页表或CPU迁入本域。证据Q/sptm-loader-queries/。下一步需runtime blob生产者、同域BootArgs/earliest映射及PA-backed取指，TTBR/DSB NSHnXS/SPRR权限仍待接，整体goal保持active。
