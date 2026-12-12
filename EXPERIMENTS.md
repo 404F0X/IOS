@@ -1211,3 +1211,7 @@ root补UPL收尾810050C..810065C：15明确ABI/197退休原词与C通过，真�
 root同Bus组合：abort_cleanup从相同初始ABI执行occupancy/activity→真实object unlock(s)→UPL mutex，两个明确software lock输入新增8退休词，旧57/117词不重跑，首次整体C通过。collapse_cleanup进一步从81000F0实际页状态→empty/activity→完整collapse→rwlock→UPL cleanup；原pageability ABI不变时复用101词精确停counter；单列NULL-shadow/counter storage/shared-lock2 ABI以每次旧成功读相同证明复用121词，新增43退休词/C首跑通过。实际collapse返回81004F4、rwlock2→1，末81005B8缺SP+20保存thread。新C不读取原target完成RAM或伪造callee返回，全部非私有RAM/有序访存/strict一致，caller前缀执行0。
 
 恢复包recovery-data/20261212-upl-collapse-unlock-cleanup.tar.gz保存3目录221文件/270150B原文件/148337B压缩，相对Q解压、依赖6d96c15及更早包；保留初始失败与输入/原target/C，排除so/o/pyc。五份无关typed_turnstile保持原样；ANE worker仍由其Agent完成本次新原字oracle后另行归档。
+
+真实channel分支：同reset88F4保存主线不变，在其当前Bus上用明确方法ABI执行940B4 allocation→11840 base ctor→11BA4 optional setter→11D3C tag70/priority20，实际构造channel2000679710、row2000679650和四项pool semaphore字段；SignalPool3751C为容量预约，不是对象指针。真实TaskPool38268传11F2C callback与新channel opaque，9B224/38644/三轮SVC/selector/ERET/wait-post后，worker38088从当前thread200056A518扫描实际record2000688150并读+60取回同对象。14980新原词/18个完整Unicorn scope、23C scope（含6次异常转换）及3900有序非栈访问通过，完整适用RAM/架构/Device一致；没有新增RAM、native硬件值、成功callee或跨Bus输出搬运。严格27D88待ISR登记，实参[2000684720,70,12458,2000679710,0,0]、return11FA0；原88F4/AP/共享payload缺口保留。初始A00CC代码窗缺口保留，只执行新strcmp continuation，旧成功prefix未重跑。见mmu_runtime_channel_worker.md和Q/ane-channel-worker。
+
+恢复包recovery-data/20261212-ane-channel-worker.tar.gz保存1目录104文件/44846740B原文件/5493625B压缩，相对Q解压、依赖982b199及更早包，排除so/o/pyc，含主线暂停Frame、所有新scope和连接字段。当前另一个Agent正从27D88现成Frame恢复登记函数，本提交先保全已通过的worker。
