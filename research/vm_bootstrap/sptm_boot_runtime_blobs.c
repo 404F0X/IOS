@@ -6,13 +6,14 @@
 #include <string.h>
 
 typedef mapper_word U;
-#define S(x) (UINT64_C(0xfffffff027000000) + UINT64_C(0x##x))
+#define S(x) (h->base + UINT64_C(0x##x))
 typedef struct {
     const mapper_bus *bus;
     sptm_boot_runtime_blobs_result *r;
     service_table_invoke_fn invoke;
     void *opaque;
     unsigned profile;
+    U base,nzcv;
     jmp_buf escape;
 } H;
 
@@ -58,7 +59,7 @@ static U query(H *h, const U caller[31], U sp, U entry, U pc,
     x[30] = pc + 4;
     sptm_debug_header_result child;
     if (required) h->r->required_queries++; else h->r->optional_queries++;
-    vm_sptm_debug_header_reference(h->bus, entry, x, sp, pc+4,
+    vm_sptm_debug_header_at_reference(h->bus, h->base, entry, x, sp, pc+4,
         h->profile, h->invoke, h->opaque, &child);
     h->r->reads += child.reads; h->r->writes += child.writes;
     h->r->actions += child.actions; h->r->value = child.value;
@@ -74,9 +75,11 @@ static void phase(H *h, const U x[31], U sp, U pc) {
         pending(h, S(75154), S(94a44), S(cbf5));
     }
 }
+static U compare32(U a,U b){uint32_t x=(uint32_t)a,y=(uint32_t)b,z=x-y;return ((U)(z>>31)<<3)|((z==0)<<2)|((x>=y)<<1)|((((x^y)&(x^z))>>31)&1);}
 static void append(H *h, U sp, U read_pc, U write_pc, U name_pc,
     U name, U physical, uint32_t pages, unsigned kind, unsigned flags) {
     U count = get(h, read_pc, S(a5410), 4); h->r->count = count;
+    h->nzcv=compare32(count,40);
     if (count >= 40) {
         put(h, S(75160), sp, 8, S(cfd6));
         pending(h, S(7516c), S(94a84), S(d012));
@@ -111,8 +114,10 @@ static void optional(H *h, const U x[31], U sp, U pc, U name) {
     U base = get(h, pc+20, wrapper, 8), size = get(h, pc+20, wrapper+8, 8);
     U args[6] = {node, name, out, sizeout, base, size};
     U rc = query(h, x, sp, S(726a0), pc+0x2c, args, 0);
+    h->nzcv=compare32(rc,1);
     if ((unsigned)rc != 1) { h->r->skipped++; return; }
     U bytes = get(h, pc+0x38, sizeout, 4);
+    h->nzcv=compare32(bytes,16);
     if (bytes != 16) {
         pair(h, S(75184), sp+8, name, bytes);
         put(h, S(75188), sp, 8, S(6b5e));
@@ -129,21 +134,32 @@ static void optional(H *h, const U x[31], U sp, U pc, U name) {
         physical, pages, 0x33, 6);
 }
 
-int vm_sptm_boot_runtime_blobs_reference(const mapper_bus *bus, U entry,
-    const U registers[31], U sp, U return_pc, unsigned profile,
-    service_table_invoke_fn invoke, void *opaque, sptm_boot_runtime_blobs_result *r) {
-    (void)return_pc; if (!r) return 4;
-    memset(r, 0, sizeof(*r));
-    H h = {.bus=bus, .r=r, .invoke=invoke, .opaque=opaque, .profile=profile};
-    U x[31] = {0}; if (registers) memcpy(x, registers, sizeof(x));
-    r->value = x[0];
-    if (!setjmp(h.escape)) {
-        if (profile != 7) halt(&h, 3, entry, profile, 0);
-        if (entry != S(74a6c)) halt(&h, 4, entry, entry, 0);
-        bootargs(&h, x, sp);
-        optional(&h, x, sp, S(74be0), S(6a19));
-        optional(&h, x, sp, S(74c8c), S(6a33));
-        r->stop = S(74d38);
-    }
-    return (int)r->status;
+int vm_sptm_boot_runtime_blobs_state_at_reference(const mapper_bus *bus,U base,U entry,
+ const U registers[31],U sp,U return_pc,unsigned profile,
+ service_table_invoke_fn invoke,void *opaque,sptm_boot_runtime_blobs_result *r,
+ sptm_boot_runtime_blobs_state *state){
+ (void)return_pc;if(!r)return 4;
+ if(state)memset(state,0,sizeof(*state));
+ memset(r,0,sizeof(*r));H storage={.bus=bus,.r=r,.invoke=invoke,.opaque=opaque,.profile=profile,.base=base};H*h=&storage;
+ U x[31]={0};if(registers)memcpy(x,registers,sizeof(x));r->value=x[0];
+ if(!setjmp(h->escape)){
+  if(profile!=7&&profile!=8)halt(h,3,entry,profile,0);
+  if(entry!=S(74a6c))halt(h,4,entry,entry,0);
+  bootargs(h,x,sp);
+  optional(h,x,sp,S(74be0),S(6a19));
+  optional(h,x,sp,S(74c8c),S(6a33));
+  r->stop=S(74d38);
+ }
+ if(state&&!r->status){memcpy(state->x,x,sizeof(x));state->x[0]=r->value;state->x[19]=S(6a33);state->known_mask=UINT64_C(0x3ff80001);state->sp=sp;state->nzcv=h->nzcv;state->sp_known=state->nzcv_known=1;}
+ return (int)r->status;
+}
+int vm_sptm_boot_runtime_blobs_at_reference(const mapper_bus *bus,U base,U entry,
+ const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,
+ void *opaque,sptm_boot_runtime_blobs_result *r){
+ return vm_sptm_boot_runtime_blobs_state_at_reference(bus,base,entry,x,sp,ret,profile,invoke,opaque,r,0);
+}
+int vm_sptm_boot_runtime_blobs_reference(const mapper_bus *bus,U entry,
+ const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,
+ void *opaque,sptm_boot_runtime_blobs_result *r){
+ return vm_sptm_boot_runtime_blobs_at_reference(bus,UINT64_C(0xfffffff027000000),entry,x,sp,ret,profile,invoke,opaque,r);
 }

@@ -21,4 +21,14 @@ int vm_sptm_boot_image_descriptors_at_reference(const mapper_bus*,
  mapper_word image_base,mapper_word entry,const mapper_word registers[31],
  mapper_word sp,mapper_word return_pc,unsigned profile,service_table_invoke_fn,
  void*,sptm_boot_image_descriptors_result*);
+/* Successful internal-boundary state. Volatile registers outside the mask
+ * remain unknown; old Result and entry point layouts remain unchanged. */
+typedef struct {
+ mapper_word x[31],defined_mask,sp,nzcv,signed_lr;
+ unsigned nzcv_known;
+} sptm_boot_image_descriptors_state;
+int vm_sptm_boot_image_descriptors_state_at_reference(const mapper_bus*,
+ mapper_word image_base,mapper_word entry,const mapper_word registers[31],
+ mapper_word sp,mapper_word return_pc,unsigned profile,service_table_invoke_fn,
+ void*,sptm_boot_image_descriptors_result*,sptm_boot_image_descriptors_state*);
 #endif

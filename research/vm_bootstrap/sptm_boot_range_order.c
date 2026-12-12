@@ -89,6 +89,9 @@ static void validate(H*h,U x[31],U sp){
   /* The final iteration also retires this otherwise unused table load. */
   name=get(h,S(73a80),table,8);table+=16;
  }
+ /* Actual73A74/78/7C/80 execute even on the final accepted pair.
+  * X19 is the final otherwise-unused loaded word; X26 postincrements. */
+ x[19]=name;x[22]=previous_name;x[23]=previous_end;x[24]=16;x[26]=table;
  h->r->order_index=16;h->r->stop=S(73b4c);
 }
 static void fixup_node(H*h,const U x[31],U sp){
@@ -101,8 +104,8 @@ static void fixup_node(H*h,const U x[31],U sp){
  U value=x[13]+(raw&UINT64_C(0x7ffffffffff))+((raw<<13)&UINT64_C(0xff00000000000000));
  put(h,S(7382c),slot,8,value);h->r->fixup_value=value;h->r->value=value;h->r->stop=S(73830);
 }
-int vm_sptm_boot_range_order_at_reference(const mapper_bus*bus,U image_base,U entry,const U input[31],U sp,U return_pc,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_range_order_result*r){
- (void)return_pc;if(!r)return 4;memset(r,0,sizeof(*r));H storage={.bus=bus,.r=r,.invoke=invoke,.opaque=opaque,.profile=profile,.base=image_base};H*h=&storage;
+int vm_sptm_boot_range_order_state_at_reference(const mapper_bus*bus,U image_base,U entry,const U input[31],U input_known_mask,U sp,U return_pc,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_range_order_state*state,sptm_boot_range_order_result*r){
+ (void)return_pc;if(state)memset(state,0,sizeof(*state));if(!r)return 4;memset(r,0,sizeof(*r));H storage={.bus=bus,.r=r,.invoke=invoke,.opaque=opaque,.profile=profile,.base=image_base};H*h=&storage;
  U x[31]={0};if(input)memcpy(x,input,sizeof(x));r->value=x[0];
  if(!setjmp(h->escape)){
   if(profile!=7&&profile!=8)halt(h,3,entry,profile,0);
@@ -110,7 +113,14 @@ int vm_sptm_boot_range_order_at_reference(const mapper_bus*bus,U image_base,U en
   else if(entry==S(73914))validate(h,x,sp);
   else halt(h,4,entry,entry,0);
  }
+ if(state&&!r->status&&entry==S(73914)&&r->stop==S(73b4c)){
+  memcpy(state->x,x,sizeof(state->x));state->sp=sp;state->pc=r->stop;
+  state->known_mask=(input_known_mask&((UINT64_C(1)<<20)|(UINT64_C(1)<<21)|(UINT64_C(1)<<28)|(UINT64_C(1)<<29)))|(UINT64_C(1)<<19)|(UINT64_C(0x3f)<<22);
+ }
  return(int)r->status;
+}
+int vm_sptm_boot_range_order_at_reference(const mapper_bus*bus,U image_base,U entry,const U input[31],U sp,U return_pc,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_range_order_result*r){
+ return vm_sptm_boot_range_order_state_at_reference(bus,image_base,entry,input,0,sp,return_pc,profile,invoke,opaque,0,r);
 }
 
 int vm_sptm_boot_range_order_reference(const mapper_bus*bus,U entry,const U input[31],U sp,U return_pc,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_range_order_result*r){
