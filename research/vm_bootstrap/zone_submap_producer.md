@@ -89,3 +89,15 @@ The previously retained native `pmap_bootstrap` stop remains
 run. No native page/slab/metadata inventory or completed zone map is claimed.
 No background native/device job is started by this checker; all seven new
 scopes and C comparisons have finished.
+
+## Complete map-stock successor and startup ordering
+
+The newer `early_map_runtime.md` branch has completed map/entry/holes stock
+and an ordinary map through its actual PRNG/allocator. This resolves the
+early allocator implementation/inventory gap on that explicit function Bus.
+It does not supply this initializer's native parent or registered VA range.
+`early_submap_runtime.md` binds the remaining actual order: vm_map_init must
+return past87351A0/87351B0 before kmem_init's true kernel_map publication;
+zone_set_map_sizes then needs live BootArgs/sane_size before zone_init and
+zone_metadata_init. The newer ordinary map is not assigned to kernel_map.
+Those dependency/source receipts execute no old producer or allocator scope.

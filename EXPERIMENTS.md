@@ -1321,3 +1321,13 @@ root从此实际BL8735148首次cram Frame接原caller连续三cram，4278新增�
 保存三个恢复包20261212-vm-early-map-prng.tar.gz、20261212-vm-early-map-runtime.tar.gz、20261212-vm-object-initialization-lifecycle.tar.gz，分别50/27/67个原文件、923306/564234/900279B，压缩533921/298499/200628B；相对Q、依赖8676733及此前包，runtime另依赖PRNG包。原target/输入/C/失败/Frame全保留，排除so/o/pyc。整体目标继续active。
 
 下一实验假设：真实kmem/submap前驱存在先于物理页提交的VA结构生产路径；预期复用现有map/entry库存并保留原caller计数strict，若首先需要BootArgs/真实pmap则停止该路径并记录确切生产依赖。Claude只根据事实摘要建议尝试zone_submap_init/metadata；其“无需BootArgs”判断尚未执行验证。普通函数ABI map不作为native kernel_map替身。
+
+## 2026-12-12 原生前驱定位与VFS引用实作
+
+kmem/submap的VA-only假设已排除：原caller仍先需两计数，后续zone_set_map_sizes还在87320D8/2108/2114消费BootArgs/sane_size，实际kernel_map由不同pmap/范围/options的8733F00调用及8733F08发布；新原执行0，不移植普通map。SPTM原890B0首次查询实际是SPTM-ro，BootKC-ro在89164；DT物理范围经73FF8..7406C描述符及88770/88618生产转换表。KC能给出静态长度，PA起源仍是同次loader heap_top，不能由VA/fileoff生成原生PA。
+
+旧完整UPL获取依赖两份未追回资产r26-upl-complete/target-spans.json和cases/matrix-2-0-0-False/fixture-a2.json；24份相关恢复包与旧文档索引无该路径，不再重复搜索。本轮改为实作仍是pageout primitive的VFS vnode引用：假设普通live vnode在同Bus实际getwithref→put_from_pager→最后一次IO put→再get可完整取放锁并自然维护I/O引用/hold/thread状态；预期原字与独立C有序访问、RAM及架构一致，或者真实慢路径/回收依赖处停止。初始vnode/thread/CPU为明确函数ABI，不冒充原生vnode分配，不提供FS或锁成功服务。
+
+结果：原get先113词/C通过。真实put强制消费vfs_context_current，已定位thread+3E0实际是独立thread_ro，原startup spec AC15CF8为zone3/threads_ro/60B；真实zone_create_ext的808A800..874产生reciprocal02AAAAAB。按此几何在新的初始函数ABI声明range/metadata/owner，原get对新增storage所有读取不变，通过完整read-proof复用，未向held put塞成功上下文。新增两次put各168词及再get113词，共449新词，四阶段562词；独立C实际算I/O 1→2→1→0→1、hold各次归0、锁/preemption各次归0，74读/30写、18996B非private RAM及架构全匹配，四次实际返回值0。C直接调用既有802CA00算法，成功callee服务0；原生vnode/thread_ro分配、zone3物理库存及inactive/回收/FS路径继续独立。
+
+新增源代码vnode_reference.c/.h与checker，原始输入、四阶段target/C、thread_ro原声明/计算原字、read-proof、返回状态和Frame保全在Q/vfs-vnode-reference。恢复包20261212-vfs-vnode-reference.tar.gz为29成员/140979B原文/33912B压缩；原生前驱静态证据包20261212-vm-early-submap-predecessors.tar.gz为5成员/42799B原文/14161B压缩，两者相对Q、依赖8f7ce52及更早包，VFS源码同本次提交。整体目标继续active。

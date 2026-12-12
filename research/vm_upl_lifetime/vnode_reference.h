@@ -1,0 +1,16 @@
+#ifndef VFS_VNODE_REFERENCE_H
+#define VFS_VNODE_REFERENCE_H
+#include "page_release.h"
+
+typedef struct {
+ service_table_call pending;
+ mapper_word value,stop,missing,width,reads,writes,actions,vnode,thread,iocount,holds;
+ unsigned status,returned;
+} vfs_vnode_reference_result;
+/* Actual ordinary live-vnode getwithref/put_from_pager methods. The Bus owns
+ * vnode, thread/thread_ro/type metadata and CPU state. Profile1 serializes LSE;
+ * contended locks, reference sampling and inactive/reclaim keep real stops. */
+int vfs_vnode_reference(const mapper_bus*,mapper_word entry,mapper_word vnode,
+ mapper_word return_pc,unsigned profile,service_table_invoke_fn,void*,
+ vfs_vnode_reference_result*);
+#endif
