@@ -170,6 +170,125 @@ static U s_event(Schedule*s,U event,unsigned notify,unsigned start)
     }
     return previous;
 }
+/* Actual9C49C ->9CB84 timeslice/deadline callback. The interval is read
+ * from the current scheduler global; the timer conversion uses this Bus's
+ * own vtable and frequency fields through the existing timer algorithm. */
+static U s_interval_ticks(Schedule*s,U interval)
+{
+    U vt=s_read(s,0x9cb9c,0xd9d08,8),target=s_read(s,0xa589c,vt+0x38,8);
+    timer_result r;
+    int status=schedule_timer_reference_internal(target,0xd9d08,interval,0,0,0x9cbac,s->daif,
+        s_timer_read,s_timer_write,s_timer_arch,s,&r);
+    s->out->counter_reads+=r.counter_reads;s->daif=r.daif;
+    if(status)s_stop(s,status==TIMER_MISSING_ARCH?3:4,r.stop,r.missing,r.missing_size);
+    return r.value;
+}
+static U s_deadline_lock(Schedule*s)
+{
+    U enabled=s_disable(s);
+    if(s_read(s,0x968b8,0x50aac8,4))return 0x20002;
+    s_write(s,0x968d4,0x50aac8,4,enabled+1);return 0;
+}
+static void s_deadline_unlock(Schedule*s,U token)
+{
+    if(token)return;
+    U old=s_read(s,0x968e0,0x50aac8,4);s_write(s,0x968ec,0x50aac8,4,0);
+    s_restore(s,(uint32_t)(old-1));
+}
+static void s_deadline_enable(Schedule*s)
+{
+    U vt=s_read(s,0xa53e8,0xda328,8),target=s_read(s,0xa53f4,vt,8);
+    if(target!=0x94358)s_stop(s,4,0xa53fc,target,0);
+    /* Actual94370/94440: command3E with X2=1 returns at944B4.
+     * It does not write CNTP_CTL or infer any interrupt status. */
+}
+static U s_timer_convert(Schedule*s,U entry,U object,U value,U return_pc)
+{
+    timer_result r;int status=schedule_timer_reference_internal(entry,object,value,0,0,return_pc,s->daif,
+        s_timer_read,s_timer_write,s_timer_arch,s,&r);
+    s->out->counter_reads+=r.counter_reads;s->daif=r.daif;
+    if(status)s_stop(s,status==TIMER_MISSING_ARCH?3:4,r.stop,r.missing,r.missing_size);
+    return r.value;
+}
+static U s_arch_timer_convert(Schedule*s,U entry,U object,U value)
+{
+    if(entry!=0x945ac)s_stop(s,4,0x9ca70,entry,0);
+    U ratio=s_read(s,0x945ac,object+0x30,4);
+    if(ratio)return ratio*value;
+    U hz=s_read(s,0x945bc,object+0x2c,4);
+    return (hz*value+999999)/1000000;
+}
+static void s_arch_timer_arm(Schedule*s,U entry,U object,U interval)
+{
+    if(entry!=0x944c8)s_stop(s,4,0x9ca18,entry,0);
+    U requested=interval>1?interval:1,part=requested<UINT32_C(0x7fffffff)?requested:UINT32_C(0x7fffffff);
+    U remainder=requested-part;unsigned enabled=(unsigned)s_disable(s);
+    s_write(s,0x944f8,object+0x48,8,remainder);
+    (void)s_action(s,MAPPER_MSR,0x944fc,UINT32_C(0x7fffffff));
+    (void)s_action(s,MAPPER_DSB,0x94500,0xf);
+    (void)s_action(s,MAPPER_MSR,0x94508,1);
+    (void)s_action(s,MAPPER_DSB,0x9450c,0xf);
+    (void)s_action(s,MAPPER_MSR,0x94510,part);
+    (void)s_action(s,MAPPER_DSB,0x94514,0xf);
+    s_restore(s,enabled);
+}
+static void s_deadline_program(Schedule*s,U object,U now)
+{
+    U configured=s_read(s,0x9c980,0x50ac2c,1),same;
+    if(configured==1){same=!!s_read(s,0x9c9a8,0x50ac2d,1);}
+    else{
+        U vt=s_read(s,0x9ca1c,0xda328,8),target=s_read(s,0x9ca28,vt+0x18,8);
+        if(target!=0x944c0)s_stop(s,4,0x9ca34,target,0);
+        s_write(s,0x944c0,0xda360,8,0x9ca84);s_write(s,0x944c0,0xda368,8,0);
+        vt=s_read(s,0x9ca38,0xd9d08,8);target=s_read(s,0x9ca44,vt+0x38,8);
+        s_write(s,0x9ca54,0x50ac2c,1,1);
+        U ticks=s_timer_convert(s,target,0xd9d08,1,0x9ca5c);
+        vt=s_read(s,0x9ca5c,0xda328,8);target=s_read(s,0x9ca68,vt+0x40,8);
+        U arch_ticks=s_arch_timer_convert(s,target,0xda328,1);same=ticks==arch_ticks;
+        s_write(s,0x9ca7c,0x50ac2d,1,same);
+    }
+    U deadline=s_read(s,0x9c9b4,object+0x10,8),interval=deadline>=now?deadline-now:0;
+    if(!same&&deadline>now){
+        U vt=s_read(s,0xa552c,0xd9d08,8),target=s_read(s,0x9c9d0,vt+0x30,8);
+        (void)s_timer_convert(s,target,0xd9d08,interval,0x9c9d8);
+        s_stop(s,4,0x9e098,0x9e098,0);
+    }
+    U vt=s_read(s,0x9c9fc,0xda328,8),target=s_read(s,0x9ca08,vt+0x20,8);
+    s_arch_timer_arm(s,target,0xda328,interval);
+}
+static void s_deadline_insert(Schedule*s,U object,unsigned program)
+{
+    U head=s_read(s,0x9c870,0xda248,8),deadline=s_read(s,0x9c874,object+0x10,8);
+    U cursor=head,before=0;
+    while(cursor){
+        U node=cursor;cursor=s_read(s,0x9c898,node,8);
+        if(node==object){
+            U next=s_read(s,0x9c8b8,object,8),previous=s_read(s,0x9c8b8,object+8,8);
+            s_write(s,0x9c8c4,(next?next:0xda248)+8,8,previous);
+            previous=s_read(s,0x9c8c8,object+8,8);s_write(s,0x9c8cc,previous,8,next);
+        }else if(!before){
+            U other=s_read(s,0x9c8a8,node+0x10,8);if(deadline<other)before=node;
+        }
+    }
+    U link,previous;
+    if(before){link=before+8;previous=s_read(s,0x9c8dc,link,8);
+        s_write(s,0x9c8e0,object,8,before);s_write(s,0x9c8e0,object+8,8,previous);
+    }else{link=0xda250;previous=s_read(s,0x9c8f0,link,8);
+        s_write(s,0x9c8f4,object,8,0);s_write(s,0x9c8f4,object+8,8,previous);}
+    previous=s_read(s,0x9c8f8,link,8);s_write(s,0x9c8fc,previous,8,object);s_write(s,0x9c900,link,8,object);
+    if(!head)s_deadline_enable(s);
+    if(program&&s_read(s,0x9c920,0xda248,8)==object){
+        U now=s_ticks(s,0x9c934,0xa50d8,0xa50dc);
+        s_deadline_program(s,object,now);
+    }
+}
+static void s_deadline_callback(Schedule*s)
+{
+    U interval=s_read(s,0x9c4a0,0x50ac38,4),ticks=s_interval_ticks(s,interval);
+    U token=s_deadline_lock(s),now=s_ticks(s,0x9cbb4,0xa50d8,0xa50dc);
+    s_write(s,0x9cbd0,0xd9e40,8,now+ticks);s_write(s,0x9cbd0,0xd9e48,8,0);
+    s_deadline_insert(s,0xd9e30,1);s_deadline_unlock(s,token);
+}
 static U s_selector(Schedule*s)
 {
     U token=s_lock(s);(void)s_event(s,2,1,1);
@@ -190,7 +309,11 @@ static U s_selector(Schedule*s)
         s->out->selected_thread=current;s->out->selected_context=context;
         if(s_read(s,0x94898,0x50ac2b,1)&&!s_read(s,0x948a0,current+0x2a,1)){
             s_write(s,0x94900,0x50ac2b,1,0);
-            if(s_read(s,0x94904,0x50ac68,8)&&s_read(s,0x9490c,current+0x2b,1)==1)s_stop(s,4,0x94918,0x9c49c,0);
+            U callback=s_read(s,0x94904,0x50ac68,8);
+            if(callback&&s_read(s,0x9490c,current+0x2b,1)==1){
+                if(callback!=0x9c49c)s_stop(s,4,0x94918,callback,0);
+                s_deadline_callback(s);
+            }
         }
         if(context){
             (void)s_action(s,MAPPER_MSR,0x948ac,context);

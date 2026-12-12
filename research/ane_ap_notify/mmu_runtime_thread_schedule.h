@@ -26,6 +26,11 @@ typedef struct {
  * status1/2: missing read/write;3: missing architecture;4: unsupported actual
  * callee/branch. Earlier successful operations remain committed on a stop.
  * No exception delivery, ERET, native IRQ or foreign CPU/context is supplied.
+ * The selected system-thread9C49C callback executes the real9CB84 deadline
+ * conversion/lock/list insertion and9C968 first timer configuration. Its
+ * current same-rate clock branch programs944C8 CNTP_TVAL/CTL with actual
+ * MSR/DSB callbacks. Missing counter observations stay strict; the unequal
+ * clock9E098 transport branch is an explicit unresolved original boundary.
  */
 int runtime_thread_schedule_reference(const mapper_bus *,
     const thread_schedule_frame *,mapper_word daif,thread_schedule_result *);

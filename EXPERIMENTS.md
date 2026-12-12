@@ -1007,3 +1007,33 @@ DART段交付结果：4次新segment访问/1次恢复、3允许交付/3阻止，
 新增恢复包recovery-data/20261211-ane-first-svc-dart-segment.tar.gz含101文件/25711608B原始/2502184B压缩，相对Q解压；先保留0ff30c8及更早包作为父依赖。本包增量保存adopt两段及有限counter输入、新IRQ/request C、全部首SVC/FP/context/selector/ERET现场及C、DART段交付；生成so/o/pyc排除，旧包未覆盖。
 
 下一实验：从实际ERET后9C254 worker入口，使用同Bus当前Frame、2000583C80栈、2000583C90 context和剩余一次counter观测执行原worker。预期其真实startup signal/等待或下一缺项；不导入旧独立worker RAM/CPU bank，不重跑已通过adopt/SVC/selector，先保存新增target再比较。完整启动和硬件状态仍待继续还原。
+
+## 2026-12-12 同reset服务表worker首次执行
+
+实际9C254 ERET后原worker新增159词/完整Unicorn通过，X0=DA1D8/X1=A3D18经trampoline直接进入本机服务表worker；command7中消耗最后一次100000600后，现94644/LR94700/SP2000583B40缺下一counter。原生硬件采样未知，不套旧23C84握手，也不补其状态。
+
+下一实验：在该实际缺counter现场，明确提供八次独立软件观测100000700、100000800、100000900、100001000、100001100、100001200、100001300、100001400，逐项仅绑定94644/D53BE028，耗尽严格停；沿既有48MHz软件profile执行真实command7返回与A3D18循环。预期进入本机empty pending状态转换/等待或新代码依赖，不插入工作项或旧worker RAM。新增target先存，原前缀与旧检查不重跑。
+
+结果：有限trace仅消费100000700(position7→8/15)，新增94原词/Unicorn通过，worker累计253词；原command7真实返回，现A3FC4入口X0=DA1D8/X1=1/X2=21/X3=1，缺函数绑定。下一实验绑定已静态确认无表数据的完整A3FC4..A42C8及原helper窗口，真实调用返回A3F24先保存独立scope；预期按当前服务状态做转换/通知/优先级处理，新的缺输入继续严格保留，不导入目标写。
+
+转换中间结果：第一callback98530实际old1/new21分支返回；第二callback9EC3C沿真实十record发送到A1ECC，当前DA108=0逐次返回80000007，原A229C/A22C0日志及A0224回调注册执行后已真实返回A4084。中途仅补准确原指令窗口，没有新增RAM/设备/架构输入。下一实验从该实际A4084继续转换剩余vector循环至原A3F24返回点，保持已经改变的heap/vector对象和剩余counter ledger；新target先存，仅检查新增词。
+
+转换尾新结果：lookup A10E4实际DA278=0返回80000008，随后A3F80优先级/保护区尾触发原延迟调度；尚未回A3F24，真实9B764 SVC/error3停。当前worker context2000583C90、SP2000583AF0、DAIF80，counter position13/15；100001300/1400两项尚未消费。
+
+下一实验：复用既有明确EL1t no-routing架构规则投递当前第二SVC，原vector先在92C70保存完整worker context，再执行本机selector至92D60。全部输入沿当前Bus，包括前次已保存的System Thread context2000572110；不导入旧独立bootstrap Frame，不新增RAM/寄存器/clock值。预期高优先级System Thread被选中，或准确新缺项；每阶段先存target，再只比较新增词和新C输入。
+
+第二SVC结果：原vector完整保存worker context，selector触发实际timeslice/deadline arm回调9C49C，404新增原词/完整Unicorn通过后严格缺代码。下一实验绑定9C49C/9CB84及同步timer queue9C850..9CA84纯Text与精确helpers，保留9CA84异步IRQ入口未执行；按本机50AC38=2710、DA248空队列/真实DA328 timer对象生产首次enqueue，不填队列/返回值/硬件读值。预期真实设置deadline并继续原selector，或遇到新架构/设备输入严格保存。
+
+Timeslice队列原词续接已到94644的下一独立counter缺项，已有1300/1400两值消费完，position15/15；原完整context和timer queue此前副作用保留。下一实验在此实际故障点声明16个有限软件counter样本100001500至100003000（逐项CLI列出、只绑定94644/D53BE028，无默认延续），沿本机timer queue/架构timer/selector继续到92D60或首新硬件值缺项。C对照按真实准入点续接，不把这批输入倒写成早期原始bank；未知native clock分支仍保留。
+
+第二次selector和原寄存器恢复实际到92D60；vector/selector四段累计1021原词全部Unicorn通过。原ERET及独立C真实返回System Thread PC9B768/SP EA7F0/NZCV8/SPSel0/DAIF280，完整Frame/bank/6418096B RAM/Device一致，没有从旧独立bootstrap恢复CPU。
+
+下一实验：从该真实9B768现场沿原request锁/状态判断/保护区与factory栈退回工厂调用之后7C34（7C30是BL本身）。只使用当前Bus字节、已生产D8948/context2000572110和剩余有限counter；不插入wait返回值/栈内容，不跳过current+2A非零分支。预期真实返回本线程handle或下一缺项；先存target，再比较新增原词/独立C。
+
+下一原业务已静态定位：7C34..7CA4配置初始化→malloc50→GPIO8874..88A8→通用构造2205C..2210C，7CA0写config+140，下一自然边界7CA4。所需父构造/registry/heap原字已有可复用；32734..3273C为默认callback真实代码。SIMD常量B0150..B0170、GPIO字符串B46CE..B46D3和D41B0/D4850/D4E80/D4EB8 vtable是数据，禁止混入代码窗口；若实际读到缺字节，再按同UUID/原mapping/文件或真实writer依据准入。该GPIO阶段尚未运行。
+
+本批最终结果：服务worker4549原词、第二SVC/selector1021原词、System Thread返回148原词，共5718新增原词全部Unicorn通过；另执行一次SVC/一次ERET架构交付。独立C已覆盖真实worker入口/command7、A3FC4整链、10record/12空channel失败/6日志/真实heap节点D8908、8830条件分支、第二context/deadline队列/完整寄存器恢复/ERET，以及9B768→7C34返回。三个服务状态字段均21，worker priority0、request1触发真实中途抢占，原转换函数未伪造A3F24返回。
+
+第二selector新完整C：200有序读/45写、6348464B非栈RAM、38架构动作及完整Frame/bank/inputs/domain一致；真实position15准入16软件counter，初始bank未倒灌未来值。原ERET与C恢复9B768/SP EA7F0/DAIF280；随后新return C53数据访问(37读16写)/4架构动作、全部6418096B RAM/完整Frame一致，实际7C34/X0D8948/SP EA8E0/DAIF200，counter18/31，余13。所有原target在检查前保存，已通过旧case均缓存复用。异步9CA84 IRQ、不同速率9E098和return非普通状态/trace路径保持精确严格边界，完整native启动及硬件输入仍待后续。
+
+恢复包recovery-data/20261212-ane-service-worker-preemption.tar.gz含138文件/69970247B原文件/5170575B压缩，相对Q解压；保存本批全部worker/转换/records/boot callback、第二SVC/deadline/ERET和System Thread返回target/输入准入/原词对照/C输入输出，依赖2d048b3及更早父包。旧包保留，so/o/pyc不入包，构建源随包保留。下一游标7C34，继续GPIO构造与config+140真实发布，不宣称整体完成。
