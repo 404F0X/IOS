@@ -31,6 +31,7 @@
 - range成功状态、image/883D4、optional/runtime显式base/profile8及known-state已实现，独立ABI共38939新词通过，source21缺Aux与TrustCache gap保留；证据sptm_boot_range_order_state.md、sptm_boot_image_descriptors_relocated.md、sptm_runtime_blobs_relocated.md。
 - 显式raw输入控制由同main完整range→image→optional→runtime到74D38，32297新词/5824访问/1104PAC/320213B全RAM及中间/最终knownCPU通过；实际自产20条40B描述符，BootKC-bx kind6；Aux-disabled/TrustCache10000/BootArgs4000在原始ADT发布前声明，padding仍未知；证据sptm_main_image_descriptors.md及Q/sptm-main-image-descriptors/C-v1/。
 - arm-io显式base/profile8六case5088新词/1459访问/142PAC通过，原T8132 compatible flag0，软件t8140/8B前缀flag1，三条strncmp RETAB均匹配；证据sptm_boot_arm_io_relocated.md。
+- 实际同main20行inventory→arm-io缺节点路径574词/218访问/24PAC/320221B全RAM通过，真实75138→94A44参数一致；571词绑定现场只续跑最后3词，无caller/queryglobal覆盖；证据sptm_main_arm_io.md及Q/sptm-main-arm-io/C-v1/checks.json。
 - CTRR显式base/profile8两case14787新词通过：unknown首766C0/raw D518B000严格停并保留十二global，明确community/maintenance软件域真实返回74EFC；全86946B RAM及knownCPU/PAC/vendor匹配；证据sptm_boot_ctrr_relocated.md。
 - post-CTRR显式base/profile8两case601新词通过，真实两descriptor和phase OR8均保全，正常74F8C→88770 pending，bit3诊断74B18→94A84；证据sptm_boot_post_ctrr_relocated.md。
 - CTRR四bound来自固件DATA_CONST初值59230/59238=MAX、59240/59248=0，已在SPTM-ro；88770后按自产descriptor flags20/40更新min/max，首次CTRR无需fixture补值；证据sptm_ctrr_bounds_producer.md。

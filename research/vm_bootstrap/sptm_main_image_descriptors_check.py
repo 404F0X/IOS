@@ -92,7 +92,7 @@ def build(out):
  lib.vm_sptm_boot_runtime_blobs_state_at_reference.argtypes=common+[C.POINTER(runtime.Result),C.POINTER(BlobState)]
  return lib,image.Result,optional.Result,runtime.Result
 
-def reference(c,stages,out):
+def reference(c,stages,out,*,continuation=None):
  lib,ImageResult,OptionalResult,RuntimeResult=build(out/'combined')
  serial=tail.fixups.main.image.vr.pl.serial
  def run(ctx):
@@ -121,7 +121,10 @@ def reference(c,stages,out):
     assert orr.stop==b+0x74a6c and ost.sp_known and ost.known_mask&preserved==preserved
     seams[str(orr.stop)]=dict(x=list(ost.x),known_mask=ost.known_mask,sp=ost.sp,nzcv=ost.nzcv,nzcv_known=ost.nzcv_known)
     lib.vm_sptm_boot_runtime_blobs_state_at_reference(C.byref(bus),b,orr.stop,ost.x,ost.sp,b+0x74d38,8,invoke,None,C.byref(rtr),C.byref(rst));phase='runtime';r=rtr
-  return dict(scope='same-main-image-optional-runtime',range=rangestate,**snapshot(start,r,phase=phase,seams=seams,image=serial(ir),optional=serial(orr),runtime=serial(rtr),final_state=serial(rst)),C_imports_target_RAM_or_Frame=False,native_boot_admission=False)
+  data=dict(scope='same-main-image-optional-runtime',range=rangestate,**snapshot(start,r,phase=phase,seams=seams,image=serial(ir),optional=serial(orr),runtime=serial(rtr),final_state=serial(rst)),C_imports_target_RAM_or_Frame=False,native_boot_admission=False)
+  if continuation is not None:
+   data['continuation']=continuation(dict(ctx,descriptor_result=r,descriptor_state=rst))
+  return data
  return mainws.composed_reference(c,stages,out/'main-lineage',continuation=run)
 
 def find(g):
