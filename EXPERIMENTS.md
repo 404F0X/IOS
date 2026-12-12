@@ -1546,3 +1546,7 @@ main新image producer73B4C..74664五case23371原词/C通过，原source21字段�
 并行CTRR十二case16460新原词/C通过，28060逻辑前驱词（唯一14030）全读证明复用；5574公共访问/诊断/RAM/架构匹配。真实74DB0 gather调76524，source21自产十二字段，native bank到766C0首MSR严格停；独立fresh m1n1 bank+显式maintenance域完成16actions返回74EFC。原T8132模板真缺586F8，声明模板node ABI后仍缺CL4-rx，不拿source21 RAM填它。首次编译warning失败保留C/，修正C2未重跑original。证据Q/sptm-boot-ctrr/C2/checks.json。整体goal active，完整main/native启动及其余约定组件未完成。
 
 恢复包20261212-sptm-pauth-mmu-ctrr.tar.gz保存PAuth/MMU/MMU-probe/CTRR四目录166成员、3744419B原文、1545543B压缩，代码源0b5ea7e，依赖fde3a6f及entry-source-main与此前固件/固定m1n1；含全部原输入/原target/Frame/keys/overlays/trace/C对照/源缓存/后端失败/RESTORE，排除so/o/pyc及完整Apple镜像。打包未重跑检查。
+
+并行post-CTRR真实74EFC..74F90十case1281新原词/C通过，74067逻辑旧词（唯一14787）读证明复用、11546公共访问及RAM/strict/架构一致；实际A51A8=3000100000，AVAILABLE(kind0) PA3000100000/pages3FC0，PHYS_SLIDE(kind11) PA3000000000/pages800，count0→2/phase5→13，真实pending88770四参数匹配。原community输入续接2词缺BootArgs.memSize；正向另声明四BootArgs字段和caller X21/X28 ABI，未提供caller时真实74F78 unaligned atomic停点保留。源模型仍native false。证据Q/sptm-boot-post-ctrr/C2/checks.json。
+
+源lookup定位到固定m1n1 HV._write_boot_args1823..1837/call2252，以及HV.start2327..2330最终ADT序列化/写入。AuxKC没有默认sentinel；TrustCache原取live ADT pair，当前F600为显式file-backed选择，后期writer无round操作。连续source pipeline仍先缺live RTBuddySeg/SEPFW/preoslog及可能LPOL；未把静态文件宣称为运行态tuple。接下来实现原BootArgs writer的独立函数ABI并保留连续native缺口。原文路径和调用链补入sptm_boot_range_order.md。

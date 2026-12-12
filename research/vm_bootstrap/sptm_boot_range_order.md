@@ -157,3 +157,24 @@ fields/literals. Original file-backed declarations total2288B with overlaps.
 Large evidence files mainly preserve245982 memory accesses, including245632
 individual zero-byte writes, plus16880 PCs and3838 DCZVA events per workspace
 target. Full evidence remains intact; no separate export format was added.
+
+## Source-loader input boundary clarified
+
+Pinned m1n1 `proxyclient/m1n1/hv/__init__.py:1425..1427` copies the
+live ADT and BootArgs. The image list at2066..2139 has no default AuxKC
+sentinel writer; absent AuxKC stays absent unless an upstream live property
+or explicit caller modification supplies it. The TrustCache pair at2153..2158
+comes from the live ADT, including its runtime length. The F600 in this
+analysis is an explicit file-backed input choice, not a recovered live pair.
+The later BootArgs/ADT writers do not round that published length or remove
+the observed A00 gap. Those writers therefore cannot fix this recipient's
+range-order rejection.
+
+The actual final writers are `HV._write_boot_args:1823..1837` (called2252),
+using `BootArgs_r1/r2/r3` from `tgtypes.py`, and `HV.start:2327..2330`
+calling `self.adt.build()` before publication. Continuous source execution
+still first needs the live RTBuddySeg/SEPFW/preoslog source ranges and bytes;
+LPOL may additionally come from live `boot-object-manifests.lpol`. Static
+firmware files do not produce these runtime tuples. An isolated writer ABI
+can reconstruct the source functions while these continuous dependencies
+remain explicit. No existing target was rerun for this source lookup.
