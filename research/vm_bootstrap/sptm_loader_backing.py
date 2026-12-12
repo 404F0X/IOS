@@ -16,7 +16,7 @@ class Unbacked(RuntimeError):
 
 class LoaderBacking:
     def __init__(self,plan):
-        abi=plan['allocation_abi'];self.base=abi['guest_base'];self.capacity=abi['capacity']
+        abi=plan['allocation_abi'];self.base=abi['guest_base'];self.capacity=abi['capacity'];self.physical_base=abi['physical_base']
         self.rows=sorted(plan['rows'],key=lambda row:row['base'])
         self.starts=[row['base']for row in self.rows];self.overlays=[];self.overlay_starts=[];self.handles={}
         end=self.base
@@ -84,10 +84,15 @@ class LoaderBacking:
             if stop<=address or start>=end:rows.append((start,old));continue
             if start<address:rows.append((start,old[:address-start]))
             if stop>end:rows.append((end,old[end-start:]))
-        rows.append((address,data));rows.sort(key=lambda row:row[0]);self.overlays=rows;self.overlay_starts=[row[0]for row in rows]
+        rows.append((address,data));rows.sort(key=lambda row:row[0]);merged=[]
+        for start,payload in rows:
+            if merged and merged[-1][0]+len(merged[-1][1])==start and merged[-1][0]//4096==start//4096 and len(merged[-1][1])+len(payload)<=4096:
+                old_start,old_data=merged[-1];merged[-1]=(old_start,old_data+payload)
+            else:merged.append((start,payload))
+        self.overlays=merged;self.overlay_starts=[row[0]for row in merged]
 
     def state(self):
-        return dict(physical_base=self.base,capacity=self.capacity,produced_rows=len(self.rows),
+        return dict(load_base=self.base,physical_base=self.physical_base,capacity=self.capacity,produced_rows=len(self.rows),
             overlay_bytes=sum(len(data)for _,data in self.overlays),
             overlays=[dict(address=start,data=data.hex())for start,data in self.overlays],
             allocation_padding='unknown until written',native_boot_admission=False)
