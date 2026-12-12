@@ -97,6 +97,7 @@ class Domain(mmu.Domain):
   for page in self.pages:self.cpu.mem_unmap(page,0x1000)
   loadbase=self.c['image_load_base'];size=self.c['plan']['images']['SPTM']['image_size']
   self.cpu.mem_map(loadbase,size);self.cpu.mem_write(loadbase,reader.read(loadbase,size));self.main_reader=reader
+  self.main_physical_pages=set(range(loadbase,loadbase+size,0x1000))
   for name,enc in {'tcr_el1':(3,0,2,0,2),'ttbr0_el1':(3,0,2,0,0),'ttbr1_el1':(3,0,2,0,1),'mair_el1':(3,0,10,2,0),'sctlr_el1':(3,0,1,0,0)}.items():self.cpu.cpr_write(*enc,self.regs[name])
   self.cpu.reg_write(A.UC_ARM64_REG_PSTATE,self.pstate)
   self.main_words,self.main_decoded,_=bind(self.c)
@@ -105,6 +106,31 @@ class Domain(mmu.Domain):
    assert physical is not None and reader.read(physical,n)==self.main_words[pc]
    self.pac_fetches.append(dict(pc=pc,physical=physical,word=reader.read(physical,n).hex(),path=path))
   self.cpu.hook_add(uc.UC_HOOK_CODE,code)
+ def write_physical(self,address,data):
+  """Commit to this C recipient and its CPU backing, including raw DT pages.
+
+  Mapping a CPU API page grants no guest bytes: LoaderBacking remains the
+  authority for every data access and produced-root walk. Only known raw or
+  independently produced bytes initialize the new physical page.
+  """
+  reader=self.main_reader;assert reader is not None;data=bytes(data);reader._bounds(address,len(data))
+  if not data:return
+  try:
+   for page in range(address&~0xfff,((address+len(data)-1)&~0xfff)+1,0x1000):
+    if page in self.main_physical_pages:continue
+    if not any(lo<=page and page+0xfff<=hi for lo,hi,_ in self.cpu.mem_regions()):self.cpu.mem_map(page,0x1000)
+    for at in range(page,page+0x1000,8):
+     try:raw=reader.read(at,8)
+     except Unbacked:
+      for j in range(8):
+       try:raw=reader.read(at+j,1)
+       except Unbacked:continue
+       self.cpu.mem_write(at+j,raw)
+     else:self.cpu.mem_write(at,raw)
+    self.main_physical_pages.add(page)
+   self.cpu.mem_write(address,data)
+  except uc.UcError as error:raise Unbacked(address,len(data),'software CPU physical backing unavailable: '+str(error))from error
+  reader.write(address,data)
  def pac(self,kind,pc,target,modifier):
   assert self.main_reader is not None and kind in(16,17)
   assert all(self.cpu.cpr_read(*enc)==self.regs[name]for name,enc in mmu.prior.KEY_ENCODINGS.items())
@@ -222,7 +248,7 @@ def reference(lib,c,tp,pp,parent_library,*,continuation=None,domain_type=Domain)
   @Write
   def write(_,pc,a,n,v):
    try:
-    physical=translate(a,n,pc,'w');data=(v&((1<<(8*n))-1)).to_bytes(n,'little');reader.write(physical,data);domain.cpu.mem_write(physical,data)
+    physical=translate(a,n,pc,'w');data=(v&((1<<(8*n))-1)).to_bytes(n,'little');domain.write_physical(physical,data)
    except Unbacked as error:strict.append([2,pc,a,n,str(error)]);return 0
    accesses.append(['w',pc,a,n,data.hex()]);return 1
   @Action

@@ -52,3 +52,14 @@ wsl -d Codex-AppleResearch -u researcher --cd /mnt/c/Users/Color_Fox/apple-resea
 ```
 
 Existing target/C files are cached. New outputs stay under the existing Q path, which root relocated to G storage after the C-volume space failure; no target was deleted. The next real instruction is73670 (phase/BootArgs-copy/DT prefix), before the existing workspace producer73878.
+
+Descendants use `Domain.write_physical(PA,data)` to commit to the same physical
+reader and retained CPU backing. For a new CPU API page it initializes only
+bytes already known to this recipient's raw source or own producers. Unknown
+bytes remain unknown to every Bus read and page-table walk. The CPU write must
+succeed before the reader commits; an unavailable physical API mapping becomes
+a strict `Unbacked` result. This fixes the seed-erasure case whose destination
+was a raw ADT page outside the initially mapped SPTM image. Evidence is
+`Q/sptm-boot-entropy/seed64-copy-clear/C-seed64-v3/`; the original875-word target
+was retained. Parent result lists are snapshotted before live continuations so
+their serialized observations retain their own scope.

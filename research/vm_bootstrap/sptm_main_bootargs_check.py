@@ -40,7 +40,7 @@ def reference(lib,c,stages,out,*,continuation=None,domain_type=fixups.Domain):
   def write(_,pc,a,n,v):
    physical=a
    try:
-    physical,path=translate(a,n);data=(v&((1<<(n*8))-1)).to_bytes(n,'little');reader.write(physical,data);domain.cpu.mem_write(physical,data)
+    physical,path=translate(a,n);data=(v&((1<<(n*8))-1)).to_bytes(n,'little');domain.write_physical(physical,data)
    except fixups.Unbacked as e:strict.append([2,pc,physical,n,str(e)]);return 0
    accesses.append(['w',pc,a,n,data.hex()]);translated.append(dict(mode='w',pc=pc,VA=a,PA=physical,bytes=n,path=path));return 1
   @Action

@@ -10,7 +10,9 @@ Q的 `typed-startup-dt-producer/checkpoint.json.gz` 保留PE和原DT callback两
 
 当前未提供实机BootArgs的DT地址、长度、video与运行期chosen补充；固件DT模板留在外部资产，没有改写BootArgs、PE_state或DTInitialized。此前ANE独立Bus的PE/DT结果保留独立来源。整体启动及本PE调用仍待真实输入。
 
-本目标的SPTM启动路径在 `a8c4068/6c` 保存入口参数，`814f6d8..6ec` 将传入的完整 `0x480` 字节BootArgs复制到 `79d89e8`，`814f6f4` 发布全局指针，再由 `814f818..820` 调PE。`deviceTreeP/Length` 在这条路径原样复制；本组件的 `4d0000` 地址不是该原生复制目标。公开依据为 `osfmk/arm64/sptm/start_sptm.s:136`、`arm_init_sptm.c:621`。另一条arm_vm路径的 `PE_slide_devicetree` 更新PE字段，不能替代当前交接输入。
+本目标的XNU在SPTM配置下的启动路径在 `a8c4068/6c` 保存入口参数，`814f6d8..6ec` 将传入的完整 `0x480` 字节BootArgs复制到 `79d89e8`，`814f6f4` 发布全局指针，再由 `814f818..820` 调PE。`deviceTreeP/Length` 在这条路径原样复制；本组件的 `4d0000` 地址不是该原生复制目标。公开依据为 `osfmk/arm64/sptm/start_sptm.s:136`、`arm_init_sptm.c:621`。另一条arm_vm路径的 `PE_slide_devicetree` 更新PE字段，不能替代当前交接输入。
+
+前驱闭源SPTM main是另一处复制：`7368C`明确传入长度`0x488`，目标为`S+58258`，见[实际main复制](../vm_bootstrap/sptm_main_bootargs.md)。公开ARM64 XNU `boot.h`及固定m1n1的revision3结构止于`memSizeActual@0x478`，总长`0x480`；SPTM输入末尾额外8B的字段语义仍缺依据。两个复制长度按各自实际调用域保留。
 
 实现或输入改变后才运行：
 

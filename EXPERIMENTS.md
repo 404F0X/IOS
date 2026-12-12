@@ -1590,3 +1590,13 @@ main完整438 fixup现已接真实物理MMU祖先：实际VA FFFFFE00186F7638→
 
 
 本批代码d192c0c已推送私有分支。恢复包20261212-sptm-dt-main-source.tar.gz从实际G目录收集八个已完成scope，517成员/25853826B原文/3120917B压缩，源d192c0c、依赖749bab3及main-fixups-bootargs与此前恢复包。保存全部原输入/源码结果/机器码target/Frame/keys/全栈RAM/有序访问/读证明/失败和C源码快照，附RESTORE；排除so/o/pyc及完整Apple执行镜像，未重跑guest。workspace relocated和entropy仍在执行，未把未完成结果列入该包。
+
+
+静态源码消除BootArgs边界混淆：实际SPTM7368C传0x488，公开XNU arm64 boot.h与m1n1 r3均止于memSizeActual@478、总长480；XNU自己的814F6D8复制480再发布const_boot_args。STATE旧句误把后者归给SPTM，现已更正归属；SPTM额外8B语义仍未知，公开boot_flags已在470内，不能据此命名额外字段。没有新guest或旧scope执行。
+
+
+新actual-MMU workspace/bzero两case16388新原词/C通过，32234祖先词CPU/原字/全读证明复用：source21 BootKC-rs PA30058F4000/span3C000的明确函数ABI，实际startFFFFFE00158F4000/endFFFFFE0015930000，正向15876词、245810有序访问/315348B全部RAM/18PAuth/3838次DCZVA与C一致到73914；未知策略512词在6BA24停，已退休范围/vector store保留。主main连续caller仍未接，原高VA/MMU-off失败均保留且诊断模式只读。C复用真实MMU helper harness，未重跑旧linked原词。
+
+新751F0 entropy三case共3348新原词/C通过（含加入random-seed64后实际DT新树967词）：缺seed691词/265全访问在752FC→94A84真实诊断；seed64 875词/340全访问/72460B全RAM/36真实PAuth，复制01..40后源64B全零，RETAB返回736CC；capacity32 815词/297访问真实752CC→94A84诊断，全逃逸栈一致。旧DT939及header35均按实际输入/defined寄存器/全部读取证明复用；改变树的原DT967词只执行一次，容量控制复用该祖先，未移植未知volatile/SIMD。
+
+entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader后CPU mem_write遇未映射ADT物理page，异常被ctypes吞掉。C-seed64-v1标记无效保留；v2局部严格map通过；root新增Domain.write_physical统一方法，只从本C raw/自产已知字节初始化物理CPU page，CPU写成功后才提交Reader，UC错误转Unbacked；fixups/BootArgs/DT共享write全部调用此法。最终C-seed64-v3使用统一方法，重用同875词target完整通过，未新增guest。该修复与真实seed擦除一起验证，旧scope不重跑。下一主caller736CC长度发布与cl4-entropy查询尚未接；native finalDT/完整BootArgs/entropy及后续组件均未完成，goal保持active。
