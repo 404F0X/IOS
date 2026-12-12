@@ -38,4 +38,6 @@
 | [maderix/ANE](https://github.com/maderix/ANE) | 私有API调用、MIL图和性能/训练实验代码 | README要求macOS15+、测试M4；用于用户态与编译接口研究，目标iPadOS17.6.1适配未完成 |
 | [论文实验exclaves_dylib](https://github.com/Moritz209/exclaves_dylib) | 论文明确链接的corespeechd注入实验dylib源码 | 作者README记录读取仍是全零；此仓库覆盖实验客户端，SPTM/TXM正文中的伪代码按反编译材料使用 |
 
+固定m1n1的`src/hv/hv_sprr.c`现已实际抽取原struct/enum/常量及冷初始化、权限叶表、prepare/MMU handler/activate/deactivate编译执行；9个源码适配case通过。它已接入目标SPTM物理入口的明确软件域，到6B610：63条目标指令中60条由Unicorn执行、3条Apple MSR由原社区模型执行，独立C从raw输入重建前驱并匹配控制流/状态。guest VBAR与host trap VBAR分开，native硬件语义仍未独立验证。见[社区原C适配](../research/vm_bootstrap/sptm_entry_sprr_source.md)与[物理入口组合](../research/vm_bootstrap/sptm_entry_source_control.md)。
+
 [固件恢复工具](../research/recovery/firmware_restore.py)按21G101 BuildManifest从Apple CDN读取指定ZIP成员，恢复kernelcache、SPTM、TXM、ANE、Exclave、设备树和TrustCache。工具固定目标UUID并检查ZIP CRC；原始固件作为外部输入保存，Git保留代码、来源索引、项目文档和上述21份PDF/HTML/JSON等原文的压缩恢复包。

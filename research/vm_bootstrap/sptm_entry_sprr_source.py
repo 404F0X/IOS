@@ -1,0 +1,442 @@
+"""Execute pinned m1n1 SPRR source with an explicit software CPU/host ABI.
+
+The emitted C includes unmodified source bodies, structs, enums and constants.
+This is the community hypervisor model, not Apple's original SPTM source.
+Native CPU state is unknown unless a caller explicitly selects software_cold.
+"""
+from __future__ import annotations
+
+import ctypes as C
+import json
+import re
+import subprocess
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+PIN = "1c6e5d8914628250709350418546f6bdc426f8cd"
+R = Path(__file__).resolve().parents[2]
+P = R.parent / "recovered-artifacts"
+Q = R.parent.parent
+SOURCE_DIR = P / "runs/sptm-ctrr-control-source"
+OUTPUT = Q / "sptm-entry-sprr-source"
+URL = f"https://raw.githubusercontent.com/AsahiLinux/m1n1/{PIN}/"
+FILES = {"src/hv/hv_sprr.c": "src_hv_hv_sprr.c",
+         "src/hv/hv_sprr.h": "src_hv_hv_sprr.h",
+         "src/cpu_regs.h": "src_cpu_regs.h"}
+EXTRA = ("src/arm_cpu_regs.h", "src/memory.h", "src/hv/hv.c", "src/gxf.c", "src/exception.h")
+
+
+def _block(text: str, marker: str, *, semicolon: bool = False):
+    """Extract an original brace-delimited declaration/function verbatim."""
+    start = text.index(marker)
+    brace = text.index("{", start)
+    token = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|[{}]', re.S)
+    depth = 0
+    end = None
+    for m in token.finditer(text, brace):
+        if m.group() == "{":
+            depth += 1
+        elif m.group() == "}":
+            depth -= 1
+            if depth == 0:
+                end = m.end()
+                break
+    if end is None:
+        raise ValueError(marker)
+    if semicolon:
+        assert text[end:].startswith(";")
+        end += 1
+    return text.count("\n", 0, start) + 1, text[start:end] + "\n"
+
+
+def _function(text, name):
+    m = re.search(r"^(?:static\s+)?(?:[\w*]+\s+)+" + re.escape(name) + r"\s*\(", text, re.M)
+    if not m:
+        raise ValueError(f"missing original function {name}")
+    return _block(text, text[m.start():text.index("{", m.start())])
+
+
+def _macro(text, name):
+    m = re.search(r"^#define\s+" + re.escape(name) + r"(?:\([^\n]*?\))?(?:\s|$)", text, re.M)
+    if not m:
+        raise ValueError(f"missing original macro {name}")
+    end = text.index("\n", m.start())
+    while text[m.start():end].rstrip().endswith("\\"):
+        end = text.index("\n", end + 1)
+    return text.count("\n", 0, m.start()) + 1, text[m.start():end] + "\n"
+
+
+MMU_FIELDS = ("sprr_en", "gxf_config", "apctl", "sctlr", "tcr", "mair", "cntkctl", "mdscr",
+              "cpacr", "smcr", "sprr_config", "sprr_perm_el0", "sprr_perm_el1", "sprr_umprr",
+              "sprr_pmprr", "sprr_amrange", "sprr_pperm_sh1", "sprr_pperm_sh2", "sprr_pperm_sh3",
+              "sprr_uperm_sh1", "sprr_uperm_sh2", "sprr_uperm_sh3", "guest_ttbr[0]", "guest_ttbr[1]")
+SHADOW_FIELDS = ("APSTS_EL1", "HCR_EL2", "CTRR_A_CTL_EL1", "CTRR_B_CTL_EL1",
+                 "ACC_CTRR_A_CTL_EL2", "ACC_CTRR_B_CTL_EL2", "ACC_CTRR_C_CTL_EL2", "ACC_CTRR_D_CTL_EL2",
+                 "ACC_CTXR_A_CTL_EL2", "ACC_CTXR_B_CTL_EL2", "ACC_CTXR_C_CTL_EL2", "ACC_CTXR_D_CTL_EL2")
+EXC_FIELDS = ("spsr", "elr", "esr", "far", "afsr1", "sp", "vbar", "aspsr")
+
+
+def emit_c(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    sources = {name: (Path(source_dir) / local).read_text(encoding="utf-8") for name, local in FILES.items()}
+    for name in EXTRA:
+        dest = out / "source" / name.replace("/", "_")
+        if not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(urllib.request.urlopen(URL + name, timeout=40).read())
+        sources[name] = dest.read_text(encoding="utf-8")
+    receipt = []
+    pieces = ["/* SPDX-License-Identifier: GPL-2.0-or-later */\n"
+              f"/* Original AsahiLinux/m1n1 {PIN}; adapter/extractions below. */\n",
+              PRELUDE]
+
+    def take(path, kind, name):
+        if kind == "function":
+            line, body = _function(sources[path], name)
+        elif kind == "macro":
+            line, body = _macro(sources[path], name)
+        else:
+            line, body = _block(sources[path], name, semicolon=True)
+        receipt.append(dict(path=path, first_line=line, kind=kind, name=name, source_pin=PIN))
+        pieces.append(f'\n#line {line} "{path}"\n' + body)
+
+    h = "src/hv/hv_sprr.h"
+    c = "src/hv/hv_sprr.c"
+    take("src/exception.h", "declaration", "struct exc_info {")
+    for name in ("SPRR_N_INDICES",):
+        take(h, "macro", name)
+    for name in ("enum hv_vreg {", "struct hv_sprr_shadow {", "enum hv_sprr_context {",
+                 "struct hv_sprr_exc_regs {", "struct hv_sprr_mmu {", "struct hv_sprr_cpu {"):
+        take(h, "declaration", name)
+    for name in ("HV_SPRR_NO_ACCESS", "SPRR_N_CACHED_SHADOWS", "SPRR_VECTOR_VA", "SCTRL_PAC_BITS",
+                 "SPRR_R", "SPRR_W", "SPRR_X"):
+        take(c, "macro", name)
+    for name in ("HCR_RW", "HCR_E2H", "HCR_APK", "HCR_API", "HCR_TTLB", "HFGITR_ERET",
+                 "SCTLR_M", "SCTLR_WXN", "SCTLR_EnIA", "SCTLR_EnIB", "SCTLR_EnDA", "SCTLR_EnDB",
+                 "SPSR_M", "SPSR_M_EL0", "SPSR_M_EL1T", "SPSR_M_EL1H", "SPSR_M_EL2T", "SPSR_M_EL2H",
+                 "TCR_TG0", "TCR_TG1", "TCR_T0SZ", "TCR_T1SZ", "TCR_EPD0", "TCR_EPD1", "TCR_HA", "TCR_HD"):
+        take("src/arm_cpu_regs.h", "macro", name)
+    for name in ("SPRR_CONFIG_EN", "GXF_CONFIG_EN", "GXF_STATUS_GUARDED", "APCTL_ENABLE_EL0", "APCTL_ENABLE_EL1", "APCTL_APPLE_MODE"):
+        take("src/cpu_regs.h", "macro", name)
+    for name in ("PTE_PXN", "PTE_UXN", "PTE_AP_EL0", "PTE_AP_RO"):
+        take("src/memory.h", "macro", name)
+    for name in ("static const u8 sprr_el_rwx[", "static const u8 sprr_gl_rwx["):
+        take(c, "declaration", name)
+    take(c, "declaration", "struct sprr_retired_table {")
+    pieces.append(STORAGE)
+    # Order the original functions by their dependencies. Unknown branches stop.
+    for name in ("sprr_guarded", "sprr_virtual_pstate", "sprr_physical_pstate", "sprr_prepare_cpu", "sprr_init_cpu",
+                 "sprr_perm_nibble", "sprr_leaf_bits", "sprr_leaf_init", "sprr_mmu_on", "sprr_update_vbar",
+                 "sprr_set_cur_shadow", "sprr_release_shadows", "sprr_pool_release_retired", "sprr_write_hw_ttbr"):
+        take(c, "function", name)
+    for name in ("gxf_enabled", "in_gl12"):
+        take("src/gxf.c", "function", name)
+    take("src/hv/hv.c", "function", "hv_write_hcr")
+    for name in ("hv_sprr_activate", "hv_sprr_deactivate", "hv_sprr_rebuild", "sprr_update_pac",
+                 "sprr_shadows_active", "sprr_write_ttbr", "sprr_write_tcr", "sprr_write_sctlr"):
+        take(c, "function", name)
+    take(c, "macro", "MMU_REG")
+    take(c, "declaration", "enum mmu_sysreg_result")
+    take(c, "function", "hv_sprr_emulate_mmu_sysreg")
+    start = sources[c].index("        case HV_VREG_VBAR_EL1:")
+    end = sources[c].index("        case HV_VREG_PMCR0_EL1:", start)
+    line = sources[c].count("\n", 0, start) + 1
+    receipt.append(dict(path=c, first_line=line, kind="original-switch-case", name="HV_VREG_VBAR_EL1", source_pin=PIN))
+    pieces.append('''\n#line 1 "source_adapter_vbar.c"
+static void adapter_guest_vbar(struct hv_sprr_cpu *cpu,bool is_read,u64 wval,u64 *out) {
+    u64 rval=0; switch(HV_VREG_VBAR_EL1) {
+''' + f'#line {line} "{c}"\n' + sources[c][start:end] + '''
+    } if(is_read) *out=rval;
+}
+''')
+    handler_start = sources[c].index("static bool hv_sprr_emulate_sysreg(")
+    start = sources[c].index("        default:\n            if (vreg >= HV_VREG_MAX)", handler_start)
+    end = sources[c].index("\n    }", start)
+    line = sources[c].count("\n", 0, start) + 1
+    receipt.append(dict(path=c, first_line=line, kind="original-switch-default", name="shadow-register-storage", source_pin=PIN))
+    pieces.append('''\n#line 1 "source_adapter_shadow.c"
+static void adapter_guest_shadow(struct hv_sprr_cpu *cpu,u32 vreg,bool is_read,u64 wval,u64 *out) {
+    u64 rval=0; switch(vreg) {
+''' + f'#line {line} "{c}"\n' + sources[c][start:end] + '''
+    } if(is_read) *out=rval;
+}
+''')
+    pieces.append(_exports())
+    generated = out / "source_adapter.c"
+    generated.write_text("\n".join(pieces), encoding="utf-8")
+    (out / "source-extractions.json").write_text(json.dumps(dict(source_pin=PIN, license="GPL-2.0-or-later",
+        source_dir=str(source_dir), extracts=receipt, callback_semantics="explicit host trap state; native unknown"), indent=2), encoding="utf-8")
+    return generated
+
+
+def build(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR):
+    out = Path(out)
+    source = emit_c(out, source_dir)
+    library = out / "source_adapter.so"
+    cmd = ["cc", "-shared", "-fPIC", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
+           "-Wno-unused-function", "-o", str(library), str(source)]
+    result = subprocess.run(cmd, text=True, capture_output=True)
+    (out / "build.json").write_text(json.dumps(dict(command=cmd, returncode=result.returncode,
+        stdout=result.stdout, stderr=result.stderr), indent=2), encoding="utf-8")
+    result.check_returncode()
+    return library
+
+
+@dataclass
+class RuntimeArchInputs:
+    """Separate HOST registers; writes/sysops need explicit callback admission.
+
+    callback(kind,name,operand) may return an integer (read) or True (write /
+    sysop). None is strict missing. The built-in bank is opt-in software state.
+    """
+    registers: dict[str, int] = field(default_factory=dict)
+    writable: set[str] = field(default_factory=set)
+    sysops: set[str] = field(default_factory=set)
+    symbols: dict[str, int] = field(default_factory=dict)
+    capabilities: dict[str, int] = field(default_factory=dict)
+    callback: Callable | None = None
+    provenance: str = "explicit-software-host-register-bank"
+    events: list[dict] = field(default_factory=list)
+    pending: dict | None = None
+
+    def event(self, kind, name, operand):
+        if kind == "dependency":
+            value = None
+        elif self.callback is not None:
+            value = self.callback(kind, name, operand)
+        elif kind == "mrs":
+            value = self.registers.get(name)
+        elif kind == "msr":
+            value = True if name in self.writable else None
+            if value:
+                self.registers[name] = operand
+        elif kind == "sysop":
+            value = True if name in self.sysops else None
+        elif kind == "symbol":
+            value = self.symbols.get(name)
+        elif kind == "capability":
+            value = self.capabilities.get(name)
+        else:
+            value = None
+        row = dict(kind=kind, name=name, operand=operand, value=value, provenance=self.provenance)
+        self.events.append(row)
+        if value is None or (kind in ("msr", "sysop") and value is not True):
+            self.pending = row
+            return None
+        return int(value)
+
+
+CALLBACK = C.CFUNCTYPE(C.c_int, C.c_uint, C.c_char_p, C.c_uint64, C.POINTER(C.c_uint64))
+EVENTS = {1: "mrs", 2: "msr", 3: "sysop", 4: "symbol", 5: "capability", 6: "dependency"}
+
+
+class SourceSPRR:
+    """One fresh instance of the pinned emulator's CPU/storage.
+
+    An operation stopped inside C cannot be resumed by re-entering the function.
+    The instance becomes terminal at that exact source boundary.
+    """
+    def __init__(self, library: Path, *, software_cold: bool = False):
+        self.lib = C.CDLL(str(library))
+        self.lib.adapter_new.restype = C.c_void_p
+        self.lib.adapter_delete.argtypes = [C.c_void_p]
+        self.lib.adapter_cold.argtypes = [C.c_void_p]
+        self.lib.adapter_get.argtypes = [C.c_void_p, C.c_uint]
+        self.lib.adapter_get.restype = C.c_uint64
+        self.lib.adapter_call.argtypes = [C.c_void_p, C.c_uint, C.c_char_p, C.c_uint64, C.c_uint64,
+                                          C.c_bool, C.c_bool, CALLBACK, C.POINTER(C.c_uint64)]
+        self.lib.adapter_permissions.argtypes = [C.c_uint64, C.c_uint64, C.c_bool, C.POINTER(C.c_uint64)]
+        self.lib.adapter_nibble.argtypes = [C.c_uint64, C.c_uint32]
+        self.lib.adapter_nibble.restype = C.c_uint32
+        self.handle = self.lib.adapter_new()
+        if not self.handle:
+            raise MemoryError("source adapter allocation")
+        self.software_cold = bool(software_cold)
+        self.terminal = None
+        if software_cold:
+            self.lib.adapter_cold(self.handle)
+
+    def close(self):
+        if self.handle:
+            self.lib.adapter_delete(self.handle)
+            self.handle = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def state(self):
+        if not self.software_cold:
+            return dict(source_pin=PIN, native_context="unknown", software_cold=False)
+        get = lambda i: int(self.lib.adapter_get(self.handle, i))
+        mmus = {b: {f: get(100 + j * 100 + i) for i, f in enumerate(MMU_FIELDS)}
+                for j, b in enumerate(("mmu_el20", "mmu_el10"))}
+        return dict(source_pin=PIN, native_context="unknown", software_cold=True,
+            initialized=bool(get(0)), context=("XNU", "SPTM", "CL4")[get(1)], active_mmu=("mmu_el20", "mmu_el10")[get(2)],
+            **mmus, shadow={f: get(400 + i) for i, f in enumerate(SHADOW_FIELDS)},
+            exc=[{f: get(500 + j * 16 + i) for i, f in enumerate(EXC_FIELDS)} for j in range(3)],
+            retired_inventory="fresh-source-BSS-empty; no allocator admitted")
+
+    def permissions(self, perm_el1: int, perm_el0: int, *, user=False):
+        leaf = (C.c_uint64 * 32)()
+        self.lib.adapter_permissions(perm_el1, perm_el0, bool(user), leaf)
+        return dict(source_pin=PIN, source_function="sprr_leaf_init", user=bool(user),
+            unguarded=list(leaf[:16]), guarded=list(leaf[16:]),
+            no_access=0xffffffffffffffff)
+
+    def nibble(self, perm: int, index: int):
+        if not 0 <= index < 16:
+            raise ValueError("permission index must be 0..15")
+        return int(self.lib.adapter_nibble(perm, index))
+
+    def call(self, operation: str, runtime: RuntimeArchInputs | None = None, *, register="SPRR_CONFIG_EL1",
+             value=0, is_read=False, locked=True, spsr=5):
+        if not self.software_cold:
+            return dict(completed=False, pending=dict(kind="context", name="UNKNOWN_NATIVE_CPU_CONTEXT"), state=self.state(), events=[])
+        if self.terminal:
+            return dict(completed=False, pending=dict(kind="continuation", name="SOURCE_CONTINUATION_REQUIRED", original=self.terminal),
+                        state=self.state(), events=[])
+        runtime = runtime if runtime is not None else RuntimeArchInputs()
+        start = len(runtime.events)
+        commands = {"prepare": 1, "activate": 2, "deactivate": 3, "sysreg": 4, "guest_vbar": 5, "guest_shadow": 6}
+        command = commands[operation]
+
+        def bridge(kind, name, operand, output):
+            try:
+                result = runtime.event(EVENTS[kind], name.decode(), int(operand))
+                if result is None:
+                    return 0
+                if not 0 <= result <= 0xffffffffffffffff:
+                    raise ValueError("callback result outside u64")
+                output[0] = result
+                return 1
+            except Exception as error:
+                runtime.pending = dict(kind="callback-error", name=type(error).__name__, error=str(error))
+                return 0
+
+        callback = CALLBACK(bridge)
+        result = C.c_uint64()
+        status = self.lib.adapter_call(self.handle, command, register.encode(), value, spsr,
+                                       bool(is_read), bool(locked), callback, C.byref(result))
+        if status:
+            self.terminal = runtime.pending or dict(kind="source", name="SOURCE_CALL_PENDING", status=status)
+        return dict(completed=status == 0, pending=self.terminal, status=status, result=result.value,
+                    state=self.state(), events=runtime.events[start:])
+
+
+PRELUDE = r'''
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+#include <setjmp.h>
+typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64;
+#define BIT(n) (UINT64_C(1) << (n))
+#define GENMASK(h,l) ((~UINT64_C(0) << (l)) & (~UINT64_C(0) >> (63-(h))))
+typedef int (*event_cb)(unsigned,const char *,u64,u64 *);
+static event_cb runtime_event;
+static jmp_buf stop_at_dependency;
+static u64 io(unsigned kind,const char *name,u64 value) {
+    u64 output=0;
+    if(!runtime_event || !runtime_event(kind,name,value,&output)) longjmp(stop_at_dependency,1);
+    return output;
+}
+#define mrs(reg) io(1,#reg,0)
+#define msr(reg,val) ((void)io(2,#reg,(u64)(val)))
+#define sysop(op) ((void)io(3,(op),0))
+#define hv_sprr_vectors io(4,"hv_sprr_vectors",0)
+static void unavailable(const char *name) { (void)io(6,name,0); longjmp(stop_at_dependency,1); }
+#define panic(message,...) unavailable("source-panic:" message)
+#define printf(...) ((void)0)
+#define START_HV 0
+#define HV_PANIC 0
+'''
+
+STORAGE = r'''
+#line 1 "source_adapter_glue.c"
+struct adapter_state {
+    struct hv_sprr_cpu cpus[1];
+    struct hv_sprr_shadow shadows[SPRR_N_CACHED_SHADOWS];
+    struct sprr_retired_table *retired;
+};
+static struct adapter_state *active;
+#define hv_sprr_cpus (active->cpus)
+#define sprr_shadows (active->shadows)
+#define sprr_retired_tables (active->retired)
+#define MAX_CPUS 1
+#define SPTM_EMULATION 1
+#define hv_sptm_mode SPTM_EMULATION
+static int smp_id(void) {return 0;}
+static struct hv_sprr_cpu *hv_sprr_this(void) {return &hv_sprr_cpus[0];}
+static bool supports_gxf(void) {return io(5,"supports_gxf",0)!=0;}
+static void gl2_call(void *f,u64 a,u64 b,u64 c,u64 d) {unavailable("gl2_call:guarded-host-transition");}
+static void hv_sprr_build(struct exc_info *c,struct hv_sprr_cpu *p) {unavailable("hv_sprr_build:MMU-on-shadow-tables");}
+static void sprr_load_shadow(struct exc_info *c,struct hv_sprr_cpu *p,int i) {unavailable("sprr_load_shadow");}
+static void hv_sprr_switch_tables(struct hv_sprr_cpu *p,bool locked) {unavailable("hv_sprr_switch_tables");}
+static void sprr_pool_release(u64 *p) {unavailable("sprr_pool_release:retired-table-backing");}
+static void hv_exc_proxy(struct exc_info *c,int a,int b,void *p) {unavailable("hv_exc_proxy:source-panic");}
+'''
+
+
+def _exports():
+    getters = ["case 0:return c->initialized;", "case 1:return c->context;", "case 2:return c->mmu==&c->mmu_el10;"]
+    for j, bank in enumerate(("mmu_el20", "mmu_el10")):
+        getters += [f"case {100+j*100+i}:return c->{bank}.{f};" for i, f in enumerate(MMU_FIELDS)]
+    getters += [f"case {400+i}:return c->shadow[HV_VREG_{f}];" for i, f in enumerate(SHADOW_FIELDS)]
+    getters += [f"case {500+j*16+i}:return c->exc[{j}].{f};" for j in range(3) for i, f in enumerate(EXC_FIELDS)]
+    return r'''
+#line 1 "source_adapter_exports.c"
+void *adapter_new(void) {return calloc(1,sizeof(struct adapter_state));}
+void adapter_delete(void *p) {free(p);}
+void adapter_cold(void *p) {active=p; sprr_init_cpu(0);}
+u64 adapter_get(void *p,unsigned index) {
+    struct hv_sprr_cpu *c=&((struct adapter_state *)p)->cpus[0];
+    switch(index) {''' + "\n".join(getters) + r'''
+    default:return ~UINT64_C(0);}
+}
+void adapter_permissions(u64 k,u64 u,bool user,u64 *leaf) {
+    struct hv_sprr_shadow sh={0}; sh.perm_el1=k; sh.perm_el0=u; sh.user=user;
+    sprr_leaf_init(&sh); memcpy(leaf,sh.leaf,sizeof(sh.leaf));
+}
+u32 adapter_nibble(u64 p,u32 i) {return sprr_perm_nibble(p,i);}
+int adapter_call(void *p,unsigned command,const char *name,u64 value,u64 spsr,
+                 bool read,bool locked,event_cb callback,u64 *result) {
+    active=p; runtime_event=callback;
+    if(setjmp(stop_at_dependency)) {runtime_event=NULL; return 1;}
+    struct hv_sprr_cpu *cpu=hv_sprr_this();
+    struct exc_info ctx={0};ctx.spsr=spsr;ctx.regs[0]=value;
+    if(command==1) sprr_prepare_cpu(cpu);
+    else if(command==2) hv_sprr_activate(&ctx,cpu);
+    else if(command==3) hv_sprr_deactivate(cpu);
+    else if(command==4) {
+        sprr_prepare_cpu(cpu);
+        u32 reg=~0U;
+''' + "\n".join(f'        if(!strcmp(name,"{n}")) reg=HV_VREG_{n};' for n in (
+    "SPRR_CONFIG_EL1", "SPRR_CONFIG_EL12", "GXF_CONFIG_EL1", "GXF_CONFIG_EL12", "APCTL_EL1", "APCTL_EL12",
+    "SPRR_PERM_EL0", "SPRR_PERM_EL1", "SPRR_UPERM_EL02", "SPRR_PPERM_EL12", "SPRR_PMPRR_EL1", "SPRR_UMPRR_EL1",
+    "TTBR0_EL1", "TTBR1_EL1", "TCR_EL1", "SCTLR_EL1", "MAIR_EL1")) + r'''
+        if(reg==~0U) unavailable("unexposed-source-MMU-vreg");
+        enum mmu_sysreg_result q=hv_sprr_emulate_mmu_sysreg(&ctx,cpu,reg,read,0,locked);
+        if(q!=MMU_SYSREG_HANDLED) unavailable(q==MMU_SYSREG_RETRY_LOCKED?"hypervisor-lock-required":"unhandled-MMU-register");
+        *result=ctx.regs[0];
+    } else if(command==5) {
+        sprr_prepare_cpu(cpu);
+        adapter_guest_vbar(cpu,read,value,result);
+    } else if(command==6) {
+        sprr_prepare_cpu(cpu);
+        /* Only these vregs reach the original generic shadow default. */
+        u32 reg=~0U;
+        if(!strcmp(name,"APSTS_EL1")) reg=HV_VREG_APSTS_EL1;
+        if(!strcmp(name,"APSTS_EL12")) reg=HV_VREG_APSTS_EL12;
+        if(reg==~0U) unavailable("unexposed-source-shadow-vreg");
+        adapter_guest_shadow(cpu,reg,read,value,result);
+    } else unavailable("unknown-source-operation");
+    runtime_event=NULL;return 0;
+}
+'''

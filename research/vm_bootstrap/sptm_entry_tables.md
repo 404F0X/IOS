@@ -13,12 +13,15 @@ loaded from BootArgs: virt_base, phys_base and mem_size. The caller executes
 the BootArgs loads and owns original firmware bytes/raw physical backing.
 The function reads no guest memory and supplies no CPU/callee service.
 
-Result fields, in order, are twelve `mapper_word` fields
-`stop,missing,width,reads,writes,virt_base,phys_base,mem_size,root0,root1,alignment_delta,identity_base`,
+Result fields, in order, are thirteen `mapper_word` fields
+`stop,missing,width,reads,writes,virt_base,phys_base,mem_size,root0,root1,alignment_delta,identity_base,exit_nzcv`,
 then `unsigned status`. Status0 is the internal boundary, status2 is an
 eight-byte Bus write fault, and a NULL result pointer returns4. A fault keeps
 all preceding writes, the precise relocated store PC, failing address/width
 and count of completed stores. No original Frame or target RAM is an input.
+`exit_nzcv` is produced by the final actual SUBS arithmetic on a successful
+exit; it lets the next C stage receive independently computed flags. This
+added field requires rebuilding historical C libraries before further calls.
 
 The structured algorithm follows the target's order:
 

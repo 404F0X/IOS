@@ -19,7 +19,7 @@ from vnode_reference_check import U,Bus,Read,Write,Action,load,save,compressed
 HERE=Path(__file__).resolve().parent;B=0xfffffff027000000;VMIN=B+0x4000
 FIRST=0x68388;TABLES=0x6b0d0;END=0x6b374;M=(1<<64)-1
 class Result(C.Structure):
-    _fields_=[(n,U)for n in 'stop missing width reads writes virt_base phys_base mem_size root0 root1 alignment_delta identity_base'.split()]+[('status',C.c_uint)]
+    _fields_=[(n,U)for n in 'stop missing width reads writes virt_base phys_base mem_size root0 root1 alignment_delta identity_base exit_nzcv'.split()]+[('status',C.c_uint)]
 
 def physical(c,linked):return c['image_load_base']+linked-VMIN
 
@@ -192,6 +192,7 @@ def compare(c,t,g,out):
     if t['strict']or g['strict']or r['status']or r['stop']!=t['frame']['pc']:errors.append('boundary')
     for n,i in [('virt_base',22),('phys_base',23),('mem_size',24),('root0',25),('root1',26)]:
         if r[n]!=t['frame']['x'][i]:errors.append(n)
+    if 'exit_nzcv'in r and r['exit_nzcv']!=t['frame']['nzcv']:errors.append('exit_nzcv')
     checks=[];reader=LoaderBacking(c['plan'])
     try:
         # Reconstruct only this independently produced C state, never target RAM.

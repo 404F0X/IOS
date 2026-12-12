@@ -1511,3 +1511,22 @@ BootKC结果：属性名表原文件仍是chained pointer，直接使用原表�
 修正边界：上一轮RTBuddySeg required-helper案例是通用helper的负控，不是其真实main调用方式；实际RTBuddySeg/SEPFW/preoslog可选，m1n1的三个必拷是其自身策略。原生运行态区域仍未知；SEPFW的IPSW候选不能代替个性化后的live region，preoslog是启动产生环形日志，RTBuddySeg暂无严格对应文件。相关原源码路径/行与目标PC已写组件文档，未再扫旧日志/恢复盘。新增有效原执行合计71938词，整体goal未完成。
 
 恢复包20261212-sptm-physical-entry-optional.tar.gz保全两个新Q目录，54成员/361255B原文/123461B压缩，源1397e4e、依赖737d570及source-loader-prefix包/固定m1n1/既有固件；含原输入/target/Frame/overlay/独立C/表walk/真实optional错误与RESTORE，排除编译产物，无检查重跑。
+
+
+## 2026-12-12 同域物理入口控制与社区SPRR原实现
+
+上一目标轮次为progress：新控制原target保存0/13条，精确停6B374未知屏障及6B548未知SPRR激活；独立C seed+tables已从raw输入重算并逐项匹配原24791词前驱的全部访问与NZCV。新差异是比较器continuation漏记前驱原MSR OSLAR_EL1,XZR留下的bank值，C原seed已实际产0。修复依据为已存原指令9f1010d5及actual Unicorn记录，保存衍生bank证明，不修改/重跑原target。
+
+本轮假设：同域DSB/SP/LR可以在明确单PE同步Normal RAM、MMU-off的软件域继续；SPRR冷bank及权限优先执行固定m1n1原C，首次激活需要严格的RuntimeArchInputs与原prepare/activate。预期缺上下文精确停6B548；完整明确软件上下文继续到APSTS前，不把原生ready/PAC/硬件锁默认成功。拒绝条件为跨Bus或原targetRAM/Frame输入C、跳过SPRR激活副作用、未知寄存器补0以及公共访问/寄存器/strict不一致。并行新image/optional和BootArgs/range前驱仅执行未跑的新scope，现有通过输入复用。
+
+结果：新seed与tables独立C复用五份已存original，共49666词零重跑；正常两case8212/8213访问、全部产生overlay/NZCV/根与partial strict/GPR全过。默认控制两case0/13新原词，分别停6B374/6B548，OSLAR遗漏已按原指令证明修正比较元数据。
+
+固定m1n1原SPRR adapter实际编译执行原initializer/权限/prepare/MMU handler/activate/deactivate，9case通过。新物理source-control明确软件host配置三case：正常63逻辑词（60 Unicorn、3 Apple MSR走原社区C），缺HCR/AFSR1各13词，合计89词；独立C seed→tables→control自产全部，guest/source/host bank/事件/defined GPR/SP/NZCV及strict一致，正常到6B610首APSTS前。guest VBAR原写→host临时70000000→恢复guest物理→guest高VA的来源分列；SPSR/ELR_EL12是明确独立输入，未拿当前trap PC/PSTATE替代。vendor_hardware_semantics_independently_verified=false；MMU仍off，native未知场景保持pending。方案咨询结论采用host/guest分bank及共享CPU模型假设范围标注，未让Claude读仓库/写代码。证据Q/sptm-entry-{control,source-control,sprr-source}/。
+
+main新image producer73B4C..74664五case23371原词/C通过，原source21字段自产19行。已有image target19076词原样复用，新增optional7661词组成同Bus26737词，4046公共访问/4301B适用RAM匹配；C从原始image输入自产后接optional。runtime74A6C..74D38十case24973原词/C通过，原source前缀真实缺BootArgs停72904→94A44，新后缀1410词；明确软件范围ABI可产BootArgs及两ExclaveOS描述符，实际blob正文及finalDT依赖保留。证据Q/sptm-boot-{image-descriptors,descriptors-composed,runtime-blobs}/。
+
+真实74D38..74DB0 /arm-io解析五case19103新原词/C通过，runtime4484原词按同CPU/原字/全读证明复用，2948公共访问及RAM/strict/pending/架构一致。当前memory-map-only末Frame真实续接128词后75138→94A44缺/arm-io；原T8132完整DT模板作为明确分析ABI产58810=0，单独t8140软件输入产1，compatible缺失和输出缺backing均精确停。实际strncmp由结构化C实现、真实目录/属性查询直接链接已有helper，未使用成功service。证据Q/sptm-boot-arm-io/，下一74DB0 CTRR gather；source-prefix缺BootArgs停点保留。
+
+原main范围/order前驱新六case62078唯一原词/C通过：15个所需format7非auth节点原writer165词（per-node ABI，不冒称完整438节点fixup loop），两不同ADT count的真实workspace33760词，新增range/order28153词。四case workspace全读证明复用，C从raw节点和workspace输入自产；DCZVA真实字节访问完整保存。源21字段先在73AA0读NULL/8B缺AuxKC-ro；AuxKC-disabled诊断越过后，原TrustCache PA3002058000/lenF600的expected_end3002067600与BootKC-rx PA3002068000差A00，在73AF4→94A84拒绝，48B逃逸诊断匹配。固定m1n1原2146..2158确实按align(length)推进但发布原length，后期ADT tuple无round writer；chosenStaticTrustCache是显式源选择，native仍未知。另一个独立软件输入把该pair改allocation10000才完成18查询/14接受/2skip到73B4C，未更改source plan。
+
+试图复用旧21字段image后缀的全读证明真实失败：新Aux诊断ADT23字段导致72890 wrapper+8不同，保留image-reuse-attempt-v2.json；未重跑image/optional、未安装旧Frame/RAM。原C/checks保留禁用Aux即可成功的失败假设，C2复用前五已匹配C结果只新增第六控制。原target约650KB来自245632条ZVA逐字节写及trace，不含完整固件（file-backed声明2288B），无需另造轻量恢复格式。证据Q/sptm-boot-range-order/C2/checks.json及组件md。当前批次共137288新目标逻辑指令；source-control中的3条Apple MSR走社区原C，其余软件CPU/profile边界按各组件文档保留，原生BootArgs/CPU/MMU/handoff与其余组件未完成。

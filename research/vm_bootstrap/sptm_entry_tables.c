@@ -117,7 +117,11 @@ int vm_sptm_entry_tables_reference(const mapper_bus *bus, U load,
             slot += 8;
             pte += 0x2000000;
         } while (--count != 0);
+        U before_sub = remaining;
         remaining -= chunk;
+        out->exit_nzcv = ((remaining >> 63) << 31) |
+            ((U)(remaining == 0) << 30) | ((U)(before_sub >= chunk) << 29) |
+            ((((before_sub ^ chunk) & (before_sub ^ remaining)) >> 63) << 28);
         if (!remaining) break;
         virt += chunk << 25;
         phys += chunk << 25;

@@ -5,7 +5,7 @@
 typedef struct {
     mapper_word stop, missing, width, reads, writes;
     mapper_word virt_base, phys_base, mem_size;
-    mapper_word root0, root1, alignment_delta, identity_base;
+    mapper_word root0, root1, alignment_delta, identity_base, exit_nzcv;
     unsigned status;
 } sptm_entry_tables_result;
 
