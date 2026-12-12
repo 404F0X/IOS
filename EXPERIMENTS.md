@@ -1353,3 +1353,17 @@ thread_ro并行结果：39新原词真实产模板owner/task及发布t_tro；RO�
 APFS入口结果：从未退休A74492C原callee Frame继续19新词/C，真实vnode_mount读取vnode+D8=0并返回NULL，随后81CFF50读8F8/8B精确停止；未先读取fsnode。新增RAM/CPU为0，旧caller不重跑。原比较过宽过滤调用栈，现将逃逸VNOP record64B纳入保存结果比较，2读/46113B RAM一致；仅--compare-only，无新guest/C，旧checks另存。下一真正生产者是已有root_alloc.c:40初始化mount、association.c:75 insmntque81A03E8和vfs_setfsprivate81CFF58；完整volume/inode仍须上游产生，不能补NULL consumer。
 
 APFS恢复包20261212-apfs-pageout-entry.tar.gz为13成员/97874B原文/47887B压缩，路径相对Q、依赖07c66de、本轮VFS恢复包及本次源码；扩大record比较前后checks均保全，排除编译缓存。本轮新增退休原指令总计8321，旧通过的原producer通过相同CPU ABI/有序读证明复用，整体goal继续active。
+
+## 2026-12-12 同Bus真实mount初始化与关联
+
+前一目标轮次为no progress：回答社区源码问题，未改变实现或推进停点。本轮继续STATE指定生产者。假设：从更早registered-pageout初始Bus加入raw mount/storage及明确postallocator入口ABI，真实root mount初始化会产锁/队列；真实insmntque会发布vnode+D8并维护mount队列/引用，APFS将越过原NULL mount停点。预期原指令与可读C逐有序访问、全部适用RAM（含逃逸VNOP参数）/架构/返回或strict一致；volume/inode保持真实尚未生产状态，下一缺口由执行暴露。未返回的root constructor保持独立停点，内部producer边界不宣称完整mount创建；不跳过allocator制造返回。
+
+两sol分别实现PC-aware mount初始化与关联，root在同初始Bus组合已确认operation writer/vnode发布/pageout/APFS；旧原producer只在相同CPU入口ABI和全部有序读取成立时复用，C始终在recipient Bus重算。另一路只读定位APFS volume/inode构造，不导入旧STAGED或已完成对象。
+
+结果：mount初始化3新case861原词/C通过，实际producer353词产锁/三队列/标志/名称并停81A2370；未截断入口358词真实pending 8707C90，缺vfstable flags150词精确停81A22E0。insmntque15新case886原词/C通过，普通/new空与非空队列、NULL/missing/竞争/真实panic/移除/禁用LSE均按实际原行为；原生PAuth/opaque拒绝为另3个C-only检查。原生mount/label分配与未完成callee保持边界。
+
+同Bus组合：真实ordinal/六vector注册→mount字段producer→insmntque→vnode发布→pageout连续APFS，7327组成原词，7058词在相同GPR/SP/NZCV/SIMD/TPIDR及完整有序读取证明下复用；269新词实际运行，C从更早recipient raw INPUT重算全部producer。3096有序访问、33101B适用RAM/架构/strict一致；mount队列/计数1、vnode hold1/IO2、preempt0，真实越过NULL mount停点，停止A744978读NULL fsnode+98/8。扩大association panic参数区的公开比较只读保存original/C，guest/C新增执行0。
+
+咨询Claude一次ABI边界取舍；checkpoint明确constructor未返回、函数ABI接缝及mount消费字段来源。8F8保留明确raw-zero入口，E0由真实publisher从caller参数写NULL；没有把它们称为真实volume/inode产物。静态证据定位主volume A781024→85ECCDC→8027108(view7F6D4B0,size22E8)、container A71C278、setter A7811A8→81CFF58；VREG fsnode A708E08用AE14D20分配，A708E0C构造，A709054建参数→vnode_initialize，A709690回链。root DIR inode不代替VREG。
+
+恢复包recovery-data\20261212-vfs-mounted-pageout.tar.gz保全145成员/1307269B原文/570208B压缩，相对Q，依赖be11d59及此前包与本次源码；包含三实验目录和APFS静态生产者证据，排除so/o/pyc。本轮新增退休原指令总计2016，既有通过scope不重跑，整体goal继续active。

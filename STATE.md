@@ -64,12 +64,15 @@
 - 新同Bus APFS入口续接19原词/C通过，含逃逸VNOP record的2读/46113B RAM一致；实际vnode_mount返回NULL后81CFF50读8F8/8B停止，未消费fsnode。旧caller不重跑、无新RAM/CPU。证据apfs_pageout_entry.md及Q/apfs-pageout-entry/checks.json。
 - 新恢复包20261212-apfs-pageout-entry.tar.gz保全13成员/97874B原文/47887B压缩，依赖07c66de、本轮VFS恢复包及本次源码；保存扩大逃逸record比较前后的checks，路径相对Q并排除编译缓存。
 
+- 新mount初始化3case861原词与insmntque15case886原词/C通过；producer停81A2370，MAC label真实pending8707C90；同Bus注册→mount→关联→发布→pageout/APFS共7327词，7058读证明复用、269新词，3096有序访问/33101B RAM/架构通过，队列/hold1、IO2/preempt0。实际停A744978读NULL fsnode+98，constructor未返回与ABI接缝已记录。证据mount_initialize.md、vnode_mount_associate.md、vnode_pageout_mounted.md。
+- 新恢复包20261212-vfs-mounted-pageout.tar.gz保全145成员/1307269B原文/570208B压缩，相对Q、依赖be11d59及此前包和本次源码；含三运行目录及APFS真实volume/inode静态生产者证据，排除so/o/pyc。
+
 ## 当前假设与下一个实验
 - VM页：SPTM LAB所有权→AP页roundtrip已成链；原生准入仍缺有效BootArgs/物理范围与loader，保留EXCLUDED分类；不继续把LAB范围当作原生映射。
 - 早期map：完整函数ABI map/holes已返回；原caller两计数仍依赖vm_page_bootstrap→pmap_startup/steal→87364FC，原生最早缺814CA60 mem_size/BootArgs；kmem/submap的VA-only路径已排除，下一步仍需同祖先真实物理启动生产者。
 - typed context：已确定实际view/stat writer，下一步连接data/shared-heap及固定zone生产后再接UPL；各原Bus保持独立。
 - 明确软件熵下的完整PRNG/map/holes及真实object→创建activity→UPL已成链；下一步接kmem/submap/typed库存与完整UPL创建前驱。原生stolen/wired初始值、pmap及真实熵仍需BootArgs/物理启动生产者，保持实际停点；ANE等依赖AP/VM，DART不重复BUSY循环。
-- VFS已接真实pageout/operation注册/发布/APFS入口；下一实验从更早INPUT接root_alloc.c:40初始化mount→association.c:75 insmntque81A03E8（81A0448发布D8）→实际vfs_setfsprivate81CFF58；volume/inode来源仍需生产，旧STAGED不导入。完整UPL/FS/回收/分配库存保留实际停点。
+- VFS真实mount字段/关联已接APFS，下一步主volume A781024→85ECCDC→8027108的typed view7F6D4B0、container A71C278及A7811A8 setter；VREG fsnode需AE14D20 zone→A708E0C构造→A709054/vnode_initialize→A709690回链。先补各分配器和源inode前驱，不拿root DIR或旧STAGED替代；label/native/UPL库存停点保留。
 - 实机等待M4换回通知，再按已授权身份先行只读采集；不重跑已结束历史日志/sysdiagnose。
 
 ## 待办
