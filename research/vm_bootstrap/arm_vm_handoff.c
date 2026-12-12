@@ -71,8 +71,8 @@ static void memory_prefix(H*h){
 int vm_arm_vm_handoff_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,arm_vm_handoff_result*r){
  if(!r)return 4;
  memset(r,0,sizeof(*r));H h={.b=b,.r=r,.sp=sp,.profile=profile,.invoke=invoke,.opaque=opaque};if(x)memcpy(h.x,x,sizeof(h.x));
- if(!setjmp(h.escape)){if(profile!=7)halt(&h,3,entry,profile,0);if(entry==K(814f6d8))handoff(&h);else if(entry==K(814fedc))memory_prefix(&h);else halt(&h,4,entry,entry,0);}
- (void)ret;return(int)r->status;
+ if(!setjmp(h.escape)){if(profile!=7)halt(&h,3,entry,profile,0);if(entry==K(814f6d8))handoff(&h);else if(entry==K(814fedc))memory_prefix(&h);else if(entry==K(8726c8c)){r->value=translate(&h,h.x[0],h.x[1]);r->returned=1;r->stop=ret;}else halt(&h,4,entry,entry,0);}
+ return(int)r->status;
 }
 
 

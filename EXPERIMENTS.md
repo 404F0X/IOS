@@ -1405,3 +1405,21 @@ KC producer结果：真实PE_set_kc_header A8C8C04执行2200词，实际产7AD54
 最终连续组合结果：更早recipient初始Bus合并原始KC文件输入和raw输出存储，C重算setter→292成员adjust→Args复制→物理边界→完整kernel/fileset段布局。原KC/Args producer118531词与layout12512词均按完整有序读证明复用，原8150950故障前Frame实际续2553新词到8150E00→8151668 arm_vm_prot_init，未提供成功callee服务。133596组成词/C匹配37360公共有序访问、489009B适用RAM、架构/strict/pending调用PC与返回，23个segment匹配和2个section，真实产end_kern/page几何及kernel/kext/prelink/linkedit边界。参数在公开源码中为__unused，pending mask0；当前callee尚未实现与返回。原native 814CA60/80859E0及软件PA无物理背书的分类保留。本轮累计152142新增有效原指令，已通过旧scope未重跑；整体goal继续active。
 
 恢复包20261212-kernel-layout-apfs-preparation.tar.gz保全五目录296成员/3313647B原文/2704052B压缩，相对Q、依赖6744672及此前包与本次源码；保留全部INPUT/原target/C/故障前Frame/读证明/失败诊断，排除so/o/pyc。
+
+## 2026-12-12 arm_vm保护范围与SecureDT源码接入
+
+前一目标轮次为no progress（回答并核实社区源码来源，未改实现）；可执行主线仍是已保存8151668现场，无外部等待。本轮假设：以公开XNU device_tree.c/arm_init_sptm.c为算法依据，实现目标SecureDT生产者、查询和保护范围，再从同一arm_vm软件Bus继续；并行实现BootKC范围查询供后继消费。预期原target先保存，C从原始DT字节/明确软件函数输入生产状态，公共访问/RAM/架构及严格停点对齐。原生BootArgs、运行期chosen范围和真实物理库存保持待产；固件模板零字段不充当原生BootKC范围。已通过KC/Args/layout前缀只做必要有序读证明复用，不重新执行。
+
+SecureDT／PE结果：真实Lookup8700A50、PropertyInternal8700D6C、skip/recursive tree/strcmp8125B88、Init8702F1C/F2C及lockdown87007FC共34新ABI/5458原词，独立C3通过所有返回/strict/公共访问/RAM/架构及panic逃逸栈；PE_init_platform8702E2C fresh前缀4新scope212原词/C通过，实际从BootArgs读取DT/video、strlcpy原pixelFormat并重新读取PE head/size发布SecureDT，到8702F60内部边界。原native PE缺字段停点保留；前缀没有冒称完整PE返回。
+
+保护范围结果：初始55新词在815174C严格缺PE head，C独立重算此前全部KC/Args/layout后同停点通过。新增两个更早软件BootArgs DT输入只重跑受影响COPY442词，其余通过全有序读证明复用；真实PE各149词发布后，保护函数分别1669/12184组成词正常返回8150E04，独立C比较37680/38700公共访问、490031/788735B适用RAM及架构/strict；离线已存Frame新增检查返回SP与callee-saved恢复。真正新增原词含COPY/PE/原55词复用扣除分别2205/12720。软件树TrustCache由同Bus既有libsptm算法转换，AuxKC头0；真实固件DT原文只投影property-length bit31，chosen/memory-map根本没有TrustCache/AuxKC及五BootKC属性。未把模板字段补造为启动运行态。
+
+checkpoint实际问题：旧layout保存strict_before_frame时PC仍在8150E00 BL之前，旧target.frame才是已退休BL后的8151668/LR8150E04。新consumer读取真实terminal Frame，并修正源码导出选择：memory/arch严格缺失取故障前Frame，unknowncallee取terminal Frame；原target和旧包保留，没有补造LR、重跑原layout或迁入外部CPU bank。
+
+BootKC结果：属性名表原文件仍是chained pointer，直接使用原表实际停8125B94读取00100000000578BE。实现真实A8C8394..A8C84F4页chain，31978原词写804字段（411auth位，明确CPU3 inactive-PAuth），再真实SecureDT init/query与8150E04..8150F60内联范围发布。4新case共38349原词/C2通过，五范围11页、稀疏slot1/4两范围5页、15词cache和缺chosen NULL/0。输入收紧到804个原chain字段和实际metadata，避开同页其他runtime/raw槽；全部旧原有序读取证明一致，原词重跑0。未输出的页错误W8/W16需在恢复完整native parent前实现。
+
+最终组合：更早recipient中加入原chain节点/metadata并从实际页producer开始，随后KC setter/292成员adjust→Args→VM/layout→PE/DT→保护函数→BootKC范围。原804节点producer及其余旧CPU/完整有序读取证明复用，C全部在recipient从原始输入重算；软件/原模板新消费者3547/14836原词，组成170939/192743词，41906/43907公共访问、497403/796107B适用RAM/架构/strict一致，分别产5段7页与0段0页，均停8150F60。两者是明确软件组件ABI，native准入false，未装DRAM/active PAC/原生BootArgs/运行期chosen或完整loader。本轮共77382新增有效原指令，旧通过scope未重跑，整体goal继续active。
+
+后继只读定位：8150F60..F78发布mt counters/kva_active；aux头/base分支后815103C..1068由已产mem_size/avail_start/gPhysBase计算sane_size/max_mem/slid_base。81510E0..11B4再需SPTMArgs+60指向的SPTM/TXM debug headers（+10/+20），其上游为iBoot；下一轮先补真实cold Aux初值和上述writer/原image header绑定，再继续init_image_offsets与pmap_bootstrap，保持native缺口。
+
+恢复包20261212-secure-dt-protected-bootkc.tar.gz保全上述五目录277成员/7065640B原文/6250688B压缩，相对Q，内嵌RESTORE，依赖83896e0及此前包与本次源码；所有原输入/target/C/故障前与返回Frame/读证明/失败均保留，排除so/o/pyc。

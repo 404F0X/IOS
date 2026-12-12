@@ -2,7 +2,7 @@
 还原并实现M4 iPad Pro／T8132／iPadOS17.6.1（21G101，必要时21G93）的系统内部代码、状态与跨组件行为；完整启动、硬件、SEP及驱动均在范围内，整体未完成。
 
 ## 已确认事实
-- 本文件是唯一当前状态；此前完整事实、恢复包依赖与组件历史沿用Git6744672:STATE.md及更早提交，不重新审计；各组件md保存详细输入、实现范围与停点。
+- 本文件是唯一当前状态；此前完整事实、恢复包依赖与组件历史沿用Git83896e0:STATE.md及更早提交，不重新审计；各组件md保存详细输入、实现范围与停点。
 - R=C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS；P为同级recovered-artifacts；Q=C:/Users/Color_Fox/apple-research-generated/20261210。私有404F0X/IOS的work/m4-state-continuation，草稿PR#1，已授权私有推送。
 - WSL Codex-AppleResearch/researcher的VHD在G:/Hackergame/research/Codex-AppleResearch/ext4.vhdx，与Docker分开；venv已有Unicorn2.1.4/Capstone/gcc。证据research/recovery/。
 - F盘恢复路线结束；旧RAM/swap无可恢复输入，保留已有环境，不再扫描F或旧内存。核心代码/现场已恢复，旧完整Ghidra/总报告未找回。证据Gitd7151e6及recovery-data/。
@@ -42,7 +42,6 @@
 - 上述祖先继承4MiB LAB范围800000000..800400000，与DT PCIe row1冲突，原生VM映射仍EXCLUDED；新checkpoint/source明确native_mapping_admissible=false。原生890B0 SPTM-ro/TTBR和AP BootArgs库存仍缺。证据同目录ancestor-classification.json。
 - 新同域组合实际发现并修复grab slow-unlock后的preemption读取PC：slow810C71C，fast810C6BC。失败C保留，仅重算新组合C；全部原target与旧cases复用。证据ap/C-difference.json及C-corrected-grab-unlock-PC.json.gz。
 - 新map allocator六scope354词/C通过，明确post-randomizer内部ABI实际清bit1/free78→77、metadata1→209，算元素AC28170、解锁/zero-check并真实初始化map；该旧Bus缺ID17 self，后继停8088EE4 NULL+40。完整入口保留PRNG cache ABE44C0缺口，真实early seed writer7词停8138C50 prng_ready。证据early_map_allocate.md及Q/vm-early-map-allocate/checks.json。
-
 - 新PRNG完整Args发布→熵消费/清除→SHA256/HMAC-DRBG→random_bool_init→两次KISS取位，152522新增原词；C从明确64B软件熵/nonce计算，完整111155B RAM通过，crypto内部按算法语义边界，KISS逐有序访问/架构通过。真实cache由writer生产，返回E3/8E；native仍停8138CA0缺erandom callback。证据early_map_prng.md及Q/vm-early-map-prng/checks.json。
 - 新四zone/三cram同Bus接上述producer及完整vm_map_create_options，988新消费者原词/C通过186145B RAM/1248B有序访问/全部架构，实际返回map AC2BB20、holes AC311E0，free78→77，真实随机两次E3/8E。旧152125词producer通过22785次read-proof复用，C在本Bus重算；原87351A0计数停点仍保留。证据early_map_runtime.md及Q/vm-early-map-runtime/checks.json。
 - 新_vm_object_allocate80E7350及87356AC bootstrap tail实际产四静态对象+普通对象、模板/packed head/锁/refcount/size8000。真实internal flags选择AB8159C，实际UPL缺activity触发panic，新增80F9D18..24创建引用writer后activity0→1→0，完整两页insert/UPL返回818F850/0。八阶段1414原词/C匹配637有序访问/8464B RAM/架构，resident2/锁00420000/group5；完整zone/物理页/UPL分配仍为依赖。证据object_initialize.md及Q/vm-object-initialized-lifecycle/checks.json。
@@ -54,24 +53,25 @@
 - 新同Bus真实ordinal/注册→vnode_create81A3F7C..FA0发布v_op/type/fsnode→pageout两ABI366新原词/C通过；6696词原producer按相同GPR/SP/NZCV/SIMD及全读证明复用，C从source/raw storage重算。29737B RAM及2945/2954有序访问/架构/pending一致，两请求真实派发A74492C，IO2/preempt0。证据vnode_pageout_registered.md及Q/vfs-vnode-pageout-registered/checks.json。
 - 新thread_ro真实模板/发布39词及stack_init73词→保护复制36词/C通过；软件空commandline由真实解析器执行，stack_size4000由writer产生，39词读证明复用。RO owner仍为raw CC，真实保护链停87269A4缺7AD6468/libsptm_state，原生zone3 stats停点保留，当前VFS仍用明确context ABI。证据thread_ro_initialize.md及Q/thread-ro-initialize/stack-producer/checks.json。
 - 新同Bus APFS入口续接19原词/C通过，含逃逸VNOP record的2读/46113B RAM一致；实际vnode_mount返回NULL后81CFF50读8F8/8B停止，未消费fsnode。旧caller不重跑、无新RAM/CPU。证据apfs_pageout_entry.md及Q/apfs-pageout-entry/checks.json。
-
 - 新mount初始化3case861原词与insmntque15case886原词/C通过；producer停81A2370，MAC label真实pending8707C90；同Bus注册→mount→关联→发布→pageout/APFS共7327词，7058读证明复用、269新词，3096有序访问/33101B RAM/架构通过，队列/hold1、IO2/preempt0。实际停A744978读NULL fsnode+98，constructor未返回与ABI接缝已记录。证据mount_initialize.md、vnode_mount_associate.md、vnode_pageout_mounted.md。
 - 新MAC label真实mount callee/zone4 wrapper/owned模板116原词/C通过；KC empty_label和owner形成32B逃逸模板，真实stack_init读证明复用并由C重算，停87269A4缺libsptm_state。RO元素仍CC/native zone4分配未产。证据mac_label_initialize.md、Q/mac-label-initialize/checks.json。
 - 新APFS fsnode376+8原词/C通过，实际清零/1A8 header/三RW/一mutex/accounting/flags(1<<44)；完整片段的group为明确软件ABI，native allocator/sourceinode未产。修正原oracle尾B callsite，保存APFS/MAC原trace零guest/C元数据检查。证据apfs_fsnode_initialize.md、object_lock_check.py。
 - 新真实permanent zone1构造/10B申请256原词、实际expander83456原词/C通过；产self/stats/flags B00/size1，真实DRBG算10页/2 guard/请求30000，最终preempt0，停80859E0缺79D3B40 submap0。C匹配20项前缀访问/24B context/251725B RAM，crypto按算法语义；过宽provider零submap诊断已拒绝保留。证据typed_heap/data_heap_producer.md及Q同名目录。
 - 新zone4真实声明AC7F710→8731918→808A2F8及只读geometry已静态绑定；native顺序先zone_init submaps/metadata/zone1+2，再从zone2真实分配stats后写AB61248。运行态新增0，不拿VM库存替换；证据mac_label_zone.md与Q/mac-label-zone/。
-- 新真实Args复制/first_avail发布→arm_vm_init物理前缀857原词/C通过；cap/无cap/缺行长度/无匹配行四case，SPTM根VA由真实libsptm行搜索计算。软件PA3000000000仅数值，未装DRAM/native准入false，停8150028。证据vm_bootstrap/arm_vm_handoff.md、Q/arm-vm-handoff/checks.json。
-- 新strncmp7FC6950与section lookup85CF034结构化C完成44新ABI/17057原词，含实际KC的19个有section段、向量/页边界/缺literal等；公共有序访问/RAM/返回/strict通过，profile7明确inactive-PAuth。证据macho_query.md、Q/vm-macho-query/C2/checks.json。
-- 新KC真实PE_set_kc_header A8C8C04及adjust A8C8880/helper A8C8620通过：两成功117978词/292成员，三strict777词；真实产header7004000/slide0/base及highestAEA0000。484716B RAM/公共访问/返回对齐；原生内联fixups/PAC仍独立。证据kernel_collection.md及Q/kernel-collection-producer/checks.json。
 - 新同Bus KC setter/292成员adjust→Args/物理前缀→完整kernel/fileset布局133596组成词/C通过；118531 producer词与layout12512前缀全读证明复用，后续2553新词到8150E00→8151668 arm_vm_prot_init。37360公共访问/489009B RAM/pending一致，23segment/2section及end_kern/page几何/VM边界真实产出；native准入false。证据arm_vm_layout.md、Q/arm-vm-layout/collection-adjust-checks.json。
 - 新APFS constructor→source inode缓存/属性→实际RW锁→metadata strlen/key大小→真实kalloc408原词/C通过；145原producer读证明复用，C重算。mode81A4/+68=2B008/+98=120001080000，scratch/key各停8026C78/8026C88，native分配/B-tree未产，vop确认AE14880。证据apfs_vnode_prepare.md及Q/apfs-vnode-prepare/allocator-tail/checks.json。
 - 新恢复包20261212-kernel-layout-apfs-preparation.tar.gz保全五目录296成员/3313647B原文/2704052B压缩，相对Q、依赖6744672及此前包和本次源码；所有INPUT/target/C/故障前Frame/读证明/失败均保留，排除so/o/pyc。本轮152142新增有效原指令，整体未完成。
+- 新SecureDT Lookup/Property/skip/recursive/strcmp/Init/lockdown结构化C完成34ABI/5458原词；PE_init_platform fresh前缀4scope212词真实消费BootArgs DT/video并发布PE/SecureDT，到8702F60内部边界。公共访问/RAM/arch/strict/返回通过。证据secure_dt.md、pe_bootstrap.md及Q对应checks。
+- 新arm_vm_prot_init同Bus初始55词缺PE head；真实Args COPY→PE/DT后软件/原模板1669/12184组成词均返回8150E04，C/公共访问/RAM/arch/返回SP及callee-saved通过。原模板缺TrustCache/AuxKC/五BootKC属性。旧checkpoint pre-BL选择已修，consumer读原target.frame，无重跑原layout。证据arm_vm_protection.md及Q/arm-vm-protection。
+- 新BootKC最小真实chain页A8C8394..84F4产804指针（411auth位、inactive-PAuth），4case38349新词/C2通过，含五范围/稀疏slot/缓存/原未解析严格边界；当前仅声明804原字段与metadata，不覆同页raw槽。未导出W8/W16错误flags及完整native loader仍待实现。证据bootkc_ranges.md及Q/bootkc-dt-ranges。
+- 新完整同Bus pointer→KC/Args/VM→PE/DT→保护→BootKC范围：软件/原模板3547/14836新consumer词，组成170939/192743词；41906/43907公共访问、497403/796107B RAM/arch/strict一致，分别5段7页与0段0页，到8150F60。全部C从recipient原输入重算，原前缀读证明复用；native准入false。证据Q/arm-vm-bootkc-composed/*/checks.json。
+- 新恢复包20261212-secure-dt-protected-bootkc.tar.gz保全五目录277成员/7065640B原文/6250688B压缩，相对Q、依赖83896e0及此前包与本次源码，含内嵌RESTORE及全部原target/C/输入/读证明/Frame/失败，排除so/o/pyc。本轮77382新增有效原指令；整体未完成。
 
 ## 当前假设与下一个实验
 - VM页：SPTM LAB所有权→AP页roundtrip已成链；原生准入仍缺有效BootArgs/物理范围与loader，保留EXCLUDED分类；不继续把LAB范围当作原生映射。
 - 早期map：完整函数ABI map/holes已返回；原caller两计数仍依赖vm_page_bootstrap→pmap_startup/steal→87364FC，原生最早缺814CA60 mem_size/BootArgs；kmem/submap的VA-only路径已排除，下一步仍需同祖先真实物理启动生产者。
 - typed context：永久zone1已构造，真实expander先需VM submap0；下一步同祖先生产kernel_map/submaps/metadata与原生页库存，再接permanent分配、data/shared-heap及view/stat writer、UPL。各原Bus保持独立。
-- 软件分支：真实KC setter/292成员adjust→Args复制/物理边界→kernel/fileset布局已连续到8151668 arm_vm_prot_init；下一步同Bus补protected范围/DT生产者。原native BootArgs/pmap/typed库存保持原停点，软件范围不接入旧LAB或冒充原生页；既有PRNG/object/UPL链直接复用。
+- 软件分支：真实pointer页／KC／Args／PE／DT／VM保护及BootKC范围已连续到8150F60；下一步mt counters/kva_active、sane_size/max_mem/slid_base，再接SPTMArgs+60的SPTM/TXM debug headers与init_image_offsets→pmap_bootstrap。Aux globals先以实际cold声明产初值；原native与旧LAB停点保留。
 - VFS真实mount/关联已接APFS，VREG fsnode初始化及source inode属性已推进到metadata/真实kalloc；下一步data/shared heap与native分配、metadata zone AE14D28/B-tree，再接formatter/vnode_initialize/A709690回链。volume仍需typed view7F6D4B0/container A71C278和setter；不拿root DIR或STAGED替代。
 - 实机等待M4换回通知，再按已授权身份先行只读采集；不重跑已结束历史日志/sysdiagnose。
 

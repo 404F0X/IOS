@@ -245,5 +245,6 @@ def main():
  name='collection-'+a.collection if a.collection else'layout'
  save(out/(name+'-checks.json'),checks);save(out/'checks.json',checks)
  target_name='collection-'+a.collection+'-target.json.gz'if a.collection else'layout-target-with-mask.json.gz'if a.mask else'layout-target.json.gz'
- compressed(out/(name+'-checkpoint.json.gz'),dict(frame=t.get('strict_before_frame',t['frame']),blocks=t['blocks'],architecture=layout['architecture'],native_boot_admission=False,source_target=target_name,check=checks));print(checks)
+ f=t['strict_before_frame']if t['strict']and t['strict'][0][0]in(1,2,3)else t['frame']
+ compressed(out/(name+'-checkpoint.json.gz'),dict(frame=f,blocks=t['blocks'],architecture=layout['architecture'],native_boot_admission=False,source_target=target_name,check=checks));print(checks)
 if __name__=='__main__':main()
