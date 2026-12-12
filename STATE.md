@@ -7,15 +7,13 @@
 - WSL Codex-AppleResearch/researcher的VHD在G:/Hackergame/research/Codex-AppleResearch/ext4.vhdx，与Docker分开；venv已有Unicorn2.1.4/Capstone/gcc。证据research/recovery/。
 - F盘恢复路线结束；旧RAM/swap无可恢复输入，保留已有环境，不再扫描F或旧内存。核心代码/现场已恢复，旧完整Ghidra/总报告未找回。证据Gitd7151e6及recovery-data/。
 - 目标10063.142.1~1；公开XNU基线10063.141.1位于P/sources；21G93/101全部292成员10743345执行词相同，SPTM/TXM/ANE/DT相同，AP使用21G93 KC。证据research/recovery/{build_compare,rebind_21g93,rebind_data_21g93}.py。
-- 社区21份原文/Wiki/旧文档已保全；论文主实验18.4/18.5，M4/17.5.1用于日志，2026 Mac资料边界单列。证据notes/community-sources.md及community-materials恢复包。
-- 已直接执行固定m1n1原SEP/ASC协议、DART walker与寄存器、loader/TCR/PTE类；eiln/ane原ane_submit编译调用，eiln/avd原模拟器执行目标两份reset共34665词至WFI。证据research/{sep_ap,dart,ane_ap_notify,avd}/community*。
+- 社区21份原文/Wiki/旧文档已保全；论文主实验18.4/18.5，M4/17.5.1用于日志，2026 Mac资料边界单列。证据notes/community-sources.md及community-materials恢复包。 已直接执行固定m1n1原SEP/ASC协议、DART walker与寄存器、loader/TCR/PTE类；eiln/ane原ane_submit编译调用，eiln/avd原模拟器执行目标两份reset共34665词至WFI。证据research/{sep_ap,dart,ane_ap_notify,avd}/community*。
 - 原iPad16,3/J717AP/T8132实机为17.6.1/21G93，panic UUID54435f5f-1fb9-373a-9fef-d4640a2c54fb；最近USB是iPhone17,2/t8140/27.2.1，已在采集前停止。历史日志/sysdiagnose无新增BootArgs，不自动重跑。证据Q/device-*。
 - Native BootArgs的memSize/physBase/DT/video/heap_top/carveout/RTBuddySeg仍缺；DT/chosen与MCC不能替代。SPTM原复制0x480B后发布，4d0000是组件容器。证据typed_heap/startup_dt_producer及vm_bootstrap/arm_vm_semantics。
 - VM已有kernel_map/native_pt_attr，原native pmap停814CA60缺mem_size；完整zone_submap/metadata/原生物理页库存未产；早期4MiB LAB因PCIe冲突EXCLUDED。证据research/vm_bootstrap/及8d6c8eb:STATE.md。
 - 真实vm_map_init8735094产zone_array[15]本体AB61A80/self及stats=AC16998；旧同Bus map-create进零库存808534C。6scope1051词/C通过，634词ctor与39词allocator前缀用read-proof复用。旧ID16 security现场保留；新续接见下。证据vm_bootstrap/early_map_zone.md及Q/vm-early-map-zone/。
 - 早期vm_map_init调用8733A28早于kmem_init8733A64；功能分支声明首次zone零库存及真实8730D08 upto5 writer ABI，没有分配成功服务；consumer持ticket/preemption1，后续库存从更早祖先产生。证据vm-early-map-zone/startup-context.json及early_map_zone.md。
-- VM/VFS/UPL五模块、root mount/vnode及历史引用/回滚链已恢复；实际lookup/insert、多页UPL与979词同Bus lock→两次insert→unlock→UPL两次lookup/cleanup返回0见8d6c8eb与research/vm_upl_lifetime/page_lifecycle.md。
-- lookup软件CPU为Unicorn2.1.4 pauth_active=false，XPACI identity；错误猜strip已修，native/PAuth-active strip未支持。各Bus不迁移RAM/PAC/CPU bank/成功输出；真实未知保留Frame。证据page_lookup.md及各组件文档。
+- VM/VFS/UPL五模块、root mount/vnode及历史引用/回滚链已恢复；实际lookup/insert、多页UPL与979词同Bus lock→两次insert→unlock→UPL两次lookup/cleanup返回0见8d6c8eb与research/vm_upl_lifetime/page_lifecycle.md。 lookup软件CPU为Unicorn2.1.4 pauth_active=false，XPACI identity；错误猜strip已修，native/PAuth-active strip未支持。各Bus不迁移RAM/PAC/CPU bank/成功输出；真实未知保留Frame。证据page_lookup.md及各组件文档。
 - typed heap已有view分类/预算、BootKC6820声明及data-heap选择；kt_fixed_zones/kh_zstart/percpu库存仍缺。startup表2782项排序314329词通过，第4callback缺DTInitialized。证据research/typed_heap/及8d6c8eb。
 - SPTM页状态/PAC/TLBI/异常/GENTER有界实现沿用research/sptm*/；93E14仍缺594E0 metadata。新loader直接执行固定m1n1 prepare_image三次及CL4一次，20源切片完整字节相等，原顺序产21范围/0x7058000B，独立C四case通过；native缺heap/RAM，软件256MiB止RTBuddySeg，4MiB payload止BootKC-rx，late字段/最终DT尚未发布。证据sptm_loader_plan.md及Q/sptm-loader-plan/。
 - TXM局部链存在，fatal5805C SVC与pre-TXM60B14 MDSCR/world/MMU输入仍缺；SEP/iBoot正文加密，SEP AP协议/构造/发现/发送已有实现，原生映射/共享buffer待产。证据research/{txm_exception_entry,sep_ap,boot}/。
@@ -66,12 +64,14 @@
 - 新88F14..890A4完整mapping315172原词/C通过58147公共访问/340087B RAM/6屏障；2528 reserve、3 commit、正常L3有240leaf/保护L3零leaf、2 region、pool0/1/2 used4/0/13、flags73→173。bit8属软件转换阶段，实际TTBR0/1写893A4/893B8。证据ec18c18及Q/sptm-boot-mapping/。
 - 新earliest冷零count/A5描述符与工作区→原workspace/三883D4→prefix→完整mapping，同Bus372670组成词全部CPU/原词/有序读证明复用；C从earliest自产一次prefix后接mapping，320289公共访问/604215B RAM/6个重算屏障一致，无targetRAM安装/成功服务。原main调度未接、prefix/qsort仍算法语义。证据sptm_boot_mapping_composed.md及Q同名目录。 新恢复包20261212-sptm-mapping-phase.tar.gz保存四目录106成员/3638227B原文/456274B压缩，源ec18c18，依赖a2ded73及此前包/固件；含全部输入/target/C/Frame/读证明/失败与RESTORE，排除编译产物。阶段319781有效新原词，整体未完成。
 - 新文件后备44原窗口/2816B、8未知边界/10overlay写probe通过；三完整RO查询+缺RTBuddySeg四case2911新原词/C匹配，真实pending94A44。ADT为prefix对象的函数ABI，非final boot DT；未接本loader域映射/TTBR。证据sptm_loader_backing.md、sptm_loader_queries.md及Q对应checks。 恢复包20261212-source-loader-prefix.tar.gz为39成员/248440B原文/57509B压缩，源77bd367，依赖既有固件/固定m1n1/TrustCache。
+- 新实际SPTM物理入口68388→6B000已执行到6B374首DSB前：原公开loader前三赋值产32B显式BootArgs前缀，两内存配置+三严格case共49666新原词；table body独立C匹配8204/8205写及各131072B表，41次实际描述符walk各通过，根来自本域完整固件。尚未启MMU/接SPRR或完整handoff。证据sptm_entry_tables.md及Q/sptm-entry-tables/checks.json。
+- 新真实74664..74A6C六项optional descriptor块6case22272原词/C匹配3194公共访问；当前prefix六缺项真skip，存在case自产5行count2→7，错误/部分写均保留。RTBuddySeg/SEPFW/preoslog是m1n1必拷策略、目标SPTM允许缺省；native存在性仍未知，后继74A7C必查BootArgs。证据sptm_optional_blobs.md及Q对应checks。
 
 ## 当前假设与下一个实验
 - VM页：SPTM LAB所有权→AP页roundtrip已成链；原生准入仍缺有效BootArgs/物理范围与loader，保留EXCLUDED分类；不继续把LAB范围当作原生映射。
 - 早期map：完整函数ABI map/holes已返回；原caller两计数仍依赖vm_page_bootstrap→pmap_startup/steal→87364FC，原生最早缺814CA60 mem_size/BootArgs；kmem/submap的VA-only路径已排除，下一步仍需同祖先真实物理启动生产者。
 - typed context：永久zone1已构造，真实expander先需VM submap0；下一步同祖先生产kernel_map/submaps/metadata与原生页库存，再接permanent分配、data/shared-heap及view/stat writer、UPL。各原Bus保持独立。
-- SPTM earliest旧软件域已到890A4；新source-loader域已产21完整范围并通过真实required查询。下一步补RTBuddySeg/运行时blob或其实际上游，再从同一loader域生产BootArgs/earliest页表并接890A4后续、真实TTBR/PA-backed取指。native heap/RAM仍缺，旧LAB EXCLUDED；不迁旧映射或CPU bank。
+- 新source-loader域实际_start自产初始identity/highVA根并停6B374 DSB，下一步同域串行RAM屏障、原SP/LR到SPRR控制和后续TTBR/SCTLR；静态6B378/37C把X30指向73638。旧88770主mapping域保持独立；optional块待接前驱/必需BootArgs，native heap/RAM/最终DT仍缺，旧LAB EXCLUDED。
 - VFS真实mount/关联已接APFS，VREG fsnode初始化及source inode属性已推进到metadata/真实kalloc；下一步data/shared heap与native分配、metadata zone AE14D28/B-tree，再接formatter/vnode_initialize/A709690回链。volume仍需typed view7F6D4B0/container A71C278和setter；不拿root DIR或STAGED替代。
 - 实机等待M4换回通知，再按已授权身份先行只读采集；不重跑已结束历史日志/sysdiagnose。
 

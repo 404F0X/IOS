@@ -21,3 +21,11 @@ wsl -d Codex-AppleResearch -u researcher --cd /mnt/c/Users/Color_Fox/apple-resea
 ```
 
 The next unresolved producer input is RTBuddySeg. `890A8` PA-to-VA translation and TTBR operations require matching page tables for this new loader domain and are outside this seam.
+
+The RTBuddySeg call in this check is a negative control of the generic
+**required-query helper**. The actual main caller queries RTBuddySeg at74690
+through optional726A0 and skips an absent property. SEPFW/preoslog behave
+similarly. Their real descriptor paths are implemented separately in
+`sptm_optional_blobs.c`; this helper control must not be read as evidence that
+the target requires RTBuddySeg. The pinned m1n1 loader independently lists
+these three runtime copies unconditionally, so its prefix still stops there.

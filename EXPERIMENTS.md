@@ -1498,3 +1498,14 @@ BootKC结果：属性名表原文件仍是chained pointer，直接使用原表�
 原72858必需查询→726A0→strcmp在新source prefix对象的独立raw ADT函数ABI上执行四case2911新原词，独立C匹配；SPTM-ro/BootKC-ro/TXM-ro返回完整PA与长度376832/16252928/81920B，并按PA读到真实源字节；缺RTBuddySeg进入原94A44 pending，24B逃逸诊断栈保留。所有原target先保存，旧通过scope重跑0。该raw ADT是prefix对象序列化，尚非原loader后期最终DT/BootArgs；没有把旧earliest域页表或CPU迁入本域。证据Q/sptm-loader-queries/。下一步需runtime blob生产者、同域BootArgs/earliest映射及PA-backed取指，TTBR/DSB NSHnXS/SPRR权限仍待接，整体goal保持active。
 
 恢复包20261212-source-loader-prefix.tar.gz保全三个新Q目录，39成员/248440B原文/57509B压缩，相对Q、源77bd367；包含输入/原源码完整字节比较结果/44窗口/四原query target/C/严格边界/analysis写probe/RESTORE，排除编译产物与完整镜像，不重新执行检查。依赖原固件、固定m1n1及既有TrustCache。
+
+
+## 2026-12-12 真实物理_start与可选boot blob描述符
+
+上一目标轮次为progress：737d570保全完整source loader前缀、稀疏后备及真实查询。本轮从实际LC_UNIXTHREAD入口推进，假设68388→6B000先建立初始页表，是旧88770主mapping之前的上游；原公开_write_boot_args前三赋值可从显式软件heap/RAM生产仅32B已知首部，其余字段保持未知。另一独立假设：m1n1固定必拷runtime项并非SPTM同样必需，真实726A0 optional消费者能够在明示缺项的分析ADT上执行原skip。实验预期与拒绝条件已在两个新Q目录experiment.json中先于原执行保存；方案咨询采用实际_start与真实optional路径并行，不把未知native字段默认为缺省。
+
+实际物理entry从完整source-loader切片取指，不使用旧VA软件映射或旧root；EL1/MAX/MMU-off是明确软件CPU输入，OSLAR/DAIF/VBAR/CURRENTEL由Unicorn原指令执行。正常与identity跨32MiB配置执行24791/24841原词，独立结构化C仅覆盖6B0D0..6B374 table body，8204/8205条有序8B写与各131072B全部表内容一致；实际C自产根各41次walk，读到所有非空source-backed行首尾及两identity页，邻页无效。两组调整后phys3002000000/virtFFFFFE0012000000/size224MiB。unknown CPU、缺mem_size、revision3缺debug指针分别真实停6B000/6B098/6B01C，执行1/25/8词；合计49666新原词。完整MMU、DSB/SPRR与handoff尚未执行。原target先保存，后续C复用目标，不重跑旧cases。证据Q/sptm-entry-tables/。
+
+真实main的74664..74A6C内联六optional消费者已结构化C实现，复用原726A0/strcmp。六case22272新原词、3194公共8B beats/适用RAM/诊断逃逸栈/strict/已定义pending参数匹配；source21字段分析ADT中六项缺省真实skip；显式属性case原代码自产5行count2→7；长度错误、phase bit7、count40及74700缺PA槽的部分写保留。每原target均先于C保存。没有读取blob内容或调用成功服务，实际前驱73638..74664及后继BootArgs必查尚未衔接。证据Q/sptm-optional-blobs/。
+
+修正边界：上一轮RTBuddySeg required-helper案例是通用helper的负控，不是其真实main调用方式；实际RTBuddySeg/SEPFW/preoslog可选，m1n1的三个必拷是其自身策略。原生运行态区域仍未知；SEPFW的IPSW候选不能代替个性化后的live region，preoslog是启动产生环形日志，RTBuddySeg暂无严格对应文件。相关原源码路径/行与目标PC已写组件文档，未再扫旧日志/恢复盘。新增有效原执行合计71938词，整体goal未完成。
