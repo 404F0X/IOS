@@ -1250,3 +1250,20 @@ ANE新登记callback ABI揭示实际基类对象D4460[28]=A0B00/CXXPureVirt→9F
 
 第一次新C序列因嵌套ctypes数组序列化失败，未形成可比较输出；诊断保留，递归serializer修正后该新C重算一次，五份原target没有重跑。旧case执行0，meta检查只读保存结果guest/C执行0。
 恢复包recovery-data/20261212-vm-page-lifecycle.tar.gz：1目录18文件/213076B原文件/46265B压缩，相对Q、依赖be7c6cb及更早包，排除so/o/pyc。完整系统goal继续active。
+
+
+## 2026-12-12 实际拆页、队列/对象准备、物理页归还与map-zone生产
+
+本轮为progress。page_remove六新case1145词实际改hash/memq/hint/resident/owner/offset，清空后同Bus lookup NULL；free_prepare_queues三真实入口十六新case1138词覆盖noQ/active/wired-tag/gobbled/realtime/special1/2，原60B跳表作为只读输入。原生库存、laundry/ledger/local队列保留真实停点。
+
+free_prepare_object九新case1244词：实际remove后按原KC常量模板page_init，保留lopage/外部PPN，数组路径不触+30，private转fictitious；wanted清位后真实缺wakeup，常量缺失保持前序副作用。所有新原target先于独立C保存，适用RAM/顺序/架构/停点一致。
+
+vm_page_release四百六十八新词含两页原free队列释放与独立plain-owner unlock，真实head→page0→page1→head，free_count/pages-freed=2。原生缺库存停81073BC。Root再实现并直接C链接810A520完整free_unlocked：四新ABI1579词，完整两页路径1092词/283有序访问/9821B适用RAM通过，两次原调用完整取锁→队列准备→真实802CA00解锁→对象拆页/init→物理free队列→memorystatus并正常返回；不提供成功callee。receiver只复用page_release明确INPUT，未移植完成RAM/页记录/CPU输出。原初外部invoke C证据仍留C/，最终直接链接证据C-linked/；原target全部复用。新增AST mask0x4输入暴露generic unlock tail-B硬编码原caller return，现传实际ret；新117词与C保留810A684，严格停815E44C，旧quiet输入不重跑。
+
+UPL新delayed_queue两ABI1226词：真实UPL产生两条mask308、取锁处理两页/释放，target算available28；缺policy停80F78DC，明确disabled软件policy则实际UPL解锁到808D6A0 typed-context-free。当前native dw_ctx_zone字段仍缺，未提供context-free成功服务。
+
+早期vm_map_zone真实producer六scope1051新有效词/C通过。AB61A80确认为zone_array[15]结构本体，vm_map_init8735094实际写self及stats AC16998，同Bus消费者已用这些值进零库存zone_expand_locked808534C(zone,8004)。原始lock/phase缺失现场保留；首次zone声明/8730D08 upto5 writer是明确功能ABI。构造634词及allocator39词前缀用read-proof复用；完整initializer在ID16 security字段暂停。下一步zone_cram_early来自更早祖先，不向持ticket consumer晚插初始化。
+
+本批七组件合计7851新增退休/有效原词；旧通过scope不重跑，AST修复仅新增触发输入。保存recovery-data/20261212-vm-page-reclamation.tar.gz：7目录210文件/1375427B原文件/461011B压缩，相对Q、依赖8d6c8eb，含全部target/C与原停点，排除so/o/pyc。STATE历史长条目压缩为8d6c8eb事实引用，历史资料/恢复包完整保留。
+
+三个sol继续下一批独立生产者：page_grab、early_map_inventory、delayed_context_view；本次只提交已完成文件，五份原无关typed_turnstile未纳入。整体目标继续active。
