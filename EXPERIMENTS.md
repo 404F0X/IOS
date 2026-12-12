@@ -1331,3 +1331,25 @@ kmem/submap的VA-only假设已排除：原caller仍先需两计数，后续zone_
 结果：原get先113词/C通过。真实put强制消费vfs_context_current，已定位thread+3E0实际是独立thread_ro，原startup spec AC15CF8为zone3/threads_ro/60B；真实zone_create_ext的808A800..874产生reciprocal02AAAAAB。按此几何在新的初始函数ABI声明range/metadata/owner，原get对新增storage所有读取不变，通过完整read-proof复用，未向held put塞成功上下文。新增两次put各168词及再get113词，共449新词，四阶段562词；独立C实际算I/O 1→2→1→0→1、hold各次归0、锁/preemption各次归0，74读/30写、18996B非private RAM及架构全匹配，四次实际返回值0。C直接调用既有802CA00算法，成功callee服务0；原生vnode/thread_ro分配、zone3物理库存及inactive/回收/FS路径继续独立。
 
 新增源代码vnode_reference.c/.h与checker，原始输入、四阶段target/C、thread_ro原声明/计算原字、read-proof、返回状态和Frame保全在Q/vfs-vnode-reference。恢复包20261212-vfs-vnode-reference.tar.gz为29成员/140979B原文/33912B压缩；原生前驱静态证据包20261212-vm-early-submap-predecessors.tar.gz为5成员/42799B原文/14161B压缩，两者相对Q、依赖8f7ce52及更早包，VFS源码同本次提交。整体目标继续active。
+
+## 2026-12-12 真实pageout入口与上游生产者
+
+本轮为progress续接。假设：vnode_pageout84FBD4C的内联getalways能真实增加I/O引用，错误退出可通过已实现put归还，invalid UBC可在同Bus进入真实UPL abort入口；普通/文件pager请求应在真实operation注册或FS边界停止。原getalways不同于getwithref，不能用后者替代。预期invalid-size/NOCOMMIT返回2并写EINVAL，I/O引用与锁恢复；abort路径保留实际limit/typed库存依赖；dirty-run实际扫描两页。判据为原字与C有序访问、全部适用RAM（含逃逸VNOP record/empty栈）/架构/返回或精确strict一致。
+
+旧continuous-acquisition/R77注册输出未保全，查找结束；当前新输入明确声明函数ABI的live vnode/thread/context与caller-owned UPL/pageinfo，不把它称作旧caller恢复。另两sol并行实现thread_ro真实初始化和operation vector注册生产者，以真实写者逐步替换软件结构输入；没有allocator/FS成功服务。
+
+操作表生产者已实际产numops63/pageout ordinal47及六张APFS vector。下一实验：在新的pageout初始Bus中仅加入原声明与raw零vector/参数存储，C重算ordinal/registration，真实vnode_create的81A3F7C..FA0发布v_op/type/fsnode，再进入pageout；预期真实派发到A74492C。旧producer CPU ABI与全部读集相同才复用原target读证明，完成向量内容不作为输入。为避VFS entry carrier与UPL重叠，新UPL backing为17400000；两条新pageout调用的实际参数已改变，执行新原字。
+
+pageout结果：5case1059新增原词/C通过，invalid-size289词和invalid-UBC/NOCOMMIT292词真实返回pager2/error22，IO归1、hold/锁/preempt归0；invalid-UBC140词真实入80FFD54后停80FFDEC缺AB35440。default132词/双脏页206词真实产40B VNOP记录（size4000/8000，offset80000）后缺ordinal。C逐case19837B适用RAM（含逃逸记录）、有序访问/架构/返回或strict一致，成功callee服务0。
+
+注册producer结果：ordinal605词计算63项与pageout47，builtin33词停8085140(size504/align7)，APFS postallocator循环6091词由原静态声明实际填6vectors/194显式项/184默认项；共6729原词/C匹配9812B RAM和全部有序访问。主AE14DD8发布vector9300000，slot9300178经真实81D04B0写A74492C，原format8 target/diversity307A等保全；真实allocator/vfstable_add未完成。
+
+新同Bus组合结果：C从recipient初始source/raw存储重新执行ordinal/注册，不安装完成target数据；原6696词在相同GPR/SP/NZCV/SIMD且所有读取相同时用证明复用。实际vnode_create片段各9词从caller参数读取指向尚未预填的storage指针，真实发布v_op/type/fsnode；两新pageout共348词到A74492C，合计366新原词。C全部29737B适用RAM、2945/2954有序访问、架构与pending参数/return_pc匹配。当前vnode仍缺insmntque/mount关联，真实APFS入口将继续暴露该生产依赖。
+
+thread_ro并行结果：39新原词真实产模板owner/task及发布t_tro；RO元素仍是raw CC。随后从更早同Bus软件空commandline声明完整执行stack_init8052C14及真实参数解析73词，writer产stack_size4000/masks；39词按读证明复用，新增36词验证后进入pmap_ro_zone_memcpy，实际停87269A4缺7AD6468/libsptm_state。全部新增原/C匹配；不填initialized或把未复制RO对象交给VFS，原zone3 stats和运行态缺stack现场均保留。共享runner故障LDR快照失真诊断零退休词已存，恢复按原ADRP和精确故障前Frame，不重复通过旧scope。
+
+恢复包20261212-vfs-pageout-operations.tar.gz保全三目录76成员/1371094B原文/556549B压缩；20261212-thread-ro-initialization.tar.gz保全27成员/110497B原文/35136B压缩。两者路径相对Q、依赖07c66de及本次源码，保留原输入/target/C/Frame/读证明/失败诊断，排除so/o/pyc。整体goal继续active。
+
+APFS入口结果：从未退休A74492C原callee Frame继续19新词/C，真实vnode_mount读取vnode+D8=0并返回NULL，随后81CFF50读8F8/8B精确停止；未先读取fsnode。新增RAM/CPU为0，旧caller不重跑。原比较过宽过滤调用栈，现将逃逸VNOP record64B纳入保存结果比较，2读/46113B RAM一致；仅--compare-only，无新guest/C，旧checks另存。下一真正生产者是已有root_alloc.c:40初始化mount、association.c:75 insmntque81A03E8和vfs_setfsprivate81CFF58；完整volume/inode仍须上游产生，不能补NULL consumer。
+
+APFS恢复包20261212-apfs-pageout-entry.tar.gz为13成员/97874B原文/47887B压缩，路径相对Q、依赖07c66de、本轮VFS恢复包及本次源码；扩大record比较前后checks均保全，排除编译缓存。本轮新增退休原指令总计8321，旧通过的原producer通过相同CPU ABI/有序读证明复用，整体goal继续active。

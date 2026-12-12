@@ -7,8 +7,8 @@ typedef mapper_word U;
 #define K(x) (UINT64_C(0xfffffe0000000000)+UINT64_C(0x##x))
 typedef struct {const mapper_bus*b;vfs_vnode_reference_result*r;unsigned profile;
  service_table_invoke_fn invoke;void*opaque;jmp_buf j;} S;
-static void halt(S*s,unsigned status,U pc,U a,U n){s->r->status=status;s->r->stop=pc;s->r->missing=a;s->r->width=n;longjmp(s->j,1);}
-static void boundary(S*s,U pc){halt(s,4,pc,pc,0);}
+static _Noreturn void halt(S*s,unsigned status,U pc,U a,U n){s->r->status=status;s->r->stop=pc;s->r->missing=a;s->r->width=n;longjmp(s->j,1);}
+static _Noreturn void boundary(S*s,U pc){halt(s,4,pc,pc,0);}
 static U get(S*s,U pc,U a,unsigned n){U v=0;if(!s->b||!s->b->read||!s->b->read(s->b->opaque,pc,a,n,&v))halt(s,1,pc,a,n);s->r->reads++;return n==8?v:v&((UINT64_C(1)<<(n*8))-1);}
 static void put(S*s,U pc,U a,unsigned n,U v){if(n<8)v&=(UINT64_C(1)<<(n*8))-1;if(!s->b||!s->b->write||!s->b->write(s->b->opaque,pc,a,n,v))halt(s,2,pc,a,n);s->r->writes++;}
 static U thread(S*s,U pc,U word){U v=0;if(!s->b||!s->b->action||!s->b->action(s->b->opaque,8,pc,word,&v))halt(s,3,pc,word,0);s->r->actions++;s->r->thread=v;return v;}
@@ -31,7 +31,7 @@ static void unlock(S*s,U node,U th,U observed,U ret){
  s->r->reads+=r.reads;s->r->writes+=r.writes;s->r->actions+=r.actions;
  if(r.status||!r.returned){s->r->pending=r.pending;halt(s,r.status?r.status:4,r.stop,r.missing,r.width);}
 }
-static void current_context(S*s){
+static U current_context(S*s){
  U th=thread(s,K(8090b00),UINT64_C(0xd538d080)),ctx=get(s,K(8090b04),th+0x3e0,8);
  U low=get(s,K(8090b14),K(79d3ac0),8),high=get(s,K(8090b14),K(79d3ac8),8);
  if(low>ctx||ctx>=high)goto invalid;
@@ -40,7 +40,7 @@ static void current_context(S*s){
  U table=get(s,K(8090b4c),K(79d3b18),8),index=(ctx>>14)&UINT64_C(0xffffffff);
  if((get(s,K(8090b54),table+index*16,2)&0x3ff)!=3)goto invalid;
  if(get(s,K(8090b64),ctx,8)!=th){U a[8]={th,ctx};call(s,K(8090b84),K(87332fc),a,3);boundary(s,K(8090b88));}
- return;
+ return ctx;
 invalid:{U a[8]={3,ctx};call(s,K(8090b80),K(8733088),a,3);boundary(s,K(8090b84));}
 }
 static void acquire(S*s,U node,unsigned pager,U*th){
@@ -89,8 +89,10 @@ int vfs_vnode_reference(const mapper_bus*b,U entry,U vnode,U ret,unsigned profil
  if(!r)return 4;
  memset(r,0,sizeof(*r));r->vnode=vnode;S s={.b=b,.r=r,.profile=profile,.invoke=invoke,.opaque=opaque};
  if(setjmp(s.j))return(int)r->status;
+ U value=0;
  if(entry==K(81a50d4))getwithref(&s,vnode);
  else if(entry==K(81a8f78))put_pager(&s,vnode);
+ else if(entry==K(8090af4))value=current_context(&s);
  else boundary(&s,entry);
- r->value=0;r->stop=ret;r->returned=1;return 0;
+ r->value=value;r->stop=ret;r->returned=1;return 0;
 }
