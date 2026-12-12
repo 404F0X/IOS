@@ -77,3 +77,14 @@ checker correction replays original words. Older passed scopes execute0 times.
 
 Command under the existing WSL venv/repository cwd:
 `python -B research/vm_bootstrap/early_map_allocate_check.py --case <scope>`.
+
+## Complete four-zone ancestor continuation
+
+`early_map_runtime.md` documents the new complete-constructor/cram ancestor.
+Its separate connected API now executes actual `8138D14` random bits, the
+32B holes element's short `bcmp_zero`, both real zalloc calls and the complete
+map tail through `80D5074`. The ordered Args/DRBG/random-bool producer runs
+on that same Bus before either allocation. The new988-word consumer returns
+map `AC2BB20`, holes `AC311E0`; full nonprivate RAM, ordered consumer bytes
+and architecture events agree with independent C. The older six scopes above
+retain their original inputs/results and were not reexecuted.

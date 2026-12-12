@@ -17,4 +17,9 @@ typedef struct {
 int vm_early_map_allocate_reference(const mapper_bus*,mapper_word entry,
  const mapper_word registers[31],mapper_word return_pc,unsigned profile,
  service_table_invoke_fn,void*,early_map_allocate_result*);
+/* Full randomizer connection: invoke must execute8138D14 on this same Bus.
+ * The earlier API retains its original strict cache/refill prefix. */
+int vm_early_map_allocate_connected_reference(const mapper_bus*,mapper_word entry,
+ const mapper_word registers[31],mapper_word return_pc,unsigned profile,
+ service_table_invoke_fn,void*,early_map_allocate_result*);
 #endif

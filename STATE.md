@@ -48,11 +48,16 @@
 - 新map allocator六scope354词/C通过，明确post-randomizer内部ABI实际清bit1/free78→77、metadata1→209，算元素AC28170、解锁/zero-check并真实初始化map；该旧Bus缺ID17 self，后继停8088EE4 NULL+40。完整入口保留PRNG cache ABE44C0缺口，真实early seed writer7词停8138C50 prng_ready。证据early_map_allocate.md及Q/vm-early-map-allocate/checks.json。
 - 新恢复包20261212-vm-map-element-allocation.tar.gz保全52文件/225664B原文件/132148B压缩，相对Q、依赖aec0e17；含六scope原target/C、冷声明/内部ABI区分、原缺项和完整map后继，排除so/o/pyc。
 
+- 新PRNG完整Args发布→熵消费/清除→SHA256/HMAC-DRBG→random_bool_init→两次KISS取位，152522新增原词；C从明确64B软件熵/nonce计算，完整111155B RAM通过，crypto内部按算法语义边界，KISS逐有序访问/架构通过。真实cache由writer生产，返回E3/8E；native仍停8138CA0缺erandom callback。证据early_map_prng.md及Q/vm-early-map-prng/checks.json。
+- 新四zone/三cram同Bus接上述producer及完整vm_map_create_options，988新消费者原词/C通过186145B RAM/1248B有序访问/全部架构，实际返回map AC2BB20、holes AC311E0，free78→77，真实随机两次E3/8E。旧152125词producer通过22785次read-proof复用，C在本Bus重算；原87351A0计数停点仍保留。证据early_map_runtime.md及Q/vm-early-map-runtime/checks.json。
+- 新_vm_object_allocate80E7350及87356AC bootstrap tail实际产四静态对象+普通对象、模板/packed head/锁/refcount/size8000。真实internal flags选择AB8159C，实际UPL缺activity触发panic，新增80F9D18..24创建引用writer后activity0→1→0，完整两页insert/UPL返回818F850/0。八阶段1414原词/C匹配637有序访问/8464B RAM/架构，resident2/锁00420000/group5；完整zone/物理页/UPL分配仍为依赖。证据object_initialize.md及Q/vm-object-initialized-lifecycle/checks.json。
+- 新三恢复包vm-early-map-prng、vm-early-map-runtime、vm-object-initialization-lifecycle分别保全50/27/67原文件与923306/564234/900279B，压缩533921/298499/200628B，文件名前缀20261212-；相对Q、依赖8676733及此前包，runtime另依赖PRNG包；保留全部失败/原target/C，排除so/o/pyc。
+
 ## 当前假设与下一个实验
 - VM页：SPTM LAB所有权→AP页roundtrip已成链；原生准入仍缺有效BootArgs/物理范围与loader，保留EXCLUDED分类；不继续把LAB范围当作原生映射。
-- 早期map：四zone及三cram已成链；两计数依赖vm_page_bootstrap→pmap_startup/steal→87364FC，原生最早仍缺814CA60 mem_size/BootArgs。实际map-create消费者并行推进，旧held-expander现场保留。
+- 早期map：完整函数ABI map/holes已返回；原caller两计数仍依赖vm_page_bootstrap→pmap_startup/steal→87364FC，原生最早缺814CA60 mem_size/BootArgs。下一实验核对真实kmem/submap前驱能否先产VA结构；普通map不能重命名成native kernel_map。
 - typed context：已确定实际view/stat writer，下一步连接data/shared-heap及固定zone生产后再接UPL；各原Bus保持独立。
-- 下一步真实random_bool_init/PRNG生产接完整allocator，再从四zone/三cram的较早完整祖先接map/holes消费者；不向已持锁的旧consumer搬RAM。ANE等依赖真实AP/VM资源，DART不重复BUSY循环。
+- 明确软件熵下的完整PRNG/map/holes及真实object→创建activity→UPL已成链；下一步接kmem/submap/typed库存与完整UPL创建前驱。原生stolen/wired初始值、pmap及真实熵仍需BootArgs/物理启动生产者，保持实际停点；ANE等依赖AP/VM，DART不重复BUSY循环。
 - 实机等待M4换回通知，再按已授权身份先行只读采集；不重跑已结束历史日志/sysdiagnose。
 
 ## 待办

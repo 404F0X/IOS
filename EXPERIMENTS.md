@@ -1305,3 +1305,19 @@ root从此实际BL8735148首次cram Frame接原caller连续三cram，4278新增�
 完整allocator先停8138DA8 random-cache ABE44C0，真实上游zone_bootstrap8731784→random_bool_init8138C34新增7词停8138C50 prng_ready@79D83E8。当前不把post-randomizer内部ABI算完整随机前缀成功。冷C cache-disabled/logging/stats声明有目标原字节来源；原故障LDRB清W9造成alias基址丢失，续接只按上一条真正退休ADRP重建X9，零退休诊断保留。C曾误取live LR，改用原SP+78 saved return；原target不重跑。
 
 恢复包recovery-data/20261212-vm-map-element-allocation.tar.gz：52文件/225664B原文件/132148B压缩，相对Q、依赖aec0e17；含六scope输入/原target/C/诊断和完整caller现场，排除so/o/pyc。下一步先做真实PRNG producer并接新四zone祖先；整体goal继续active。
+
+## 2026-12-12 真实object初始化与UPL创建引用前驱
+
+假设：原_vm_object_allocate模板和锁初始化可以直接接已有两页insert/UPL消费者；若创建侧活动引用尚未取得，真实abort将触发activity_in_progress断言。预期四静态对象与普通对象初始化、内部页计数和两次插页由实际写者产生；判据为原字/C的有序访问、适用RAM及精确停点一致。保留原生zone创建、物理页库存及UPL创建前驱边界，不手填activity引用。先续接已保存81006A8现场的实际断言写栈/panic调用，再接已有acquisition生产者；旧通过前缀不重跑。
+
+断言扩展八新原词/C已通过：真实写三项panic栈参数并调用872D078，适用605有序访问/8464B RAM一致。进一步假设：在两页插入的独占锁内执行真实vm_object_upl_request的post-lock片段80F9D18..24，将自然取得活动引用并使abort归还；预期activity0→1→0，或暴露下一个实际依赖。UPL本体分配仍为此前明确ABI，完整创建入口未完成。
+
+结果：真实四静态对象348词与ordinary初始化77词，按KC模板生产packed memq/UPL queue/refcount/flags/锁和size8000；真实flags7C=1C800选择internal counter AB8159C，旧外部counter路径不再套用。新activity片段四词读0/写1，随后unlock60词和UPL525词正常返回818F850/0，activity自然归0。完整八阶段1414原词/C匹配637有序访问、8464B适用RAM和全部架构事件，resident2/锁00420000/group count5。新增589词后缀使用相同Bus，825词已保存前缀复用；原断言现场及三次ABI/storage诊断完整保留。原生object zone、物理页库存、完整UPL分配仍未产。
+
+并行PRNG结果：真实Args复制发布、PE熵读取清除、SHA256/HMAC-DRBG、random_bool_init与两次取位新增152522原词，软件熵01..40/nonce123456789ABC在真正Args入口声明；seed/cache均由真实写者产生。独立C复用既有SHA/HMAC算法，crypto内部按完整函数持久状态边界比较，完整111155B非private RAM一致；KISS两次有序访问与架构均一致，返回E3/8E。原生分支仍停8138CA0缺AB2F6B0 callback，软件IA/CPU/熵范围清楚保留。
+
+并行完整map结果：从原四zone/三cram同Bus声明完整vm_map_create_options函数ABI与独立栈；原152125词PRNG通过全部22785读取的独立性证明复用，C在recipient Bus从熵重算；新增988词完整消费者实际随机取位、bitmap消费、32B短bcmp_zero、holes和map初始化并正常返回。C完整186145B适用RAM、1248B有序访问及全部架构事件通过，返回map AC2BB20/holes AC311E0，map free78→77。新增77词strict消费者及96词缺代码诊断另保留，旧构造/cram/allocator未重跑；原87351A0缺stolen_count不补值。首次C nested数组serializer失败保留，修正后仅重算该新C。
+
+保存三个恢复包20261212-vm-early-map-prng.tar.gz、20261212-vm-early-map-runtime.tar.gz、20261212-vm-object-initialization-lifecycle.tar.gz，分别50/27/67个原文件、923306/564234/900279B，压缩533921/298499/200628B；相对Q、依赖8676733及此前包，runtime另依赖PRNG包。原target/输入/C/失败/Frame全保留，排除so/o/pyc。整体目标继续active。
+
+下一实验假设：真实kmem/submap前驱存在先于物理页提交的VA结构生产路径；预期复用现有map/entry库存并保留原caller计数strict，若首先需要BootArgs/真实pmap则停止该路径并记录确切生产依赖。Claude只根据事实摘要建议尝试zone_submap_init/metadata；其“无需BootArgs”判断尚未执行验证。普通函数ABI map不作为native kernel_map替身。

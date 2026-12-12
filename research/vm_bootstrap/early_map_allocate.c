@@ -7,7 +7,7 @@
 typedef mapper_word U;
 #define K(x) (UINT64_C(0xfffffe0000000000)+UINT64_C(0x##x))
 typedef struct {const mapper_bus*b;early_map_allocate_result*r;unsigned profile;
- service_table_invoke_fn invoke;void*opaque;jmp_buf escape;} S;
+ service_table_invoke_fn invoke;void*opaque;unsigned connected;jmp_buf escape;} S;
 static void stop(S*s,unsigned c,U pc,U a,U n){s->r->status=c;s->r->stop=pc;s->r->missing=a;s->r->width=n;longjmp(s->escape,1);}
 static U get(S*s,U pc,U a,unsigned n){U v=0;
  if(!s->b||!s->b->read||!s->b->read(s->b->opaque,pc,a,n,&v))stop(s,1,pc,a,n);
@@ -40,11 +40,16 @@ static void finish(S*s,U zone,U elem,U size,U flags){
  if(logging==1)stop(s,4,K(8089894),K(8089894),0);
  unlock(s,zone);
  if(!(flags&0x4000)){
-  if(size<64)stop(s,4,K(7fc67bc),K(7fc67bc),0);
-  U bits=check64(s,K(7fc6740),elem),cursor=(elem+64)&~UINT64_C(63);
-  U remain=elem+size-cursor-64;
-  while(remain&&!(remain>>63)){bits|=check64(s,K(7fc6758),cursor);cursor+=64;remain-=64;}
-  bits|=check64(s,K(7fc6780),cursor+remain);
+  U bits=0;
+  if(size<64){
+   U left=size,cursor=elem;
+   while(left){bits|=get(s,K(7fc67c4),cursor,8);cursor+=8;if(left<=8)break;left-=8;}
+  }else{
+   bits=check64(s,K(7fc6740),elem);U cursor=(elem+64)&~UINT64_C(63);
+   U remain=elem+size-cursor-64;
+   while(remain&&!(remain>>63)){bits|=check64(s,K(7fc6758),cursor);cursor+=64;remain-=64;}
+   bits|=check64(s,K(7fc6780),cursor+remain);
+  }
   if(bits)stop(s,4,K(8089a74),K(8089a74),0);
   if(flags&0x2000)stop(s,4,K(80898e4),K(80898e4),0);
  }
@@ -54,6 +59,19 @@ static void finish(S*s,U zone,U elem,U size,U flags){
  * remains strict; there is no default seed or recorded successful return. */
 static void randomize(S*s,U zone,U cpu,U stats){
  U state=K(abe4498)+(U)(int64_t)(int16_t)cpu*0x30,words=state+0x28;
+ if(s->connected){
+  service_table_call c={.pc=K(8089b88),.target=K(8138d14),.return_pc=K(8089b8c),
+   .arguments={state,words,2,8},.defined_argument_mask=15};
+  service_table_callee_result r={.status=4,.stop=c.target,.missing=c.target};
+  s->r->pending=c;
+  if(s->invoke)s->invoke(s->opaque,&c,&r);
+  if(r.status||!r.returned)stop(s,r.status?r.status:4,r.stop,r.missing,r.width);
+  memset(&s->r->pending,0,sizeof(s->r->pending));
+  U rr=get(s,K(8089b8c),stats+0x18,4);rr=(uint32_t)(rr+r.value);
+  put(s,K(8089b94),stats+0x18,4,rr);
+  U count=get(s,K(8089b98),zone+0x3a,2);
+  put(s,K(8089ba4),stats+0x18,4,count?rr%count:rr);return;
+ }
  U t=mrs(s,K(8138d58),UINT64_C(0xd538d097));s->r->thread=t;
  for(U i=0;i<2;i++){
   U v=get(s,K(8138da8),words+i*4,4);
@@ -136,18 +154,19 @@ static int next(void*o,const service_table_call*c,service_table_callee_result*r)
  Bridge*v=o;S*s=v->s;
  if(c->target==K(8089564)){
   U x[31]={0};memcpy(x,c->arguments,8*sizeof(U));
-  vm_early_map_allocate_reference(s->b,c->target,x,c->return_pc,s->profile,s->invoke,s->opaque,&v->nested);
+  if(s->connected)vm_early_map_allocate_connected_reference(s->b,c->target,x,c->return_pc,s->profile,s->invoke,s->opaque,&v->nested);
+  else vm_early_map_allocate_reference(s->b,c->target,x,c->return_pc,s->profile,s->invoke,s->opaque,&v->nested);
   early_map_allocate_result*n=&v->nested;*r=(service_table_callee_result){.value=n->value,.stop=n->stop,.missing=n->missing,.width=n->width,.status=n->status,.returned=n->returned};return n->returned&&!n->status;
  }
  if(s->invoke)return s->invoke(s->opaque,c,r);
  *r=(service_table_callee_result){.status=4,.stop=c->target,.missing=c->target};return 0;
 }
 static void map_tail(S*s,U object,U pmap,U min,U max,U options){
- s->r->element=object;
+ s->r->element=object;s->r->returned=0;
  U links=object+0x10;
  put(s,K(80d4f1c),object+0x10,8,links);put(s,K(80d4f1c),object+0x18,8,links);
  U hint=get(s,K(80d4f20),object+0x38,8);
- if(hint!=UINT64_C(0xbaadc0d1))put(s,K(80d4f34),object+0x38,8,0);
+ if(hint!=UINT64_C(0xffffffffbaadc0d1))put(s,K(80d4f34),object+0x38,8,0);
  U f=get(s,K(80d4f38),object+0x36,2);put(s,K(80d4f40),object+0x36,2,(f&~UINT64_C(1))|(options&1));
  if(!get(s,K(80d4f44),object+0x30,4))put(s,K(80d4f50),object+0x34,2,14);
  put(s,K(80d4f5c),object+0x50,8,UINT64_C(0x7fffffffffffffff));put(s,K(80d4f5c),object+0x58,8,UINT64_C(0x7fffffffffffffff));
@@ -156,17 +175,44 @@ static void map_tail(S*s,U object,U pmap,U min,U max,U options){
  put(s,K(80d4f8c),object+0x40,8,0);put(s,K(80d4f90),object+0x20,8,min);put(s,K(80d4f90),object+0x28,8,max);
  put(s,K(80d4f94),object+0xc0,8,links);put(s,K(80d4f98),object+0xb0,8,links);
  if(options&8){U v=get(s,K(80d4fa0),object+0xc8,4);put(s,K(80d4fa8),object+0xc8,4,v|0x40000);}
- if(options&6)stop(s,4,K(80d4fac),K(80d4fac),0);
- U z=get(s,K(80d4fbc),K(ab61c00),8),stats=get(s,K(80d4fbc),K(ab61c08),8),a[4]={z,stats,0x8000,0};
- iomalloc_allocator_result allocated;Bridge bridge={.s=s};
- iomalloc_allocator_reference(s->b,K(8088eb0),a,K(80d4fc8),next,&bridge,&allocated);
- s->r->reads+=allocated.reads;s->r->writes+=allocated.writes;s->r->actions+=allocated.actions;s->r->pending=allocated.pending;
- if(allocated.status||!allocated.returned)stop(s,allocated.status?allocated.status:4,allocated.stop,allocated.missing,allocated.width);
- stop(s,4,K(80d4fc8),K(80d4fc8),0);
+ U final_flags=0;
+ if(options&2)final_flags=0x800;
+ else if(!(options&4)){
+  U z=get(s,K(80d4fbc),K(ab61c00),8),stats=get(s,K(80d4fbc),K(ab61c08),8),a[4]={z,stats,0x8000,0};
+  iomalloc_allocator_result allocated;Bridge bridge={.s=s};
+  iomalloc_allocator_reference(s->b,K(8088eb0),a,K(80d4fc8),next,&bridge,&allocated);
+  s->r->reads+=allocated.reads;s->r->writes+=allocated.writes;s->r->actions+=allocated.actions;
+  U holes=0;
+  if(bridge.nested.returned&&!bridge.nested.status&&allocated.status==4&&allocated.stop==K(80d4fc8))holes=bridge.nested.value;
+  else{ s->r->pending=allocated.pending;
+   if(allocated.status||!allocated.returned)stop(s,allocated.status?allocated.status:4,allocated.stop,allocated.missing,allocated.width);
+   holes=allocated.value;
+  }
+  put(s,K(80d4fc8),holes+0x10,8,min);
+  U end=get(s,K(80d4fcc),object+0x28,8);put(s,K(80d4fd0),holes+0x18,8,end);
+  put(s,K(80d4fd4),object+0xb8,8,holes);put(s,K(80d4fd4),object+0xc0,8,holes);
+  put(s,K(80d4fd8),holes,8,holes);put(s,K(80d4fd8),holes+8,8,holes);final_flags=0x80;
+ }
+ if(final_flags){U f2=get(s,K(80d4fe8),object+0xc8,4);put(s,K(80d4ff0),object+0xc8,4,f2|final_flags);}
+ put(s,K(80d4ff4),object+0xcc,4,0);
+ U attributes=get(s,K(80d4ffc),K(79d672c),4),tag=get(s,K(80d5014),K(700da10),8);
+ put(s,K(80d5018),object,8,tag);put(s,K(80d501c),object+8,2,0);
+ put(s,K(80d5020),object+0xa,2,((attributes>>15)&2)^0x42);put(s,K(80d5024),object+0xc,4,0);
+ if(s->profile!=1)stop(s,3,K(80d5038),UINT64_C(0xb828014a),4);
+ U count=get(s,K(80d5038),K(ab40bc0),4);put(s,K(80d5038),K(ab40bc0),4,count+1);
+ U group=get(s,K(80d503c),K(ab40bb0),4);
+ if(group&0x80000000){
+  U old=get(s,K(80d504c),K(ab40bac),4);put(s,K(80d504c),K(ab40bac),4,old+1);
+  if((uint32_t)(old+UINT32_C(0xf0000001))<=UINT32_C(0xf0000001)){
+   s->r->pending=(service_table_call){.pc=K(80d5080),.target=K(8738138),.return_pc=K(80d5084),.arguments={K(ab40bac)},.defined_argument_mask=1};
+   stop(s,4,K(8738138),K(8738138),0);
+  }
+ }
+ s->r->value=object;s->r->returned=1;
 }
-int vm_early_map_allocate_reference(const mapper_bus*b,U entry,const U x[31],U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,early_map_allocate_result*r){
+static int reference(const mapper_bus*b,U entry,const U x[31],U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,early_map_allocate_result*r,unsigned connected){
  if(!r)return 4;
- memset(r,0,sizeof(*r));S s={.b=b,.r=r,.profile=profile,.invoke=invoke,.opaque=opaque};
+ memset(r,0,sizeof(*r));S s={.b=b,.r=r,.profile=profile,.invoke=invoke,.opaque=opaque,.connected=connected};
  if(setjmp(s.escape))return r->status;
  if(entry==K(80d4ed8)){
   U zone=get(&s,K(80d4f08),K(ab61a80),8),stats=get(&s,K(80d4f08),K(ab61a88),8),a[4]={zone,stats,0x8004,0};
@@ -187,4 +233,10 @@ int vm_early_map_allocate_reference(const mapper_bus*b,U entry,const U x[31],U r
  }
  else stop(&s,4,entry,entry,0);
  r->stop=ret;r->returned=1;return 0;
+}
+int vm_early_map_allocate_reference(const mapper_bus*b,U entry,const U x[31],U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,early_map_allocate_result*r){
+ return reference(b,entry,x,ret,profile,invoke,opaque,r,0);
+}
+int vm_early_map_allocate_connected_reference(const mapper_bus*b,U entry,const U x[31],U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,early_map_allocate_result*r){
+ return reference(b,entry,x,ret,profile,invoke,opaque,r,1);
 }

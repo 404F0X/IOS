@@ -73,7 +73,16 @@ static void tail(Finish*s,const U r[31],U sp)
         }
         if(object==shadow&&!(get(s,K(0x810049c),upl+0x19,1)&0x20)){
             uint32_t activity=(uint32_t)get(s,K(0x81004a4),object+0x78,4);
-            if(!activity)stop(s,4,K(0x81006a8),K(0x81006a8),0);
+            if(!activity){
+                /* The target asserts that UPL creation retained an activity
+                 * reference. Preserve its actual panic argument writes. */
+                put(s,K(0x81006b4),sp+8,8,K(0x70567c5));
+                put(s,K(0x81006b4),sp+16,8,0x220b);
+                put(s,K(0x81006b8),sp,8,object);
+                U a[8]={K(0x7056797)};
+                call(s,K(0x81006c4),K(0x872d078),a,1,K(0x81006c8));
+                stop(s,4,K(0x81006c8),K(0x81006c8),0);
+            }
             activity--;put(s,K(0x81004b0),object+0x78,4,activity);
             U paging=get(s,K(0x81004b4),object+0x74,2);
             if(!paging&&!activity){

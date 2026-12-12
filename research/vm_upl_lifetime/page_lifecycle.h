@@ -20,4 +20,10 @@ int vm_page_lifecycle_reference(const mapper_bus*,const mapper_word insert[2][31
  mapper_word insert_sp,const mapper_word upl[31],mapper_word upl_sp,
  mapper_word method_return,unsigned profile,service_table_invoke_fn,void*,
  vm_page_lifecycle_result*);
+/* Same sequence with the actual post-lock UPL-creation activity-retain
+ * slice80F9D18..24 before unlock. UPL allocation remains caller ABI. */
+int vm_page_lifecycle_creation_reference(const mapper_bus*,const mapper_word insert[2][31],
+ mapper_word insert_sp,const mapper_word upl[31],mapper_word upl_sp,
+ mapper_word method_return,unsigned profile,service_table_invoke_fn,void*,
+ vm_page_lifecycle_result*);
 #endif
