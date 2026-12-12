@@ -363,3 +363,39 @@ vm_sptm_io_sort_rows(void *rows, size_t row_bytes, size_t count,
         *comparisons = io_comparisons;
     return 0;
 }
+
+/* The separate region caller at 88618 selects comparator 88750. Keep its
+ * counter and comparison relation independent from the existing IO API. */
+static _Thread_local uint64_t region_comparisons;
+
+static uint32_t
+region_pages(const unsigned char *p)
+{
+    return (uint32_t)p[16] | (uint32_t)p[17] << 8 |
+           (uint32_t)p[18] << 16 | (uint32_t)p[19] << 24;
+}
+
+static int
+region_compare(const void *av, const void *bv)
+{
+    uint32_t bp = region_pages(bv), ap = region_pages(av);
+    ++region_comparisons;
+    return ap < bp ? 1 : ap > bp ? -1 : 0;
+}
+
+int
+vm_sptm_region_sort_rows(void *rows, size_t row_bytes, size_t count,
+                        uint64_t *comparisons)
+{
+    if (comparisons)
+        *comparisons = 0;
+    if (count > SIZE_MAX / 24 || count * 24 > row_bytes || (count && !rows))
+        return 1;
+    if (!count)
+        return 0;
+    region_comparisons = 0;
+    community_qsort(rows, count, 24, region_compare);
+    if (comparisons)
+        *comparisons = region_comparisons;
+    return 0;
+}

@@ -1476,3 +1476,9 @@ BootKC结果：属性名表原文件仍是chained pointer，直接使用原表�
 并行恢复88F14..890A4真实外层reserve/commit遍历和88618区域合并；排序直接复用已取得Apple Libc qsort的目标变体，88750比较器为pages降序，保留非稳定次序。排序明示算法语义边界，不伪称generic qsort逐PC/CPU实现。原字确认8909C bit8是软件地址转换阶段，实际TTBR0/1分别在893A4/893B8，当前不把前者当作SCTLR.M。预期自产全部区域/页表/refcount并发布软件bit8；拒绝任何公共访问/RAM/事件差异、旧LAB或targetRAM迁入、成功callee服务和未知硬件状态填充。旧已过输入不重跑，所有新target先于独立C保存。
 
 屏障结果：已存commit前缀193词全部有序读证明复用；新执行88208起10词，DMB/ISB及实际epilogue/RETAB返回120000。独立C从原commit输入重算，35公共访问/323599B适用RAM及两事件一致，order/fetch epoch依次1/0、1/1；默认未知域原case保留。首次新tail观察器在RETAB后取指缺映射：恢复现场X30是最近helper返回，epilogue从真实栈恢复外层return；只补显式stop_pc观察页后完成，失败说明已保存，旧通过scope未重跑。证据Q/sptm-boot-barriers/。
+
+区域生产者12case共4599有效原词/C通过，另55词采集器失败已保留。88618逐PC合并保留第一零页行、跳过后续零页行，双邻接及u32溢出都匹配；88750比较器按u32 pages降序，复用Apple Libc qsort，8个等pages行目标/C顺序均7,1,2,3,4,5,6,0。泛型qsort明确PC0算法边界，全公共RAM/行序/比较次数检查；旧IO cases未重跑。
+
+88F14..890A4实际315172新原词/C通过：2528次reserve、3次commit、2个region、1次比较，pool0/1/2 used=4/0/13，正常L3有240个leaf，protected L3保留零leaf；软件flags73→173。58147公共访问/340087B RAM与6次DMB/ISB事件一致，prefix40505词全读证明复用。只读products的root metadata+8输出使用raw halfword名称，避免把原0200标记算成512个新增entry。
+
+最终earliest workspace→descriptor→prefix→mapping六阶段组成372670原词，全部CPU/原词/全有序读证明复用；C从冷零count、A5行/工作区自产一次prefix后接完整mapping，320289逐PC公共访问/604215B适用RAM匹配。六屏障按当前recipient已证实的访问重新计算epoch，未继承硬件完成；新组合零guest执行、无targetRAM安装/成功服务。证据Q/sptm-boot-mapping-composed/{checks.json,C/checks.json}。本阶段319781有效新原词。下一步从890A4原后继补SPTM-ro/BootKC-ro查询及其loader范围，再接实际TTBR切换与IO后继；native BootArgs缺口和旧LAB EXCLUDED保持，整体goal未完成。
