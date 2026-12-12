@@ -11,7 +11,7 @@ typedef mapper_word U;
 #define K(x) (UINT64_C(0xfffffe0000000000)+UINT64_C(0x##x))
 #define ARRAY K(ab60f40)
 typedef struct {const mapper_bus*b;early_map_zone_result*r;unsigned profile;
- service_table_invoke_fn invoke;void*opaque;jmp_buf escape;} S;
+ service_table_invoke_fn invoke;void*opaque;const early_map_zone_pauth*pauth;jmp_buf escape;} S;
 static void stop(S*s,unsigned code,U pc,U a,U n){s->r->status=code;s->r->stop=pc;
  s->r->missing=a;s->r->width=n;longjmp(s->escape,1);}
 static U get(S*s,U pc,U a,unsigned n){U v=0;
@@ -41,6 +41,35 @@ static void preempt_exit(S*s,int ticket,U lock){
  if(n==1){U cpu=get(s,ticket?K(802f5ac):K(802fbac),t+0x1a0,8);
   U f=get(s,ticket?K(802f5b0):K(802fbb0),cpu+0x44,1);
   if(f&4)stop(s,4,K(815e44c),K(815e44c),0);}
+}
+static U finish_zone(S*s,U z,U flags,U extra,U t,U security,U phase){
+ s->r->zone=z;s->r->thread=t;s->r->phase=phase;
+ if(flags&(UINT64_C(1)<<27)){if(phase!=UINT32_MAX){U f=get(s,K(808a8b8),security,2);put(s,K(808a8c0),security,2,f|0x4000);}}
+ U f=get(s,K(808a930),z+0x3c,4);put(s,K(808a938),z+0x3c,4,f|UINT32_C(0x80000000));
+ if(flags&(UINT64_C(1)<<61)){U high=get(s,K(808a954),security+1,1);put(s,K(808a95c),security,2,high<<8);}
+ if(extra){
+  U pointer=get(s,K(808a968),extra+0x10,8),target=0;
+  if(!s->pauth||!s->pauth->authenticate||!s->pauth->authenticate(s->pauth->opaque,K(808a974),UINT32_C(0xd73f0928),pointer,extra+0x10,&target))
+   stop(s,3,K(808a974),UINT64_C(0xd73f0928),0);
+  s->r->actions++;
+  /* Same algorithms as apfs_pageout/map_entry_zone_readable.c, now using
+   * original callback load/store PCs and this caller's actual zone. */
+  if(target==K(80cc070)){
+   U n=get(s,K(80cc078),K(7a65240),4);
+   put(s,K(80cc088),z+0xb0,4,((uint32_t)(n<<5)+32)&0xffe0);
+  }else if(target==K(80cc058)){
+   U n=get(s,K(80cc05c),z+0x34,2);
+   put(s,K(80cc068),z+0xb0,4,n?0x4000/(uint32_t)n:0);
+  }else{U a[8]={extra,z};call(s,K(808a974),target,a,3,K(808a978));}
+ }
+ f=get(s,K(808a978),security,2);
+ if((f&0x300)==0x200){put(s,K(808a994),security,2,(f&0xffffff00)|0x806);}
+ U pre=get(s,K(808a9bc),t+0x1a8,4);put(s,K(808a9c4),t+0x1a8,4,pre+1);
+ if(s->profile!=VM_EARLY_MAP_SERIAL_SINGLE_PE)stop(s,3,K(808a9cc),UINT64_C(0xb8a80268),4);
+ U ticket=get(s,K(808a9cc),z+0x80,4);put(s,K(808a9cc),z+0x80,4,ticket+0x1000000);
+ if((uint8_t)(ticket>>16)!=(uint8_t)(ticket>>24))stop(s,4,K(808aa9c),K(808aa9c),0);
+ put(s,K(808a9e0),z,8,z);s->r->published|=z==ARRAY+15*0xc0;
+ preempt_exit(s,1,z+0x80);return z;
 }
 static U zone(S*s,U name,U size,U flags,U id,U extra){
  if(size>0x8000)stop(s,4,K(808aab0),K(808aab0),0);
@@ -97,19 +126,7 @@ static U zone(S*s,U name,U size,U flags,U id,U extra){
  U magic=UINT32_MAX/rounded+1;put(s,K(808a7fc),z+0x28,8,magic);put(s,K(808a808),z+0x30,4,magic);
  put(s,K(808a818),z+0x3a,2,granule/rounded);put(s,K(808a820),z+0x36,2,granule%rounded);
  phase=get(s,K(808a8a8),K(7a92e04),4);
- U security=K(79d69a8)+id*4;
- if(flags&(UINT64_C(1)<<27)){if(phase!=UINT32_MAX){U f=get(s,K(808a8b8),security,2);put(s,K(808a8c0),security,2,f|0x4000);}}
- U f=get(s,K(808a930),z+0x3c,4);put(s,K(808a938),z+0x3c,4,f|UINT32_C(0x80000000));
- if(flags&(UINT64_C(1)<<61)){U high=get(s,K(808a954),security+1,1);put(s,K(808a95c),security,2,high<<8);}
- if(extra)stop(s,3,K(808a974),UINT64_C(0xd73f0928),0);
- f=get(s,K(808a978),security,2);
- if((f&0x300)==0x200){put(s,K(808a994),security,2,(f&0xffffff00)|0x806);}
- pre=get(s,K(808a9bc),t+0x1a8,4);put(s,K(808a9c4),t+0x1a8,4,pre+1);
- if(s->profile!=VM_EARLY_MAP_SERIAL_SINGLE_PE)stop(s,3,K(808a9cc),UINT64_C(0xb8a80268),4);
- U ticket=get(s,K(808a9cc),z+0x80,4);put(s,K(808a9cc),z+0x80,4,ticket+0x1000000);
- if((uint8_t)(ticket>>16)!=(uint8_t)(ticket>>24))stop(s,4,K(808aa9c),K(808aa9c),0);
- put(s,K(808a9e0),z,8,z);s->r->published|=id==15;
- preempt_exit(s,1,z+0x80);return z;
+ return finish_zone(s,z,flags,extra,t,K(79d69a8)+id*4,phase);
 }
 static void uncached(S*s,U z,U stats,U flags,U ret){
  s->r->zone=z;s->r->stats=stats;
@@ -137,10 +154,10 @@ static int allocator_next(void*opaque,const service_table_call*c,service_table_c
  *out=(service_table_callee_result){.value=r->value,.stop=r->stop,.missing=r->missing,.width=r->width,.status=r->status,.returned=r->returned};
  return !r->status&&r->returned;
 }
-int vm_early_map_zone_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,
- unsigned profile,service_table_invoke_fn invoke,void*opaque,early_map_zone_result*out){
+int vm_early_map_zone_pauth_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,
+ const early_map_zone_pauth*pauth,unsigned profile,service_table_invoke_fn invoke,void*opaque,early_map_zone_result*out){
  if(!out)return 4;
- memset(out,0,sizeof(*out));S s={.b=b,.r=out,.profile=profile,.invoke=invoke,.opaque=opaque};
+ memset(out,0,sizeof(*out));S s={.b=b,.r=out,.profile=profile,.invoke=invoke,.opaque=opaque,.pauth=pauth};
  if(setjmp(s.escape))return(int)out->status;
  (void)sp;if(!x)stop(&s,4,entry,entry,0);
  if(entry==K(8730d08)){put(&s,K(8730d08),x[20]+0xe04,4,x[19]);out->phase=(uint32_t)x[19];}
@@ -149,6 +166,10 @@ int vm_early_map_zone_reference(const mapper_bus*b,U entry,const U x[31],U sp,U 
   zone(&s,K(70559c8),0x50,UINT64_C(0x2000000008000000),16,K(79d6758));
   stop(&s,4,K(87350ec),K(87350ec),0);
  }else if(entry==K(808a2f8))out->value=zone(&s,x[0],x[1],x[2],x[3],x[4]);
+ else if(entry==K(808a8b8)){
+  if(x[25]!=UINT64_C(0x2000000008000000)&&x[25]!=UINT64_C(0x8000000))stop(&s,4,entry,entry,0);
+  out->value=finish_zone(&s,x[22],x[25],x[21],x[20],x[23],(uint32_t)x[8]);
+ }
  else if(entry==K(80d4ed8)){
   U z=get(&s,K(80d4f08),K(ab61a80),8),stats=get(&s,K(80d4f08),K(ab61a88),8);
   out->zone=z;out->stats=stats;U a[8]={z,stats,0x8004};
@@ -161,4 +182,8 @@ int vm_early_map_zone_reference(const mapper_bus*b,U entry,const U x[31],U sp,U 
  }else if(entry==K(8089564))uncached(&s,x[0],x[1],x[2],ret);
  else stop(&s,4,entry,entry,0);
  out->returned=1;out->stop=ret;return 0;
+}
+int vm_early_map_zone_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,
+ unsigned profile,service_table_invoke_fn invoke,void*opaque,early_map_zone_result*out){
+ return vm_early_map_zone_pauth_reference(b,entry,x,sp,ret,NULL,profile,invoke,opaque,out);
 }

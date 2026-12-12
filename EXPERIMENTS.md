@@ -1277,3 +1277,13 @@ vm_page_grab_options新增两输入176词/C通过，第二输入明确percpu软�
 dw_ctx_zone新增73原词/C，直接链接已有sep_views.c ingester，真实写flags8062、class15/size208、scratch/count。520B上下文选576B类，private-accounting实际writer8026A78/8026AE8已定位；完整BootKC collector先缺data-heap kh_zstart，完整UPL同Bus仍需真实zone/stat生产。
 
 保存recovery-data/20261212-vm-early-map-stock.tar.gz：4目录49文件/1940530B原文件/194033B压缩，相对Q、依赖0853fc4；包含原输入/target/C/失败与暂停现场，排除so/o/pyc。新增独立bzero入口只暴露已有大范围算法，cram新增路径已直接验证，旧context输入未重跑。三个sol继续同域SPTM页生命周期、剩余map构造与实际map分配；五份原无关typed_turnstile及未完成工作留在当前树。整体goal继续active。
+
+## 2026-12-12 四zone构造与原caller连续三cram
+
+本批为progress。原ID16 savedFrame在808A8B8继续，unknown IA新增21词严格停BLRAA 808A974；明确软件IA分支复用该前缀并执行两个真实KC format8 callback，最终实际完成16/17/18的self/stats/geometry/security/ticket及reserve32/512/0，528新增退休词、116有序非private访问/183922B RAM/PAC/MRS与独立C一致。callback指针由原字段读出并按完整block+10 modifier认证。真实KC冷文件early CPU initializer是明确函数输入；native topology与IA仍未知。旧ID15及cram案例不重跑。
+
+root从此实际BL8735148首次cram Frame接原caller连续三cram，4278新增原词/C通过，真实产78map/204entry/512hole元素、3页、762次DC ZVA，138读/48913写/183834B适用RAM及动作/停点一致。early_map_cram只扩展已真实触发的8087710向量全1分支；两STP实际八个64位Bus写，SIMD零padding保持原strict。原caller返回873514C/5164/517C，随后87351A0严格缺stolen_count AB5DBFC，未给计数种0/3。完整Frame/RAM在新checkpoint保留；后续wire_count_initial/bootarg/mask代码已链接但尚待实际输入。明确软件ZVA与cold zba/wired声明在首用前输入，旧cram完成RAM未移植。
+
+计数名字已按公开VM_PAGE_MOVE_STOLEN宏与原producer纠正：AB5DBFC=vm_page_stolen_count，AB81D94=vm_page_wire_count_initial，真正current wire_count=ABA0FB4。实际vm_page_bootstrap87364F4/64FC在pmap_startup返回后按max_mem/free/lopage/secluded生产wired/current与initial；pmap_steal_memory8106478/6484只在真实pmap_enter返回后递增wired/stolen。当前静态早期页祖先没有完整物理启动历史，三页不能倒推出这些总计数，原生最早仍缺BootArgs→814CA60 mem_size。
+
+恢复包recovery-data/20261212-vm-map-construct-cram.tar.gz：2目录30文件/524314B原文件/141980B压缩，相对Q、依赖7ff3823；保留unknown IA、旧停止诊断、所有新原target/C与完整caller现场，排除so/o/pyc。原sol并行推进同域SPTM/AP页生命周期、真正早期计数producer与实际map分配；完整系统goal继续active。

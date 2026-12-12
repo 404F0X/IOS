@@ -12,7 +12,7 @@
 - 原iPad16,3/J717AP/T8132实机为17.6.1/21G93，panic UUID54435f5f-1fb9-373a-9fef-d4640a2c54fb；最近USB是iPhone17,2/t8140/27.2.1，已在采集前停止。历史日志/sysdiagnose无新增BootArgs，不自动重跑。证据Q/device-*。
 - Native BootArgs的memSize/physBase/DT/video/heap_top/carveout/RTBuddySeg仍缺；DT/chosen与MCC不能替代。SPTM原复制0x480B后发布，4d0000是组件容器。证据typed_heap/startup_dt_producer及vm_bootstrap/arm_vm_semantics。
 - VM已有kernel_map/native_pt_attr，pmap停814CA60缺mem_size；完整zone_submap/metadata/原生物理页库存未产；早期4MiB LAB因PCIe冲突EXCLUDED。证据research/vm_bootstrap/及8d6c8eb:STATE.md。
-- 新真实vm_map_init8735094产zone_array[15]本体AB61A80/self及stats=AC16998；同Bus map-create已消费并进零库存分支，停808534C zone_expand_locked(zone,8004)。6新scope1051词/C通过；634词ctor与39词allocator前缀用read-proof复用。完整initializer在ID16 security读取暂停。证据vm_bootstrap/early_map_zone.md、Q/vm-early-map-zone/checkpoint.json.gz。
+- 真实vm_map_init8735094产zone_array[15]本体AB61A80/self及stats=AC16998；旧同Bus map-create进零库存808534C。6scope1051词/C通过，634词ctor与39词allocator前缀用read-proof复用。旧ID16 security现场保留；新续接见下。证据vm_bootstrap/early_map_zone.md及Q/vm-early-map-zone/。
 - 早期vm_map_init调用8733A28早于kmem_init8733A64；功能分支声明首次zone零库存及真实8730D08 upto5 writer ABI，没有分配成功服务；consumer持ticket/preemption1，后续库存从更早祖先产生。证据vm-early-map-zone/startup-context.json及early_map_zone.md。
 - VM/VFS/UPL五模块、root mount/vnode及历史引用/回滚链已恢复；实际lookup/insert、多页UPL与979词同Bus lock→两次insert→unlock→UPL两次lookup/cleanup返回0见8d6c8eb与research/vm_upl_lifetime/page_lifecycle.md。
 - 新vm_page_remove810A9F8及memq helper810AE7C已实现；6新case1145词/C通过，同Bus真实移除hash/memq/hint/resident/owner/offset，连续清空后lookup NULL。证据page_remove.md、Q/vm-page-remove/C/checks.json。
@@ -38,12 +38,15 @@
 - 新dw_ctx_zone原声明872EE28 ingest73词/C通过，产flags8062/size0F000208/实际scratch条目，520B选576B类；真实view+0 writer8026A78与私有stats writer8026AE8已定位。完整collector仍先缺data-heap kh_zstart，原UPL缺view字段。证据typed_heap/delayed_context_view.md。
 - 旧apfs-available-retype与sptm-shared-export的continued RAM未恢复；已查P及91份恢复包无原文件，不再搜索。可用祖先是20261210-rebuilt-sptm-checkpoints.tar.gz内四份rebuilt-sptm-boot-base文件，后续从其整域继续。证据Q/vm-owned-page-lifecycle/ancestor及现有恢复包。
 - 新恢复包20261212-vm-early-map-stock.tar.gz保全上述四目录49文件/1940530B原文件/194033B压缩，相对Q、依赖0853fc4；保留所有原输入/target/C/失败和暂停现场，排除so/o/pyc。
+- 新ID16→callback→ID17→callback→ID18构造528词/C通过，真实self/stats与reserve32/512/0，116有序访问/183922B RAM及PAC/MRS一致；用实际format8及明确软件IA，native IA/CPU拓扑未知现场保留。最终真BL8735148进入首cram。证据early_map_constructor.md及Q/vm-early-map-constructor/checkpoint.json.gz。
+- 新原caller三次cram连续4278词/C通过，实际map/entry/holes产78/204/512元素、3页与762次ZVA；512位图真实走8087710向量全1填充，138读/48913写/183834B适用RAM一致。停87351A0缺stolen_count AB5DBFC；后续wire_count_initial AB81D94待vm_page_bootstrap87364FC，当前wire_count实际ABA0FB4。证据early_map_cram_sequence.md及同名Q目录。
+- 新恢复包20261212-vm-map-construct-cram.tar.gz保全两目录30文件/524314B原文件/141980B压缩，相对Q、依赖7ff3823；保留unknown IA/原前缀/新后缀/连续原target/C及完整现场，排除so/o/pyc。
 
 ## 当前假设与下一个实验
 - VM页：从已恢复SPTM整域祖先真实重分类/导出元数据，再建立其AP页生命周期；旧free Bus不接其他域的元数据或成功输出。
-- 早期map：同一库存祖先接ID16/17/18真实构造/PAC callback及map-create实际分配；旧held-expander现场保留。完整原生BootArgs/pmap启动仍缺。
+- 早期map：四zone及三cram已成链；两计数依赖vm_page_bootstrap→pmap_startup/steal→87364FC，原生最早仍缺814CA60 mem_size/BootArgs。实际map-create消费者并行推进，旧held-expander现场保留。
 - typed context：已确定实际view/stat writer，下一步连接data/shared-heap及固定zone生产后再接UPL；各原Bus保持独立。
-- 三个原sol正在并行实现owned-page-lifecycle、early-map-constructor与early-map-allocate；ANE等继续依赖真实AP/VM资源，DART不重复BUSY循环。
+- 三个原sol继续同域owned-page-lifecycle、早期计数producer定位与early-map-allocate；ANE等依赖真实AP/VM资源，DART不重复BUSY循环。
 - 实机等待M4换回通知，再按已授权身份先行只读采集；不重跑已结束历史日志/sysdiagnose。
 
 ## 待办

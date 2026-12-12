@@ -95,9 +95,14 @@ static U bitmap(S*s,U count,U capacity,U extra){
  U was=atomic(s,K(80874a8),K(abe43b0),4,owner,0,1,UINT64_C(0x88a2fd5f));
  if(was!=owner)external(s,K(80876e0),K(802ca00),K(abe43a8),t,K(80876e4));
  U whole=count>>6;
- /* Scalar target loop for <512 elements; SIMD fills remain strict. */
- if(count>=512)stop(s,4,K(8087710),K(8087710),0);
- for(U j=0;j<whole;j++)put(s,K(8087750),block+j*8,8,UINT64_MAX);
+ /* The compiler emits two STP Q0,Q0 per eight full bitmap words.
+  * Keep their ordered 64-bit memory beats at the actual instruction PCs. */
+ U vector_words=count>=512?(whole&UINT64_C(0x3fffff8)):0;
+ for(U j=0;j<vector_words;j+=8){
+  for(U k=0;k<4;k++)put(s,K(8087724),block+(j+k)*8,8,UINT64_MAX);
+  for(U k=4;k<8;k++)put(s,K(8087728),block+(j+k)*8,8,UINT64_MAX);
+ }
+ for(U j=vector_words;j<whole;j++)put(s,K(8087750),block+j*8,8,UINT64_MAX);
  U used=whole;
  if(count&63){put(s,K(8087770),block+whole*8,8,(UINT64_C(1)<<(count&63))-1);used++;}
  U words=UINT64_C(1)<<order;

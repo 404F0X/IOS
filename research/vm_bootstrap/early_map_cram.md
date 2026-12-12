@@ -67,9 +67,15 @@ complete GPR/SIMD Frame. The target/checkpoint retains the actual full Frame.
 and the parent CPU-unknown target remain available.
 
 Partial chunks, percpu/tagged/permanent special paths, secondary-page metadata
-and large SIMD bitmap paths remain exact strict boundaries. Current complete
+and SIMD zero-padding paths remain exact strict boundaries. Current complete
 ordinary ID15 path uses one page, an external two-word bitmap and the actual
 buddy splitting algorithm. All callbacks remain strict; none supplies success.
+
+The subsequent `early_map_cram_sequence` directly links this implementation.
+Its actual ID17 zone produces512 elements and reaches `8087710`; the two
+original STP Q0,Q0 instructions now execute as eight ordered64-bit Bus writes
+at `8087724/8087728`. The new continuous original caller and C match. This
+extension does not rerun the older1435-word ID15 function-input scope.
 
 Command from repository cwd under the existing WSL venv:
 `python -B research/vm_bootstrap/early_map_cram_check.py`.
