@@ -41,12 +41,16 @@
 - 新ID16→callback→ID17→callback→ID18构造528词/C通过，真实self/stats与reserve32/512/0，116有序访问/183922B RAM及PAC/MRS一致；用实际format8及明确软件IA，native IA/CPU拓扑未知现场保留。最终真BL8735148进入首cram。证据early_map_constructor.md及Q/vm-early-map-constructor/checkpoint.json.gz。
 - 新原caller三次cram连续4278词/C通过，实际map/entry/holes产78/204/512元素、3页与762次ZVA；512位图真实走8087710向量全1填充，138读/48913写/183834B适用RAM一致。停87351A0缺stolen_count AB5DBFC；后续wire_count_initial AB81D94待vm_page_bootstrap87364FC，当前wire_count实际ABA0FB4。证据early_map_cram_sequence.md及同名Q目录。
 - 新恢复包20261212-vm-map-construct-cram.tar.gz保全两目录30文件/524314B原文件/141980B压缩，相对Q、依赖7ff3823；保留unknown IA/原前缀/新后缀/连续原target/C及完整现场，排除so/o/pyc。
+- 新SPTM LAB整域884C8/87B68实际重分类82页，24453新词/C通过；76024导出51词刷新真实dense指针至27140000；AP init→锁→insert→完整free→unlock→grab1322词/C返回原页16100000，PA8002B8000。三段25826词，C从初始PA重跑producer后读取，未安装原target输出。证据vm_upl_lifetime/owned_page_lifecycle.md及Q/vm-owned-page-lifecycle/result.json。
+- 上述祖先继承4MiB LAB范围800000000..800400000，与DT PCIe row1冲突，原生VM映射仍EXCLUDED；新checkpoint/source明确native_mapping_admissible=false。原生890B0 SPTM-ro/TTBR和AP BootArgs库存仍缺。证据同目录ancestor-classification.json。
+- 新同域组合实际发现并修复grab slow-unlock后的preemption读取PC：slow810C71C，fast810C6BC。失败C保留，仅重算新组合C；全部原target与旧cases复用。证据ap/C-difference.json及C-corrected-grab-unlock-PC.json.gz。
+- 新恢复包20261212-vm-owned-page-lab-roundtrip.tar.gz保全62文件/47182639B原文件/1852736B压缩，相对Q、依赖fdcbe06；包含完整PA/栈祖先、producer/export/AP target与C、失败、来源分类和最终现场，排除so/o/pyc。
 
 ## 当前假设与下一个实验
-- VM页：从已恢复SPTM整域祖先真实重分类/导出元数据，再建立其AP页生命周期；旧free Bus不接其他域的元数据或成功输出。
+- VM页：SPTM LAB所有权→AP页roundtrip已成链；原生准入仍缺有效BootArgs/物理范围与loader，保留EXCLUDED分类；不继续把LAB范围当作原生映射。
 - 早期map：四zone及三cram已成链；两计数依赖vm_page_bootstrap→pmap_startup/steal→87364FC，原生最早仍缺814CA60 mem_size/BootArgs。实际map-create消费者并行推进，旧held-expander现场保留。
 - typed context：已确定实际view/stat writer，下一步连接data/shared-heap及固定zone生产后再接UPL；各原Bus保持独立。
-- 三个原sol继续同域owned-page-lifecycle、早期计数producer定位与early-map-allocate；ANE等依赖真实AP/VM资源，DART不重复BUSY循环。
+- 原sol继续early-map-allocate；owned-page-lifecycle和计数定位已结束。ANE等依赖真实AP/VM资源，DART不重复BUSY循环。
 - 实机等待M4换回通知，再按已授权身份先行只读采集；不重跑已结束历史日志/sysdiagnose。
 
 ## 待办

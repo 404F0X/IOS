@@ -140,8 +140,9 @@ restart:
   put(h,K(810c68c),K(ab481a0)+offset,8,first);put(h,K(810c698),K(ab48198)+offset,4,color);r->refilled=1;
  }
  token=get(h,K(810c6a8),thread+0x4a0,4);observed=cas(h,K(810c6b0),UINT64_C(0x88e2fd1f),K(ab81e48),token,0,4);
- if(observed!=token)slow_unlock(h,K(810c710),thread,observed,K(810c714));
- n=get(h,K(810c6bc),thread+0x1a8,4);if(!n){U a[8]={0};call(h,K(810ca44),K(8736d80),a,0,K(810ca48));boundary(h,K(810ca48));}
+ U preemption_pc=K(810c6bc);
+ if(observed!=token){slow_unlock(h,K(810c710),thread,observed,K(810c714));preemption_pc=K(810c71c);}
+ n=get(h,preemption_pc,thread+0x1a8,4);if(!n){U a[8]={0};call(h,K(810ca44),K(8736d80),a,0,K(810ca48));boundary(h,K(810ca48));}
  n=(uint32_t)(n-1);put(h,K(810c6c8),thread+0x1a8,4,n);
  if(!n){U cpu=get(h,K(810c6d0),thread+0x1a0,8);if(get(h,K(810c6d4),cpu+0x44,1)&4){U a[8]={0};call(h,K(810c6dc),K(815e44c),a,0,K(810c6e0));}}
  goto restart;

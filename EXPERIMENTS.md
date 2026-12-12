@@ -1287,3 +1287,13 @@ root从此实际BL8735148首次cram Frame接原caller连续三cram，4278新增�
 计数名字已按公开VM_PAGE_MOVE_STOLEN宏与原producer纠正：AB5DBFC=vm_page_stolen_count，AB81D94=vm_page_wire_count_initial，真正current wire_count=ABA0FB4。实际vm_page_bootstrap87364F4/64FC在pmap_startup返回后按max_mem/free/lopage/secluded生产wired/current与initial；pmap_steal_memory8106478/6484只在真实pmap_enter返回后递增wired/stolen。当前静态早期页祖先没有完整物理启动历史，三页不能倒推出这些总计数，原生最早仍缺BootArgs→814CA60 mem_size。
 
 恢复包recovery-data/20261212-vm-map-construct-cram.tar.gz：2目录30文件/524314B原文件/141980B压缩，相对Q、依赖7ff3823；保留unknown IA、旧停止诊断、所有新原target/C与完整caller现场，排除so/o/pyc。原sol并行推进同域SPTM/AP页生命周期、真正早期计数producer与实际map分配；完整系统goal继续active。
+
+## 2026-12-12 SPTM LAB所有权到AP完整free/grab
+
+本批为progress。四份现存4MiB LAB整域祖先恢复后，真实884C8/87B68新增24453原词重分类82页0→11，82个PTE写及82组维护；独立C从同一最初PA重新执行，完整PA/非private有序store通过。旧导出Args曾先于区域转换，76024新增51原词由真正76098刷新当前dense指针到27140000。AP只读源投影160B，C直接读取其独立producer的PA，不安装原target完成数据。
+
+同域选PA8002B8000（原0→实际11，实际两项refcount0），AP virgin INPUT上真实libsptm_init→page_init片段→object_lock→insert→完整free→object_unlock→grab新增1322原词/C通过，最后返回原PAGE16100000。实际inflight/last-mapping和两次DMB契约均执行；完整适用RAM、1863有序访问字节/14动作一致。新scope首C缺实际SP+40 init spill，下一C发现slow-unlock后读取PC误用fast PC；保留两次失败，修为slow810C71C/fast810C6BC，仅重算受影响新C，原targets与旧cases均复用。三阶段合计25826新原词。
+
+域分类明确：当前仍继承BootArgs完整软件输入及4MiB LAB PA800000000..800400000，撞DT PCIe row1；原生VM映射继续EXCLUDED，checkpoint/source/result均标native_mapping_admissible=false。原生890B0 SPTM-ro、真实TTBR及AP BootArgs/物理分配库存仍缺；完整系统目标继续active。
+
+恢复包recovery-data/20261212-vm-owned-page-lab-roundtrip.tar.gz：62文件/47182639B原文件/1852736B压缩，相对Q、依赖fdcbe06；含四祖先、全部PA/栈、producer/export/AP的原target/C/失败与来源分类，排除so/o/pyc。新owned_page_lifecycle五文件与page_grab条件PC修复一起保全。实际map allocator的独立sol仍在推进。
