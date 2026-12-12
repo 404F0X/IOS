@@ -26,8 +26,10 @@ int upl_abort_page_setup_reference(const mapper_bus*b,U entry,const U input[31],
  if(!input)halt(h,4,entry,0,0);
  memcpy(out->registers,input,31*sizeof(U));
  U*x=out->registers;out->valid_register_mask=((UINT64_C(1)<<29)-1)&~((UINT64_C(1)<<19)-1);
+ U flags;
+ if(entry==K(8100048))goto page;
  if(entry!=K(80fffa8)&&entry!=K(80fffec))halt(h,4,entry,entry,0);
- U flags=get(h,entry==K(80fffa8)?K(80fffa8):K(80fffec),x[25]+0x19,1);
+ flags=get(h,entry==K(80fffa8)?K(80fffa8):K(80fffec),x[25]+0x19,1);
  if(flags&4){
   U blocked=get(h,K(80fffb0),x[21]+0xac,4);put(h,K(80fffb8),x[21]+0xac,4,blocked&UINT32_C(0xffff7fff));
   U state_flags=get(h,K(80fffbc),x[28]+0x7c,4);
@@ -39,6 +41,7 @@ int upl_abort_page_setup_reference(const mapper_bus*b,U entry,const U input[31],
  U off=get(h,K(8100008),x[25]+0x20,8),paging=get(h,K(810000c),x[21]+0x60,8);
  U start=off+x[19]-paging;x[24]=start&~UINT64_C(0x3fff);x[22]=(start+(uint32_t)x[22]+0x3fff)&~UINT64_C(0x3fff);
  if(x[24]>=x[22]){boundary(h,K(81003bc));return 0;}x[26]=0;
+page:
  flags=get(h,K(8100048),x[25]+0x18,1);x[23]=0;
  if(flags&0x10){U info=get(h,K(8100060),x[25]+((U)(uint32_t)(x[19]>>14)<<3)+0x94,4);x[23]=(info>>18)&1;}
  put(h,K(8100068),x[20]+8,4,0);flags=get(h,K(810006c),x[25]+0x18,4);unsigned looked_up=0;

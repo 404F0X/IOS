@@ -7,7 +7,8 @@ typedef struct {
  mapper_word registers[31],valid_register_mask;
  unsigned status,reached_boundary;
 } upl_abort_page_setup_result;
-/* Post-real-object-lock80FFFA8 (exclusive) /80FFFEC (shared).
+/* Post-real-object-lock80FFFA8 (exclusive) /80FFFEC (shared), or real
+ * next-page8100048 with range/work-count already established.
  * Consumes the caller's X19..X28 and saved frame on this Bus, updates actual
  * blocked state and offset bounds, then obtains a first-page dependency or
  * reaches per-page81000F0 / no-pages81003BC. No page lookup/free/wakeup value

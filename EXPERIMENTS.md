@@ -1228,3 +1228,19 @@ ANE同reset真实IRQ登记179词，消费本Bus ISRManager free-list返回ID3100
 恢复包recovery-data/20261212-upl-context-lock-return.tar.gz：158文件/331261B原文件/140436B压缩，相对Q解压、依赖5b47327及更早包，保留输入/原target/C/初错/暂停现场，排除so/o/pyc。
 恢复包recovery-data/20261212-ane-channel-start-return.tar.gz：89文件/43020256B原文件/5206753B压缩，相对Q解压、依赖5b47327及更早包，保留输入/原target/C/初错/暂停现场，排除so/o/pyc。
 五份无关typed_turnstile未纳入本批；整体系统目标继续未完成。
+
+
+## 2026-12-12 实际插页/查页、多页UPL与context释放
+
+本批为progress。vm_page_lookup810B0B0实现hint邻接、direct/indexed packed pointer、短memq、真实32位hash与bucket lock/AST；23新输入含一页UPL组合1528退休词+C通过。四个新offset ABI另132词，暴露初C误猜XPACI strip：核对Unicorn2.1.4 translate-a64.c5337..5343，默认pauth_active=false时XPACI是identity，现软件CPU接口明确这一前提。两份错误C排除保留，仅各重算受影响新C，全部原target及其他C缓存复用。native/PAuth-active strip仍未支持。最初两次gcc clobbered诊断保留，算法拆到独立helper后C首轮比较通过。
+
+vm_page_insert_internal8107F68正常路径实际写owner/offset→hash桶/页链→memq/hint/resident/外部计数；5新输入539退休词/C首跑一致，两条insert→lookup同Bus真命中，lookup输出未预填。原页backing仍是明确输入，wired/cache/ledger/竞争锁保留真实边界。
+
+UPL新8100048 loop entry保留work count而不重置；两页与三页真实lookup/页状态后collapse/unlock/cleanup返回0，第二页缺失则第一阶段状态保留并fault810B148。三新输入1403退休词/C首跑一致，旧输入不重跑。context free808D6A0确认为typed-free而非plain zone，7AD7D60是view地址；17scope1380退休词/C通过，原父6新词缺view。实际520B上下文按7014838目标类表取576B，明确软件DCZID4/EL1许可后另174词含7次DC ZVA真实清全部576B，经magazine归还与8100588返回saved caller/X0=5。完整10828B RAM/原caller保存栈/架构/有序访问通过，新增padding56B read-proof保留，native slab/zone/CPU来源不回填。
+
+zone_submap_init87321E0→kmem_suballoc80C8E84→map-create80D4ED8前端7scope399退休词/C首跑通过。取zone创建前有序祖先，不晚插到活动expander；原祖先缺early_map_count，明确cold ABI写count/owner后缺kernel_map，明确null-pmap parent到80D4F08缺vm_map_zone。非零pmap保留AUTDA，0/2发布writer内部ABI单列，完整原生map尚未创建。
+
+ANE新登记callback ABI揭示实际基类对象D4460[28]=A0B00/CXXPureVirt→9F270，14新词/full Unicorn+C通过。同UUID8B const slot准入、原缺slot Frame保留，无event/virtual成功服务。派生ctor6BE0→6AAC、callsite6F7C及32B声明表/实际buffer/length依赖已定位；原生88F4/AP资源继续待产，基类start返回不能当作完整具体channel可用。
+
+本批合计5569新退休原词；只运行新输入或受本次代码更改影响的C，原已通过输入保持缓存。完整系统目标仍未完成。
+恢复包recovery-data/20261212-vm-pages-context-channel-boundary.tar.gz：8目录215文件/10597104B原文件/1436284B压缩，相对Q、依赖d09b708及更早包，保留失败与原target/C/暂停现场，排除so/o/pyc。独立page_lifecycle整合仍在本轮执行，尚未纳入此包。
