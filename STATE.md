@@ -36,6 +36,8 @@
 - CTRR显式base/profile8两case14787新词通过：unknown首766C0/raw D518B000严格停并保留十二global，明确community/maintenance软件域真实返回74EFC；全86946B RAM及knownCPU/PAC/vendor匹配；证据sptm_boot_ctrr_relocated.md。
 - post-CTRR显式base/profile8两case601新词通过，真实两descriptor和phase OR8均保全，正常74F8C→88770 pending，bit3诊断74B18→94A84；证据sptm_boot_post_ctrr_relocated.md。
 - CTRR四bound来自固件DATA_CONST初值59230/59238=MAX、59240/59248=0，已在SPTM-ro；88770后按自产descriptor flags20/40更新min/max，首次CTRR无需fixture补值；证据sptm_ctrr_bounds_producer.md。
+- SourceSPRR显式masked扩展直接复用固定m1n1原VREG_MASKED/ALIAS，在既有同handle上38case及别名反写通过，扩展创建CPU0/host操作0；旧state/默认build不变，硬件强制未知；证据sptm_ctrr_cold_source.md。
+- PC-aware88770→88A78新结构化C两case493新词通过，原phase/descriptor组minmax/VA分配/87A74真PAuth及87388B全RAM/knownCPU匹配；外层帧仍活跃，后续workspace待接；证据sptm_boot_layout_entry_relocated.md。
 - linked DT init→CTRR→post→layout同recipient8576词通过phase5→7→15→63，下一88A78缺59250/8；旧workspace producer已实现但尚未接该caller；证据sptm_dt_initialize.md及composed/checks.json。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
 - VM/VFS/UPL五模块及root mount/vnode引用/回滚、979词insert/UPL生命周期已恢复，原生pmap仍先缺814CA60 mem_size，完整zone/物理库存待产；证据research/vm_bootstrap/和vm_upl_lifetime/。

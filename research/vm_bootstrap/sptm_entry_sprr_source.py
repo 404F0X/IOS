@@ -80,9 +80,64 @@ EXTRA_SHADOW = ("APSTS_EL12", "KERNKEYLO_EL1", "KERNKEYHI_EL1", "KERNKEYLO_EL12"
                 "S3_4_C15_C15_4", "S3_4_C15_C10_0", "S3_4_C15_C10_1", "S3_4_C15_C10_2", "S3_4_C15_C10_3")
 KEY_NAMES = ("APIAKEYLO", "APIAKEYHI", "APIBKEYLO", "APIBKEYHI", "APDAKEYLO", "APDAKEYHI",
              "APDBKEYLO", "APDBKEYHI", "APGAKEYLO", "APGAKEYHI")
+CTRR_EL1_REGISTERS = ("CTRR_C_LWR_EL1", "CTRR_C_UPR_EL1", "CTRR_D_LWR_EL1", "CTRR_D_UPR_EL1",
+                      "CTXR_A_LWR_EL1", "CTXR_A_UPR_EL1", "CTXR_B_LWR_EL1", "CTXR_B_UPR_EL1",
+                      "CTXR_C_LWR_EL1", "CTXR_C_UPR_EL1", "CTXR_D_LWR_EL1", "CTXR_D_UPR_EL1")
 
 
-def emit_c(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR):
+def masked_cases(source_dir: Path = SOURCE_DIR):
+    """Metadata for the exact original contiguous range-register switch slice."""
+    text = (Path(source_dir) / FILES["src/hv/hv_sprr.c"]).read_text(encoding="utf-8")
+    start = text.index("        VREG_MASKED(HV_VREG_CTRR_C_LWR_EL1,")
+    final = text.index("        VREG_MASKED_ALIAS(HV_VREG_ACC_CTXR_D_UPR_EL2,", start)
+    end = text.index("\n", final) + 1
+    body = text[start:end]
+    pattern = r"VREG_MASKED(_ALIAS)?\(HV_VREG_(\w+),\s*(?:HV_VREG_(\w+),\s*)?(~0xfffULL)\);"
+    rows = [dict(name=m[2], shadow=m[3] or m[2], source_mask=m[4],
+                 source_line=text.count("\n", 0, start+m.start())+1)
+            for m in re.finditer(pattern, body)]
+    assert len(rows) == 38 and len({r["name"] for r in rows}) == 38
+    assert all(n in {r["name"] for r in rows} for n in CTRR_EL1_REGISTERS)
+    return body, rows, text.count("\n", 0, start)+1
+
+
+def _masked_exports(body, rows, line):
+    """Glue selects the original cases; their unmodified macros store/read."""
+    mapping = "\n".join(
+        f'    if(!strcmp(name,"{r["name"]}")) {{*reg=HV_VREG_{r["name"]};*shadow=HV_VREG_{r["shadow"]};return 1;}}'
+        for r in rows)
+    return '''
+#line 1 "source_adapter_masked.c"
+static void adapter_guest_masked(struct hv_sprr_cpu *cpu,u32 vreg,bool is_read,u64 wval,u64 *out) {
+    u64 rval=0;switch(vreg) {
+''' + f'#line {line} "src/hv/hv_sprr.c"\n' + body + '''
+    default:unavailable("unexposed-source-masked-vreg");
+    } if(is_read) *out=rval;
+}
+#line 1 "source_adapter_masked_exports.c"
+int adapter_masked_info(const char *name,unsigned *reg,unsigned *shadow) {
+''' + mapping + '''
+    return 0;
+}
+void adapter_masked_layout(void *p,u64 *out) {
+    struct hv_sprr_cpu *cpu=&((struct adapter_state *)p)->cpus[0];
+    out[0]=sizeof(struct adapter_state);out[1]=sizeof(struct hv_sprr_cpu);
+    out[2]=offsetof(struct hv_sprr_cpu,shadow);
+    out[3]=cpu->mmu==&cpu->mmu_el20 || cpu->mmu==&cpu->mmu_el10;
+    out[4]=(uintptr_t)cpu;out[5]=(uintptr_t)cpu->shadow;out[6]=HV_VREG_MAX;
+}
+int adapter_masked_call(void *p,const char *name,u64 value,bool read,event_cb callback,u64 *result) {
+    active=p;runtime_event=callback;
+    if(setjmp(stop_at_dependency)) {runtime_event=NULL;return 1;}
+    unsigned reg=~0U,shadow=~0U;
+    if(!adapter_masked_info(name,&reg,&shadow)) unavailable("unexposed-source-masked-vreg");
+    adapter_guest_masked(hv_sprr_this(),reg,read,value,result);
+    runtime_event=NULL;return 0;
+}
+'''
+
+
+def emit_c(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR, *, masked_ranges=False):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     sources = {name: (Path(source_dir) / local).read_text(encoding="utf-8") for name, local in FILES.items()}
@@ -181,6 +236,13 @@ static void adapter_guest_key(struct hv_sprr_cpu *cpu,u32 vreg,bool is_read,u64 
     } if(is_read) *out=rval;
 }
 ''')
+    if masked_ranges:
+        for name in ("VREG_MASKED_ALIAS", "VREG_MASKED"):
+            take(c, "macro", name)
+        body, rows, line = masked_cases(source_dir)
+        receipt.append(dict(path=c, first_line=line, kind="original-masked-cases",
+                            name="VREG_MASKED/ALIAS range registers", cases=rows, source_pin=PIN))
+        pieces.append(_masked_exports(body, rows, line))
     pieces.append(_exports())
     generated = out / "source_adapter.c"
     generated.write_text("\n".join(pieces), encoding="utf-8")
@@ -189,9 +251,9 @@ static void adapter_guest_key(struct hv_sprr_cpu *cpu,u32 vreg,bool is_read,u64 
     return generated
 
 
-def build(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR):
+def build(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR, *, masked_ranges=False):
     out = Path(out)
-    source = emit_c(out, source_dir)
+    source = emit_c(out, source_dir, masked_ranges=masked_ranges)
     library = out / "source_adapter.so"
     cmd = ["cc", "-shared", "-fPIC", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
            "-Wno-unused-function", "-o", str(library), str(source)]
@@ -273,6 +335,8 @@ class SourceSPRR:
             raise MemoryError("source adapter allocation")
         self.software_cold = bool(software_cold)
         self.extended = bool(extended)
+        self._masked_library = None
+        self._masked_path = None
         self.terminal = None
         if software_cold:
             self.lib.adapter_cold(self.handle)
@@ -322,6 +386,67 @@ class SourceSPRR:
             raise ValueError("permission index must be 0..15")
         return int(self.lib.adapter_nibble(perm, index))
 
+    def enable_masked(self, library: Path | None = None):
+        """Opt in on this existing handle; an extension may share an old ABI.
+
+        No CPU is allocated, reinitialized or copied. The new adapter uses the
+        same pinned structs and actual shadow array, including live contexts.
+        """
+        if not self.handle or not self.software_cold:
+            raise RuntimeError("masked cases require an existing software-cold Source handle")
+        lib = C.CDLL(str(library)) if library is not None else self.lib
+        if not hasattr(lib, "adapter_masked_call"):
+            raise RuntimeError("masked cases require a new build(masked_ranges=True)")
+        lib.adapter_masked_info.argtypes = [C.c_char_p, C.POINTER(C.c_uint), C.POINTER(C.c_uint)]
+        lib.adapter_masked_info.restype = C.c_int
+        lib.adapter_masked_layout.argtypes = [C.c_void_p, C.POINTER(C.c_uint64)]
+        lib.adapter_masked_call.argtypes = [C.c_void_p, C.c_char_p, C.c_uint64, C.c_bool,
+                                           CALLBACK, C.POINTER(C.c_uint64)]
+        lib.adapter_masked_call.restype = C.c_int
+        lib.adapter_get.argtypes = [C.c_void_p, C.c_uint]
+        lib.adapter_get.restype = C.c_uint64
+        layout = (C.c_uint64 * 7)();lib.adapter_masked_layout(self.handle, layout)
+        if not layout[3] or layout[4] != self.handle:
+            raise RuntimeError("existing Source CPU layout differs from pinned masked adapter")
+        indices = [0, 1, 2] + [100+j*100+i for j in range(2) for i in range(len(MMU_FIELDS))]
+        indices += [400+i for i in range(len(SHADOW_FIELDS))]
+        indices += [500+j*16+i for j in range(3) for i in range(len(EXC_FIELDS))]
+        if any(self.lib.adapter_get(self.handle,i) != lib.adapter_get(self.handle,i) for i in indices):
+            raise RuntimeError("existing Source storage differs from pinned masked adapter ABI")
+        self._masked_library = lib
+        self._masked_path = str(library) if library is not None else str(self.lib._name)
+        return dict(source_pin=PIN, handle=self.handle, library=self._masked_path,
+                    layout=list(layout), original_state_retained=True, new_cpu_allocated=False)
+
+    def masked_info(self, register: str):
+        if self._masked_library is None:
+            raise RuntimeError("enable_masked must explicitly admit the original range cases")
+        reg, shadow = C.c_uint(), C.c_uint()
+        if not self._masked_library.adapter_masked_info(register.encode(),C.byref(reg),C.byref(shadow)):
+            raise ValueError("unexposed original masked register: "+register)
+        layout=(C.c_uint64*7)();self._masked_library.adapter_masked_layout(self.handle,layout)
+        return dict(register=register,vreg=reg.value,shadow_vreg=shadow.value,handle=self.handle,
+                    shadow_address=layout[5]+shadow.value*8,source_pin=PIN,library=self._masked_path)
+
+    def range_state(self, runtime: RuntimeArchInputs | None = None, *, include_aliases=False, include_el12=False):
+        """Explicit readback through original handlers; state() stays unchanged."""
+        if self._masked_library is None:
+            raise RuntimeError("enable_masked must precede range_state")
+        _, cases, _ = masked_cases()
+        names = list(CTRR_EL1_REGISTERS)
+        if include_el12:
+            names += [r["name"] for r in cases if r["name"] == r["shadow"] and r["name"].endswith("_EL12")]
+        if include_aliases:
+            names += [r["name"] for r in cases if r["name"] != r["shadow"]]
+        values = {}
+        for name in names:
+            result = self.call("guest_masked",runtime,register=name,is_read=True)
+            if not result["completed"]:
+                return dict(completed=False,pending=result["pending"],values=values,handle=self.handle,source_pin=PIN)
+            values[name] = result["result"]
+        return dict(completed=True,pending=None,values=values,handle=self.handle,source_pin=PIN,
+                    source_handler="original VREG_MASKED/VREG_MASKED_ALIAS",native_context="unknown")
+
     def call(self, operation: str, runtime: RuntimeArchInputs | None = None, *, register="SPRR_CONFIG_EL1",
              value=0, is_read=False, locked=True, spsr=5):
         if not self.software_cold:
@@ -332,7 +457,13 @@ class SourceSPRR:
         runtime = runtime if runtime is not None else RuntimeArchInputs()
         start = len(runtime.events)
         commands = {"prepare": 1, "activate": 2, "deactivate": 3, "sysreg": 4, "guest_vbar": 5, "guest_shadow": 6, "guest_key": 7}
-        command = commands[operation]
+        if operation == "guest_masked":
+            if self._masked_library is None:
+                return dict(completed=False,pending=dict(kind="adapter",name="SOURCE_MASKED_CASES_NOT_ENABLED"),
+                            state=self.state(),events=[])
+            info = self.masked_info(register)
+        else:
+            command = commands[operation]
 
         def bridge(kind, name, operand, output):
             try:
@@ -349,12 +480,19 @@ class SourceSPRR:
 
         callback = CALLBACK(bridge)
         result = C.c_uint64()
-        status = self.lib.adapter_call(self.handle, command, register.encode(), value, spsr,
-                                       bool(is_read), bool(locked), callback, C.byref(result))
+        if operation == "guest_masked":
+            status = self._masked_library.adapter_masked_call(self.handle,register.encode(),value,
+                                                              bool(is_read),callback,C.byref(result))
+        else:
+            status = self.lib.adapter_call(self.handle, command, register.encode(), value, spsr,
+                                           bool(is_read), bool(locked), callback, C.byref(result))
         if status:
             self.terminal = runtime.pending or dict(kind="source", name="SOURCE_CALL_PENDING", status=status)
-        return dict(completed=status == 0, pending=self.terminal, status=status, result=result.value,
+        data = dict(completed=status == 0, pending=self.terminal, status=status, result=result.value,
                     state=self.state(), events=runtime.events[start:])
+        if operation == "guest_masked":
+            data["range_access"] = dict(info,is_read=bool(is_read),operand=value)
+        return data
 
 
 PRELUDE = r'''

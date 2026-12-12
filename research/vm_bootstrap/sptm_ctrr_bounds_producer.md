@@ -79,3 +79,60 @@ implement the actual88770 loop to889D0 on the same Bus: this replaces
 the cold extrema with envelopes computed from the independently produced
 rows. The later complete layout initializer has other dependencies outside
 this bounded producer; they are unchanged by this static finding.
+
+
+## Vendor boundary: twelve MSRs and the existing cold bank
+
+Decoded directly from the already-bound instruction words (tuple order is
+op0/op1/CRn/CRm/op2). Every name is defined in the pinned m1n1
+`proxyclient_m1n1_apple_regs.json:2..25`, preserved under
+`P/runs/sptm-ctrr-control-source/`. Domain keys below are the actual Capstone
+strings used by `sptm_boot_ctrr_check.Domain.ranges`:
+
+| PC | Word | Encoding | Community name | Existing Domain key |
+| --- | --- | --- | --- | --- |
+|766C0|D518B000|3/0/11/0/0|CTRR_C_LWR_EL1|s3_0_c11_c0_0|
+|766C8|D518B028|3/0/11/0/1|CTRR_C_UPR_EL1|s3_0_c11_c0_1|
+|766D0|D518B048|3/0/11/0/2|CTRR_D_LWR_EL1|s3_0_c11_c0_2|
+|766D8|D518B068|3/0/11/0/3|CTRR_D_UPR_EL1|s3_0_c11_c0_3|
+|766E0|D518B248|3/0/11/2/2|CTXR_A_LWR_EL1|s3_0_c11_c2_2|
+|766E8|D518B268|3/0/11/2/3|CTXR_A_UPR_EL1|s3_0_c11_c2_3|
+|766F0|D518B288|3/0/11/2/4|CTXR_B_LWR_EL1|s3_0_c11_c2_4|
+|766F8|D518B2A8|3/0/11/2/5|CTXR_B_UPR_EL1|s3_0_c11_c2_5|
+|76700|D518B2C8|3/0/11/2/6|CTXR_C_LWR_EL1|s3_0_c11_c2_6|
+|76708|D518B2E8|3/0/11/2/7|CTXR_C_UPR_EL1|s3_0_c11_c2_7|
+|76710|D518B308|3/0/11/3/0|CTXR_D_LWR_EL1|s3_0_c11_c3_0|
+|76718|D518B328|3/0/11/3/1|CTXR_D_UPR_EL1|s3_0_c11_c3_1|
+
+The actual pinned community implementation is `src_hv_hv_sprr.c:1429..1437`
+(`VREG_MASKED_ALIAS/VREG_MASKED`) and1673..1688: writes store
+`cpu->shadow[vreg] = wval & ~0xfffULL`; reads return that stored shadow.
+Aliases1704..1724 mirror selected EL2/per-cluster views. The source comments
+explicitly call these aliases approximations. `sprr_init_cpu:177..206` clears
+the shadow array and seeds control-register values expected by SPTM; it does
+not activate physical CTRR enforcement.
+
+The project's old `sptm_boot_ctrr_check.py:104..134` separately creates a fresh
+SourceSPRR merely to record its initial state. Its twelve MSRs only update a
+Python `ranges` dictionary with the same low12-bit mask: they never invoke
+the original source handler or mutate that SourceSPRR handle. Its TLBI has an
+explicit empty-TLB domain; ISB/DSB only advance counters. Memory access/fetch
+restrictions, lock/write-once effects, hardware fault generation, cluster
+broadcast and DMA enforcement are unimplemented/unknown. Readback/EL2 aliases
+also are not connected to this dictionary. Thus matching this old standalone
+shadow is masked-storage/control-flow agreement, not enforcement evidence.
+
+For the current C main pipeline, the real same-cold instance already survives:
+`sptm_entry_mmu_check.reference:169..204` creates one Domain, recomputes
+seed/tables/control/PAuth/MMU, then passes it as `ctx['domain']` through the
+continuation before closing its source. `sptm_main_fixups_check.py:236..275`
+and `sptm_main_workspace_check.py:153` pass the same object onward. Its live
+vendor state is `ctx['domain'].source` (the C handle), runtime host context is
+`.host`, and standard CPU/PAuth context is the distinct `.cpu`.
+
+An explicit software continuation uses that existing `.source` handle and
+`.host`. The opt-in `SourceSPRR.enable_masked` extension now exposes the
+original VREG_MASKED/ALIAS cases on that exact handle; `guest_masked` executes
+the source and `range_state` reads its canonical/alias values. The executable
+38-case proof and API are in `sptm_ctrr_cold_source.md`. The native default
+remains strict at766C0; hardware protection side effects remain unknown.
