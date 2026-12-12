@@ -1587,3 +1587,6 @@ main完整438 fixup现已接真实物理MMU祖先：实际VA FFFFFE00186F7638→
 组合观察器修复：root C-v1把live list直接放入父scope结果，后继callback追加使父main事件255显示274、DT330/34显示332/36。真实消费者对照已通过，但父段元数据串段；原C-v1保留，fixups/BootArgs/DT/header在调用continuation前冻结各自结果，reader/CPU/callback继续共用。新C-v2复用同35词target重算，scope分别891/255、298/2、330/34、2/2，完整消费者对照仍通过，guest重跑0。header已导出live continuation，定义mask及SIMD未知状态一起交给后继。
 
 新memmove relocated四case通过，共64新原词：checked8B、veneer17B的实际签名/认证与完整31GPR/SIMD/SP/NZCV/VA-PA/RAM/keys匹配；缺源保留已退休8B后在6BCD8严格停；oversize真实B.HI到6DC4C。32234旧原词全读证明；首次错误低PA caller输入保全，新输入使用自产页表实际映射的VA和DT reservation中的raw存储。通用actual-MMU helper driver由workspace复用，停止高VA/MMU-off bank猜测。证据Q/sptm-memmove-relocated/mapped-dt/checks.json。
+
+
+本批代码d192c0c已推送私有分支。恢复包20261212-sptm-dt-main-source.tar.gz从实际G目录收集八个已完成scope，517成员/25853826B原文/3120917B压缩，源d192c0c、依赖749bab3及main-fixups-bootargs与此前恢复包。保存全部原输入/源码结果/机器码target/Frame/keys/全栈RAM/有序访问/读证明/失败和C源码快照，附RESTORE；排除so/o/pyc及完整Apple执行镜像，未重跑guest。workspace relocated和entropy仍在执行，未把未完成结果列入该包。
