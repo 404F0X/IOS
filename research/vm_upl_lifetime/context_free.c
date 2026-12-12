@@ -120,6 +120,17 @@ static void typed(H*h,U view,U p,U ret){
  /* bzero and zfree_ext execute directly, rather than return or write receipts. */
  clear(h,p,size);free_ext(h,zone,stats,p,size,ret);
 }
+int upl_kernel_bzero_reference_cpu(const mapper_bus*b,U pointer,U bytes,U ret,const upl_context_free_cpu*cpu,
+ service_table_invoke_fn invoke,void*opaque,upl_context_free_result*out){
+ if(!out)return 4;
+ memset(out,0,sizeof(*out));out->pointer=pointer;out->size=bytes;
+ H h={.b=b,.r=out,.invoke=invoke,.opaque=opaque,.cpu=cpu};
+ if(!setjmp(h.escape)){
+  if(bytes<0x80)halt(&h,4,K(7fc0d00),K(7fc0d00),0);
+  clear(&h,pointer,bytes);out->stop=ret;out->returned=1;
+ }
+ return(int)out->status;
+}
 int upl_context_free_reference_cpu(const mapper_bus*b,U entry,const U a[4],U ret,const upl_context_free_cpu*cpu,
  service_table_invoke_fn invoke,void*opaque,upl_context_free_result*out){
  memset(out,0,sizeof(*out));H state={.b=b,.r=out,.invoke=invoke,.opaque=opaque,.cpu=cpu};

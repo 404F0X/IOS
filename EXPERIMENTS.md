@@ -1267,3 +1267,13 @@ UPL新delayed_queue两ABI1226词：真实UPL产生两条mask308、取锁处理�
 本批七组件合计7851新增退休/有效原词；旧通过scope不重跑，AST修复仅新增触发输入。保存recovery-data/20261212-vm-page-reclamation.tar.gz：7目录210文件/1375427B原文件/461011B压缩，相对Q、依赖8d6c8eb，含全部target/C与原停点，排除so/o/pyc。STATE历史长条目压缩为8d6c8eb事实引用，历史资料/恢复包完整保留。
 
 三个sol继续下一批独立生产者：page_grab、early_map_inventory、delayed_context_view；本次只提交已完成文件，五份原无关typed_turnstile未纳入。整体目标继续active。
+
+## 2026-12-12 早期map真实库存与grab/typed-view生产边界
+
+本批为progress。PMAP_STEAL记录AC711F0对应vm_map_steal_memory873539C；目标使用KC静态早期页，365新词/C真实产map/entry/holes各4000B、metadata/bits基址及buddy free-chain。随后原CPU cram30词停7FC0C48。新增明确DCZID4/EL1许可输入，直接复用context_free.c既有bzero，新zone_cram_early/zcram/bitmap/取放锁1435词/C通过，完整176122B适用RAM、45读/16303写及架构动作一致，真实产78个free/avail元素、78个bitmap位、partial-list、wired/VA/high-water1并返回。原生CPU未知及ID16构造原Frame/栈保留。首新target在zba_mtx缺失停住；新增明确cold C声明分支用read-proof重用1152词前缀，只执行283词新后缀。原target全部保留，旧通过scope执行0。
+
+vm_page_grab_options新增两输入176词/C通过，第二输入明确percpu软件入口，真实从之前两页free队列摘page0、free_count2→1、qstate3→4后停8727000/libSPTM ready；尚未返回页。PC-aware dense/sparse物理查询及DMB接口已经实现，等待同物理域生产者。原apfs-available-retype/sptm-shared-export continued RAM在已恢复文件与91份包中缺失，该搜索已结束；从四份现存rebuilt-sptm-boot-base祖先继续真实重分类，不重建丢失RAM、不移植元数据到旧free Bus。
+
+dw_ctx_zone新增73原词/C，直接链接已有sep_views.c ingester，真实写flags8062、class15/size208、scratch/count。520B上下文选576B类，private-accounting实际writer8026A78/8026AE8已定位；完整BootKC collector先缺data-heap kh_zstart，完整UPL同Bus仍需真实zone/stat生产。
+
+保存recovery-data/20261212-vm-early-map-stock.tar.gz：4目录49文件/1940530B原文件/194033B压缩，相对Q、依赖0853fc4；包含原输入/target/C/失败与暂停现场，排除so/o/pyc。新增独立bzero入口只暴露已有大范围算法，cram新增路径已直接验证，旧context输入未重跑。三个sol继续同域SPTM页生命周期、剩余map构造与实际map分配；五份原无关typed_turnstile及未完成工作留在当前树。整体goal继续active。

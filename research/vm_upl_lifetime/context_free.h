@@ -32,6 +32,12 @@ typedef struct {
  mapper_word dczid_el0;unsigned el1_allowed;
  upl_context_zva_fn zva;void*opaque;
 } upl_context_free_cpu;
+/* Actual7FC0C00 bzero large-range entry, shared with early zone cramming.
+ * The same CPU contract and zero algorithm execute directly. Sizes below
+ * 128 bytes retain the distinct7FC0D00 path as a strict boundary. */
+int upl_kernel_bzero_reference_cpu(const mapper_bus*,mapper_word pointer,
+ mapper_word bytes,mapper_word return_pc,const upl_context_free_cpu*,
+ service_table_invoke_fn,void*,upl_context_free_result*);
 int upl_context_free_reference_cpu(const mapper_bus*,mapper_word entry,
  const mapper_word arguments[4],mapper_word return_pc,const upl_context_free_cpu*,
  service_table_invoke_fn,void*,upl_context_free_result*);

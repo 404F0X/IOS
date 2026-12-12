@@ -32,12 +32,18 @@
 - ANE同reset软件CPU分支已接MMU/BSS/arena/cache/配置/mapper/外围/调度，SPTM/硬件原输入仍独立；native主线88F4缺AP GPIO7，cache第二record3C0EC缺10020848。历史范围/词数直接沿用8d6c8eb及mmu_runtime_*.md。
 - ANE真实基类channel worker已登记IRQ/三multiwait并返回7CAC；callback12458经基类vptr进入CXXPureVirt→9F270，14原词/C已过。实际派生6BE0/6AAC的32B声明表/count/shared buffer待AP/VM生产，不替换原vptr。证据mmu_runtime_channel_{start_return,event}.md。
 - 新恢复包recovery-data/20261212-vm-page-reclamation.tar.gz保全7目录210文件/1375427B原文件/461011B压缩，相对Q、依赖8d6c8eb及更早包；含原输入/原target/初版C/直接链接C/暂停现场，排除so/o/pyc。旧恢复包保留。
+- 新vm_map_steal_memory873539C实际使用KC静态早期页，365词/C通过，产map/entry/holes各4000B及metadata/buddy基址和真实free-chain；同Bus保留ID16构造Frame。原CPU cram30词停7FC0C48 DC ZVA。证据vm_bootstrap/early_map_inventory.md。
+- 新zone_cram_early8731890直接链接现有bzero及真实80870F8 zcram：1435新词/C通过，176122B适用RAM/有序访问/架构一致，实际产78free/avail元素、bitmap AC201C0、partial-list、wired1并解锁返回；明确软件DCZID4/EL1许可，原生CPU现场保留。证据early_map_cram.md及Q/vm-early-map-cram/checks.json。
+- 新vm_page_grab_options810C2F0两输入176词/C通过，同Bus真从free队列摘page0、count2→1、qstate3→4，停8727000缺libSPTM ready。percpu软件入口单列，尚未发布magazine或返回页；dense/sparse查询已实现待同域生产者。证据vm_upl_lifetime/page_grab.md。
+- 新dw_ctx_zone原声明872EE28 ingest73词/C通过，产flags8062/size0F000208/实际scratch条目，520B选576B类；真实view+0 writer8026A78与私有stats writer8026AE8已定位。完整collector仍先缺data-heap kh_zstart，原UPL缺view字段。证据typed_heap/delayed_context_view.md。
+- 旧apfs-available-retype与sptm-shared-export的continued RAM未恢复；已查P及91份恢复包无原文件，不再搜索。可用祖先是20261210-rebuilt-sptm-checkpoints.tar.gz内四份rebuilt-sptm-boot-base文件，后续从其整域继续。证据Q/vm-owned-page-lifecycle/ancestor及现有恢复包。
+- 新恢复包20261212-vm-early-map-stock.tar.gz保全上述四目录49文件/1940530B原文件/194033B压缩，相对Q、依赖0853fc4；保留所有原输入/target/C/失败和暂停现场，排除so/o/pyc。
 
 ## 当前假设与下一个实验
-- VM页：从已真实释放的同Bus free队列接vm_page_grab_options810C2F0；真实percpu refill和SPTM物理元数据来源待接，不能回填取页成功。
-- 早期map：从vm_map_init更早祖先实现zone_cram_early/zone库存，保留consumer持ticket现场；BootArgs/pmap stolen-memory为上游依赖。
-- typed context：定位并实现dw_ctx_zone view字段实际producer，复用typed_heap/BootKC声明，再接当前UPL context-free原callee。
-- ANE继续真实派生channel/AP/VM producer；SPTM需BootArgs/workspace祖先再接metadata/PTE/TLBI；DART不重复BUSY循环。三个新增任务由原sol并行推进，未完成文件留下一批。
+- VM页：从已恢复SPTM整域祖先真实重分类/导出元数据，再建立其AP页生命周期；旧free Bus不接其他域的元数据或成功输出。
+- 早期map：同一库存祖先接ID16/17/18真实构造/PAC callback及map-create实际分配；旧held-expander现场保留。完整原生BootArgs/pmap启动仍缺。
+- typed context：已确定实际view/stat writer，下一步连接data/shared-heap及固定zone生产后再接UPL；各原Bus保持独立。
+- 三个原sol正在并行实现owned-page-lifecycle、early-map-constructor与early-map-allocate；ANE等继续依赖真实AP/VM资源，DART不重复BUSY循环。
 - 实机等待M4换回通知，再按已授权身份先行只读采集；不重跑已结束历史日志/sysdiagnose。
 
 ## 待办
