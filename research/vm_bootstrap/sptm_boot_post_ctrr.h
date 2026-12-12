@@ -17,6 +17,8 @@ typedef struct {
 int vm_sptm_boot_post_ctrr_reference(const mapper_bus *,mapper_word entry,
     const mapper_word registers[31],mapper_word sp,mapper_word return_pc,
     unsigned profile,service_table_invoke_fn,void *,sptm_boot_post_ctrr_result *);
+/* Relocated base; profile8 uses descriptor/debug original PAuth callbacks.
+ * The same raw BootArgs/phase/count/caller dependencies remain explicit. */
 int vm_sptm_boot_post_ctrr_at_reference(const mapper_bus *,mapper_word image_base,
     mapper_word entry,const mapper_word registers[31],mapper_word sp,
     mapper_word return_pc,unsigned profile,service_table_invoke_fn,void *,

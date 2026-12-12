@@ -21,4 +21,14 @@ int vm_sptm_boot_arm_io_at_reference(const mapper_bus *,mapper_word image_base,
     mapper_word entry,const mapper_word registers[31],mapper_word sp,
     mapper_word return_pc,unsigned profile,service_table_invoke_fn,void *,
     sptm_boot_arm_io_result *);
+/* Successful internal-boundary state, separate from the stable Result ABI.
+ * Mask marks only values established/preserved by this phase. */
+typedef struct {
+    mapper_word x[31],defined_mask,sp,nzcv,signed_lr;
+    unsigned nzcv_known;
+} sptm_boot_arm_io_state;
+int vm_sptm_boot_arm_io_state_at_reference(const mapper_bus *,mapper_word image_base,
+    mapper_word entry,const mapper_word registers[31],mapper_word sp,
+    mapper_word return_pc,unsigned profile,service_table_invoke_fn,void *,
+    sptm_boot_arm_io_result *,sptm_boot_arm_io_state *);
 #endif
