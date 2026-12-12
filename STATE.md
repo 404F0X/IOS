@@ -46,6 +46,7 @@
 - 新恢复包20261212-sptm-entropy-workspace.tar.gz含383成员/8352591B原文/1146324B压缩，源457cdb2、依赖9ffb9c1及dt-main-source包，保存entropy/workspace全部原输入、target、C、失败与RESTORE。
 
 - 新恢复包20261212-sptm-main-entropy-asmb-workspace-range.tar.gz保存五scope的625证据文件/15084592B原文/2220519B压缩及MANIFEST/RESTORE；源4e172ac，依赖a889e7f此前包，原始输入/target/C/失败/全栈均已保全。
+- 新恢复包20261212-sptm-main-image-runtime-descriptors.tar.gz保存四scope的251证据文件/8255270B原文/1390748B压缩及MANIFEST/RESTORE；源24cdfb2，依赖ad55393及此前包，包含全部自产20行和CPU/RAM现场。
 
 ## 当前假设与下一个实验
 - 下一实现目标是74D38 arm-io→CTRR/post→mapping接续；arm-io、CTRR和post分工独立推进，root将原实际main连续接入；原生Aux/TrustCache/运行态ADT待其真实生产输入。
