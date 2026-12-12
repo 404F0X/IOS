@@ -65,7 +65,7 @@
 - 新88618区域合并12case4599有效原词/C通过；零page、双邻接、u32溢出与88750降序匹配，等pages行序7,1,2,3,4,5,6,0；直接复用AppleLibc qsort，明确算法边界。采集失败另55词保留，旧IO未重跑。证据sptm_boot_regions.md及Q/sptm-boot-regions/。 此前qsort五case38505原词/598比较结果沿用a2ded73，BSD许可和固定上游源码已保留。
 - 新88F14..890A4完整mapping315172原词/C通过58147公共访问/340087B RAM/6屏障；2528 reserve、3 commit、正常L3有240leaf/保护L3零leaf、2 region、pool0/1/2 used4/0/13、flags73→173。bit8属软件转换阶段，实际TTBR0/1写893A4/893B8。证据ec18c18及Q/sptm-boot-mapping/。
 - 新earliest冷零count/A5描述符与工作区→原workspace/三883D4→prefix→完整mapping，同Bus372670组成词全部CPU/原词/有序读证明复用；C从earliest自产一次prefix后接mapping，320289公共访问/604215B RAM/6个重算屏障一致，无targetRAM安装/成功服务。原main调度未接、prefix/qsort仍算法语义。证据sptm_boot_mapping_composed.md及Q同名目录。 新恢复包20261212-sptm-mapping-phase.tar.gz保存四目录106成员/3638227B原文/456274B压缩，源ec18c18，依赖a2ded73及此前包/固件；含全部输入/target/C/Frame/读证明/失败与RESTORE，排除编译产物。阶段319781有效新原词，整体未完成。
-- 新文件后备44原窗口/2816B、8未知边界/10overlay写probe通过；三完整RO查询+缺RTBuddySeg四case2911新原词/C匹配，真实pending94A44。ADT为prefix对象的函数ABI，非final boot DT；未接本loader域映射/TTBR。证据sptm_loader_backing.md、sptm_loader_queries.md及Q对应checks。
+- 新文件后备44原窗口/2816B、8未知边界/10overlay写probe通过；三完整RO查询+缺RTBuddySeg四case2911新原词/C匹配，真实pending94A44。ADT为prefix对象的函数ABI，非final boot DT；未接本loader域映射/TTBR。证据sptm_loader_backing.md、sptm_loader_queries.md及Q对应checks。 恢复包20261212-source-loader-prefix.tar.gz为39成员/248440B原文/57509B压缩，源77bd367，依赖既有固件/固定m1n1/TrustCache。
 
 ## 当前假设与下一个实验
 - VM页：SPTM LAB所有权→AP页roundtrip已成链；原生准入仍缺有效BootArgs/物理范围与loader，保留EXCLUDED分类；不继续把LAB范围当作原生映射。

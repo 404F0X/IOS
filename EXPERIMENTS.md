@@ -1496,3 +1496,5 @@ BootKC结果：属性名表原文件仍是chained pointer，直接使用原表�
 稀疏后备将完整切片保持为文件extents；44原源码窗口/2816B读取一致，8个padding/reservation/runtime/capacity边界严格保留，10次显式overlay重叠/跨页/合并写probe通过；源文件无改动、容量不增长、无全RAM字典。写probe是独立分析实例，不作为boot DT生产。证据Q/sptm-loader-backing/。
 
 原72858必需查询→726A0→strcmp在新source prefix对象的独立raw ADT函数ABI上执行四case2911新原词，独立C匹配；SPTM-ro/BootKC-ro/TXM-ro返回完整PA与长度376832/16252928/81920B，并按PA读到真实源字节；缺RTBuddySeg进入原94A44 pending，24B逃逸诊断栈保留。所有原target先保存，旧通过scope重跑0。该raw ADT是prefix对象序列化，尚非原loader后期最终DT/BootArgs；没有把旧earliest域页表或CPU迁入本域。证据Q/sptm-loader-queries/。下一步需runtime blob生产者、同域BootArgs/earliest映射及PA-backed取指，TTBR/DSB NSHnXS/SPRR权限仍待接，整体goal保持active。
+
+恢复包20261212-source-loader-prefix.tar.gz保全三个新Q目录，39成员/248440B原文/57509B压缩，相对Q、源77bd367；包含输入/原源码完整字节比较结果/44窗口/四原query target/C/严格边界/analysis写probe/RESTORE，排除编译产物与完整镜像，不重新执行检查。依赖原固件、固定m1n1及既有TrustCache。
