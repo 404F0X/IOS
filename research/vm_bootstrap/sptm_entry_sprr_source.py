@@ -76,6 +76,10 @@ SHADOW_FIELDS = ("APSTS_EL1", "HCR_EL2", "CTRR_A_CTL_EL1", "CTRR_B_CTL_EL1",
                  "ACC_CTRR_A_CTL_EL2", "ACC_CTRR_B_CTL_EL2", "ACC_CTRR_C_CTL_EL2", "ACC_CTRR_D_CTL_EL2",
                  "ACC_CTXR_A_CTL_EL2", "ACC_CTXR_B_CTL_EL2", "ACC_CTXR_C_CTL_EL2", "ACC_CTXR_D_CTL_EL2")
 EXC_FIELDS = ("spsr", "elr", "esr", "far", "afsr1", "sp", "vbar", "aspsr")
+EXTRA_SHADOW = ("APSTS_EL12", "KERNKEYLO_EL1", "KERNKEYHI_EL1", "KERNKEYLO_EL12", "KERNKEYHI_EL12",
+                "S3_4_C15_C15_4", "S3_4_C15_C10_0", "S3_4_C15_C10_1", "S3_4_C15_C10_2", "S3_4_C15_C10_3")
+KEY_NAMES = ("APIAKEYLO", "APIAKEYHI", "APIBKEYLO", "APIBKEYHI", "APDAKEYLO", "APDAKEYHI",
+             "APDBKEYLO", "APDBKEYHI", "APGAKEYLO", "APGAKEYHI")
 
 
 def emit_c(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR):
@@ -164,6 +168,19 @@ static void adapter_guest_shadow(struct hv_sprr_cpu *cpu,u32 vreg,bool is_read,u
     } if(is_read) *out=rval;
 }
 ''')
+    take(c, "macro", "VREG_EL10_KEY")
+    start = sources[c].index("        VREG_EL10_KEY(APIAKEYLO, 0);")
+    end = sources[c].index("        VREG_STORED(HV_VREG_GXF_ENTER_EL1", start)
+    line = sources[c].count("\n", 0, start) + 1
+    receipt.append(dict(path=c, first_line=line, kind="original-key-cases", name="VREG_EL10_KEY", source_pin=PIN))
+    pieces.append('''\n#line 1 "source_adapter_el10_keys.c"
+static void adapter_guest_key(struct hv_sprr_cpu *cpu,u32 vreg,bool is_read,u64 wval,u64 *out) {
+    u64 rval=0;switch(vreg) {
+''' + f'#line {line} "{c}"\n' + sources[c][start:end] + '''
+    default:unavailable("unexposed-EL10-key");
+    } if(is_read) *out=rval;
+}
+''')
     pieces.append(_exports())
     generated = out / "source_adapter.c"
     generated.write_text("\n".join(pieces), encoding="utf-8")
@@ -239,7 +256,7 @@ class SourceSPRR:
     An operation stopped inside C cannot be resumed by re-entering the function.
     The instance becomes terminal at that exact source boundary.
     """
-    def __init__(self, library: Path, *, software_cold: bool = False):
+    def __init__(self, library: Path, *, software_cold: bool = False, extended: bool = False):
         self.lib = C.CDLL(str(library))
         self.lib.adapter_new.restype = C.c_void_p
         self.lib.adapter_delete.argtypes = [C.c_void_p]
@@ -255,6 +272,7 @@ class SourceSPRR:
         if not self.handle:
             raise MemoryError("source adapter allocation")
         self.software_cold = bool(software_cold)
+        self.extended = bool(extended)
         self.terminal = None
         if software_cold:
             self.lib.adapter_cold(self.handle)
@@ -276,11 +294,21 @@ class SourceSPRR:
         get = lambda i: int(self.lib.adapter_get(self.handle, i))
         mmus = {b: {f: get(100 + j * 100 + i) for i, f in enumerate(MMU_FIELDS)}
                 for j, b in enumerate(("mmu_el20", "mmu_el10"))}
-        return dict(source_pin=PIN, native_context="unknown", software_cold=True,
+        state = dict(source_pin=PIN, native_context="unknown", software_cold=True,
             initialized=bool(get(0)), context=("XNU", "SPTM", "CL4")[get(1)], active_mmu=("mmu_el20", "mmu_el10")[get(2)],
             **mmus, shadow={f: get(400 + i) for i, f in enumerate(SHADOW_FIELDS)},
             exc=[{f: get(500 + j * 16 + i) for i, f in enumerate(EXC_FIELDS)} for j in range(3)],
             retired_inventory="fresh-source-BSS-empty; no allocator admitted")
+        if self.extended:
+            if not hasattr(self.lib, "adapter_extra_get"):
+                raise RuntimeError("extended keys require a separate new source build")
+            self.lib.adapter_extra_get.argtypes = [C.c_void_p, C.c_uint]
+            self.lib.adapter_extra_get.restype = C.c_uint64
+            extra = lambda i: int(self.lib.adapter_extra_get(self.handle, i))
+            state["shadow_aux"] = {f: extra(100+i) for i, f in enumerate(EXTRA_SHADOW)}
+            state["stored_pac_keys"] = {bank: [extra(j*16+i) for i in range(10)]
+                                        for j, bank in enumerate(("mmu_el20", "mmu_el10"))}
+        return state
 
     def permissions(self, perm_el1: int, perm_el0: int, *, user=False):
         leaf = (C.c_uint64 * 32)()
@@ -303,7 +331,7 @@ class SourceSPRR:
                         state=self.state(), events=[])
         runtime = runtime if runtime is not None else RuntimeArchInputs()
         start = len(runtime.events)
-        commands = {"prepare": 1, "activate": 2, "deactivate": 3, "sysreg": 4, "guest_vbar": 5, "guest_shadow": 6}
+        commands = {"prepare": 1, "activate": 2, "deactivate": 3, "sysreg": 4, "guest_vbar": 5, "guest_shadow": 6, "guest_key": 7}
         command = commands[operation]
 
         def bridge(kind, name, operand, output):
@@ -390,6 +418,10 @@ def _exports():
         getters += [f"case {100+j*100+i}:return c->{bank}.{f};" for i, f in enumerate(MMU_FIELDS)]
     getters += [f"case {400+i}:return c->shadow[HV_VREG_{f}];" for i, f in enumerate(SHADOW_FIELDS)]
     getters += [f"case {500+j*16+i}:return c->exc[{j}].{f};" for j in range(3) for i, f in enumerate(EXC_FIELDS)]
+    extra_getters = [f"case {j*16+i}:return c->{bank}.pac_keys[{i}];"
+                     for j, bank in enumerate(("mmu_el20", "mmu_el10")) for i in range(10)]
+    extra_getters += [f"case {100+i}:return c->shadow[HV_VREG_{name}];" for i, name in enumerate(EXTRA_SHADOW)]
+    extra_getters += ["case 200:return c->shadow[HV_VREG_S3_4_C15_C12_0];"]
     return r'''
 #line 1 "source_adapter_exports.c"
 void *adapter_new(void) {return calloc(1,sizeof(struct adapter_state));}
@@ -405,6 +437,11 @@ void adapter_permissions(u64 k,u64 u,bool user,u64 *leaf) {
     sprr_leaf_init(&sh); memcpy(leaf,sh.leaf,sizeof(sh.leaf));
 }
 u32 adapter_nibble(u64 p,u32 i) {return sprr_perm_nibble(p,i);}
+u64 adapter_extra_get(void *p,unsigned index) {
+    struct hv_sprr_cpu *c=&((struct adapter_state *)p)->cpus[0];
+    switch(index) {''' + "\n".join(extra_getters) + r'''
+    default:return ~UINT64_C(0);}
+}
 int adapter_call(void *p,unsigned command,const char *name,u64 value,u64 spsr,
                  bool read,bool locked,event_cb callback,u64 *result) {
     active=p; runtime_event=callback;
@@ -434,8 +471,16 @@ int adapter_call(void *p,unsigned command,const char *name,u64 value,u64 spsr,
         u32 reg=~0U;
         if(!strcmp(name,"APSTS_EL1")) reg=HV_VREG_APSTS_EL1;
         if(!strcmp(name,"APSTS_EL12")) reg=HV_VREG_APSTS_EL12;
+        if(!strcmp(name,"S3_4_C15_C12_0")) reg=HV_VREG_S3_4_C15_C12_0;
+''' + "\n".join(f'        if(!strcmp(name,"{n}")) reg=HV_VREG_{n};' for n in EXTRA_SHADOW) + r'''
         if(reg==~0U) unavailable("unexposed-source-shadow-vreg");
         adapter_guest_shadow(cpu,reg,read,value,result);
+    } else if(command==7) {
+        sprr_prepare_cpu(cpu);
+        u32 reg=~0U;
+''' + "\n".join(f'        if(!strcmp(name,"{n}_EL12")) reg=HV_VREG_{n}_EL12;' for n in KEY_NAMES) + r'''
+        if(reg==~0U) unavailable("unexposed-source-EL10-key");
+        adapter_guest_key(cpu,reg,read,value,result);
     } else unavailable("unknown-source-operation");
     runtime_event=NULL;return 0;
 }

@@ -1532,3 +1532,15 @@ main新image producer73B4C..74664五case23371原词/C通过，原source21字段�
 试图复用旧21字段image后缀的全读证明真实失败：新Aux诊断ADT23字段导致72890 wrapper+8不同，保留image-reuse-attempt-v2.json；未重跑image/optional、未安装旧Frame/RAM。原C/checks保留禁用Aux即可成功的失败假设，C2复用前五已匹配C结果只新增第六控制。原target约650KB来自245632条ZVA逐字节写及trace，不含完整固件（file-backed声明2288B），无需另造轻量恢复格式。证据Q/sptm-boot-range-order/C2/checks.json及组件md。当前批次共137288新目标逻辑指令；source-control中的3条Apple MSR走社区原C，其余软件CPU/profile边界按各组件文档保留，原生BootArgs/CPU/MMU/handoff与其余组件未完成。
 
 恢复包20261212-sptm-entry-source-main.tar.gz保全八实验目录与必要固定m1n1原C/header/register/LICENSE、原输入/target/trace/RAM/C/read-proof/错误及RESTORE，共335成员/16084763B原文/1899910B压缩，代码源518ddbd；依赖既有source-loader-prefix与physical-entry-optional包及其固件祖先。排除完整固件和so/o/pyc，打包不重跑任何检查。整体goal保持active，下一实际物理边界6B610 APSTS→APCTL/PAC key→SCTLR，main各函数ABI接缝及原生上下文仍待完成。
+
+## 2026-12-12 PAuth、实际MMU开启与main接续
+
+上一目标轮次为progress：PAuth五case169新原词及独立C通过；main入口真实触及首auth节点，CTRR gather和保护范围已新增实现。用户问答回合复用了既有证据，没有新增执行；本轮继续实际入口。
+
+假设：同域PAuth producer之后，标准SCTLR由真实Unicorn UC_TLB_CPU接管、实际16KiB根表驱动取指；固定m1n1的S3_4_C15_C12_0原通用shadow可支持该明确软件域返回high-VA main。预期原始指令路径和raw C seed/tables/control/PAuth/tail一致，缺vendor/debug/ordering精确停止；拒绝high-VA alias、原target Frame/RAM安装进C、强行填native寄存器以及架构/读写不一致。标准stage1由CPU负责，未调用m1n1尚未接入的MMU-on hypervisor shadow-builder，两者角色分列。原target先保存再独立C对照，已过旧scope不重跑。
+
+结果：PAuth五case169新原词（138 Unicorn/31原社区模型）及raw独立C通过，正常实际68词到6B748，十标准key/MPIDR/metadata relocation由producer产生；APSTS0仅一轮、warm真停6B6D4→6B7AC。软件backend SCR30401/HCR30080000000与社区host分bank，MPIDR试写被UC忽略后按实际只读值80000000声明，原失败/input纠正保全。证据Q/sptm-entry-pauth/。
+
+实际MMU probe最初在6B74C fetch异常；原Unicorn2.1.4源码arm_el_is_aa64读取SCR.RW/HCR.RW，16KiB walker直接由TCR选择。显式SCR501/HCR80000000后原MSR+ISB+high-VA NOP三词通过，ID仍1124，无引擎修改。随后真实PAuth原ancestor续接四case49新逻辑词（47 UC/2原m1n1 shadow），独立C raw seed→tables→control→PAuth→MMU全过；正常23词/8 actions真实RET到FFFFFE00186F7638，MMU实际使用自产原16KiB表，只有物理image mapping。缺vendor/debug/order依次精确停6B788/6B77C/6B74C，后者保留已退休SCTLR写。十标准key、definedGPR/SP/NZCV/全部访问/overlay/架构事件及partial strict一致。源固定vreg S3_4_C15_C12_0原shadow产0→18，native语义未知；标准stage1由UC处理，未调用m1n1 MMU-on hypervisor shadow-builder。新live C continuation seam供main同Bus消费者使用，旧scope未重跑。证据Q/sptm-entry-mmu/及组件md。
+
+并行CTRR十二case16460新原词/C通过，28060逻辑前驱词（唯一14030）全读证明复用；5574公共访问/诊断/RAM/架构匹配。真实74DB0 gather调76524，source21自产十二字段，native bank到766C0首MSR严格停；独立fresh m1n1 bank+显式maintenance域完成16actions返回74EFC。原T8132模板真缺586F8，声明模板node ABI后仍缺CL4-rx，不拿source21 RAM填它。首次编译warning失败保留C/，修正C2未重跑original。证据Q/sptm-boot-ctrr/C2/checks.json。整体goal active，完整main/native启动及其余约定组件未完成。
