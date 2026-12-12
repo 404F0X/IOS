@@ -45,12 +45,14 @@
 - 上述祖先继承4MiB LAB范围800000000..800400000，与DT PCIe row1冲突，原生VM映射仍EXCLUDED；新checkpoint/source明确native_mapping_admissible=false。原生890B0 SPTM-ro/TTBR和AP BootArgs库存仍缺。证据同目录ancestor-classification.json。
 - 新同域组合实际发现并修复grab slow-unlock后的preemption读取PC：slow810C71C，fast810C6BC。失败C保留，仅重算新组合C；全部原target与旧cases复用。证据ap/C-difference.json及C-corrected-grab-unlock-PC.json.gz。
 - 新恢复包20261212-vm-owned-page-lab-roundtrip.tar.gz保全62文件/47182639B原文件/1852736B压缩，相对Q、依赖fdcbe06；包含完整PA/栈祖先、producer/export/AP target与C、失败、来源分类和最终现场，排除so/o/pyc。
+- 新map allocator六scope354词/C通过，明确post-randomizer内部ABI实际清bit1/free78→77、metadata1→209，算元素AC28170、解锁/zero-check并真实初始化map；该旧Bus缺ID17 self，后继停8088EE4 NULL+40。完整入口保留PRNG cache ABE44C0缺口，真实early seed writer7词停8138C50 prng_ready。证据early_map_allocate.md及Q/vm-early-map-allocate/checks.json。
+- 新恢复包20261212-vm-map-element-allocation.tar.gz保全52文件/225664B原文件/132148B压缩，相对Q、依赖aec0e17；含六scope原target/C、冷声明/内部ABI区分、原缺项和完整map后继，排除so/o/pyc。
 
 ## 当前假设与下一个实验
 - VM页：SPTM LAB所有权→AP页roundtrip已成链；原生准入仍缺有效BootArgs/物理范围与loader，保留EXCLUDED分类；不继续把LAB范围当作原生映射。
 - 早期map：四zone及三cram已成链；两计数依赖vm_page_bootstrap→pmap_startup/steal→87364FC，原生最早仍缺814CA60 mem_size/BootArgs。实际map-create消费者并行推进，旧held-expander现场保留。
 - typed context：已确定实际view/stat writer，下一步连接data/shared-heap及固定zone生产后再接UPL；各原Bus保持独立。
-- 原sol继续early-map-allocate；owned-page-lifecycle和计数定位已结束。ANE等依赖真实AP/VM资源，DART不重复BUSY循环。
+- 下一步真实random_bool_init/PRNG生产接完整allocator，再从四zone/三cram的较早完整祖先接map/holes消费者；不向已持锁的旧consumer搬RAM。ANE等依赖真实AP/VM资源，DART不重复BUSY循环。
 - 实机等待M4换回通知，再按已授权身份先行只读采集；不重跑已结束历史日志/sysdiagnose。
 
 ## 待办

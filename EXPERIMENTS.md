@@ -1297,3 +1297,11 @@ root从此实际BL8735148首次cram Frame接原caller连续三cram，4278新增�
 域分类明确：当前仍继承BootArgs完整软件输入及4MiB LAB PA800000000..800400000，撞DT PCIe row1；原生VM映射继续EXCLUDED，checkpoint/source/result均标native_mapping_admissible=false。原生890B0 SPTM-ro、真实TTBR及AP BootArgs/物理分配库存仍缺；完整系统目标继续active。
 
 恢复包recovery-data/20261212-vm-owned-page-lab-roundtrip.tar.gz：62文件/47182639B原文件/1852736B压缩，相对Q、依赖fdcbe06；含四祖先、全部PA/栈、producer/export/AP的原target/C/失败与来源分类，排除so/o/pyc。新owned_page_lifecycle五文件与page_grab条件PC修复一起保全。实际map allocator的独立sol仍在推进。
+
+## 2026-12-12 真实map元素消费与PRNG生产者入口
+
+本批为progress。独立sol在ID15 cramming的同Bus上运行map-create完整入口，原native PRNG缺口保留。六新scope354原词/C通过；明确post-randomizer8089604内部ABI使用真实live caller栈，实际消费bitmap bit1，free78→77、metadata allocated1→209、round-robin1及stats+208，计算元素AC28170；真实解锁/bcmp_zero后返回原80D4F14，再由原map代码写self/min/max/pmap/ref/page-shift/flags。随后该旧Bus缺ID17 self，停8088EE4读NULL+40。与root四zone/三cram新祖先分列，后续从后者开始，不往held consumer搬初始化。
+
+完整allocator先停8138DA8 random-cache ABE44C0，真实上游zone_bootstrap8731784→random_bool_init8138C34新增7词停8138C50 prng_ready@79D83E8。当前不把post-randomizer内部ABI算完整随机前缀成功。冷C cache-disabled/logging/stats声明有目标原字节来源；原故障LDRB清W9造成alias基址丢失，续接只按上一条真正退休ADRP重建X9，零退休诊断保留。C曾误取live LR，改用原SP+78 saved return；原target不重跑。
+
+恢复包recovery-data/20261212-vm-map-element-allocation.tar.gz：52文件/225664B原文件/132148B压缩，相对Q、依赖aec0e17；含六scope输入/原target/C/诊断和完整caller现场，排除so/o/pyc。下一步先做真实PRNG producer并接新四zone祖先；整体goal继续active。
