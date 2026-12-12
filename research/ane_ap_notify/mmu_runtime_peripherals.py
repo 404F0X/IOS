@@ -207,7 +207,8 @@ def restore_checkpoint(payload,artifact_root,directory,stage=None):
 
 
 def admit_cold_file_data(args,source,bus,arch,frame,
-                         constant_sites=((0x9684,1,0xd8890),(0x9b2e8,1,0xd4120))):
+                         constant_sites=((0x9684,1,0xd8890),(0x9b2e8,1,0xd4120)),
+                         indirect_constant_sites=()):
     tuning=args.cold_tunables;constant=args.cold_constant
     assert args.resume and sum((args.cold_power_word,tuning,constant))==1
     if constant:assert(frame.pc,frame.error,frame.detail)in constant_sites
@@ -239,9 +240,18 @@ def admit_cold_file_data(args,source,bus,arch,frame,
     assert relocations==(0,0)and flags&255==0
     assert 0<=section['fileoff']<=section['fileoff']+length<=len(raw)
     instruction=next(boot.Cs(boot.CS_ARCH_ARM64,0).disasm(bus.code[frame.pc],frame.pc))
+    indirect=False
     if constant:
-        assert instruction.mnemonic=='ldr'and instruction.op_str.startswith('x')and'['not in instruction.op_str
-        assert int(instruction.op_str.split('#',1)[1],0)==requested
+        assert instruction.mnemonic=='ldr'and instruction.op_str.startswith('x')
+        if '['not in instruction.op_str:
+            assert int(instruction.op_str.split('#',1)[1],0)==requested
+        else:
+            word=int.from_bytes(bus.code[frame.pc],'little')
+            assert(frame.pc,word)in indirect_constant_sites
+            assert word&0xffc00000==0xf9400000,'only the bound unsigned-offset64-bit load'
+            base=(word>>5)&31;offset=((word>>10)&0xfff)*8
+            assert base<31 and frame.x[base]+offset==requested
+            indirect=True
     elif tuning:
         assert instruction.mnemonic=='ldr'and instruction.op_str.startswith('w')
         operands=instruction.op_str.split('[',1)[1].rstrip(']').split(',')
@@ -256,7 +266,7 @@ def admit_cold_file_data(args,source,bus,arch,frame,
     assert not any(pa+j in bus.bytes for j in range(width)),'a same-Bus runtime writer owns this range'
     data=pool.read_va(raw,image['segments'],address,width)
     record=dict(hypothesis='the actual untouched cold file-backed declaration permits the saved read without inventing runtime or bootloader patch state',
-        native_observation=False,source='explicit CLI '+('--cold-constant; exact target __const literal slot'if constant else'--cold-tunables; whole target _rtk_tunables S_REGULAR unpatched file declaration'if tuning else'--cold-power-word; target _rtk_power initial word'),
+        native_observation=False,source='explicit CLI '+(('--cold-constant; exact target __const indirect vtable slot'if indirect else'--cold-constant; exact target __const literal slot')if constant else'--cold-tunables; whole target _rtk_tunables S_REGULAR unpatched file declaration'if tuning else'--cold-power-word; target _rtk_power initial word'),
         pc=hex(frame.pc),requested_VA=hex(requested),VA=hex(address),PA=hex(pa),size=width,data=data.hex(),
         fileoff=hex(section['fileoff']+address-int(section['address'],16)),section=section,
         relocations=list(relocations),section_flags=hex(flags),MachO_commands=[hex(v)for v in commands],

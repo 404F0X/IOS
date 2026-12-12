@@ -1061,3 +1061,27 @@ Task等待引发的第二次SVC/vector/selector新增981原词及完整新C再�
 恢复包recovery-data/20261212-ane-environment-pools.tar.gz含178文件/71708686B原文件/9228213B压缩，相对Q解压，依赖6f563a2及更早父包；保存GPIO、Environment前后半、两次调度、Task worker和ISR全部原target/准入/原词/新C输入输出及必要构建源。0退休错误绑定证据也保留，so/o/pyc排除；全部旧包和资料保留。
 
 下一实验从真实7CC8继续IPIManager到7CE8：940B4分配50，89D8→28340→323C4，原name B4718、vtable D41F8/D4AB0作数据，config[1B8]选择两组字段后发布5085E0/config+110。已确认纯Text窗口7CC8..7CE8、89D8..8A30、28340..28368，尚未执行。目标仍含后续启动/驱动/硬件及未知native输入，整体未完成。
+
+## 2026-12-12 同reset IPI／RTOS timer与共享通道握手
+
+IPIManager实际7CC8→7CE8新增979原词及整体C通过，3真实分配产2000679A48，config[1B8]=0选择+48=C000/+4C=8000，发布5085E0/config+110。C132有序读/82规范写、6348464B完整非栈RAM及全部架构/Device一致。8A28原STP W9,W8的两个C半写按原PC/地址/字节合并；比较修复复用首次C缓存，没有重跑C。
+
+RTOSTimer实际7CE8→7D5C新增2100原词及整体C首跑通过，6真实分配，config+128=1实际走GPTimer0分支。5087B8发布RTOSTimer2000679930；config+120指向D93A8并发布GPTimer02000679818。285有序读/171写、6348464B完整非栈RAM及全部架构/Device一致；counter130→136，剩919。旧timer50ABI和祖先均未重跑。
+
+下一实验在Q/ane-mmu-runtime-channel-handshake/experiment.json于执行前写明：从本机7D5C按W21=1/config+1B8=0的原分支进入RealChannelTableTarget72F4，发布50BE48..80回调并通过GPIO对象发起握手；预期80CC真实返回或首个精确硬件缺项。原native硬件未知Frame独立保留，不把主机响应或共享地址作CLI输入。
+
+实际四段累计212新增原词、完整Unicorn对比通过。先73B0缺D41E0，再8954缺GPIO写接口，再745C缺D41D8，最终88F4/error1缺GPIO7@PA50188003C的独立读值。两个8B槽按同UUID/__const/S_REGULAR/无重定位/当前Normal映射及无本机覆盖写的明确unpatched cold-file配置，在真实故障点分别准入；间接LDR仅准许绑定原词F9401908@73B0与F9401508@745C。8954真实故障处声明七个有限软件输出接收器，接收原代码对index0,1,2,3,4,5,7的写入8/10440/100/F00000/0/100090/08042006。没有index6写，没有任何读回值或AP成功应答；counter保持136，父重放0。原始target、cold准入和端口前后计划均已保存。整体新C首跑通过43有序非栈读/15写、6348464B完整非栈RAM及全部架构/domain/Device；Device position63→70，两次cold及一次端口计划只在各原故障点准入，未倒灌首输入。
+
+独立GPIO getter88D8/setter8938已实现：18个新明确函数ABI、202条新原词与C全部通过，含9个有效调用、5个越界、4个缺输入；按对象+40读取真实范围，按+48路由32位Device访问。越界准确停892C/898C的291A4调用，缺设备读/写保留88F4/8954；目标Unicorn缺读的未退休LDR寄存器覆盖仅按其指令前值生成单独receipt，复用18份已有C输出对照，未改原target。
+
+已定位同目标AP的握手真实写者ANE_Init@8ECBFA8：8EA1D4C从driver+400分配174h并按40h对齐为180h，8ECCA08..ADC填块；8ECCB78 DSB ST后8ECCB7C..BB4分拆共享设备地址到GPIO0/1并写GPIO7=F7FBDFF9。AP库存+400/+418/+420/+428/+438及VM/IOVM仍待自身producer。一次Claude方案咨询后继续实现这些真实producer；保持当前88F4缺值现场，后续双端连接消费实际producer输出。
+
+本批已通过的IPI/RTOS/GPIO IO/握手前缀原target及C输入输出保存在recovery-data/20261212-ane-ipi-timers-handshake.tar.gz：123文件/25503474B原文件/3263115B压缩，相对Q解压，依赖699b125及更早包；so/o/pyc排除，旧包与资料保留。
+
+AP握手producer有界实现已交付11个新独立ABI/544条有效原词及C对比通过：offset精确匹配、17F→180对齐、跳过busy/短块、空链和零请求均覆盖；constructor与分裂节点的真实typed请求准确停85ECCDC。writer前缀严格停85CBE00日志入口，8ECCA9C以后另列明确interior ABI，实际执行100h memcpy、保留尾8B、DSB ST和GPIO0/1/7三次写；log成功服务0，不声称跨过日志调用。最初两份含log-return sink的诊断目标保留且EXCLUDED，不计入11输入和544词。全部输入为独立软件函数ABI，没有修改当前固件Bus、原AP boot或其库存。
+
+AP恢复包recovery-data/20261212-ane-ap-handshake-producer.tar.gz保存44文件/106071B原文件/62728B压缩，相对Q解压、依赖699b125及更早包，含排除诊断。driver+438的256B配置表已由当前原AP祖先8EB1308/8EB1578产ca9000；+418/+420/+428经8EA7410资源工厂最终8EA7928发布48B记录（+10设备地址/+18descriptor/+20map/+28CPU VA），依赖原IOSurface+350/mapper+358/库存+368。原start仍在更早865E3B8缺kernel_task，+298未产；下一真正连接需要这些producer，不能把DT物理descriptor当作资源记录。
+
+7478主机描述块消费者后缀已恢复为独立runtime_channel_host_reference/result，保留原前缀API/cache布局。7新独立软件ABI合计1537条退休原指令，7次C均首跑通过：实际GPIO1/0取地址、3B73C cached-range映射、字段输出/非空与长度校验、94A8全局发布、count限幅/重叠标量及SIMD复制、3B860解除映射，正常路径至2C964→34A70实际资源获取边界。另含null IPC、额外区过短、缺header+60、缺第三输出写的真实诊断或fault停点；完整声明非栈RAM、有序访存、有限Device流水及pending参数/返回PC一致。主Native仍88F4；没有从AP writer或当前Bus引入RAM，没有ready应答或mapper返回服务。可选区域、IPC/pool、5700/6CD8和最终caller发布仍待后续。
+
+后缀恢复包recovery-data/20261212-ane-channel-host-consumer.tar.gz含25文件/101138B原文件/51056B压缩，相对Q解压，依赖本批源码及699b125/更早包；target均先于C保存，失败的原字harness取指页尝试保留，旧通过scope未重跑。下一实验实现实际2C920资源/锁与后继IPC映射，按原调用接口连接已有池/mapper算法；Native握手仍需AP真实VM/IOVM及资源记录producer后才消费应答。
