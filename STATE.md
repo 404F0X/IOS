@@ -64,7 +64,7 @@
 - 新88F14..890A4完整mapping315172原词/C通过58147公共访问/340087B RAM/6屏障；2528 reserve、3 commit、正常L3有240leaf/保护L3零leaf、2 region、pool0/1/2 used4/0/13、flags73→173。bit8属软件转换阶段，实际TTBR0/1写893A4/893B8。证据ec18c18及Q/sptm-boot-mapping/。
 - 新earliest冷零count/A5描述符与工作区→原workspace/三883D4→prefix→完整mapping，同Bus372670组成词全部CPU/原词/有序读证明复用；C从earliest自产一次prefix后接mapping，320289公共访问/604215B RAM/6个重算屏障一致，无targetRAM安装/成功服务。原main调度未接、prefix/qsort仍算法语义。证据sptm_boot_mapping_composed.md及Q同名目录。 新恢复包20261212-sptm-mapping-phase.tar.gz保存四目录106成员/3638227B原文/456274B压缩，源ec18c18，依赖a2ded73及此前包/固件；含全部输入/target/C/Frame/读证明/失败与RESTORE，排除编译产物。阶段319781有效新原词，整体未完成。
 - 新文件后备44原窗口/2816B、8未知边界/10overlay写probe通过；三完整RO查询+缺RTBuddySeg四case2911新原词/C匹配，真实pending94A44。ADT为prefix对象的函数ABI，非final boot DT；未接本loader域映射/TTBR。证据sptm_loader_backing.md、sptm_loader_queries.md及Q对应checks。 恢复包20261212-source-loader-prefix.tar.gz为39成员/248440B原文/57509B压缩，源77bd367，依赖既有固件/固定m1n1/TrustCache。
-- 新实际SPTM物理入口68388→6B000已执行到6B374首DSB前：原公开loader前三赋值产32B显式BootArgs前缀，两内存配置+三严格case共49666新原词；table body独立C匹配8204/8205写及各131072B表，41次实际描述符walk各通过，根来自本域完整固件。尚未启MMU/接SPRR或完整handoff。证据sptm_entry_tables.md及Q/sptm-entry-tables/checks.json。
+- 新实际SPTM物理入口68388→6B000已执行到6B374首DSB前：原公开loader前三赋值产32B显式BootArgs前缀，两内存配置+三严格case共49666新原词；table body独立C匹配8204/8205写及各131072B表，41次实际描述符walk各通过，根来自本域完整固件。尚未启MMU/接SPRR或完整handoff。证据sptm_entry_tables.md及Q/sptm-entry-tables/checks.json。 新恢复包20261212-sptm-physical-entry-optional.tar.gz为54成员/361255B原文/123461B压缩，源1397e4e/依赖737d570及既有固件。
 - 新真实74664..74A6C六项optional descriptor块6case22272原词/C匹配3194公共访问；当前prefix六缺项真skip，存在case自产5行count2→7，错误/部分写均保留。RTBuddySeg/SEPFW/preoslog是m1n1必拷策略、目标SPTM允许缺省；native存在性仍未知，后继74A7C必查BootArgs。证据sptm_optional_blobs.md及Q对应checks。
 
 ## 当前假设与下一个实验

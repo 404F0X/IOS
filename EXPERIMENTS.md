@@ -1509,3 +1509,5 @@ BootKC结果：属性名表原文件仍是chained pointer，直接使用原表�
 真实main的74664..74A6C内联六optional消费者已结构化C实现，复用原726A0/strcmp。六case22272新原词、3194公共8B beats/适用RAM/诊断逃逸栈/strict/已定义pending参数匹配；source21字段分析ADT中六项缺省真实skip；显式属性case原代码自产5行count2→7；长度错误、phase bit7、count40及74700缺PA槽的部分写保留。每原target均先于C保存。没有读取blob内容或调用成功服务，实际前驱73638..74664及后继BootArgs必查尚未衔接。证据Q/sptm-optional-blobs/。
 
 修正边界：上一轮RTBuddySeg required-helper案例是通用helper的负控，不是其真实main调用方式；实际RTBuddySeg/SEPFW/preoslog可选，m1n1的三个必拷是其自身策略。原生运行态区域仍未知；SEPFW的IPSW候选不能代替个性化后的live region，preoslog是启动产生环形日志，RTBuddySeg暂无严格对应文件。相关原源码路径/行与目标PC已写组件文档，未再扫旧日志/恢复盘。新增有效原执行合计71938词，整体goal未完成。
+
+恢复包20261212-sptm-physical-entry-optional.tar.gz保全两个新Q目录，54成员/361255B原文/123461B压缩，源1397e4e、依赖737d570及source-loader-prefix包/固定m1n1/既有固件；含原输入/target/Frame/overlay/独立C/表walk/真实optional错误与RESTORE，排除编译产物，无检查重跑。
