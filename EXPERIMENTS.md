@@ -1439,3 +1439,15 @@ BootKC结果：属性名表原文件仍是chained pointer，直接使用原表�
 初次组合C检查把原新scope显式callee-entry成功边界与C pending-call边界要求同status，错误地拒绝kernel-layout；实际BL8150E00/target8151668/ret8150E04一致。修正仅比较此已知组成call的三者与原LR，原始状态未修改，target未重跑；失败说明保存在C/composition-boundary-difference.json，C2最终通过。
 
 本阶段累计63325新原词。恢复包20261212-sptm-args-pmap-bootstrap.tar.gz保全九目录292成员/10480607B原文/7954880B压缩，含RESTORE、输入/原target/C/故障前Frame/所有失败；依赖fd23300及此前包与本次源码。下一步真实IO producer8A004..8A234及其pool/metadata/permission输入已定位，不复用旧4MiB LAB。整体goal保持active。
+
+## 2026-12-12 SPTM真实IO库存生产者
+
+前一目标轮次为progress：5ac5287实现SPTM shared Args→COPY→AP libsptm→VM offsets→pmap/data，真实停在首次arena清零缺backing。本轮假设：复用既有io_ranges/allocator/sort源码算法并绑定当前原字，恢复8A004查询/逐row校验/分配/复制链，可用真实DT88row替换显式空IO源。SPTM pool/metadata/权限硬件维护依赖按实际读/调用边界保留；不移入旧4MiB LAB、不提供成功callee。先保存原target，再独立C比较新边界和部分写入；已有scope不重跑。并行确认公开qsort源码的可复用性，避免无依据重写已有算法。
+
+组件结果已提交6134f9a：真实IO查询/逐row校验→87334以及独立POST翻译/复制→qsort共7case178561新词；87334 allocator16case8817词；87100 bootstrap leaf/877A8权限12case838词，各自有序公共访问、适用RAM、架构与strict/pending匹配独立C。权限实际写87820后在87824 DSB ISHST保留未知动作；未提供分配/硬件维护成功服务。真实DT88row的前入口与POST为两个明确scope，当前未伪称分配已返回或全链连通。
+
+公开源码复用结果：采用Apple Libc a61a5933206342413af76579500f313a045c1c33/stdlib/FreeBSD/qsort.c，保留BSD许可，按SPTM原字去除depth/heapsort、保留n<=7及预算、u32分区截断。五个全新raw输入执行真实caller/PACIA/BLRAA/qsort/comparator closure，38505新词、598比较，原DT88/7/8/重复键/重叠全输出字节和比较次数一致；重复键序号7,1,2,3,4,5,6,0，排除旧稳定insertion作为精确替代。编译警告修复只复用原target；此组件明确为算法语义边界，PC-aware Bus/PAC异常后继待接。
+
+当前新单元累计226721原词。恢复包20261212-sptm-io-allocator-permissions.tar.gz保全四目录172成员/1569621B原文/1174433B压缩，依赖6134f9a及更早包，包含全部原输入/target/C/故障前Frame/失败、固定上游qsort.c及RESTORE，排除so/o/pyc；打包未运行测试。
+
+只读定位下一前驱：74F80→88770布局生产pool/metadata，88DA0→87334(kind8,1,pool0)物理分配返回后88DA8实际发布5BB30 rootPA；8909C才发布MMU bit8，故前MMU分配不递归进入权限查询。现成boot_layout.c/h及boot_layout_words.py保留算法/准确原字。原启动接回仍需BootArgs virtBase/physBase/memSize/topOfKernelData、883D4的40B描述符库存与BootKC-rs workspace59250/59218；不手填native root。新同Bus IO→allocator→permission实验正由独立组件消费者推进，优先保留第一个缺root读取。

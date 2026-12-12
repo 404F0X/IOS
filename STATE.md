@@ -58,20 +58,20 @@
 - 新BootKC最小真实chain页A8C8394..84F4产804指针（411auth位、inactive-PAuth），4case38349新词/C2通过，含五范围/稀疏slot/缓存/原未解析严格边界；当前仅声明804原字段与metadata，不覆同页raw槽。未导出W8/W16错误flags及完整native loader仍待实现。证据bootkc_ranges.md及Q/bootkc-dt-ranges。
 - 新完整同Bus pointer→KC/Args/VM→PE/DT→保护→BootKC范围：软件/原模板3547/14836新consumer词，组成170939/192743词；41906/43907公共访问、497403/796107B RAM/arch/strict一致，分别5段7页与0段0页，到8150F60。全部C从recipient原输入重算，原前缀读证明复用；native准入false。证据Q/arm-vm-bootkc-composed/*/checks.json。
 - 新恢复包20261212-secure-dt-protected-bootkc.tar.gz保全五目录277成员/7065640B原文/6250688B压缩，相对Q、依赖83896e0及此前包与本次源码，含内嵌RESTORE及全部原target/C/输入/读证明/Frame/失败，排除so/o/pyc。本轮77382新增有效原指令；整体未完成。
-
 - 新arm_vm_offsets8150F60..8151298实现mt/kva、sane/max memory、两image offsets及真实pmap调用；14ABI3501原词/C2通过。既有同Bus47新词严格81510E8读10/8，sane_size1FE00000/max_mem20000000。证据arm_vm_offsets.md、Q/arm-vm-{image-offsets,offsets-composed}/。
 - 新pmap_data_bootstrap含真实DT override、PP/PV carveout、PTD链/锁/scratch与perCPU路径；5scope14329原词/C通过，显式DCZID4路径到87274D4→A8C8CC4 selector13，原native IO缺口保持。证据pmap_boot_data.md、Q/pmap-boot-data/checks.json。
-- 新pmap_bootstrap8141ACC真实锁组/静态compact-ID/kernel_pmap并直接调用814CA24；AB2C000页100chain真实writer，9scope5402原词/C通过，原native停8727330读7AD64D0。证据pmap_initialize.md、Q/pmap-initialize/checks.json。
-- 新SPTM890A8 debug/75E74 Args+60 writer四case3586原词、7604C shared Args两case69词、AP87268B0 libsptm_init五case170词全部C通过；真实字段130稀疏表、138/140 IO pointer/count，ready由AP最后发布。证据sptm_debug_header.md、sptm_shared_args.md、libsptm_initialize.md。
+- 新pmap_bootstrap8141ACC真实锁组/静态compact-ID/kernel_pmap并直接调用814CA24，9scope5402词/C通过，原native停8727330读7AD64D0；SPTM debug四case3586词、shared Args两case69词、AP libsptm_init五case170词/C通过，真实130稀疏表、138/140 IO及ready由writer发布。完整静态页/字段事实沿用5ac5287:STATE.md及pmap_initialize/sptm_debug_header/sptm_shared_args/libsptm_initialize.md。
 - 新SPTM/AP同一DT字节→debug→COPY→VM offsets已通；8800新词/173932组成词、42422访问/501695B RAM/C一致，真实到8151294→8141ACC；无成功service/native准入false。证据arm_vm_sptm_composed.md、Q/arm-vm-sptm-composed/checks.json。
 - 新完整软件SPTM shared writer→COPY→AP libsptm_init→VM/layout/PE/DT/offsets→pmap/data共178015词，27421新词/150594读证明复用；C2匹配43092访问/512439B RAM/架构/strict。earliest旧ready/row指针删除为raw输出，IO为显式空软件库存；停7FC0C20写FFFFFE0040200000/8B缺backing。原生IO/DRAM仍待产。证据Q/arm-vm-pmap-composed/checks.json；callee-entry比较修正未重跑target。
 - 新恢复包20261212-sptm-args-pmap-bootstrap.tar.gz含292成员/10480607B原文/7954880B压缩，相对Q、依赖fd23300及此前包与本次源码，保全九目录原输入/target/C/读证明/Frame/失败。本阶段63325新原词，整体未完成。
-
+- 新真实SPTM IO查询/校验与明确POST复制7case178561词、87334 allocator16case8817词、87100叶查询/877A8权限12case838词全部独立C通过；权限真实写87820后停87824未知DSB，成功service为0，POST未接成allocator返回。证据6134f9a及Q/sptm-{io-ranges,boot-allocate,page-permissions}/checks.json。
+- 新直接复用Apple Libc a61a593的qsort，按SPTM原字调整depth/预算/u32分区，真实DT88/7/8/重复/重叠五case38505原词、598比较与完整输出匹配；已确认非稳定排序。证据sptm_io_sort.md及Q/sptm-io-sort/C-v2/checks.json；当前为算法语义组件。
+- 新恢复包20261212-sptm-io-allocator-permissions.tar.gz保全四目录172成员/1569621B原文/1174433B压缩，含原输入/target/C/失败/上游Libc源码与RESTORE；依赖6134f9a及此前包。本阶段226721新原词，整体未完成。
 ## 当前假设与下一个实验
 - VM页：SPTM LAB所有权→AP页roundtrip已成链；原生准入仍缺有效BootArgs/物理范围与loader，保留EXCLUDED分类；不继续把LAB范围当作原生映射。
 - 早期map：完整函数ABI map/holes已返回；原caller两计数仍依赖vm_page_bootstrap→pmap_startup/steal→87364FC，原生最早缺814CA60 mem_size/BootArgs；kmem/submap的VA-only路径已排除，下一步仍需同祖先真实物理启动生产者。
 - typed context：永久zone1已构造，真实expander先需VM submap0；下一步同祖先生产kernel_map/submaps/metadata与原生页库存，再接permanent分配、data/shared-heap及view/stat writer、UPL。各原Bus保持独立。
-- 软件主线已从真实SPTM Args/共享接口接到pmap/data首次bzero；下一步以真实8A004..8A234 IO表生产者替换明确空软件IO，需原pool/metadata/regions与877A8权限路径；用同祖先物理启动生产有效arena backing，保留当前缺写。原native BootArgs/loader与旧LAB EXCLUDED不变。
+- 软件主线已接pmap/data首次bzero；新增IO/allocator/权限组件待同Bus串接，先保留缺rootPA。真实根由88DA0→87334(kind8,1,pool0)经88DA8写5BB30，8909C才发布MMU bit8；复用boot_layout.c/h，前驱仍需BootArgs/883D4库存/BootKC-rs workspace。原native BootArgs/loader与旧LAB EXCLUDED不变。
 - VFS真实mount/关联已接APFS，VREG fsnode初始化及source inode属性已推进到metadata/真实kalloc；下一步data/shared heap与native分配、metadata zone AE14D28/B-tree，再接formatter/vnode_initialize/A709690回链。volume仍需typed view7F6D4B0/container A71C278和setter；不拿root DIR或STAGED替代。
 - 实机等待M4换回通知，再按已授权身份先行只读采集；不重跑已结束历史日志/sysdiagnose。
 
