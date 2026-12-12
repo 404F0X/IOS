@@ -1423,3 +1423,19 @@ BootKC结果：属性名表原文件仍是chained pointer，直接使用原表�
 后继只读定位：8150F60..F78发布mt counters/kva_active；aux头/base分支后815103C..1068由已产mem_size/avail_start/gPhysBase计算sane_size/max_mem/slid_base。81510E0..11B4再需SPTMArgs+60指向的SPTM/TXM debug headers（+10/+20），其上游为iBoot；下一轮先补真实cold Aux初值和上述writer/原image header绑定，再继续init_image_offsets与pmap_bootstrap，保持native缺口。
 
 恢复包20261212-secure-dt-protected-bootkc.tar.gz保全上述五目录277成员/7065640B原文/6250688B压缩，相对Q，内嵌RESTORE，依赖83896e0及此前包与本次源码；所有原输入/target/C/故障前与返回Frame/读证明/失败均保留，排除so/o/pyc。
+
+## 2026-12-12 arm_vm镜像偏移与pmap数据启动
+
+前一目标轮次为progress：fd23300实际实现并推送SecureDT/PE/保护/BootKC组合及恢复包。本轮假设：从已存8150F60同Bus现场补实际cold Aux初值与输出storage，可执行mt/kva、sane_size/max_mem与两次init_image_offsets，随后进入pmap_bootstrap；SPTM/TXM header必须绑定本固件真实Mach-O字节，debug-header地址来自明确软件交接ABI或真实iBoot生产者，二者分开标记。预期先保存目标现场再由C在recipient从原输入重算，公共有序访问/RAM/架构/strict一致；旧通过前缀只用未改变入口CPU及全读证明复用，改变的Args producer才重跑。并行恢复pmap_data_bootstrap的新真实依赖，沿用已有旧pmap算法证据，不把EXCLUDED LAB RAM迁入新软件Bus或装已完成pmap对象。
+
+继续轮次：上一轮为no progress（答复社区源码问题，读取既有接入证据，未修改实现）；现有新producer与目标现场可用，无外部等待。本次组合假设：让SPTM与AP消费同一软件ADT memory-map字节，SPTM真实890A8 producer和75E74 writer产debug与Args+60，再执行改变的COPY/DT消费者并接8150F60镜像偏移。预期真实pmap call8141ACC；SPTM/TXM header使用原固件，C从更早raw输入独立计算，逐公共访问/RAM/strict/跨actor写所有权一致。输入是明确软件PA/VA/函数环境，原生DT根发布、translation库存和BootArgs仍待产。未改变旧scope仅全入口CPU/有序读证明复用。
+
+真实debug组合结果：SPTM/AP实际共享同一memory-map字节，SPTM2504+3新词自行查询/翻译/发布，AP改变COPY442词及PE149/保护1669/BootKC3547/offsets486词实际执行；其余165132词入口CPU与全有序读取证明复用。C从earliest输入独立重算，173932组成词、42422公共访问/501695B RAM/架构/strict一致，实际8151294→8141ACC；无成功service。接下来把真实7604C shared writer→COPY→87268B0 libsptm_init接上，再从同caller Frame进入新pmap；earliest旧host-ready/count/rows指针删除为raw输出，由真实writer发布。明确SPTM globals为空IO的软件输入，native8A064 IO生产者依赖保留；增加不重叠bootstrap软件row供实际root/arena翻译，没有安装物理背书。
+
+新增组件结果：arm_vm_offsets14ABI3501词/C2；pmap_data五scope14329词；pmap_initializer九scope5402词含100节点真实页writer；SPTM debug四case3586词、shared Args两case69词、AP libsptm_init五case170词全部独立C通过。基线47词严格缺debug。具体输入/函数范围/依赖见各组件md，不重跑已过cases。
+
+最终组合结果：真实shared writer/COPY/AP libsptm_init取代旧host-ready与row-pointer预填；四条无重叠软件PA/VA row供各消费者自行搜索。178015组成词、27421新词、150594读证明复用，C2匹配43092公共访问/512439B适用RAM/架构/strict，包含PV逃逸查询槽。真实pmap产ID0/kernel_pmap后进入814CA24，最终7FC0C20首次写FFFFFE0040200000/8B缺backing；此前实际avail_start/PV arena指针与全部部分写入保留。空IO来自明确SPTM source globals，原native8A064 inventory/pool/metadata仍待产；无成功service/native准入false。
+
+初次组合C检查把原新scope显式callee-entry成功边界与C pending-call边界要求同status，错误地拒绝kernel-layout；实际BL8150E00/target8151668/ret8150E04一致。修正仅比较此已知组成call的三者与原LR，原始状态未修改，target未重跑；失败说明保存在C/composition-boundary-difference.json，C2最终通过。
+
+本阶段累计63325新原词。恢复包20261212-sptm-args-pmap-bootstrap.tar.gz保全九目录292成员/10480607B原文/7954880B压缩，含RESTORE、输入/原target/C/故障前Frame/所有失败；依赖fd23300及此前包与本次源码。下一步真实IO producer8A004..8A234及其pool/metadata/permission输入已定位，不复用旧4MiB LAB。整体goal保持active。
