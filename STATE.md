@@ -32,6 +32,7 @@
 - 显式raw输入控制由同main完整range→image→optional→runtime到74D38，32297新词/5824访问/1104PAC/320213B全RAM及中间/最终knownCPU通过；实际自产20条40B描述符，BootKC-bx kind6；Aux-disabled/TrustCache10000/BootArgs4000在原始ADT发布前声明，padding仍未知；证据sptm_main_image_descriptors.md及Q/sptm-main-image-descriptors/C-v1/。
 - arm-io显式base/profile8六case5088新词/1459访问/142PAC通过，原T8132 compatible flag0，软件t8140/8B前缀flag1，三条strncmp RETAB均匹配；证据sptm_boot_arm_io_relocated.md。
 - 实际同main20行inventory→arm-io缺节点路径574词/218访问/24PAC/320221B全RAM通过，真实75138→94A44参数一致；571词绑定现场只续跑最后3词，无caller/queryglobal覆盖；证据sptm_main_arm_io.md及Q/sptm-main-arm-io/C-v1/checks.json。
+- 新raw树以固件T8132 compatible发布arm-io后，同main连续arm-io→CTRR共9261新词/2048访问/319PAC/320486B全RAM通过，flag0、十二query/global自产，真正首766C0/D518B000未知vendor严格停；六变更producer合计65840词亦全通过，总75101新词；证据sptm_main_arm_io_ctrr.md。
 - CTRR显式base/profile8两case14787新词通过：unknown首766C0/raw D518B000严格停并保留十二global，明确community/maintenance软件域真实返回74EFC；全86946B RAM及knownCPU/PAC/vendor匹配；证据sptm_boot_ctrr_relocated.md。
 - post-CTRR显式base/profile8两case601新词通过，真实两descriptor和phase OR8均保全，正常74F8C→88770 pending，bit3诊断74B18→94A84；证据sptm_boot_post_ctrr_relocated.md。
 - CTRR四bound来自固件DATA_CONST初值59230/59238=MAX、59240/59248=0，已在SPTM-ro；88770后按自产descriptor flags20/40更新min/max，首次CTRR无需fixture补值；证据sptm_ctrr_bounds_producer.md。
@@ -52,9 +53,10 @@
 
 - 新恢复包20261212-sptm-main-entropy-asmb-workspace-range.tar.gz保存五scope的625证据文件/15084592B原文/2220519B压缩及MANIFEST/RESTORE；源4e172ac，依赖a889e7f此前包，原始输入/target/C/失败/全栈均已保全。
 - 新恢复包20261212-sptm-main-image-runtime-descriptors.tar.gz保存四scope的251证据文件/8255270B原文/1390748B压缩及MANIFEST/RESTORE；源24cdfb2，依赖ad55393及此前包，包含全部自产20行和CPU/RAM现场。
+- 新恢复包20261212-sptm-arm-io-ctrr-relocated.tar.gz保存四scope的250证据文件/12138274B原文/1671044B压缩及MANIFEST/RESTORE；源eca6566，依赖d724dd7，含三ABI与实际main缺arm-io现场。
 
 ## 当前假设与下一个实验
-- 下一实现目标是74D38 arm-io→CTRR/post→mapping接续；arm-io、CTRR和post分工独立推进，root将原实际main连续接入；原生Aux/TrustCache/运行态ADT待其真实生产输入。
+- 当前same-main真实首依赖为766C0 vendor语义；88770→88A78的PC-aware layout前缀并行实现，后续软件vendor继续须沿用同cold-bank并保留未知硬件强制效果；原生Aux/TrustCache/运行态ADT待真实生产输入。
 - 同祖先真实生产所有输出后再接消费者；source21实际main缺Aux停73AA0及原模板求值缺口保留，明确软件raw控制单列。
 - VM/typed heap从原生BootArgs及物理启动生产者恢复kernel_map/submap/metadata/zone库存，再接data/shared heap和UPL；LAB范围保持EXCLUDED。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
