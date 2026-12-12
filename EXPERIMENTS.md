@@ -1603,3 +1603,12 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 
 
 代码457cdb2已私有推送。恢复包20261212-sptm-entropy-workspace.tar.gz保存workspace-relocated/entropy两目录383成员、8352591B原文、1146324B压缩，源457cdb2，依赖9ffb9c1与dt-main-source及更早包；保留全部原输入/target/Frame/keys/RAM/读证明/失败/C源码快照/RESTORE，排除so/o/pyc和完整Apple执行镜像，零guest重跑。STATE压缩为短当前状态，完整旧事实明确继承Git457cdb2:STATE.md，各原文件/结果均保留；下一主caller736CC尚未接，整体goal active。
+
+## 2026-12-12 main entropy and workspace continuation
+- Hypothesis: the preserved seed64 return at736CC can publish its length, consume a second chosen cl4-entropy property, follow the optional ASMB branch and enter workspace on the same recipient. Parallel work owns entropy tail, ASMB and relocated range/order; root owns continuation-state propagation and composition.
+- Expected: new original words only, original targets saved before independent C; raw DT additions produce their own DT ancestor, unchanged ancestors reused by full ordered-read proof; all RAM/access/PAuth and defined CPU state match.
+- Reject: helper query globals transplanted into main, target Frame/RAM/keys supplied to C, unmodelled volatile registers marked valid, native-boot claims from explicit software DT inputs.
+- First subexperiment: reuse the saved original15876-word workspace target to check the new success-boundary GPR-state API; C independently recomputes all earlier producers, no original guest reexecution.
+- Result: workspace continuation-state API passed against saved15876-word original target. All13 exported GPRs (0,8,19..29), SP/PC, ordered accesses/VA-PA/PAuth and complete physical overlays match; zero original guest words rerun. X30/NZCV/SIMD remain invalid. Evidence: Q/sptm-main-workspace/abi-state/checks.json.
+- Result: entropy tail missing/128B cases passed750/914 words; positive changed raw tree separately produced953-word DT and875-word first entropy. ASMB four cases passed2569 words. Relocated range/order two cases passed10145 words at the source21 missing-Aux and explicit-control A00 gap boundaries.
+- Result: actual same-main ASMB→workspace passed17790 original words (43-word saved adapter checkpoint plus17747 newly executed),246278 ordered accesses/319609B fullRAM/82PAuth/3838DCZVA and13knownGPR/SP/PC. New source21 raw-tree DT/first-entropy/tail snapshots also match the one C composition. No helper ABI query globals/Frame were installed at the join. Evidence Q/sptm-main-workspace/same-main/C-v1/checks.json; next actual caller is73914 range/order.

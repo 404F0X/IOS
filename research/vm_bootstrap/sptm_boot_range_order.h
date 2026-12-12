@@ -17,4 +17,11 @@ typedef struct {
 int vm_sptm_boot_range_order_reference(const mapper_bus*,mapper_word entry,
  const mapper_word registers[31],mapper_word sp,mapper_word return_pc,
  unsigned profile,service_table_invoke_fn,void*,sptm_boot_range_order_result*);
+/* Explicit relocated base; profile8 delegates genuine helper signing and
+ * authentication to the existing debug_header/io_ranges architecture API.
+ * Full438 static pointers and workspace slots must already be produced. */
+int vm_sptm_boot_range_order_at_reference(const mapper_bus*,mapper_word image_base,
+ mapper_word entry,const mapper_word registers[31],mapper_word sp,
+ mapper_word return_pc,unsigned profile,service_table_invoke_fn,void*,
+ sptm_boot_range_order_result*);
 #endif

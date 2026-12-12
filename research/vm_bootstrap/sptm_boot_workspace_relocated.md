@@ -90,3 +90,48 @@ Default output is `Q/sptm-boot-workspace-relocated/mmu` (G-backed junction).
 Saved targets and C results are reused. The older linked workspace scopes
 were not executed again. `Q` is
 `C:/Users/Color_Fox/apple-research-generated/20261210`.
+
+## Defined state at the main continuation
+
+`vm_sptm_boot_workspace_state_at_reference` adds the exact successful73914
+continuation state without changing the existing ABI. It exports X0, X8,
+X19, X21..26 as defined by this block, and carries X20/X27..29 only when the
+caller marked them known. SP is preserved. X30 remains unknown because
+bzero returns with its authenticated signed LR; raw738F4 is not that value.
+No NZCV or SIMD result is supplied. A strict stop leaves the state mask zero.
+
+`sptm_main_workspace_check.py --abi-state` passed against the saved15876-word
+original target. Its independent C recomputed the MMU/full438/workspace,
+matched all prior RAM/accesses/PAuth plus all13 exported GPRs and SP/PC.
+The original guest executed zero additional words for this state-API check.
+The new evidence is `Q/sptm-main-workspace/abi-state/checks.json`.
+
+## Continuous main caller
+
+The default `sptm_main_workspace_check.py` now connects the actual main
+caller, retaining its existing initialized DT wrapper and memory-map node.
+Its raw software ADT adds the unchanged21 source-loader memory-map pairs
+plus64-byte random-seed and128-byte cl4-entropy values. The original source
+ADT publisher and the independent C publisher each rebuild that tree.
+No helper-ABI query globals or register values are installed at the join.
+
+New DT, first-entropy and main-tail producer targets are compared against
+their frozen C snapshots in the same C run. Actual736F4 then follows the
+missing-ASMB path into73878, resolves BootKC-rs twice, derives the workspace
+from the copied BootArgs fields, clears3C000 bytes and publishes its pointers.
+The real internal boundary is `FFFFFE00186F7914`. This same-main scope has
+**17,790 original words**,246,278 ordered accesses,319,609 mutable physical
+bytes,82 PAuth actions and3,838 explicit DC ZVA operations. All match the
+independent C result, including the13 known GPRs and SP/PC.
+
+The first trace adapter stopped at724CC because it only accepted an X3 byte
+index. The saved43-word checkpoint was resumed using the established general
+indexed-address annotation; actual CPU PA is still checked against its own
+tables. The passing target executed17,747 additional words and reran zero of
+those43 retired words. The failed adapter and its correction remain saved.
+
+Evidence is `Q/sptm-main-workspace/same-main/{target.json.gz,C-v1/checks.json}`.
+`composed_reference(c,stages,out,continuation=...)` exposes the same live Bus,
+Reader, CPU, workspace result/state and collectors to the next consumer.
+This continuous software-main result retains the native runtime-DT/BootArgs
+input gap documented in STATE.md.

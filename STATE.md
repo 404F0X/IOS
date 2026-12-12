@@ -22,7 +22,11 @@
 - 新751F0 entropy三case共3348新词含新seed树DT967词，seed64真实复制01..40并清零原源后返回736CC，340全访问/72460B全RAM/36PAuth一致，缺seed及capacity32真实诊断匹配；证据sptm_boot_entropy.md及Q/sptm-boot-entropy/checks.json。
 - Domain.write_physical只从本C raw/自产字节初始化新CPU物理页，CPU写成功后提交Reader，修复ctypes吞未映射ADT写异常；positive C-seed64-v3复用875词target通过，父scope结果在live continuation前冻结；证据sptm_main_fixups.md。
 - 通用relocated memmove四case64新词，checked8B/17B、缺源保留8B后停6BCD8、oversize停6DC4C，完整31GPR/SIMD/VA-PA/RAM/PAuth通过，旧32234词仅read-proof；证据sptm_memmove_relocated.md。
-- 新workspace/bzero显式base/profile8在实际MMU两case16388词/C通过，正向245810访问/315348B全RAM/18PAuth/3838次显式DCZVA，清3C000并发布到73914；未知DCZVA停6BA24，尚为函数ABI；证据sptm_boot_workspace_relocated.md。
+- 新workspace/bzero显式base/profile8在实际MMU两case16388词/C通过，正向245810访问/315348B全RAM/18PAuth/3838次显式DCZVA，清3C000并发布到73914；未知DCZVA停6BA24，该scope是函数ABI；证据sptm_boot_workspace_relocated.md。
+- main736CC二次熵已实现：缺cl4的750词及cl4-128的914词均通过，复制/擦除128B并发布seed总长72；新raw树953词DT/875词首次entropy亦独立C匹配；证据sptm_main_entropy_tail.md。
+- ASMB736F4四case共2569新词通过，缺node/property到73878，lp-sip2长度4检查指针并发flag，长度8停74B78；known-GPR/SP/NZCV及全RAM匹配；证据sptm_main_asmb.md。
+- 实际同main由两次熵→ASMB→workspace连续到73914，raw21 source pair由ADT writer自产，无ABI queryglobals/寄存器移植；17790原词/246278访问/319609B全RAM/82PAC/3838DCZVA及13knownGPR/SP/PC匹配；43词adapter现场续跑未重执行；证据sptm_main_workspace_check.py及Q/sptm-main-workspace/same-main/C-v1/checks.json。
+- range/order显式base/profile8已接真实helper，source21缺Aux停73AA0 NULL/8，Aux-disabled控制暴露A00 TrustCache gap；10145新词/所有VA-PA/PAC/316KB全RAM匹配，祖先/workspace仅read-proof；证据sptm_boot_range_order_relocated.md。
 - linked DT init→CTRR→post→layout同recipient8576词通过phase5→7→15→63，下一88A78缺59250/8；旧workspace producer已实现但尚未接该caller；证据sptm_dt_initialize.md及composed/checks.json。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
 - VM/VFS/UPL五模块及root mount/vnode引用/回滚、979词insert/UPL生命周期已恢复，原生pmap仍先缺814CA60 mem_size，完整zone/物理库存待产；证据research/vm_bootstrap/和vm_upl_lifetime/。
@@ -39,8 +43,8 @@
 - 新恢复包20261212-sptm-entropy-workspace.tar.gz含383成员/8352591B原文/1146324B压缩，源457cdb2、依赖9ffb9c1及dt-main-source包，保存entropy/workspace全部原输入、target、C、失败与RESTORE。
 
 ## 当前假设与下一个实验
-- 主线从seed64原875词返回Frame及C live seam继续736CC，预期发布返回长度并进入第二次751F0取cl4-entropy；先看真实缺失路径，再用明确raw属性输入推进，volatile/SIMD继续按定义mask传播。
-- 继续实际main到73878及workspace后range/image/CTRR/mapping；同祖先真实生产所有输出后再接旧消费者，source21的Aux/TrustCache gap和原模板求值缺口保持原状态。
+- 主线从actual同main73914继续range/order：复用刚保存的workspace原scope，C直接传递自产13knownGPR/SP，同祖先验证source21缺Aux的精确实际边界。
+- 继续实际main的range/image/CTRR/mapping；同祖先真实生产所有输出后再接旧消费者，source21的Aux/TrustCache gap和原模板求值缺口保持原状态。
 - VM/typed heap从原生BootArgs及物理启动生产者恢复kernel_map/submap/metadata/zone库存，再接data/shared heap和UPL；LAB范围保持EXCLUDED。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。

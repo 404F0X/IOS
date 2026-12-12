@@ -6,10 +6,10 @@
 #include <setjmp.h>
 #include <string.h>
 typedef mapper_word U;
-#define S(x) (UINT64_C(0xfffffff027000000)+UINT64_C(0x##x))
+#define S(x) (h->base+UINT64_C(0x##x))
 typedef struct {
  const mapper_bus *bus;sptm_boot_range_order_result *r;
- service_table_invoke_fn invoke;void *opaque;unsigned profile;jmp_buf escape;
+ service_table_invoke_fn invoke;void *opaque;unsigned profile;U base;jmp_buf escape;
 } H;
 static void halt(H*h,unsigned status,U pc,U address,U width){
  h->r->status=status;h->r->stop=pc;h->r->missing=address;h->r->width=width;longjmp(h->escape,1);
@@ -32,19 +32,19 @@ static void pending(H*h,U pc,U target,U arg){
 }
 static U required(H*h,U x[31],U sp,U pc,U name,unsigned flag){
  x[0]=name;x[1]=flag;x[30]=pc+4;h->r->queries++;sptm_debug_header_result child;
- vm_sptm_debug_header_reference(h->bus,S(72858),x,sp,pc+4,h->profile,h->invoke,h->opaque,&child);
+ vm_sptm_debug_header_at_reference(h->bus,h->base,S(72858),x,sp,pc+4,h->profile,h->invoke,h->opaque,&child);
  h->r->reads+=child.reads;h->r->writes+=child.writes;h->r->actions+=child.actions;h->r->value=child.value;
  if(child.status||!child.returned){h->r->pending=child.pending;halt(h,child.status?child.status:4,child.stop,child.missing,child.width);}
  return child.value;
 }
 static void range_panic(H*h,U sp,unsigned index){
- static const U labels[]={S(6e00),S(e896),S(6e19),S(6e31),S(6e49)};
- pair(h,S(74aec),sp,S(6d62),labels[index]);pending(h,S(74af8),S(94a84),S(6dd7));
+ static const unsigned labels[]={0x6e00,0xe896,0x6e19,0x6e31,0x6e49};
+ pair(h,S(74aec),sp,S(6d62),h->base+labels[index]);pending(h,S(74af8),S(94a84),S(6dd7));
 }
 static int outside(U value,U lower,U upper){return value<lower||value>=upper;}
 static void validate(H*h,U x[31],U sp){
  U p=required(h,x,sp,S(73920),S(66f4),1);
- U lower=get(h,S(73924),p,8);
+ U lower=get(h,S(73924),p,8);x[19]=lower;
  p=required(h,x,sp,S(73934),S(677f),1);
  U first=get(h,S(73938),x[26]+0x820,8);
  U virt=get(h,S(7393c),x[21],8),phys=get(h,S(7393c),x[21]+8,8);
@@ -101,14 +101,18 @@ static void fixup_node(H*h,const U x[31],U sp){
  U value=x[13]+(raw&UINT64_C(0x7ffffffffff))+((raw<<13)&UINT64_C(0xff00000000000000));
  put(h,S(7382c),slot,8,value);h->r->fixup_value=value;h->r->value=value;h->r->stop=S(73830);
 }
-int vm_sptm_boot_range_order_reference(const mapper_bus*bus,U entry,const U input[31],U sp,U return_pc,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_range_order_result*r){
- (void)return_pc;if(!r)return 4;memset(r,0,sizeof(*r));H h={.bus=bus,.r=r,.invoke=invoke,.opaque=opaque,.profile=profile};
+int vm_sptm_boot_range_order_at_reference(const mapper_bus*bus,U image_base,U entry,const U input[31],U sp,U return_pc,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_range_order_result*r){
+ (void)return_pc;if(!r)return 4;memset(r,0,sizeof(*r));H storage={.bus=bus,.r=r,.invoke=invoke,.opaque=opaque,.profile=profile,.base=image_base};H*h=&storage;
  U x[31]={0};if(input)memcpy(x,input,sizeof(x));r->value=x[0];
- if(!setjmp(h.escape)){
-  if(profile!=7)halt(&h,3,entry,profile,0);
-  if(entry==S(737dc))fixup_node(&h,x,sp);
-  else if(entry==S(73914))validate(&h,x,sp);
-  else halt(&h,4,entry,entry,0);
+ if(!setjmp(h->escape)){
+  if(profile!=7&&profile!=8)halt(h,3,entry,profile,0);
+  if(entry==S(737dc))fixup_node(h,x,sp);
+  else if(entry==S(73914))validate(h,x,sp);
+  else halt(h,4,entry,entry,0);
  }
  return(int)r->status;
+}
+
+int vm_sptm_boot_range_order_reference(const mapper_bus*bus,U entry,const U input[31],U sp,U return_pc,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_range_order_result*r){
+ return vm_sptm_boot_range_order_at_reference(bus,UINT64_C(0xfffffff027000000),entry,input,sp,return_pc,profile,invoke,opaque,r);
 }

@@ -45,3 +45,23 @@ int vm_sptm_boot_workspace_at_reference(const mapper_bus*b,U image_base,U entry,
 int vm_sptm_boot_workspace_reference(const mapper_bus*b,U entry,const U input[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_workspace_result*r){
  return vm_sptm_boot_workspace_at_reference(b,UINT64_C(0xfffffff027000000),entry,input,sp,ret,profile,invoke,opaque,r);
 }
+int vm_sptm_boot_workspace_state_at_reference(const mapper_bus*b,U image_base,U entry,const U input[31],U input_known_mask,U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_workspace_state*state,sptm_boot_workspace_result*r){
+ if(!state||!r)return 4;
+ memset(state,0,sizeof(*state));
+ int status=vm_sptm_boot_workspace_at_reference(b,image_base,entry,input,sp,ret,profile,invoke,opaque,r);
+ if(status||r->stop!=image_base+0x73914)return status;
+ /* ADT calls preserveX19..29. Main then definesX19/X21..26 itself.
+  * Bzero returns the original destinationX0, preservesX19..29 and SP.
+  * The final73908 ADD definesX8. X30 contains helper-signed LR and is
+  * deliberately not exported as the raw BL return address. */
+ if(input)memcpy(state->x,input,sizeof(state->x));
+ state->known_mask=input_known_mask&(((UINT64_C(1)<<30)-1)^((UINT64_C(1)<<19)-1));
+ state->x[0]=r->value;state->x[8]=r->start+16;state->x[19]=r->start;
+ state->x[21]=image_base+0x58260;
+ state->x[22]=state->x[23]=state->x[24]=state->x[25]=image_base+0x59000;
+ state->x[26]=image_base+0x5b000;
+ const unsigned defined[]={0,8,19,21,22,23,24,25,26};
+ for(unsigned i=0;i<sizeof(defined)/sizeof(defined[0]);i++)state->known_mask|=UINT64_C(1)<<defined[i];
+ state->sp=sp;state->pc=r->stop;
+ return status;
+}
