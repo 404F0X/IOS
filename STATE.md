@@ -5,7 +5,7 @@
 - 本文件是唯一当前状态；完整历史事实继承Git457cdb2:STATE.md及各组件md，默认采信，不重新审计；长过程仅在EXPERIMENTS.md和外部结果目录。
 - R=C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS；P=同级recovered-artifacts；Q=C:/Users/Color_Fox/apple-research-generated/20261210。
 - 新结果经Q同名junction落G:/Hackergame/research/apple-research-results-20261212；WSL Codex-AppleResearch/researcher的G盘VHD独立于Docker，venv有Unicorn2.1.4/Capstone/gcc；证据research/recovery/。
-- 私有404F0X/IOS的work/m4-state-continuation和草稿PR#1可授权私有推送；本批实现源d192c0c、457cdb2已推送，保留无关typed_turnstile五个未跟踪文件。
+- 私有404F0X/IOS的work/m4-state-continuation和草稿PR#1可授权私有推送；本批实现源d32d2b2已推送，保留无关typed_turnstile五个未跟踪文件。
 - F盘恢复路线结束，旧RAM/swap无可恢复输入，不再扫描；核心代码/现场已恢复，旧完整Ghidra/总报告未找回；证据Gitd7151e6及recovery-data/。
 - 目标内核10063.142.1~1，公开基线xnu-10063.141.1在P/sources；21G93/101全部292成员10743345执行词及SPTM/TXM/ANE/DT相同，AP用21G93 KC；证据research/recovery/{build_compare,rebind_21g93,rebind_data_21g93}.py。
 - 原iPad16,3/J717AP实机17.6.1/21G93，panic UUID54435f5f-1fb9-373a-9fef-d4640a2c54fb；最近USB为iPhone17,2/t8140/27.2.1，身份检查后已停采集，历史日志/sysdiagnose无新增BootArgs；证据Q/device-*。
@@ -27,6 +27,7 @@
 - ASMB736F4四case共2569新词通过，缺node/property到73878，lp-sip2长度4检查指针并发flag，长度8停74B78；known-GPR/SP/NZCV及全RAM匹配；证据sptm_main_asmb.md。
 - 实际同main由两次熵→ASMB→workspace连续到73914，raw21 source pair由ADT writer自产，无ABI queryglobals/寄存器移植；17790原词/246278访问/319609B全RAM/82PAC/3838DCZVA及13knownGPR/SP/PC匹配；43词adapter现场续跑未重执行；证据sptm_main_workspace_check.py及Q/sptm-main-workspace/same-main/C-v1/checks.json。
 - range/order显式base/profile8已接真实helper，source21缺Aux停73AA0 NULL/8，Aux-disabled控制暴露A00 TrustCache gap；10145新词/所有VA-PA/PAC/316KB全RAM匹配，祖先/workspace仅read-proof；证据sptm_boot_range_order_relocated.md。
+- 真实同main workspace→range/order已接，4354新词/903访问/146PAC/319609B全RAM及13known入口GPR/SP/PC一致，四pair后缺AuxKC-ro在73AA0 NULL/8严格停；无寄存器/queryglobals覆盖；证据sptm_main_range_order.md及Q/sptm-main-range-order/C-v1/checks.json。
 - linked DT init→CTRR→post→layout同recipient8576词通过phase5→7→15→63，下一88A78缺59250/8；旧workspace producer已实现但尚未接该caller；证据sptm_dt_initialize.md及composed/checks.json。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
 - VM/VFS/UPL五模块及root mount/vnode引用/回滚、979词insert/UPL生命周期已恢复，原生pmap仍先缺814CA60 mem_size，完整zone/物理库存待产；证据research/vm_bootstrap/和vm_upl_lifetime/。
@@ -43,7 +44,7 @@
 - 新恢复包20261212-sptm-entropy-workspace.tar.gz含383成员/8352591B原文/1146324B压缩，源457cdb2、依赖9ffb9c1及dt-main-source包，保存entropy/workspace全部原输入、target、C、失败与RESTORE。
 
 ## 当前假设与下一个实验
-- 主线从actual同main73914继续range/order：复用刚保存的workspace原scope，C直接传递自产13knownGPR/SP，同祖先验证source21缺Aux的精确实际边界。
+- 下一实现目标是73B4C image-descriptors的显式base/profile8与后续CTRR/mapping接续；source21实际main缺Aux停73AA0的边界保留，原生Aux/TrustCache/运行态ADT待其真实生产输入。
 - 继续实际main的range/image/CTRR/mapping；同祖先真实生产所有输出后再接旧消费者，source21的Aux/TrustCache gap和原模板求值缺口保持原状态。
 - VM/typed heap从原生BootArgs及物理启动生产者恢复kernel_map/submap/metadata/zone库存，再接data/shared heap和UPL；LAB范围保持EXCLUDED。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
