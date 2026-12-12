@@ -116,6 +116,7 @@ def original(c,words,decoded):
             halt(pc,4,pc);return
         trace.append(pc);raw=words[pc];word=int.from_bytes(raw,'little');op,operands=decoded[pc]
         if op=='pacibsp':machine.reg_write(ar.UC_ARM64_REG_PC,pc+4)
+        elif op=='autibsp'and c.get('opaque_return_pac',False):machine.reg_write(ar.UC_ARM64_REG_PC,pc+4)
         elif op=='retab':machine.reg_write(ar.UC_ARM64_REG_PC,machine.reg_read(ar.UC_ARM64_REG_LR))
         elif op=='mrs':
             values=c.get('architecture',{})

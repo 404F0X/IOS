@@ -1215,3 +1215,16 @@ root同Bus组合：abort_cleanup从相同初始ABI执行occupancy/activity→真
 真实channel分支：同reset88F4保存主线不变，在其当前Bus上用明确方法ABI执行940B4 allocation→11840 base ctor→11BA4 optional setter→11D3C tag70/priority20，实际构造channel2000679710、row2000679650和四项pool semaphore字段；SignalPool3751C为容量预约，不是对象指针。真实TaskPool38268传11F2C callback与新channel opaque，9B224/38644/三轮SVC/selector/ERET/wait-post后，worker38088从当前thread200056A518扫描实际record2000688150并读+60取回同对象。14980新原词/18个完整Unicorn scope、23C scope（含6次异常转换）及3900有序非栈访问通过，完整适用RAM/架构/Device一致；没有新增RAM、native硬件值、成功callee或跨Bus输出搬运。严格27D88待ISR登记，实参[2000684720,70,12458,2000679710,0,0]、return11FA0；原88F4/AP/共享payload缺口保留。初始A00CC代码窗缺口保留，只执行新strcmp continuation，旧成功prefix未重跑。见mmu_runtime_channel_worker.md和Q/ane-channel-worker。
 
 恢复包recovery-data/20261212-ane-channel-worker.tar.gz保存1目录104文件/44846740B原文件/5493625B压缩，相对Q解压、依赖982b199及更早包，排除so/o/pyc，含主线暂停Frame、所有新scope和连接字段。当前另一个Agent正从27D88现成Frame恢复登记函数，本提交先保全已通过的worker。
+
+
+## 2026-12-12 UPL真实context生产者与ANE channel启动方法返回
+
+UPL新增context writer25ABI/1143退休原词，保存实际thread/work并执行UPL mutex CASA；object lock独立6ABI加同Bus连接共7ABI/200新词，page setup10ABI/243词。五组同Bus context→真实lock/setup→collapse→unlock→UPL cleanup组合新增323退休词、旧父词执行0、独立C通过。明确device-UPL postallocator ABI真实执行247词后返回0，thread rwlock count0→1→0、object activity1→0、UPL mutex取放与empty=1均由算法产出；NULL context是明确内部参数，完整入口allocator及native页/zone库存仍缺。另三条早退真返回，allocated context尾保持808D6A0 free依赖。全部新UPL共1909退休词。
+
+原harness在实际RETAB后把真实KC caller误记unknown callee；四份receipt逐一证明81005A8退休、PC等初始SP+C8保存LR且SP恢复+D0，仅规范化比较边界，原target和首C保持、guest重执行0。通用helper仅增加opt-in opaque AUTIBSP，与既有opaque PACIBSP配对，native PAC仍未知。
+
+ANE同reset真实IRQ登记179词，消费本Bus ISRManager free-list返回ID31006；ready/wait430词发布ready并阻塞worker。随后4457新词/九原字scope/六真实异常转换/十五C scope、1815有序访问通过，三轮SVC/context/selector/ERET真实恢复System Thread，发布channel task和priority、消费ready、唤醒worker登记三项multiwait后再阻塞，最终11D3C返回既有方法caller7CAC/W0=0/SP=EA410。counter191→217，无新RAM/硬件/成功callee输入；原88F4/AP共享payload缺口保存。最初selector比较覆盖了既有API私有栈以外范围，诊断保留，仅修比较范围，原字/C均不重跑。ANE本批共5066新退休词。
+
+恢复包recovery-data/20261212-upl-context-lock-return.tar.gz：158文件/331261B原文件/140436B压缩，相对Q解压、依赖5b47327及更早包，保留输入/原target/C/初错/暂停现场，排除so/o/pyc。
+恢复包recovery-data/20261212-ane-channel-start-return.tar.gz：89文件/43020256B原文件/5206753B压缩，相对Q解压、依赖5b47327及更早包，保留输入/原target/C/初错/暂停现场，排除so/o/pyc。
+五份无关typed_turnstile未纳入本批；整体系统目标继续未完成。
