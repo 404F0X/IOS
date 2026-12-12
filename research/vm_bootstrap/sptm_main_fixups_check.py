@@ -207,7 +207,7 @@ def build(out):
   (out/'build.log').write_text(p.stdout+p.stderr);assert not p.returncode,p.stderr
  return bindlib(C.CDLL(str(so.resolve())))
 
-def reference(lib,c,tp,pp,parent_library,*,continuation=None):
+def reference(lib,c,tp,pp,parent_library,*,continuation=None,domain_type=Domain):
  def run_main(ctx):
   reader=ctx['reader'];domain=ctx['domain'];domain.prepare_main(reader);accesses=[];translated=[];strict=[];calls=[];errors=[]
   def translate(a,n,pc,mode):
@@ -241,11 +241,12 @@ def reference(lib,c,tp,pp,parent_library,*,continuation=None):
    accesses=accesses,translated_accesses=translated,architecture_events=domain.pac_events,PAuth_fetches=domain.pac_fetches,
    actual_C_prefix_key_writes=domain.key_events,standard_pauth_keys={name:domain.cpu.cpr_read(*enc)for name,enc in mmu.prior.KEY_ENCODINGS.items()},
    overlays=reader.state()['overlays'],target_RAM_or_Frame_imported=False)
+  data=copy.deepcopy(data)
   if continuation is not None:
    data['continuation']=continuation(dict(ctx,main_bus=bus,main_result=r,main_defined_mask=defined,
     main_callbacks=(read,write,action,invoke),main_accesses=accesses,main_strict=strict))
   return data
- return mmu.reference(parent_library,c,tp,pp,continuation=run_main,domain_type=Domain)
+ return mmu.reference(parent_library,c,tp,pp,continuation=run_main,domain_type=domain_type)
 
 def compare(c,t,g,out):
  got=g['continuation'];r=got['result'];errors=list(got['errors']);difference={}

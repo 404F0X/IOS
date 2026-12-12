@@ -5,23 +5,30 @@
 #include <setjmp.h>
 #include <string.h>
 typedef mapper_word U;
-#define S(x) (UINT64_C(0xfffffff027000000)+UINT64_C(0x##x))
+#define S(x) (h->base+UINT64_C(0x##x))
 #define ERR UINT64_C(0xffffffff)
 typedef struct {U x[31],sp;} F;
-typedef struct {const mapper_bus*b;sptm_io_ranges_result*r;jmp_buf escape;} H;
+typedef struct {const mapper_bus*b;sptm_io_ranges_result*r;U base;unsigned profile;jmp_buf escape;} H;
 static void halt(H*h,unsigned s,U pc,U a,U n){h->r->status=s;h->r->stop=pc;h->r->missing=a;h->r->width=n;longjmp(h->escape,1);}
 static U get(H*h,U pc,U a,unsigned n){U v=0;if(!h->b||!h->b->read||!h->b->read(h->b->opaque,pc,a,n,&v))halt(h,1,pc,a,n);h->r->reads++;return n<8?v&((UINT64_C(1)<<(n*8))-1):v;}
 static void put(H*h,U pc,U a,unsigned n,U v){if(n<8)v&=(UINT64_C(1)<<(n*8))-1;if(!h->b||!h->b->write||!h->b->write(h->b->opaque,pc,a,n,v))halt(h,2,pc,a,n);h->r->writes++;}
 static void pair(H*h,U pc,U a,U x,U y){put(h,pc,a,8,x);put(h,pc,a+8,8,y);}
-static void lp(H*h,U pc,U a){(void)get(h,pc,a,8);(void)get(h,pc,a+8,8);}
+static U lp(H*h,U pc,U a){(void)get(h,pc,a,8);return get(h,pc,a+8,8);}
+static void sign_return(H*h,F*f,U pc){
+ if(h->profile==8){U value=f->sp;if(!h->b||!h->b->action||!h->b->action(h->b->opaque,SPTM_HELPER_PACIBSP,pc,f->x[30],&value))halt(h,3,pc,UINT64_C(0xd503237f),0);h->r->actions++;f->x[30]=value;}
+}
+static void authenticate_return(H*h,U pc,U expected,U saved,U sp){
+ if(h->profile==8){U value=sp;if(!h->b||!h->b->action||!h->b->action(h->b->opaque,SPTM_HELPER_RETAB,pc,saved,&value))halt(h,3,pc,UINT64_C(0xd65f0fff),0);h->r->actions++;if(value!=expected)halt(h,4,value,value,0);}
+}
 static void pending(H*h,U pc,U target,unsigned mask,const U args[8]){service_table_call*c=&h->r->pending;*c=(service_table_call){.pc=pc,.target=target,.return_pc=pc+4,.defined_argument_mask=mask};memcpy(c->arguments,args,8*sizeof(U));h->r->value=args[0];halt(h,4,target,target,0);}
 static void dependency(H*h,U pc,U target){U args[8]={0};pending(h,pc,target,0,args);}
 static void panic(H*h,U pc,U arg){U x[8]={arg};pending(h,pc,S(94a84),1,x);}
-static U debug_helper(H*h,F*f,U entry){sptm_debug_header_result r;vm_sptm_debug_header_reference(h->b,entry,f->x,f->sp,f->x[30],7,0,0,&r);h->r->reads+=r.reads;h->r->writes+=r.writes;h->r->actions+=r.actions;if(r.status){h->r->pending=r.pending;halt(h,r.status,r.stop,r.missing,r.width);}return r.value;}
+static U debug_helper(H*h,F*f,U entry){sptm_debug_header_result r;vm_sptm_debug_header_at_reference(h->b,h->base,entry,f->x,f->sp,f->x[30],h->profile,0,0,&r);h->r->reads+=r.reads;h->r->writes+=r.writes;h->r->actions+=r.actions;if(r.status){h->r->pending=r.pending;halt(h,r.status,r.stop,r.missing,r.width);}return r.value;}
 static U compare(H*h,F*f,U a,U b){F c=*f;c.x[0]=a;c.x[1]=b;return debug_helper(h,&c,S(6dc94));}
 static U property(H*h,F*f,U node,U name,U out,U sizeout,U base,U size){F c=*f;c.x[0]=node;c.x[1]=name;c.x[2]=out;c.x[3]=sizeout;c.x[4]=base;c.x[5]=size;return debug_helper(h,&c,S(726a0));}
 /* Actual72610: skip a node's property records, with wrapper bounds. */
 static U skip_properties(H*h,F*f,U wrapper,U node){
+ U return_pc=f->x[30];F own=*f;f=&own;sign_return(h,f,S(72610));
  U sp=f->sp-16;pair(h,S(72614),sp,f->x[29],f->x[30]);U p=0;
  if(node){p=node+8;U base=get(h,S(72628),wrapper,8),size=get(h,S(72628),wrapper+8,8),end=base+size;
   if(p<base||end<p)dependency(h,S(7269c),S(79418));
@@ -29,21 +36,23 @@ static U skip_properties(H*h,F*f,U wrapper,U node){
   for(U i=0;i<count;i++){U n=p+36;if(n<base||end<n)dependency(h,S(7269c),S(79418));U len=get(h,S(72654),p+32,4),sum=p+len,rounded=sum+39;if(sum<p||rounded<sum)dependency(h,S(7269c),S(79418));p=rounded&~UINT64_C(3);}
   if(count&&(p<base||end<p))dependency(h,S(7269c),S(79418));
  }
- lp(h,node?S(72688):S(72694),sp);return p;
+ U saved=lp(h,node?S(72688):S(72694),sp);authenticate_return(h,node?S(7268c):S(72698),return_pc,saved,f->sp);return p;
 }
 /* Actual727C4 recursive child-subtree skip, used by directory lookup. */
 static U skip_tree(H*h,F*f,U wrapper,U node){
+ U return_pc=f->x[30];F own=*f;f=&own;sign_return(h,f,S(727c4));
  U sp=f->sp-0x30;pair(h,S(727c8),sp,f->x[22],f->x[21]);pair(h,S(727cc),sp+16,f->x[20],f->x[19]);pair(h,S(727d0),sp+32,f->x[29],f->x[30]);
  U base=get(h,S(727dc),wrapper,8),size=get(h,S(727dc),wrapper+8,8),p=node+8;if(p<base||base+size<p)dependency(h,S(72840),S(79418));
  F c=*f;c.sp=sp;c.x[29]=sp+32;c.x[19]=node;c.x[20]=wrapper;c.x[30]=S(727fc);p=skip_properties(h,&c,wrapper,node);
  if(p){U count=get(h,S(72804),node+4,4);if(count)for(unsigned i=0;;i++){c.x[21]=i;c.x[30]=S(72818);p=skip_tree(h,&c,wrapper,p);count=get(h,S(72820),node+4,4);if(i+1>=count)break;}}
- lp(h,S(72830),sp+32);lp(h,S(72834),sp+16);lp(h,S(72838),sp);return p;
+ U saved=lp(h,S(72830),sp+32);lp(h,S(72834),sp+16);lp(h,S(72838),sp);authenticate_return(h,S(7283c),return_pc,saved,f->sp);return p;
 }
 /* Actual72440 path traversal; property and strcmp are the linked SPTM bodies. */
 static U lookup(H*h,F*f,U wrapper,U start,U path,U output){
+ U return_pc=f->x[30];F own=*f;f=&own;sign_return(h,f,S(72440));
  U sp=f->sp-0xb0;for(unsigned i=0;i<5;i++)pair(h,S(72448)+i*4,sp+0x60+i*16,f->x[i==4?29:26-i*2],f->x[i==4?30:25-i*2]);
  U guard=get(h,S(72468),S(fb40),8);put(h,S(7246c),sp+0x58,8,guard);for(unsigned j=0;j<4;j++)put(h,j<2?S(72474):S(72478),sp+(j<2?0x30:0x10)+(j&1)*16,8,0),put(h,j<2?S(72474):S(72478),sp+(j<2?0x38:0x18)+(j&1)*16,8,0);
- U value=ERR,node=0;F c=*f;c.sp=sp;c.x[29]=sp+0xa0;
+ U value=ERR,node=0;F c=*f;c.sp=sp;c.x[29]=sp+0xa0;c.x[25]=sp+0x10;
  if(!wrapper)goto done;
  {U base=get(h,S(72484),wrapper,8),size=get(h,S(72484),wrapper+8,8);node=start?start:base;if(node<base||base+size<node)dependency(h,S(72608),S(79418));}
  {U ch=get(h,S(724a8),path,1);if(ch=='/'){ch=get(h,S(724b4),++path,1);if(!ch)goto found;}}
@@ -65,14 +74,15 @@ static U lookup(H*h,F*f,U wrapper,U start,U path,U output){
  }
  found:put(h,S(725fc),output,8,node);value=1;
  done:{U saved=get(h,S(725c8),sp+0x58,8),now=get(h,S(725d4),S(fb40),8);if(now!=saved)dependency(h,S(7260c),S(6dd18));}
- for(unsigned i=0;i<5;i++)lp(h,S(725e0)+i*4,sp+0xa0-i*16);
+ U saved=0;for(unsigned i=0;i<5;i++){U v=lp(h,S(725e0)+i*4,sp+0xa0-i*16);if(!i)saved=v;}
+ authenticate_return(h,S(725f8),return_pc,saved,f->sp);
  return value;
 }
 static void range_error(H*h,F*f,unsigned kind,U ordinal,U address,U bytes){
- static const unsigned pc[]={0x8ac68,0x8ac84,0x8aca0,0x8acbc},arg[]={0xc649,0xc687,0xc6b0,0xc6de};U p=UINT64_C(0xfffffff027000000)+pc[kind];
+ static const unsigned pc[]={0x8ac68,0x8ac84,0x8aca0,0x8acbc},arg[]={0xc649,0xc687,0xc6b0,0xc6de};U p=h->base+pc[kind];
  if(kind<2){pair(h,p+8,f->sp+8,ordinal,kind?bytes:address);put(h,p+12,f->sp,8,S(c670));}
  else{pair(h,p+8,f->sp+16,address,bytes);pair(h,p+12,f->sp,S(c670),ordinal);}
- panic(h,p+24,UINT64_C(0xfffffff027000000)+arg[kind]);
+ panic(h,p+24,h->base+arg[kind]);
 }
 static void directory(H*h,F*f,U failed_pc,U failed_arg){
  put(h,failed_pc==S(8a01c)?S(8a004):S(8a15c),f->x[29]-0x58,8,0);F c=*f;c.x[30]=failed_pc+4;
@@ -106,7 +116,10 @@ static void after_allocate(H*h,F*f){
  }else va=get(h,S(8a1c0),S(59130),8);
  count=get(h,S(8a214),S(59138),4);U args[8]={va,count,24,S(86660)};h->r->value=va;pending(h,S(8a230),S(6d014),15,args);
 }
+int vm_sptm_io_ranges_at_reference(const mapper_bus*b,U base,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_io_ranges_result*r){
+ (void)invoke;(void)opaque;if(!r)return 4;memset(r,0,sizeof(*r));H storage={.b=b,.r=r,.base=base,.profile=profile};H*h=&storage;F f={.sp=sp};if(x)memcpy(f.x,x,sizeof(f.x));r->value=f.x[0];
+ if(!setjmp(h->escape)){if(profile!=7&&profile!=8)halt(h,3,entry,profile,0);if(entry==S(8a004))before_allocate(h,&f);else if(entry==S(8a0f8))after_allocate(h,&f);else if(entry==S(72440)){r->value=lookup(h,&f,f.x[0],f.x[1],f.x[2],f.x[3]);r->stop=ret;r->returned=1;}else halt(h,4,entry,entry,0);}return(int)r->status;
+}
 int vm_sptm_io_ranges_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_io_ranges_result*r){
- (void)ret;(void)invoke;(void)opaque;if(!r)return 4;memset(r,0,sizeof(*r));H h={.b=b,.r=r};F f={.sp=sp};if(x)memcpy(f.x,x,sizeof(f.x));r->value=f.x[0];
- if(!setjmp(h.escape)){if(profile!=7)halt(&h,3,entry,profile,0);if(entry==S(8a004))before_allocate(&h,&f);else if(entry==S(8a0f8))after_allocate(&h,&f);else if(entry==S(72440)){r->value=lookup(&h,&f,f.x[0],f.x[1],f.x[2],f.x[3]);r->stop=ret;r->returned=1;}else halt(&h,4,entry,entry,0);}return(int)r->status;
+ return vm_sptm_io_ranges_at_reference(b,UINT64_C(0xfffffff027000000),entry,x,sp,ret,profile,invoke,opaque,r);
 }

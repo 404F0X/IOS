@@ -1562,3 +1562,28 @@ main新image producer73B4C..74664五case23371原词/C通过，原source21字段�
 main完整438 fixup现已接真实物理MMU祖先：实际VA FFFFFE00186F7638→FFFFFE00186F7670，共7289唯一原词（首次hook注释失败前2词保全，后续缓存续接7287词），438slot各一次写、254实际PACIA1716及1实际PACIBSP签名，所有254签名结果与unsigned操作数不同。独立C从raw seed/tables/control/PAuth/MMU重算同Bus一次，用自身producer在保留CPU中实际MSR生成全部keys；C独立计算链解析/偏移/节点/存储，签名为显式Unicorn指令oracle边界，非native Apple PAC验证。891有序访问/69260B mutable PA RAM/255PAC事件与真实fetch/definedGPR/SP/PC/NZCV/SIMD/strict一致。24945旧原词及8218访问read-proof复用；X19/27/28/29沿reset诊断rawABI保留，逐词证明旧前驱未读未写；未消费X2..7/18保留mask，不灌target Frame。首次UC data-hook已给PA却再次翻译的annotation错误按原指令有效VA修正，原失败Frame与已退休2词保留。早期standalone高VA/MMU-off零退休失败也保留未重复尝试。证据Q/sptm-main-fixups/checks.json及C-live/all438-produced-slots.json。下一真实边界73670 phase/BootArgs copy，DT init由独立scope实现；完整native启动未完成。
 
 恢复包20261212-sptm-main-fixups-bootargs.tar.gz保存main-entry/full438-fixups/post-CTRR/layout-from-main/BootArgs-source五目录226成员，5527936B原文/1045015B压缩，代码源339ee4d，依赖11d9ecc与pauth-mmu-ctrr包及更早固件/源缓存。G侧junction产物按实际G文件枚举，archive相对Q路径保存；含全部原输入/target/C/源快照/read-proof/Frame/RAM/失败与RESTORE，不含so/o/pyc、完整固件或用户会话历史。打包零guest重跑，整体goal保持active。
+
+
+## 2026-12-12 同MMU的BootArgs、设备树与源代码接通
+
+上一目标轮次为progress：原ADT parser/builder十三case、BootArgs→ADT五个原顺序发布case及真实main BootArgs复制两scope已新增并通过。原32B输入28新词精确停6BBD0缺PA300FFFC020/8；完整明确软件r2+424B尾部由原source writer/独立C各自产生后，245词范围含217新增、28读证明复用，298访问/71556B RAM/Frame/签名与RETAB一致，实际停73694→72924。24,945+7,289旧原词全读证明复用。原生完整BootArgs仍缺。
+
+原linked DT initializer九case4978新词及同recipient initializer→CTRR→post→layout组合8576新词已通过；真实phase5→7→15→63，后继88A78严格缺59250/8，其writer已在既有73878 workspace组件实现。原source ADT十三case含五次601632B发布；原顺序BootArgs736B→T8132+source21 ADT300376B五case通过，容量失败保留已经发布的BootArgs。
+
+本轮假设：同实际MMU/438/BootArgs祖先，可让72924使用自己复制出的DT字段与原source/独立C分别发布的树，真实执行relocated helpers的PACIBSP、栈保存/恢复和RETAB，并返回73698；缺后继继续严格停止。预期所有新有序VA/PA访问、partial RAM、PAC事件与定义的返回状态一致；拒绝目标RAM/keys/query结果进入C，拒绝重跑旧guest前缀或给native未知值补零。helper仅公布其API可观察状态，不冒称全volatile GPR/SIMD恢复。
+
+并行两个独立假设：固定m1n1原_remove_oslog可从raw协处理器设备树直接完成名称/32B range删除，独立C复用现有ADT处理并匹配原结果/错误顺序；既有workspace/bzero可显式重定位并接profile8，保留真实PAuth和未知DCZVA停止。只执行新输入/改变行为，旧已过scope不重跑。root负责io/debug共享适配；各agent保留失败现场后从自身已退休Frame继续。
+
+
+实际MMU DT结果：原source21+IPSW模板156原词，全部56有序访问/372140B RAM含私有栈与signed LR匹配C；首template长度80000011被72654按真实u32消费，在7269C→79418拒绝，phase1保留。固定m1n1 adt.py392..400将bit31视为模板字符串，784..794原样重建；HV.init1425实际读self.u.get_adt()运行态树。原IPSW模板求值不属于现有source-loader，新增resolved runtime ADT前置依赖，未清原输入标志。明确无模板递归软件树独立原source/C发布后939原词真实RETAB返回73698，phase3/node真实写出；330全有序访问/72196B全overlay/34 PAuth事件通过，X19..29/SP与signed LR实际保留。旧32479词全读证明复用。最初C缺strcmp的6BE10签名及6BE40/6BEF4认证，root按原词补齐property实际SP/LR72758；保留C-v1，C-v2只重算改变实现，原target不重跑。全部私有栈已离线纳入最终checks。
+
+原m1n1_remove_oslog完整method+原ADT解析构建及独立C五case通过：8次匹配、5完整/部分对象快照、3次发布。真实T8132模板无匹配保持299284B；软件树覆盖只删首token、遍历直接nub、名字先退休、32B slice截断及range缺失/None保留部分修改。既有ADT C parser经本文件桥接复用，未另写通用parser。
+
+下一main真实randseed header已接：73698..736C8共35新原词，复用共享memmove新scalar路径和checked veneer6DC30，读8B randseed并写A5084，真实PACIBSP/RETAB两事件，最后BL751F0 pending。所有2有序VA/PA访问/72204B全物理RAM及定义的CPU一致，33418旧词全读证明。DT后volatile/SIMD显式unknown，C输入用诊断poison，逐新原词regs_access证明从未消费未知；真实先定义的x0..3/6/16/19/LR、保留x20..29/SP、最终NZCV比较，未声称全SIMD复原。证据Q/sptm-main-seed-header/checks.json，目标先保存再C。Claude一次无工具咨询支持按实际read/write传播valid mask；LR单独按本域真实签名/认证结果处理。
+
+接下来三个新scope：memmove同实际MMU的8B/17B/缺源/checked overflow，复用已有C引擎只验证新scalar行为；workspace/bzero显式base与active PAuth，改用实际MMU祖先而非高VA/MMU-off猜bank；751F0真实seed查询→复制→擦除/超长拒绝。均先保存新原词，再C；不重跑旧guest，不成功服务缺失seed或native状态。
+
+
+组合观察器修复：root C-v1把live list直接放入父scope结果，后继callback追加使父main事件255显示274、DT330/34显示332/36。真实消费者对照已通过，但父段元数据串段；原C-v1保留，fixups/BootArgs/DT/header在调用continuation前冻结各自结果，reader/CPU/callback继续共用。新C-v2复用同35词target重算，scope分别891/255、298/2、330/34、2/2，完整消费者对照仍通过，guest重跑0。header已导出live continuation，定义mask及SIMD未知状态一起交给后继。
+
+新memmove relocated四case通过，共64新原词：checked8B、veneer17B的实际签名/认证与完整31GPR/SIMD/SP/NZCV/VA-PA/RAM/keys匹配；缺源保留已退休8B后在6BCD8严格停；oversize真实B.HI到6DC4C。32234旧原词全读证明；首次错误低PA caller输入保全，新输入使用自产页表实际映射的VA和DT reservation中的raw存储。通用actual-MMU helper driver由workspace复用，停止高VA/MMU-off bank猜测。证据Q/sptm-memmove-relocated/mapped-dt/checks.json。

@@ -40,4 +40,8 @@
 
 固定m1n1的`src/hv/hv_sprr.c`现已实际抽取原struct/enum/常量及冷初始化、权限叶表、prepare/MMU handler/activate/deactivate编译执行；9个源码适配case通过。它已接入目标SPTM物理入口的明确软件域，到6B610：63条目标指令中60条由Unicorn执行、3条Apple MSR由原社区模型执行，独立C从raw输入重建前驱并匹配控制流/状态。guest VBAR与host trap VBAR分开，native硬件语义仍未独立验证。见[社区原C适配](../research/vm_bootstrap/sptm_entry_sprr_source.md)与[物理入口组合](../research/vm_bootstrap/sptm_entry_source_control.md)。
 
+同一固定源的完整BootArgs writer、ADT parser/build及原顺序发布已直接执行并接独立C，见[BootArgs](../research/vm_bootstrap/sptm_bootargs_source.md)、[ADT](../research/vm_bootstrap/sptm_adt_source.md)与[原顺序发布](../research/vm_bootstrap/sptm_boot_publication.md)。`HV._remove_oslog:1804–1821`也已执行原method并接独立C，复用现有ADT树处理；见[OS_LOG变换](../research/vm_bootstrap/sptm_adt_oslog_source.md)。上述源实现保留固定版本与原许可证。
+
+输入边界现有实际目标执行证据：`HV.init:1425`通过`self.u.get_adt()`取得运行态树；`adt.py:392–400`将属性长度bit31解释为模板字符串，`tostruct:784–794`原样保留该标志。把IPSW原模板加21个loader字段后发布，实际SPTM在`72654`消费首个`0x80000011`长度，于`7269C→79418`触发范围诊断。原模板需要先完成运行态求值；现有m1n1发布函数保留这项输入依赖。另一份明确声明、无模板标志的软件树已在实际MMU中完成初始化并真实返回主函数，见[同域DT接续](../research/vm_bootstrap/sptm_main_dt_initialize.md)。
+
 [固件恢复工具](../research/recovery/firmware_restore.py)按21G101 BuildManifest从Apple CDN读取指定ZIP成员，恢复kernelcache、SPTM、TXM、ANE、Exclave、设备树和TrustCache。工具固定目标UUID并检查ZIP CRC；原始固件作为外部输入保存，Git保留代码、来源索引、项目文档和上述21份PDF/HTML/JSON等原文的压缩恢复包。
