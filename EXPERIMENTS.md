@@ -1467,3 +1467,12 @@ BootKC结果：属性名表原文件仍是chained pointer，直接使用原表�
 最终earliest workspace/descriptor/inventory→tables七阶段组合60740词全部以CPU/原词/全有序读取证明复用，新增原词0。earliest只增加49B实际固件常量及16KiB raw A5页，C仅执行一次prefix后接reserve/commit，自产全部root/PTE/metadata；266354公共访问、587727B适用RAM/架构/strict一致。证据Q/sptm-boot-inventory-tables-composed/{checks.json,C/checks.json}及全部输入/原target/C/读证明。默认已过组合未重跑，原native上游与DMB未完成状态保持。路线检查：本轮移除了前驱字段手填，已沿真实生产者推进到页表写入和首个硬件屏障。
 
 本阶段72570新增有效原指令。源码2f7b638/d8c4976/4d9cca6，恢复包20261212-sptm-pre-mmu-inventory-tables.tar.gz含八目录235成员/9374022B原文/1384397B压缩，相对Q、依赖a1601aa及此前包；保留原输入/target/C/故障前Frame/失败/读证明与RESTORE，排除so/o/pyc，打包未执行实验。下一步处理DMB/ISB和88F14真实外层映射/bit8发布，再续接IO分配返回、排序及Args→AP pmap；完整系统与native BootArgs/loader仍未完成。
+
+
+## 2026-12-12 软件屏障与真实外层映射
+
+上一目标轮次为no progress：回答了社区公开源码范围，未改变实现。本轮继续当前真实停点。假设：在显式单PE、串行Normal RAM、同步提交、无DMA/设备/异步观察者且代码绑定固定的软件执行域中，88208 DMB ISH可根据已提交访问计算顺序边界，8820C ISB推进本域取指epoch；默认未知域仍严格停止。新屏障事件从当前Bus访问重新计算，不继承硬件完成，不修改TTBR/SCTLR/PAC/TLB。先以已存commit故障前Frame和全部有序读证明复用旧前缀，只执行屏障后的新词，再由独立C从commit原输入重算对照。
+
+并行恢复88F14..890A4真实外层reserve/commit遍历和88618区域合并；排序直接复用已取得Apple Libc qsort的目标变体，88750比较器为pages降序，保留非稳定次序。排序明示算法语义边界，不伪称generic qsort逐PC/CPU实现。原字确认8909C bit8是软件地址转换阶段，实际TTBR0/1分别在893A4/893B8，当前不把前者当作SCTLR.M。预期自产全部区域/页表/refcount并发布软件bit8；拒绝任何公共访问/RAM/事件差异、旧LAB或targetRAM迁入、成功callee服务和未知硬件状态填充。旧已过输入不重跑，所有新target先于独立C保存。
+
+屏障结果：已存commit前缀193词全部有序读证明复用；新执行88208起10词，DMB/ISB及实际epilogue/RETAB返回120000。独立C从原commit输入重算，35公共访问/323599B适用RAM及两事件一致，order/fetch epoch依次1/0、1/1；默认未知域原case保留。首次新tail观察器在RETAB后取指缺映射：恢复现场X30是最近helper返回，epilogue从真实栈恢复外层return；只补显式stop_pc观察页后完成，失败说明已保存，旧通过scope未重跑。证据Q/sptm-boot-barriers/。
