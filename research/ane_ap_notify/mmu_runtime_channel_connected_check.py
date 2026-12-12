@@ -13,10 +13,17 @@ from mmu_runtime_thread_svc_check import beats,number
 from mmu_runtime_environment_check import Invoke
 from mmu_runtime_gpio_io_check import LeafBus,Missing,DEVICE
 
+class HookResult(C.Structure):
+    _fields_=[('pending',ipc.Call)]+[(n,U)for n in
+        'value stop missing width daif reads writes actions current_thread owner recursion'.split()]+[
+        ('status',C.c_uint),('returned',C.c_uint)]
+
 class Result(C.Structure):
     _fields_=[('host',host.Result),('mapping',ipc.Result),('caller',ipc.Result),
         ('reads',U),('writes',U),('actions',U),('mapping_entered',C.c_uint),('caller_entered',C.c_uint),
-        ('formatter',ipc.Result),('object',ipc.Result),('object_calls',U)]
+        ('formatter',ipc.Result),('object',ipc.Result),('object_calls',U),
+        ('released',ipc.Result),('release_calls',U),
+        ('registry_hook',HookResult),('registry_hook_calls',U)]
 
 NAMES=['continuous-host-clear65-missing-pool','continuous-host-enabled-VM-boundary',
        'continuous-host-immediate-map-boundary','continuous-host-descriptors-objects',
@@ -136,7 +143,8 @@ def check(args):
         directory=Path(__file__).parent;library=args.output/'reference.so'
         units=['mmu_runtime_channel_connected','mmu_runtime_channel_handshake','mmu_runtime_memory',
             'mmu_runtime_channel_ipc','mmu_runtime_environment_pools','mmu_runtime_object_registry',
-            'mmu_runtime_sync','mmu_runtime_timer','mmu_runtime_gpio_io']
+            'mmu_runtime_sync','mmu_runtime_timer','mmu_runtime_gpio_io','mmu_runtime_memory_release',
+            'mmu_runtime_environment_hooks']
         # A separately implemented object helper is linked only if present.
         for n in ['mmu_runtime_channel_objects']:
             if(directory/(n+'.c')).exists():units.append(n)

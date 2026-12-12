@@ -57,7 +57,26 @@ Its explicit software parent inline name, empty registry and null optional
 registry hooks are recorded in the input; it computes the actual node/registry
 allocations and96B zeroing before the pool dependency. It supplies no resource
 pool global or completed channel objects. The8-group6CD8 loop and final caller
-publication remain incomplete.
+publication remain incomplete for the eight-group path.
+
+## Ordered producer connection
+
+`runtime_channel_initialized_reference` now executes the real ResourcePool,
+registry-hook installation, SemaphorePool and SignalPool producers before this
+consumer on the same Bus. The new consumer routes the installed1E190/1E1C8
+registry hooks into their actual implementations and passes their current DAIF
+through the original call ABI. Nested effects are included once. Actual71EC/
+71F4 release calls route to93B4C classification and boundary-tag coalescing.
+The connected result appends hook/release diagnostics without changing its
+existing field offsets. See `mmu_runtime_channel_initialized_check.md` for the new
+combined raw/C evidence and its explicit software-function boundaries.
+
+The post-constructor descriptor-table publication loop and final GPIO stores
+are implemented from their original words; the eight-group execution still
+depends on the derived constructors completing. These bodies are not counted
+as executed merely because their C control flow exists. The separate new
+count-zero host ABI executes both releases and final GPIO publication through
+the real caller return; see `mmu_runtime_channel_empty.md`.
 
 These are explicitly supplied software interior-function ABIs. The host header,
 finite GPIO inputs, pool/registry/heap and incoming private caller arguments are

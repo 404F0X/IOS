@@ -22,8 +22,8 @@ existing named-base/registry and boundary-tag heap algorithms against its own
 Bus, writes the actual vtable/fields, and implements `93BEC` multiplication,
 real allocation, zero-fill through shared `runtime_memory_fill`, and lock
 release. It then reads the real resource pool global `508760` and can call the
-existing pool dequeue C. The subsequent `3751C` helper remains an explicit
-invoke boundary. Zero-channel/assertion and unsupported fallback paths stop
+existing pool dequeue C. The subsequent `3751C` helper is restored below.
+Zero-channel/assertion and unsupported fallback paths stop
 at their original code boundary; they receive no success result.
 
 `mmu_runtime_channel_ipc.c` now preserves its computed A8 allocation and,
@@ -67,8 +67,72 @@ The ordinary `mmu_runtime_object_registry.c` remains linked for the existing
 pool library. The objects translation unit reuses that source with private
 export names and imports no other execution's RAM.
 
-Remaining: supply a separately declared software resource pool to the new
-ABI, restore the subsequent real signal/channel construction helpers,
-finish the eight-group `6CD8` publication/free loop, then execute caller
-`79E8..7A50` through final GPIO publication and return. This batch stops at
-the actual missing `508760` pool input.
+The original four cases remain cached at the missing `508760` boundary.
+
+## Same-Bus ordered-pool lifecycle continuation
+
+The next input starts at the actual saved `11898` after the separate ordered
+Resource/Semaphore/Signal pool producers. `11898` continues the live `11840`
+frame, including three real SemaphorePool dequeues. `3751C..37578` reserves
+one SignalPool capacity: `+48` available is decremented, `+50` issued is
+incremented, and `+58` peak becomes `max(peak, capacity - next_available)`.
+Its boolean result is computed from the original available count. The real
+`94660`/`946C4` IRQ and active-accounting algorithms are reused with private
+exports; counters and callback dependencies remain reads of this Bus.
+
+`118E4` clears the object's `+98`; the third Semaphore is published at `+88`.
+The base then returns to `6AE0`. The continuation reads the caller's actual
+saved priority at `SP+10`, writes the derived `D40E8` vptr and tag at `+A0`,
+and installs callback `6B78`/context through `11BA4`. Each original 32-byte
+channel declaration feeds `11BAC`, whose computed 96-byte row contains the
+bounded 32-byte name, count at `+20`, mode at `+28`, zero byte at `+2C`, and
+the result of the true `3C058` buffer factory at `+30`.
+
+The factory reads its real allocator callback at `50BE48`. The known
+`93BEC` allocator uses the same boundary-tag heap and actual zero-fill;
+unknown callback targets retain their exact invoke. It writes the callback,
+context, flags/count, buffer, and queue state. When flags bit0 is set, it
+initializes each 64-byte buffer header and calls the actual nonzero flush
+callback at `50BE60`; its value receives no default.
+
+`11D3C` publishes the tag, obtains the fourth Semaphore, reads TaskPool
+`5087A0`, and retains the real `38268`/`9AB1C` calls as unresolved pending
+ABIs when no executable callee is supplied. The implemented `9A97C` signal
+fast path is called directly. `12408` reads the live controller/vtable and
+dispatches its slot30 method. No allocator or scheduler success is supplied.
+
+New code-only windows are `3751C..37578`, `11BA4..11F2C`, `3C058..3C130`,
+`5524..5674`, and `12408..12430`. Their half-open ends exclude subsequent
+functions. The new checker is `mmu_runtime_channel_object_lifecycle_check.py`;
+it accepts only a real first-`11898` parent checkpoint, saves the input and
+new original target before executing C, and compares all declared nonstack
+RAM, ordered access, strict failures, Device receipts and IRQ actions.
+The private query/scratch spills remain C locals; the required escaped
+priority save is read at its actual PC. Full GPR/private-stack state is
+retained in the original execution rather than promised by the C ABI.
+
+The first new lifecycle input is the preserved `11898` waypoint in
+`../../ane-channel-initialized/actual-host-to-11898.json.gz`, reached after
+the real ordered all-pools producer. Evidence is
+`../../ane-channel-object-lifecycle/checks.json`: **533 new original words**,
+92 ordered nonstack beats and all 21260 declared nonstack bytes match C,
+including strict read, Device receipts, DAIF and IRQ actions. The input,
+original target and C output are saved separately before comparisons.
+There are zero new pool fixtures, allocator returns or callee successes.
+
+The actual base constructor returned to `6AE0`. Object `664020` has the
+derived vptr `D40E8`, rows `663F60`, Semaphore resources `664760`, `664740`
+and `664720`, callback `6B78`, and its own context pointer. SignalPool
+`664318` changed available32 to31, issued0 to1, and peak0 to1. Exact values
+and their saved-memory origin are in `produced-fields.json`.
+
+The derived constructor is now strictly paused at `11BE8`, missing the
+8-byte minimum-buffer-alignment global `508710`, before the first row's
+alignment test. Its real writer is `2B874`; the distinct page-byte global is
+`508700` (`2B880`), and page mask is `508708` (`2B8A0`).
+`target.json.gz` preserves the complete actual CPU/SIMD/stack state;
+`continuation-input.json.gz` exposes that exact next input with constructor
+return boundary `6F80`. No alignment value was added. The later string,
+buffer-factory and Task methods are implemented but remain unexecuted by
+this lifecycle input. Earlier four object cases and their 1913 words were
+not rerun.

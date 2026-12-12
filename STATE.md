@@ -60,15 +60,15 @@
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- ANE memset935B4/93544新增14ABI/714原词与C通过，保留短写/重叠尾写/长填充及显式软件EL1/DCZID的30次DC ZVA；缺写和缺架构动作保持strict。host可选区域同Bus接真实memset，另2ABI/729词通过至34A70或936A8缺写，旧scope未重跑。证据mmu_runtime_memory*、mmu_runtime_channel_optional_check.py及Q/ane-{runtime-memory,channel-optional-memory}/。
+- ANE原memset/可选区域16ABI/1443词与C已过。新93B4C分类/锁/边界标签释放及邻接合并3ABI/686原词与C通过；缺库存停939A8，另两例真实释放返回0。已修共享heap.release_block中9A1C8/9A1F0先于9A318的读取次序，旧错误C保留EXCLUDED。证据mmu_runtime_memory*、mmu_runtime_memory_release*及Q/ane-runtime-release/。
 - typed IOMalloc前端9ABI/166词、AP前端组合4ABI/101词已过；现真实kalloc_ext8026C54/zalloc_ext8088EB0再3续段/35词+C通过，AP constructor/split→typed→allocator同Bus另2ABI/101词通过。实际停8026C78缺heap hash7A93B24，或8088ED8缺thread抢占；明确单字段分支真实抢占0→1后缺zone cache+40，分配成功服务0。证据research/typed_heap/iomalloc_{type,allocator}*及driver_handshake_alloc{,ator}*。
-- AP共享资源工厂8EA7410..8EA7B0C的8ABI/180词已过；新8EA7B0C完整映射控制流及84197D8真实禁用trace再11ABI/410词+C通过，factory越过trace后停8EA7A78缺ACBA178类元数据。明确post-stock实际descriptor+40由8042→8043，再缺command vptr；prepare/IOVM成功仍未产。证据driver_shared_resource*、driver_resource_map*及Q/ane-driver-resource-map/。
-- ANE IPC池/递归锁/deferred VM/八descriptor/四heap分配的4ABI/2646词已过；现32C7C格式化及6BE0 registry/heap/96B清零再4ABI/1913词+C通过。新host→IPC→formatter→constructor同Bus5ABI/6447词+C通过，整链4150词到11898缺508760资源池global，native88F4保留。连接发现并修7574取MAX长度、2CB60原常量读取及3B2C4私有属性X3；首次错误C单独保留且EXCLUDED。证据mmu_runtime_channel_{ipc,objects,connected}*。
-- recovery-data全部历史恢复包保留，旧清单与依赖见Git d364c25:STATE.md。新20261212-ane-connected-channel-allocators.tar.gz含115文件/834423B原文件/298115B压缩，相对Q解压，依赖d364c25及更早包；保存本批五组件target/输入/C/诊断与构建源，排除so/o/pyc。
+- AP共享资源工厂/IOVM新11ABI/410词C已过；disabled trace真实返回，post-stock descriptor+40实际8042→8043。现ACBA178已绑定OSValueObject<H11ANESharedMemorySurfaceParms>动态metaclass/S_ZEROFILL；新6ABI/185词/C执行原PACDA/STR发布vptr并被wrapper消费，严格停802711C缺ExpansionData或OSValueObject的typed zone；完整base/注册/实例分配与IOVA仍未产。证据driver_resource_{map,metaclass}*及Q对应目录。
+- ANE新三池1DC84→ResourcePool/两mutex/33098 hooks→Sem/Signal→1DCE0共44574词/C，78实际分配。新同Bus API按alignment→三池→原callback发布→host/IPC/对象消费顺序真实执行，49883保全原词/7610有序beats/21336B/Device/DAIF首C一致；基类回6AE0，三Semaphore、derived vptr/callback实际产出，Signal32→31，实际calloc buffer对象后停3C0EC写10020808，缺共享payload backing。另count0 host ABI3186词/C真实free/最终GPIO后返回900000/X0=600000。证据mmu_runtime_channel_{pool_bootstrap,initialized,objects,empty}*。
+- recovery-data全部历史恢复包保留，旧清单见Git fd5e25d及更早STATE。新20261212-ane-channel-producers-lifecycle.tar.gz保存8个组件目录157文件/4282835B原文件/1227712B压缩，相对Q解压，依赖fd5e25d及更早包；含输入/原target/C/失败诊断/read-proof/必要构建源，排除so/o/pyc。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验
-- ANE runtime：native88F4仍缺AP真实GPIO7应答。下一实验在新有序祖先先执行已有ResourcePool构造并实际发布508760，再接当前host→对象链，共享同一heap/registry；不从另一Bus搬成品指针/RAM，不在11898活动现场晚插初始化。预期越过11898继续6CD8八组及最终caller，先存原target再比较C；AP真实VM/IOVM库存仍需自身producer。
+- ANE runtime：native88F4仍缺AP真实GPIO7应答。原自然顺序组合停3C0EC缺共享payload；另独立64B首record软件ABI仅新增15原词，整链49898保全词/7614有序beats/21400B/Device/DAIF首C通过，真实写record后到61D0→95978缺D9D70/4B。64B不是原生映射；native共享存储仍需AP/VM producer，cache guard未知保留。alignment与callbacks的publication均真实执行，冷DATA与原生live值分开。
 - ANE调度：同步SVC保存/完整恢复与timeslice首次enqueue均已对上；新异步IRQ入口9CA84、不同速率9E098及return的非普通状态/trace分支仍严格未支持。后续共享通道caller继续用本机状态，native IRQ/独立AT/AP/VM依赖仍缺。
 - AVD：从有序祖先接zone_submap_init→kmem_suballoc→真实map/页库存，保留当前zone+20活动expander；不从其他Bus移植map或在持锁现场晚初始化。
 - VM/VFS/typed：接有来源BootArgs内存/DT/video与kernel_map/pmap，再生产zone_submap、metadata、percpu/永久区，续原UPL/free和allocator；相同未知输入不重跑。

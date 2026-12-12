@@ -2,6 +2,7 @@
 #define ANE_MMU_RUNTIME_CHANNEL_CONNECTED_H
 #include "mmu_runtime_channel_handshake.h"
 #include "mmu_runtime_channel_ipc.h"
+#include "mmu_runtime_environment_hooks.h"
 
 typedef struct {
     channel_host_result host;
@@ -10,6 +11,10 @@ typedef struct {
     unsigned mapping_entered,caller_entered;
     channel_ipc_result formatter,object;
     mapper_word object_calls;
+    channel_ipc_result released;
+    mapper_word release_calls;
+    environment_hook_result registry_hook;
+    mapper_word registry_hook_calls;
 } channel_connected_result;
 /*7478/7508 host fields/copy/map → actual2C920 → actual7984 caller on one Bus.
  * Function/interior ABI: every incoming private stack argument must already be

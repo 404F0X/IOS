@@ -4,8 +4,16 @@
 /* Reuse the actual mutex/current-query/IRQ/accounting algorithms, exposing
  * none of their old RAM or bank inputs. Keep the ordinary exports distinct. */
 #define runtime_environment_hook_reference channel_ipc_environment_hook_internal
+#define environment_hook_timer_internal channel_ipc_timer_internal
+#define environment_hook_phase_internal channel_ipc_phase_internal
+#define environment_hook_accounting_start_internal channel_ipc_accounting_start_internal
+#define environment_hook_accounting_end_internal channel_ipc_accounting_end_internal
 #include "mmu_runtime_environment_hooks.c"
 #undef runtime_environment_hook_reference
+#undef environment_hook_timer_internal
+#undef environment_hook_phase_internal
+#undef environment_hook_accounting_start_internal
+#undef environment_hook_accounting_end_internal
 
 typedef struct {
     EnvironmentHook h;environment_hook_result hook;channel_ipc_result*out;
@@ -161,37 +169,78 @@ static U ip_allocate(IPC*s,U entry,U n,U ret)
     if(r.status||!r.returned){s->out->pending=r.pending;ip_stop(s,r.status?r.status:4,r.stop,r.missing,r.width);}
     return r.value;
 }
+static void ip_publish_row(IPC*s,U descriptor,U object,U index,U ordinal,
+    const U read_pc[3],const U write_pc[3])
+{
+    for(unsigned j=0;j<3;j++){
+        U table=ip_read(s,read_pc[j],0x4b81a0,8);
+        ip_write(s,write_pc[j],table+index*24+j*8,8,j==0?descriptor:j==1?object:ordinal);
+    }
+}
+static void ip_publish8(IPC*s,U descriptors,U object,U type)
+{
+    static const U read_pc[4][3]={{0x70c4,0x70dc,0x70e8},{0x7168,0x717c,0x7190},
+        {0x7110,0x7128,0x7138},{0x71b8,0x71cc,0x71dc}};
+    static const U write_pc[4][3]={{0x70d0,0x70e4,0x70f0},{0x7174,0x718c,0x7198},
+        {0x711c,0x7134,0x7140},{0x71c0,0x71d8,0x71e0}};
+    U ordinal=0;
+    for(U q=0;q<8;q+=4){
+        unsigned previous=0;
+        for(unsigned j=0;j<4;j++){
+            U pc=j==0?0x70b8:j==1?(previous?0x70f8:0x715c):
+                j==2?(previous?0x719c:0x7104):(previous?0x7148:0x71ac);
+            U descriptor=descriptors+(q+j)*0x100;
+            previous=ip_read(s,pc,descriptor+0x44,4)==type;
+            if(previous){
+                ip_publish_row(s,descriptor,object,q+j,(U)(int64_t)(int32_t)ordinal,
+                    read_pc[j],write_pc[j]);ordinal++;
+            }
+        }
+    }
+}
 static U ip_channels(IPC*s,const U*a,U sp)
 {
-    U count=a[1],descriptors=a[2];(void)ip_read(s,0x6d1c,0xd9cb0,8);
+    U count=a[1],descriptors=a[2],guard=ip_read(s,0x6d1c,0xd9cb0,8);
     U table=ip_allocate(s,0x93ac8,count*24,0x6d28);s->out->channel_table=table;
     ip_write(s,0x6d30,0x4b81a0,8,table);ip_write(s,0x6d38,0x4b81a8,8,count);
     U scratch=ip_allocate(s,0x93ac8,count*32,0x6d40),flags=ip_allocate(s,0x93ac8,count,0x6d4c);
     s->out->scratch=scratch;s->out->visited=flags;
-    /* New finite scope uses the real8-channel5700 descriptor array. */
-    if(count!=8)ip_stop(s,4,0x6d50,count,0);
-    ip_write(s,0x6e10,flags,8,0);
-    U first=0;
-    while(first<count&&ip_read(s,0x6e7c,flags+first,1))first++;
-    if(first==count)ip_stop(s,4,0x6f30,0x6f30,0);
-    U type=ip_read(s,0x6ea4,descriptors+first*0x100+0x44,4),n=0;
-    for(U j=first;j<count;j++){
-        if(ip_read(s,0x6ec8,flags+j,1))continue;
-        U d=descriptors+j*0x100;if(ip_read(s,0x6ed0,d+0x44,4)!=type)continue;
-        U row=scratch+n*32;ip_write(s,0x6ef4,row,8,d);
-        U mode=ip_read(s,0x6ef8,d+0x40,4);
-        if((uint32_t)a[3]&&mode<=2)mode=ip_read(s,0x58d0,0xb0140+mode*4,4);
-        ip_write(s,0x6f00,row+8,4,mode);
-        U address=ip_read(s,0x6f08,d+0x50,4);ip_write(s,0x6f0c,row+0x10,8,address);
-        U amount=ip_read(s,0x6f10,d+0x48,8);ip_write(s,0x6f14,row+0x18,4,amount);
-        ip_write(s,0x6f28,flags+j,1,1);n++;
+    /* Actual6D50 skips initialization and grouping for an empty table.
+     * The nonempty scope binds the real eight-descriptor layout; other
+     * vector/tail shapes retain their exact unsupported branch. */
+    if(count&&count!=8)ip_stop(s,4,0x6d50,count,0);
+    if(count)ip_write(s,0x6e10,flags,8,0);
+    U remaining=count;
+    while((int32_t)remaining>=1){
+        U first=0;
+        while(first<count&&ip_read(s,0x6e7c,flags+first,1))first++;
+        if(first==count)ip_stop(s,4,0x6f30,0x6f30,0);
+        U type=ip_read(s,0x6ea4,descriptors+first*0x100+0x44,4),n=0;
+        for(U j=first;j<count;j++){
+            if(ip_read(s,0x6ec8,flags+j,1))continue;
+            U d=descriptors+j*0x100;if(ip_read(s,0x6ed0,d+0x44,4)!=type)continue;
+            U row=scratch+n*32;ip_write(s,0x6ef4,row,8,d);
+            U mode=ip_read(s,0x6ef8,d+0x40,4);
+            if((uint32_t)a[3]&&mode<=2)mode=ip_read(s,0x58d0,0xb0140+mode*4,4);
+            ip_write(s,0x6f00,row+8,4,mode);
+            U address=ip_read(s,0x6f08,d+0x50,4);ip_write(s,0x6f0c,row+0x10,8,address);
+            U amount=ip_read(s,0x6f10,d+0x48,8);ip_write(s,0x6f14,row+0x18,4,amount);
+            remaining=(uint32_t)(remaining-1);ip_write(s,0x6f28,flags+j,1,1);n++;
+        }
+        U object=ip_allocate(s,0x940b4,0xa8,0x6f3c);
+        U args[8]={a[0],sp-0xd0+0x48,0xb457b,type};
+        U name=ip_call(s,0x6f58,0x32c7c,args,15,0x6f5c);
+        U constructor[8]={object,name,a[0],a[4],a[3],type,scratch,n};
+        (void)ip_call(s,0x6f7c,0x6be0,constructor,255,0x6f80);
+        ip_publish8(s,descriptors,object,type);
     }
-    U object=ip_allocate(s,0x940b4,0xa8,0x6f3c);
-    U args[8]={a[0],sp-0xd0+0x48,0xb457b,type};
-    U name=ip_call(s,0x6f58,0x32c7c,args,15,0x6f5c);
-    U constructor[8]={object,name,a[0],a[4],a[3],type,scratch,n};
-    (void)ip_call(s,0x6f7c,0x6be0,constructor,255,0x6f80);
-    ip_stop(s,4,0x6f80,0x6f80,0);return 0;
+    U arg[8]={flags};(void)ip_call(s,0x71ec,0x93b4c,arg,1,0x71f0);
+    arg[0]=scratch;U value=ip_call(s,0x71f4,0x93b4c,arg,1,0x71f8);
+    if(ip_read(s,0x7204,0xd9cb0,8)!=guard){
+        U a0[8]={0};(void)ip_call(s,0x7230,0x93528,a0,0,0x7234);
+        ip_stop(s,4,0x7234,0x7234,0);
+    }
+    return value;
 }
 static U ip_gpio(IPC*s,U object_pc,U vptr_pc,U method_pc,U call_pc,U slot,U index,U value)
 {
@@ -210,7 +259,9 @@ static U ip_caller(IPC*s,const U*r,U sp)
     (void)ip_gpio(s,0x79b8,0x79c4,0x79c8,0x79cc,gpio_slot,6,8);
     U count=ip_read(s,0x79d0,sp+0x48,8),parent=ip_read(s,0x79dc,sp+0x38,8),mode=ip_read(s,0x79e0,sp+0x44,4);
     U a[8]={parent,count,descriptors,0,mode};(void)ip_channels(s,a,sp);
-    ip_stop(s,4,0x79e8,0x79e8,0);return descriptors;
+    (void)ip_gpio(s,0x79e8,0x79f4,0x79f8,0x79fc,gpio_slot,6,9);
+    (void)ip_gpio(s,0x7a00,0x7a0c,0x7a10,0x7a14,gpio_slot,0,(uint32_t)descriptors);
+    return ip_gpio(s,0x7a18,0x7a28,0x7a2c,0x7a30,gpio_slot,7,0x08042006);
 }
 int runtime_channel_ipc_reference(const mapper_bus*bus,U entry,const U registers[31],U sp,
     U ret,U daif,unsigned profile,service_table_invoke_fn invoke,void*opaque,channel_ipc_result*out)

@@ -1,5 +1,6 @@
 #include "mmu_runtime_channel_connected.h"
 #include "mmu_runtime_channel_objects.h"
+#include "mmu_runtime_memory_release.h"
 #include <string.h>
 typedef mapper_word U;
 typedef struct {
@@ -17,6 +18,19 @@ static int connected_invoke(void*opaque,const service_table_call*call,
                             service_table_callee_result*out)
 {
     Connection*c=opaque;
+    U incoming_daif=out->daif;
+    if(call->target==0x1e190||call->target==0x1e1c8){
+        environment_hook_result*r=&c->out->registry_hook;
+        c->out->registry_hook_calls++;
+        (void)runtime_environment_hook_reference(c->bus,call->target,
+            call->arguments[0],call->return_pc,incoming_daif,c->profile,
+            connected_invoke,c,r);
+        c->object_reads+=r->reads;c->object_writes+=r->writes;
+        c->object_actions+=r->actions;c->daif=r->daif;
+        *out=(service_table_callee_result){r->value,r->stop,r->missing,r->width,
+            r->daif,r->status,r->returned};
+        return 1;
+    }
     if((call->target==0x32c7c&&call->pc==0x6f58)||
        (call->target==0x6be0&&call->pc==0x6f7c)){
         U x[31];memcpy(x,c->initial,sizeof(x));
@@ -24,7 +38,16 @@ static int connected_invoke(void*opaque,const service_table_call*call,
         channel_ipc_result*r=call->target==0x32c7c?&c->out->formatter:&c->out->object;
         c->out->object_calls++;
         (void)runtime_channel_objects_reference(c->bus,call->target,x,c->caller_sp-0xd0,
-            call->return_pc,c->daif,c->profile,c->invoke,c->opaque,r);
+            call->return_pc,incoming_daif,c->profile,connected_invoke,c,r);
+        c->object_reads+=r->reads;c->object_writes+=r->writes;c->object_actions+=r->actions;
+        c->daif=r->daif;
+        *out=(service_table_callee_result){r->value,r->stop,r->missing,r->width,r->daif,r->status,r->returned};
+        return 1;
+    }
+    if(call->target==0x93b4c&&(call->pc==0x71ec||call->pc==0x71f4)){
+        channel_ipc_result*r=&c->out->released;c->out->release_calls++;
+        (void)runtime_memory_release_reference(c->bus,call->arguments[0],call->return_pc,
+            incoming_daif,c->profile,connected_invoke,c,r);
         c->object_reads+=r->reads;c->object_writes+=r->writes;c->object_actions+=r->actions;
         c->daif=r->daif;
         *out=(service_table_callee_result){r->value,r->stop,r->missing,r->width,r->daif,r->status,r->returned};

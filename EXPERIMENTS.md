@@ -1121,3 +1121,27 @@ AP端allocator依赖3新续段/35词：真实8026C54入口准确缺heap hash7A93
 本批恢复包recovery-data/20261212-ane-connected-channel-allocators.tar.gz含115文件/834423B原文件/298115B压缩，相对Q解压，依赖d364c25及更早包；五组件输入/原target/C/诊断/构建源保留，so/o/pyc排除。旧资料/包及无关typed_turnstile文件保留。
 
 下一实验方案咨询Claude一次（仅事实摘要，无工具/读仓库/写代码）：选择在新的有序实验祖先执行已有ResourcePool producer，再接host→对象consumer。必须同一heap/registry/Bus、508760由真实构造分配/写入、先于consumer及锁/expander活动；禁止搬另一Bus成品或在11898现场晚插初始化。保留当前严格缺global现场，以越过11898的原字/C比较为判据，继续八组及最终caller；native AP/BootArgs硬件输入边界继续独立。
+
+## 2026-12-12 三池真实前驱、对象生命周期与释放
+
+新的有序软件祖先在1DC84进入原1DEDC：先实际构造ResourcePool、取两个mutex并由33098安装registry hooks，再自然返回1DC8C构造SemaphorePool/SignalPool。原词44574条，78次真实分配，6593有序非栈beats/21260B RAM及Device/DAIF/架构与独立C首跑一致。初始三global为0，旧630000等手工mapper池RAM已移除；同一个4000-byte method/runtime heap计算所有分配。早先Sem/Signal独立输入22048词另存，不替代完整三池祖先。
+
+真实producer输出接新7478显式函数ABI，4336新原词到首次11898；从该完整Frame续接533词，实际取得三Semaphore、Signal32→31，基类返回6AE0并写派生vptr/回调/context，严格11BE8缺508710。新增initialized C API从producer最初RAM执行真实三池，再直接在同Bus进入host；49443缓存原词、7516有序beats、全部21260B RAM、15架构动作、Device及严格缺项首跑一致。两个软件函数ABI之间的CPU交接明确声明，不作为连续原生启动；原词前缀重跑0。
+
+508710经实际writer绑定为buffer最小对齐粒度，非页大小。2B86C→3B590→9595C→2B874读取明确unpatched冷DATA D9D7C并真实发布8，3新ABI/28词C通过，未知live DATA分支停95960、缺目标存储分支停2B874。该publication是VM构造内部片段，未冒称VM ctor已返回。后续3C03C callback前驱另2新ABI/34词C通过：7314调用片段实际传X0..X6，八字段含XZR，八写完整发布；partial目标缺50BE60时严格停3C04C并保留五次已提交写。7B24原B93BEC，objects已接真实calloc；61D0非空分支仍保留95974的真实依赖。
+
+93B4C分类/释放/相邻合并新增3ABI/686原词C通过。初始normal返回误判已按9B988→A51D0修成0；scratch暴露共享heap.release_block中的C回调求值顺序未规定，已按9A1C8/9A1F0先读、9A318后读修到共同算法。失败C原样保留EXCLUDED，只重跑受影响C，raw未重放。新count0 host ABI3186词/C完整执行71EC/71F4实际释放和最终GPIO，返回900000/X0=600000；701有序beats/21260B RAM/3架构动作/13 Device一致。该分支不代替八组对象构造成功。
+
+AP新增metaclass身份/生产/消费6ABI/185词C通过：ACBA178为OSValueObject<H11ANESharedMemorySurfaceParms>动态类对象，原PACDA8F088BC/STR8F088C0生成vptr，实际wrapper消费并进入typed allocator；完整base仍依赖ExpansionData zone，实例依赖GetOSValueObjectKTV zone，均严格802711C。source记录S_ZEROFILL/BSS、init/GOT/const/cstring与loader fixup边界，无metaclass base或allocator成功服务。原AP865E3B8及native88F4保留。
+
+下一实验把alignment与callback真实publication作为新的前置函数ABI放在三池之前；只在读写集合不相交时复用已保存原词阶段，C从新的最初Bus真实依次执行，继续row buffer与Task消费者。所有新scope输入/原target先保存，旧已过输入不重跑。
+
+
+前置alignment接入后，新组合49614保全词/7552 beats/21272B/15架构动作首C通过，推进3C098缺callback表。成功读集证明新增12B输入与旧pool/host已退休成功读无交集，writer私有16B spill均在旧prefix首次读取前由原store覆盖；旧原词阶段未重跑。首次159词suffix遇UC取指/数据scratch页缺映射的harness异常，保留后修严格Bus scratch映射再执行该失败新scope；C只执行一次。
+
+callback组合修正为目标自然顺序alignment→三池→7314/3C03C→host7478，而非把callback安装提前到CEnvironment三池之前。新API缓存原阶段49883词、7610有序beats/21336B/15架构动作、全部Device/DAIF首C一致。callback阶段只应用它自身八个真实store，不复制其target所含旧pool RAM；pool/host成功读集输入独立性证明分别保留。实际7B24→93BEC计算分配并填写buffer对象后，首共享record写3C0EC缺10020808/8B：原函数ABI仅声明10020000起800B descriptor区，payload从10020800起，尚无backing。真实停止现场完整保全，未加入共享映射返回。
+
+
+最后另列64B首record rawCC软件ABI：只在新最初输入声明未初始化可写存储，保持原3C0EC无backing现场。新增15原词真实执行3C0EC双字段清零与3C0F0 mode=3，进入61D0→95978严格缺D9D70/4B。完整新C从初始Bus实际依次执行alignment/三池/callback/host，49898保全词/7614有序beats/21400B/15架构动作、Device及严格缺项首跑一致。已退休prefix的输入独立性证明保留，旧原词未重跑；没有cache guard、maintenance成功或原生共享映射输入。本批停止新增软件输入，后续回到真实AP/VM共享资源producer与cache状态写入者。
+
+恢复包recovery-data/20261212-ane-channel-producers-lifecycle.tar.gz保存8个组件目录157文件/4282835B原文件/1227712B压缩，相对Q解压，依赖fd5e25d及更早恢复包。包括两个独立pool初始ABI、各分段与完整target、所有新C/初错与修复版本、输入独立性证明和代码窗口；排除so/o/pyc，保留旧资料与五个无关typed_turnstile文件。目标完整启动/硬件/AP/SEP依旧未完成。

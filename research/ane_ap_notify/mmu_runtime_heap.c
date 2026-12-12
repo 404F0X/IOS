@@ -94,13 +94,19 @@ static void release_block(Heap *h,U heap,U user)
     U header=get(h,block,8,0x9a1a8),next=block+(header&~UINT64_C(3));
     if(get(h,next,1,0x9a1b4)&1){
         remove_free(h,heap,next);
-        mark_free(h,block,size_of(h,block,0x9a318)+size_of(h,next,0x9a1c8));
+        /*9A1C8 loads X1 before9A318 reads this block; callback reads
+         * must not depend on the compiler's operand evaluation order. */
+        U neighbor_size=size_of(h,next,0x9a1c8);
+        U block_size=size_of(h,block,0x9a318);
+        mark_free(h,block,neighbor_size+block_size);
         header=get(h,block,8,0x9a1d4);
     }
     if(header&2){
         U previous=block-get(h,user-16,8,0x9a1dc);
         remove_free(h,heap,previous);
-        mark_free(h,previous,size_of(h,previous,0x9a318)+size_of(h,user-8,0x9a1f0));
+        U block_size=size_of(h,user-8,0x9a1f0);
+        U previous_size=size_of(h,previous,0x9a318);
+        mark_free(h,previous,block_size+previous_size);
         block=previous;
     }
     insert_free(h,heap,block);
