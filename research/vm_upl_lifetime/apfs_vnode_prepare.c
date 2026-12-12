@@ -1,0 +1,129 @@
+/* 21G93 APFS source-inode producer. Native allocations retain their real ABI. */
+#include "apfs_vnode_prepare.h"
+#include "object_lock.h"
+#include "../typed_heap/iomalloc_allocator.h"
+#include <setjmp.h>
+#include <string.h>
+typedef mapper_word U;
+#define K(x) (UINT64_C(0xfffffe0000000000)+UINT64_C(0x##x))
+typedef struct {const mapper_bus*b;apfs_vnode_prepare_result*r;U x[31],sp;
+ unsigned profile;service_table_invoke_fn invoke;void*opaque;jmp_buf j;} H;
+static void stop(H*h,unsigned s,U pc,U a,U n){h->r->status=s;h->r->stop=pc;h->r->missing=a;h->r->width=n;longjmp(h->j,1);}
+static U rd(H*h,U pc,U a,unsigned n){U v=0;if(!h->b||!h->b->read||!h->b->read(h->b->opaque,pc,a,n,&v))stop(h,1,pc,a,n);h->r->reads++;return n<8?v&((UINT64_C(1)<<(n*8))-1):v;}
+static void wr(H*h,U pc,U a,unsigned n,U v){if(n<8)v&=(UINT64_C(1)<<(n*8))-1;if(!h->b||!h->b->write||!h->b->write(h->b->opaque,pc,a,n,v))stop(h,2,pc,a,n);h->r->writes++;}
+static void pair(H*h,U pc,U a,U x,U y){wr(h,pc,a,8,x);wr(h,pc,a+8,8,y);}
+static void zero(H*h,U pc,U a,unsigned n){for(unsigned j=0;j<n;j+=8)wr(h,pc,a+j,8,0);}
+static void add(H*h,U pc,U a,unsigned n,U v){U old=rd(h,pc,a,n);wr(h,pc,a,n,old+v);}
+static U mrs(H*h,U pc,U word){U v=0;if(!h->b||!h->b->action||!h->b->action(h->b->opaque,8,pc,word,&v))stop(h,3,pc,word,0);h->r->actions++;return v;}
+static void pending(H*h,U pc,U target,U ret,U mask,const U a[8]){
+ h->r->pending=(service_table_call){.pc=pc,.target=target,.return_pc=ret,.defined_argument_mask=mask};
+ memcpy(h->r->pending.arguments,a,sizeof(h->r->pending.arguments));
+ if(target==K(8026c54)){
+  iomalloc_allocator_result r;iomalloc_allocator_reference(h->b,target,a,ret,h->invoke,h->opaque,&r);
+  h->r->reads+=r.reads;h->r->writes+=r.writes;h->r->actions+=r.actions;h->r->pending=r.pending;
+  if(r.status||!r.returned)stop(h,r.status?r.status:4,r.stop,r.missing,r.width);
+  stop(h,4,ret,ret,0);
+ }
+ service_table_callee_result r={.status=4,.stop=target,.missing=target};if(h->invoke)h->invoke(h->opaque,&h->r->pending,&r);
+ if(r.status||!r.returned)stop(h,r.status?r.status:4,r.stop?r.stop:target,r.missing,r.width);
+ /* A new allocator/access-policy result needs its own explicit implementation. */
+ stop(h,4,ret,ret,0);
+}
+static void alloc_scratch(H*h){
+ U a[8]={K(7ad5e60),0x400,0x31004,0};
+ /* IOMalloc's prologue is private; its real first external call is kalloc. */
+ pending(h,K(85ed4f0),K(8026c54),K(85ed4f4),15,a);
+}
+static unsigned cached_inode(H*h,unsigned second,U volume,U vnode,U out){
+ U thread=mrs(h,K(815b5a4),UINT64_C(0xd538d080));
+ U pc=second?K(a73872c):K(a738698),off=second?0x1ef8:0x1e60;
+ if(rd(h,pc,volume+off,8)!=thread)return 0;
+ pc=second?K(a738738):K(a7386a4);off=second?0x1f08:0x1e70;
+ if(rd(h,pc,volume+off,8)!=vnode)return 0;
+ U node=rd(h,second?K(a73875c):K(a7386c8),volume+(second?0x1f10:0x1e78),8);
+ if(!node){U a[8]={K(799b3b2)};pending(h,second?K(a738794):K(a738700),K(872d078),second?K(a738798):K(a738704),1,a);}
+ wr(h,second?K(a738764):K(a7386d0),out,8,node);return 1;
+}
+static void lock_source(H*h,U lock){
+ upl_object_lock_result r;upl_object_lock_reference(h->b,K(802dc10),lock,K(a709254),h->profile&1,h->invoke,h->opaque,&r);
+ h->r->reads+=r.reads;h->r->writes+=r.writes;h->r->actions+=r.actions;
+ if(r.status||!r.returned){h->r->pending=r.pending;stop(h,r.status?r.status:4,r.stop,r.missing,r.width);}
+}
+/* Actual SIMD strlen read order, including its image-resident mask tables. */
+static U length(H*h,U src){
+ U aligned=src&~UINT64_C(15),v;unsigned char data[16],indices[16],mask[16];
+ for(unsigned j=0;j<2;j++){v=rd(h,K(7fc68d0),aligned+j*8,8);for(unsigned z=0;z<8;z++)data[j*8+z]=(unsigned char)(v>>(z*8));}
+ for(unsigned j=0;j<2;j++){v=rd(h,K(7fc68d8),K(7fc6800)+j*8,8);for(unsigned z=0;z<8;z++)indices[j*8+z]=(unsigned char)(v>>(z*8));}
+ for(unsigned j=0;j<2;j++){v=rd(h,K(7fc68e4),K(7fc6810)-(src&15)+j*8,8);for(unsigned z=0;z<8;z++)mask[j*8+z]=(unsigned char)(v>>(z*8));}
+ for(unsigned j=0;j<16;j++)data[j]|=mask[j];
+ for(;;){unsigned best=255;for(unsigned j=0;j<16;j++){unsigned a=(data[j]?255:0)|indices[j];if(a<best)best=a;}
+  if(best!=255)return aligned-src+best;
+  aligned+=16;for(unsigned j=0;j<2;j++){v=rd(h,K(7fc68f0),aligned+j*8,8);for(unsigned z=0;z<8;z++)data[j*8+z]=(unsigned char)(v>>(z*8));}}
+}
+static void metadata(H*h,U volume,U objectid,U tree,U key,U filename,U out){
+ U s=h->sp-0x70;wr(h,K(a79e694),s+8,8,0);
+ U len=length(h,filename);wr(h,K(a79e6a8),out,8,0);
+ U n=len+0x19;if(n<len||(n>>63))n=UINT64_C(1)<<63;
+ U a[8]={K(7f70f30)|1,n,0x1f1004,0};
+ /* The wrapper really ORs descriptor bit0 and tail-Bs to the common allocator. */
+ pending(h,K(85ed574),K(8026c54),K(a79e6dc),15,a);
+ (void)volume;(void)objectid;(void)tree;(void)key;
+}
+static void run(H*h,U entry){
+ U*s=h->x;
+ if(entry==K(a709054)){
+  h->sp-=0x210;s[29]=h->sp+0x200;
+  s[21]=s[7];s[23]=s[6];s[19]=s[5];s[22]=s[4];s[27]=s[3];
+  wr(h,K(a70908c),h->sp+0x80,8,s[2]);s[25]=s[1];s[20]=s[0];
+  s[28]=rd(h,K(a709098),s[29]+0x20,8);s[26]=h->sp+0xf0;h->r->params=s[26];
+  wr(h,K(a7090a0),s[29]-0x68,8,0);zero(h,K(a7090a8),s[26]+0x80,32);zero(h,K(a7090ac),s[26]+0x60,32);
+  alloc_scratch(h);return;
+ }
+ if(entry!=K(a7090b8))stop(h,4,entry,entry,0);
+ U sp=h->sp,fp=s[29],scratch=s[0],volume=s[20],source=s[25],node;h->r->params=s[26];
+ s[24]=scratch;wr(h,K(a7090c4),sp+0x68,8,s[23]);
+ if(scratch)add(h,K(a7090d0),K(ae14de0),8,0x400);
+ else {add(h,K(a7090e4),K(ae14d50),4,1);wr(h,K(a7090f0),K(ae14d58),8,0x400);}
+ wr(h,K(a7090f8),sp+0x140,8,0);wr(h,K(a709100),sp+0x4c,4,(uint32_t)s[21]!=0);
+ zero(h,K(a709108),s[26]+0x30,32);zero(h,K(a70910c),s[26]+0x20,16);
+ zero(h,K(a709110),sp+0xf0,32);zero(h,K(a709114),sp+0xd0,32);zero(h,K(a709118),sp+0xc0,16);zero(h,K(a70911c),sp+0xb0,16);
+ wr(h,K(a709120),sp+0x50,8,s[28]);wr(h,K(a709124),s[28],1,0);
+ node=rd(h,K(a709128),s[27],8);h->r->node=node;
+ U empty=rd(h,K(a70912c),s[22],8);pair(h,K(a709130),sp+0xa0,empty,0);
+ unsigned cached=cached_inode(h,0,volume,source,sp+0xa8);
+ if(!cached)cached=cached_inode(h,1,volume,source,sp+0xa8);
+ if(!cached){U inode=rd(h,K(81d10b4),source+0xe0,8);wr(h,K(a709178),sp+0xa8,8,inode);}
+ wr(h,K(a70917c),sp+0x64,4,cached);wr(h,K(a709180),sp+0x58,8,source);
+ U context=rd(h,K(a709184),fp+0x18,8);
+ wr(h,K(a709188),node+8,8,s[19]);wr(h,K(a70918c),node+0x40,8,0);
+ U inode=rd(h,K(a709190),sp+0xa8,8);h->r->source_inode=inode;
+ U bits=rd(h,K(a709194),inode+0x88,2);wr(h,K(a7091a4),node+0x88,2,0x8000|(bits&0xfff));
+ bits=rd(h,K(a7091a8),inode+0x7c,4);wr(h,K(a7091b0),node+0x7c,4,bits&UINT32_C(0xffffffdf));
+ wr(h,K(a7091b4),node+0x70,4,1);bits=rd(h,K(a7091b8),inode+0x28,4);wr(h,K(a7091bc),node+0x28,4,bits);
+ wr(h,K(a7091c0),node+0x68,8,0x8000);U old=rd(h,K(a7091c4),node+0x98,8),flags=old|0x1080000;
+ wr(h,K(a7091d0),node+0x98,8,flags);
+ bits=rd(h,K(a7091d4),inode+0x9d,1);if(bits&0x40){flags=old|UINT64_C(0x400001080000);wr(h,K(a7091e8),node+0x98,8,flags);}
+ U p=rd(h,K(a7091f0),K(7f64f38),8),credential=rd(h,K(a7091f4),p,8);
+ if(credential!=context){U name=rd(h,K(a709204),sp+0x80,8);U a[8]={context,inode,name,0};pending(h,K(a70920c),K(a734868),K(a709210),15,a);}
+ flags|=UINT64_C(0x20000000000);wr(h,K(a70921c),node+0x98,8,flags);
+ wr(h,K(a709220),node+0xe0,8,0);zero(h,K(a709224),node+0xf8,16);
+ if((uint32_t)s[21]){U owner=rd(h,K(a70922c),volume+0x2008,8),thread=mrs(h,K(815b5a4),UINT64_C(0xd538d080));
+  if(owner!=thread){U a[8]={volume+0x1ff8};pending(h,K(a709244),K(802dcbc),K(a709248),1,a);}}
+ wr(h,K(a70924c),sp+0x70,8,inode+0xa0);lock_source(h,inode+0xa0);
+ bits=rd(h,K(a709254),inode+0x68,8)&0x23000;U current=rd(h,K(a709260),node+0x68,8);
+ bits|=current;wr(h,K(a709268),node+0x68,8,bits);
+ bits|=rd(h,K(a70926c),inode+0x68,8)&8;U mode=rd(h,K(a709278),inode+0x74,4);
+ wr(h,K(a70927c),node+0x74,4,mode);wr(h,K(a709280),node+0x68,8,bits);
+ bits=rd(h,K(a709284),inode+0x98,1);wr(h,K(a709288),sp+0x78,8,scratch);
+ if(bits&0x10)stop(h,4,K(a709308),K(a709308),0);
+ wr(h,K(a709290),sp+0x40,8,s[27]);(void)rd(h,K(a709294),fp+0x10,4);
+ U tree=rd(h,K(a70929c),volume+0xf8,8),name=rd(h,K(a7092ac),sp+0x80,8);
+ metadata(h,volume,s[19],tree,inode+0xb8,name,fp-0x68);
+}
+int apfs_vnode_prepare_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,apfs_vnode_prepare_result*r){
+ if(!r)return 4;
+ memset(r,0,sizeof(*r));H h={.b=b,.r=r,.sp=sp,.profile=profile,.invoke=invoke,.opaque=opaque};
+ if(x)memcpy(h.x,x,sizeof(h.x));
+ if(!setjmp(h.j)){if(!x)stop(&h,4,entry,entry,0);if(profile!=7)stop(&h,3,entry,profile,0);run(&h,entry);}
+ (void)ret;return(int)r->status;
+}
