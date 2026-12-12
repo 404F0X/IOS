@@ -1145,3 +1145,18 @@ callback组合修正为目标自然顺序alignment→三池→7314/3C03C→host7
 最后另列64B首record rawCC软件ABI：只在新最初输入声明未初始化可写存储，保持原3C0EC无backing现场。新增15原词真实执行3C0EC双字段清零与3C0F0 mode=3，进入61D0→95978严格缺D9D70/4B。完整新C从初始Bus实际依次执行alignment/三池/callback/host，49898保全词/7614有序beats/21400B/15架构动作、Device及严格缺项首跑一致。已退休prefix的输入独立性证明保留，旧原词未重跑；没有cache guard、maintenance成功或原生共享映射输入。本批停止新增软件输入，后续回到真实AP/VM共享资源producer与cache状态写入者。
 
 恢复包recovery-data/20261212-ane-channel-producers-lifecycle.tar.gz保存8个组件目录157文件/4282835B原文件/1227712B压缩，相对Q解压，依赖fd5e25d及更早恢复包。包括两个独立pool初始ABI、各分段与完整target、所有新C/初错与修复版本、输入独立性证明和代码窗口；排除so/o/pyc，保留旧资料与五个无关typed_turnstile文件。目标完整启动/硬件/AP/SEP依旧未完成。
+
+
+## 2026-12-12 live cache、TaskPool options、AP释放与UPL错误完成
+
+本批四个独立方向共30新ABI、2143退休原词与独立C通过；原target先保存，旧通过祖先未重跑。原native88F4、AP865E3B8和VM启动缺口保留。
+
+cache：94AC0真实读CLIDR，94AF8写D9D70，再读选定CCSIDR/CTR生产几何/阈值；5ABI/821词。真实95974行维护及93060 set/way均执行，缺CLIDR/CCSIDR/DC时严格停点。此显式软件profile生产D9D7C=64，而旧有序channel祖先冷DATA生产alignment8，旧消费者缓存不能跨此变化原样复用。没有给旧consumer补guard或payload；原生寄存器值仍未知。见mmu_runtime_channel_cache_state.md。
+
+TaskPool：使用保留同reset environment-return的真实pool200068F948，38268→383A0两新ABI/688词、完整Unicorn与C通过；真实出槽/对齐分配产record2000688150、stack2000682F70/1800，生成三项options并准确停9B224/LR38644。全部6348464B非栈RAM、123有序beats及架构/逃逸栈参数一致；名称保留分支返回0。现有9B200为空options入口，不能直接替代；未发布新线程，也没有迁移TaskPool到有限channel Bus。
+
+AP DeviceMemoryManager：12新ABI/403词/C，孤立释放返回0，offset不存在返回FFFFFFFF，相邻前/后/双向合并真实改链/范围后进入typed-free。explicit zero-zone进入808C2DC，非零zone到808D6F4缺79D69B0；outer typed producer仍8026C78缺7A93B24。缺取指绑定初诊64词单独保留，正确绑定另存；原constructor/split和已通过typed输入未重跑。见driver_shared_allocator.md。
+
+VM/VFS/UPL：唯一panic字符串与LC_FUNCTION_STARTS把cluster_iodone定位818F320..818F9B4；对照公开XNU vfs_cluster.c及vm_pageout.c恢复实际818F780错误完成片段。11新ABI/231原词+C首跑通过：upl+50的context+10被最新错误覆盖，实际区分页入、缓存、ENXIO、swap和物理commit；real buf flags/error/resid写入后到真实buf_biodone。全部声明RAM、有序访存、callee参数/返回PC及严格停点一致；C按片段ABI比较，原target另存完整Frame。未提供成功VM/allocator/buffer callee；success/no-buf caller回边818F53C严格保留。见research/vm_upl_lifetime/error_completion.md。
+
+恢复包recovery-data/20261212-cache-task-upl-producers.tar.gz保存4目录113文件/9268449B原文件/1083348B压缩，相对Q解压，依赖3fd4120及更早包，排除so/o/pyc。保留旧包、原暂停状态及无关typed_turnstile文件。下一实验连接真实9B224 options，或在新cache输入下执行受影响的alignment/consumer；完整目标继续未完成。
