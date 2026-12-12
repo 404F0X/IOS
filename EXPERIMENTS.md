@@ -1600,3 +1600,6 @@ main完整438 fixup现已接真实物理MMU祖先：实际VA FFFFFE00186F7638→
 新751F0 entropy三case共3348新原词/C通过（含加入random-seed64后实际DT新树967词）：缺seed691词/265全访问在752FC→94A84真实诊断；seed64 875词/340全访问/72460B全RAM/36真实PAuth，复制01..40后源64B全零，RETAB返回736CC；capacity32 815词/297访问真实752CC→94A84诊断，全逃逸栈一致。旧DT939及header35均按实际输入/defined寄存器/全部读取证明复用；改变树的原DT967词只执行一次，容量控制复用该祖先，未移植未知volatile/SIMD。
 
 entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader后CPU mem_write遇未映射ADT物理page，异常被ctypes吞掉。C-seed64-v1标记无效保留；v2局部严格map通过；root新增Domain.write_physical统一方法，只从本C raw/自产已知字节初始化物理CPU page，CPU写成功后才提交Reader，UC错误转Unbacked；fixups/BootArgs/DT共享write全部调用此法。最终C-seed64-v3使用统一方法，重用同875词target完整通过，未新增guest。该修复与真实seed擦除一起验证，旧scope不重跑。下一主caller736CC长度发布与cl4-entropy查询尚未接；native finalDT/完整BootArgs/entropy及后续组件均未完成，goal保持active。
+
+
+代码457cdb2已私有推送。恢复包20261212-sptm-entropy-workspace.tar.gz保存workspace-relocated/entropy两目录383成员、8352591B原文、1146324B压缩，源457cdb2，依赖9ffb9c1与dt-main-source及更早包；保留全部原输入/target/Frame/keys/RAM/读证明/失败/C源码快照/RESTORE，排除so/o/pyc和完整Apple执行镜像，零guest重跑。STATE压缩为短当前状态，完整旧事实明确继承Git457cdb2:STATE.md，各原文件/结果均保留；下一主caller736CC尚未接，整体goal active。
