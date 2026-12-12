@@ -1037,3 +1037,27 @@ Timeslice队列原词续接已到94644的下一独立counter缺项，已有1300/
 第二selector新完整C：200有序读/45写、6348464B非栈RAM、38架构动作及完整Frame/bank/inputs/domain一致；真实position15准入16软件counter，初始bank未倒灌未来值。原ERET与C恢复9B768/SP EA7F0/DAIF280；随后新return C53数据访问(37读16写)/4架构动作、全部6418096B RAM/完整Frame一致，实际7C34/X0D8948/SP EA8E0/DAIF200，counter18/31，余13。所有原target在检查前保存，已通过旧case均缓存复用。异步9CA84 IRQ、不同速率9E098和return非普通状态/trace路径保持精确严格边界，完整native启动及硬件输入仍待后续。
 
 恢复包recovery-data/20261212-ane-service-worker-preemption.tar.gz含138文件/69970247B原文件/5170575B压缩，相对Q解压；保存本批全部worker/转换/records/boot callback、第二SVC/deadline/ERET和System Thread返回target/输入准入/原词对照/C输入输出，依赖2d048b3及更早父包。旧包保留，so/o/pyc不入包，构建源随包保留。下一游标7C34，继续GPIO构造与config+140真实发布，不宣称整体完成。
+
+## 2026-12-12 同reset GPIO与CEnvironment资源池
+
+GPIO实际7C34→7CA4新增695原词，完整Unicorn通过；一次整体C复用真实method heap、对象父构造/registry/name setter，89有序非栈读、77写、6348464B非栈RAM及架构/Device一致。真实三次分配产GPIO20006BA6F8并发布config D9638+140，counter保持18/31；无新RAM/寄存器输入或旧祖先重放。
+
+下一实验已从该7CA4现场调用真实CEnvironment1DC20，依照当前配置构造Queue/Mailbox/Resource/Semaphore/Signal/Timer/Task池，成功边界7CAC；只复用旧组件代码窗口和算法，不迁入独立冷池RAM。假设与判据在Q/ane-mmu-runtime-environment/experiment.json，target先保存后比较。
+
+首1000000原词预算现场保存在actual-CEnvironment.json.gz，9A330/error8不是缺输入；Queue/Mailbox/Resource已真实发布，counter18→20/31。原Unicorn首次比较的完整Frame/SIMD/RAM一致，写序列首差异定位9A99C失败CAS的QEMU同值write-hook；原比较器仅处理9BAF8。现在按已绑定CAS原字解码宽度/base/compare并只过滤失败的非提交hook，仍执行原CAS，不改目标写或成功条件。该新前缀修复后重新比较，旧通过scope不重跑；预算续跑保持同Frame/RAM，不回放祖先或增加输入。
+
+该预算前缀修复后完整PASS，过滤4148次非提交CAS hook，4521839次真实翻译尝试与原Unicorn相同。后续累计1752379原词/七段通过，真实构造并发布六池，在Task厂函数创建TASKTERMINATOR时准确停9B764/SVC。一次整体C首跑通过179411非栈读/100185写、3274次实际分配、6348464B非栈RAM及全部架构/Device。377E8处D88A8的8B指针slot按同UUID/无重定位/Normal页的明确unpatched cold-file配置晚准入；31次原有限counter耗尽后，原94644才追加1024项明确软件观测，C初bank不倒灌未来输入，末114/1055。
+
+一次扩展代码的失败绑定先restore/dlopen旧同路径库，编译后仍持旧句柄；该0退休尝试的原文件保留在source.runtime_environment_binding_attempts，排除出有效guest链。恢复最后有效原target后，代码扩展改为先build再首次dlopen，预算/输入续接复用同库。没有重放已通过CPU/RAM状态或删除失败证据。
+
+实际Task厂函数抢占SVC/vector/selector新增978原词及完整SVC/context/selector/ERET C通过，选中thread200056A9A8/context200056A658，ERET到9C254/SP2000686000/X0=50AA08/X1=9DD6C，counter114→118。随后TASKTERMINATOR新增664原词和完整C首跑通过：TLS key0、真实栈上逃逸wait record2000685F50={50AA20,0}、ready摘链和等待SVC均产生；164读/141写/13架构动作、完整Frame/SIMD及6418096B全RAM一致。
+
+Task等待引发的第二次SVC/vector/selector新增981原词及完整新C再通过，context保存103写/2读，selector195非栈读/44写/38架构动作，真实选回D8948/context2000572110。ERET实际到9B768/SP EA710/DAIF280，counter121→125；所有旧SVC/selector案例只读缓存。
+
+从该真实恢复Frame继续，原Task/Environment后半新增1031原词自然返回7CAC，独立C首跑通过116非栈读/75写/11组实际保存栈读取及6348464B非栈RAM、架构/counter/Device和X0/SP/PC/X19..30；两次分配、真实once/注册、TaskPool200068F948与PrintLock200069B2D8发布，W0=20001/SP EA8E0，counter126/1055。私有临时GPR/SIMD/NZCV由原Unicorn完整Frame对照覆盖，C采用文档中的函数ABI。
+
+下一实际ISRManager7CAC→7CC8新增8901原词及一次整体C首跑通过：4实际分配产对象2000684720/库存2000679AA0，初始化4组/128类/768节点并发布5085D8及config+108；283有序非栈读/2595写、6348464B及完整架构/Device一致。本批含GPIO共1765629新增原词，另有两次SVC/两次ERET架构交付；无普通RAM输入、父链重放、分配返回或callee写回放。
+
+恢复包recovery-data/20261212-ane-environment-pools.tar.gz含178文件/71708686B原文件/9228213B压缩，相对Q解压，依赖6f563a2及更早父包；保存GPIO、Environment前后半、两次调度、Task worker和ISR全部原target/准入/原词/新C输入输出及必要构建源。0退休错误绑定证据也保留，so/o/pyc排除；全部旧包和资料保留。
+
+下一实验从真实7CC8继续IPIManager到7CE8：940B4分配50，89D8→28340→323C4，原name B4718、vtable D41F8/D4AB0作数据，config[1B8]选择两组字段后发布5085E0/config+110。已确认纯Text窗口7CC8..7CE8、89D8..8A30、28340..28368，尚未执行。目标仍含后续启动/驱动/硬件及未知native输入，整体未完成。

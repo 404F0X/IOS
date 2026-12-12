@@ -34,12 +34,12 @@
 - ANE AP同Bus真实H11/start/provider/registry、OSArray/OSSet等已构造；完整配置新调用及原live调用都已返回8eb3040→原start8eb3170，产96B表/nameMatching字典。原生完整PE仍缺BootArgs+60。证据driver_{config_boot,start_context}*。
 - AP start_context的3309条及真实CPU/thread/锁转换已通过；新driver_start_resources再15578条/289阶段/C通过，真实构造IOSurface listener/锁/thread_call并使原start返回false。随后由原descriptor/OSArray/registry方法发布全部六项ANE DT物理资源，新完整start取得index0 descriptor182e000后停865e3b8缺kernel_task@7ad2790；映射VA与driver+298尚未产。证据driver_start_{context,resources}*及Q/ane-driver-start-resources/。
 - kernel_task真实writer8059160先由proc_task_zone分配，再加proc_struct_size；task+28的map直到80591fc才发布。当前Bus缺footprint policy/max_mem/proc_task_zone/kernel_map，没有完整启动祖先，停止同输入展开。证据research/ane_ap_notify/driver_start_vm.md及既有research/typed_heap/kernel_task_producer.py。
-- 旧独立ANE allocator已构造1024mutex/2028sem、owner/spin pool及TASKTERMINATOR/worker；registry首分配d98a0/cap8，reserve真实增长16项d9818并free；2504532新原字通过。当前同reset主线另列，代码复用不搬RAM。证据resource_pool_native/registry_bootstrap/owner_clock_chain。
-- bootstrap_scheduler主链新增892条/C真实ready入队/原wait摘链并写state3；334条软件分派诊断单列。显式selector组件选择priority62 TASKTERMINATOR，恢复31GPR/32SIMD/6sysregs后严格停92d60 ERET；native IRQ/旧context-save缺口保留。证据bootstrap_scheduler*，host恢复2109149B/guest0。
+- 同reset GPIO 7C34→7CA4新增695原词/完整Unicorn及一次整体C通过；真实method heap三分配产20006BA6F8并发布config D9638+140，89有序非栈读/77写及6348464B非栈RAM、架构/Device一致。counter18/31；旧独立池历史见2d048b3。证据research/ane_ap_notify/mmu_runtime_gpio*、mmu_runtime_object_registry*及Q/ane-mmu-runtime-gpio/。
+- 同reset ISRManager7CAC→7CC8新增8901原词/完整Unicorn与整体C首跑通过；4真实分配产对象2000684720/库存2000679AA0，4组/128类/768节点真实初始化，发布5085D8和config+108。283有序非栈读/2595写、6348464B及架构/Device一致。证据research/ane_ap_notify/mmu_runtime_isr_manager*及Q/ane-mmu-runtime-isr-manager/；旧独立scheduler历史见2d048b3。
 - 同Bus bootstrap_eret复用WorkerState.eret，独立C及664条新原字通过，真实返回9c254/SP78138000/EL1t，TASKTERMINATOR注册TLS key0后等待50aa20、state3/ready count2→1。当前9b764 SVC严格缺VBAR，恢复2109173B/guest0；原IRQ/context-save缺口未接通。证据bootstrap_eret*与Q/ane-bootstrap-eret/，现场另存20261211-ane-bootstrap-eret恢复包。
-- 同Bus bootstrap_svc新增758条及SVC架构/C通过：原949fc→94a04组件真实产VBAR92800；SVC产ESR56000000/ELR9b768，完整348B TASKTERMINATOR context与C相同，真实scheduler选worker d89d0/context78076d08，当前92d60 ERET。恢复2174709B/guest0，native初始化与早先IRQ缺口保留；证据bootstrap_svc*。
+- 同reset两次抢占链978/981原词及SVC/context/selector/ERET新C全部通过，完整Frame/RAM/架构一致；首选Task thread200056A9A8/context200056A658，随后真实选回D8948/context2000572110并ERET9B768。Task worker另664原词/完整C首跑通过，TLS key0、wait record2000685F50={50AA20,0}、ready摘链与请求均真实产生，包含逃逸栈及6418096B全RAM。证据Q/ane-mmu-runtime-{environment-switch,task-terminator,task-switch}/及对应C。
 - 同reset服务worker9C254→A3D18→command7→A3FC4转换→抢占SVC新增4549原词/完整Unicorn及C通过；records真实10记录/12次空channel失败/6日志/分配D8908，3有效callback及8个null槽均执行。三个状态字段21、mutex释放、priority0/request1/DAIF80。证据mmu_runtime_worker{,_records,_boot_callback,_transition}*；旧独立4348词Bus见2d048b3。
-- 旧独立configuration caller4278→8734真实分配D9080/2a8B并发布5085b8，VM D8f70发布508718；2027条/Unicorn/C完整heap4096B/config680B通过，停967e8 AT缺该Bus MMU/PAR。当前同reset配置D9638/D9528另列。证据bootstrap_configuration*。
+- 同reset CEnvironment前半1752379原词/七段Unicorn及整体C首跑通过：179411非栈读/100185写、3274真实分配、6348464B/架构/Device一致；D88A8的8B cold-file声明与position31晚准入1024软件counter分开保存。两次调度后，1031原词及新C首跑自然返回7CAC，116读/75写/11组真实保存栈、两次分配，发布TaskPool200068F948/PrintLock200069B2D8，counter126/1055。证据mmu_runtime_environment*及Q/ane-mmu-runtime-environment{,-return}/。
 - ANE独立早期MMU新增55224条/C，三组明确cold输入实际reset228→94920，32KiB表/14输出一致；启用后fetch/data均走本机原表。非零code输入严格停10000500。原native config SCTLR/AT仍独立未知，未搬RAM或PAR。证据mmu_bootstrap*及mmu_mapping*。
 - 同MMU runtime零偏移120条及另列CPU函数251条通过；未知SP_EL1由原MOV真实写eba70，文件patchbay是显式未patch组件。新接data delta10000000/24000000两组，共742条/C/Unicorn通过，栈与patchbay按原表放PA、零偏移别名缺失；独立C核对22地址及完整父表不变，8epoch恢复各98312B/guest0。三组主链都停95354 MIDR_EL1，CPU测试值不回填；code非零仍是父取指边界。证据mmu_runtime_boot*及Q/ane-mmu-runtime-relocated-*。
 - 显式non-native CPU/DCZID分支已由reset原表续runtime，43042条/DC10744次清343888B BSS；再按Mach-O _rtk_page_tables/240可写原PTE接CC backing，新245773条/DC61438次真实清3932160B arena，Unicorn全架构/RAM及独立C通过。随后cold-file-image物化未写d9d70四字节，按__data接3932B CC backing，新1014条真实copy3936B DATA后停CLIDR。父重放0，原native CPU/DC/guard未知Frame保留。证据mmu_runtime_{cpu,bss,zva,arena,data}*。
@@ -64,12 +64,12 @@
 - AVD descriptor/DT/registry与IODeviceMemory index0消费者已实际运行，真实map停865e3b8缺kernel_task，PA3a0004000+1400000未映射。证据research/avd/{subrange_memory,resource_registry,registry_object,registry_memory_consumer}*。
 - AVD有序空库存函数组件真实产zone38/count39；phase组件新增401条/C，由实际writer发布phase15、IOBuffer zone和派生vptr，static ctor返回。原生完整startup/live库存缺口保留。证据communication_zone_{inventory,phase}*。
 - AVD entropy新增193803条/C，明确64B软件seed/唯一nonce函数ABI，经真实Args→PE擦除→SHA/HMAC-DRBG→guard写者后恢复原zone消费者，实际3数据页/1guard/VA10000；当前80859e0缺zone_submaps[2]@79d3b50，原活动expander保留。native guard/counter停点独立保存，恢复231548B一致。证据communication_zone_entropy*。
-- recovery-data旧包全部保留；新20261212-ane-service-worker-preemption.tar.gz保存138文件/69970247B原文件/5170575B压缩，相对Q解压，含worker/转换/records/boot callback、第二SVC/deadline/ERET及System Thread返回全部新target/准入/C，依赖2d048b3及更早包；so/o/pyc排除。
+- recovery-data旧包和全部资料保留；新20261212-ane-environment-pools.tar.gz含178文件/71708686B原文件/9228213B压缩，相对Q解压，依赖6f563a2及更早包。保存本批GPIO/七池前后半/两次调度/Task worker/ISR全部target、准入、原词/C输入输出和必要构建源，含失败绑定证据；so/o/pyc排除。
 - 各Bus只复用代码和明确ABI，不迁移RAM/PAC/CPU bank/成功输出；原暂停Frame和调用栈保留。晚入同线程已持expander/锁的初始化是依赖诊断，不能当原生成功。证据各组件md与EXPERIMENTS.md。
 
 ## 当前假设与下一个实验
-- ANE runtime：当前已实际返回7C34。下一实验绑定7C34..7CA4、GPIO8874..88A8、2205C..2210C及必要父构造，真实malloc50/registry/构造后由7CA0发布config+140，在7CA4保存；常量/vtable按数据处理。counter18/31，13项未消费，原生硬件/FP未知分支保留，不迁入旧RAM。
-- ANE调度：同步SVC保存/完整恢复与timeslice首次enqueue均已对上；新异步IRQ入口9CA84、不同速率9E098及return的非普通状态/trace分支仍严格未支持。后续7C34配置caller继续用本机状态，native IRQ/独立AT/AP/VM依赖仍缺。
+- ANE runtime：当前实际7CC8，GPIO/七池及两次调度/Task等待/Env返回/ISRManager的本批1765629原词与各段新C已通过。下一实验纯Text7CC8..7CE8、89D8..8A30、28340..28368，真实分配/构造IPIManager并发布config+110/5085E0；B4718 name与D41F8/D4AB0 vtable作数据，config[1B8]分支读本机状态。旧scope只复用缓存，native硬件/FP未知现场保留。
+- ANE调度：同步SVC保存/完整恢复与timeslice首次enqueue均已对上；新异步IRQ入口9CA84、不同速率9E098及return的非普通状态/trace分支仍严格未支持。后续7CC8配置caller继续用本机状态，native IRQ/独立AT/AP/VM依赖仍缺。
 - AVD：从有序祖先接zone_submap_init→kmem_suballoc→真实map/页库存，保留当前zone+20活动expander；不从其他Bus移植map或在持锁现场晚初始化。
 - VM/VFS/typed：接有来源BootArgs内存/DT/video与kernel_map/pmap，再生产zone_submap、metadata、percpu/永久区，续原UPL/free和allocator；相同未知输入不重跑。
 - SPTM已定位metadata启动生产链，需有来源BootArgs/loader/pool2祖先再接93e14映射/PTE/TLBI，不能晚插88770到活动request。TXM/SEP待真实world/MMIO/映射库存；DART保留postwrite与counter未知现场，不重复BUSY循环。完整启动/SEP正文未完成。

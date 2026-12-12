@@ -206,10 +206,11 @@ def restore_checkpoint(payload,artifact_root,directory,stage=None):
     return saved,bus,arch,frame,native
 
 
-def admit_cold_file_data(args,source,bus,arch,frame):
+def admit_cold_file_data(args,source,bus,arch,frame,
+                         constant_sites=((0x9684,1,0xd8890),(0x9b2e8,1,0xd4120))):
     tuning=args.cold_tunables;constant=args.cold_constant
     assert args.resume and sum((args.cold_power_word,tuning,constant))==1
-    if constant:assert(frame.pc,frame.error,frame.detail)in((0x9684,1,0xd8890),(0x9b2e8,1,0xd4120))
+    if constant:assert(frame.pc,frame.error,frame.detail)in constant_sites
     else:assert(frame.pc,frame.error,frame.detail)==((0x97284,1,0xecddc)if tuning else(0x96c64,1,0xecdb0))
     assert not(args.accept_irq_programming or args.accept_mailbox_write)
     assert args.frequency is None and args.irq_read32 is None and args.irq_enable_read32 is None

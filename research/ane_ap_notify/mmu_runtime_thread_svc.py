@@ -60,6 +60,7 @@ def check_original(args):
         rows.append(dict(stage=name,instructions=oracle['result']['instructions'],Unicorn=oracle))
     report=pool.read(args.output/'checks.json')
     report.update(status='PASS_SAVED_SVC_VECTOR_ORIGINAL_STAGES',rows=rows,
+        stages=source['runtime_thread_svc_stages'],
         original_instructions=sum(r['instructions']for r in rows),parent_guest_replay=0)
     pool.write(args.output/'checks.json',report)
     saved=pool.read(args.output/'checkpoint.json.gz');saved['check']=report
@@ -181,6 +182,7 @@ def resume_eret(args):
         initial_device_io=port,accesses=list(bus.accesses),event=event,target_saved_before_check=True))
     source['runtime_thread_svc_stages'].append(name);pool.write(args.output/'source.json',source)
     report=dict(checked,status='TARGET_STORED',new_architectural_ERET=1,
+        stages=source['runtime_thread_svc_stages'],
         new_RAM_inputs=0,new_register_values=0,parent_guest_replay=0,
         pending=dict(pc=hex(frame.pc),error=int(frame.error),detail=hex(frame.detail)))
     pool.write(args.output/'checks.json',report)

@@ -14,23 +14,30 @@ def original(bus,arch,target,output):
     # Unicorn/QEMU reports a memory-write hook even when CAS comparison fails.
     # Execute the unchanged CAS word in UC; suppress only its uncommitted hook,
     # selected using the pre-instruction compare register and this Bus's RAM.
+    md=m.pool.Cs(m.pool.CS_ARCH_ARM64,0)
+    cas_words={pc:int.from_bytes(word,'little')for pc,word in bus.code.items()
+        if next(md.disasm(word,pc)).mnemonic=='cas'}
     previous=inspect.getsource
     def source(function):
         text=previous(function)
         if function.__code__ is m.pool.original_check.__code__:
             marker='    observed, original_memory, executed = [], bus.bytes, []';assert marker in text
-            text=text.replace(marker,marker+"\n    cas_attempt=dict(failed=False,old=0,filtered=0)")
+            text=text.replace(marker,marker+"\n    cas_attempt=dict(failed=False,old=0,width=0,filtered=0)\n    cas_words="+repr(cas_words))
             marker='        executed.append(pc)';assert marker in text
             text=text.replace(marker,marker+'''
-        if pc==0x9baf8:
-            assert bus.code[pc]==bytes.fromhex('0a7cabc8')
-            address=machine.reg_read(A.UC_ARM64_REG_X0)
-            old=int.from_bytes(bus.physical(bus.translate(address,'r'),8),'little')
-            cas_attempt.update(failed=machine.reg_read(A.UC_ARM64_REG_X11)!=old,old=old)
+        if pc in cas_words:
+            word=cas_words[pc];width=8 if word>>30&1 else 4
+            base=word>>5&31;compare=word>>16&31
+            address=machine.reg_read(A.UC_ARM64_REG_SP if base==31 else getattr(A,'UC_ARM64_REG_X'+str(base)))
+            probe_walks=bus.walk_count
+            old=int.from_bytes(bus.physical(bus.translate(address,'r'),width),'little')
+            bus.walk_count=probe_walks
+            expected=0 if compare==31 else machine.reg_read(getattr(A,'UC_ARM64_REG_X'+str(compare)))&((1<<(8*width))-1)
+            cas_attempt.update(failed=expected!=old,old=old,width=width)
 ''')
             marker="        bus.write(address, (value & ((1 << (width * 8)) - 1)).to_bytes(width, 'little'))";assert marker in text
-            text=text.replace(marker,"""        if bus.pc==0x9baf8 and cas_attempt['failed']:
-            assert width==8 and value==cas_attempt['old']
+            text=text.replace(marker,"""        if bus.pc in cas_words and cas_attempt['failed']:
+            assert width==cas_attempt['width'] and value==cas_attempt['old']
             cas_attempt['filtered']+=1
             return
 """+marker)

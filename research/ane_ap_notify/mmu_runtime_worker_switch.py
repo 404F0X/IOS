@@ -1,4 +1,4 @@
-"""Deliver the service worker's real preemption using its current Bus state."""
+"""Deliver the current thread's real preemption using its current Bus state."""
 from __future__ import annotations
 import argparse,json,shutil,types
 from pathlib import Path
@@ -68,7 +68,7 @@ def run(args):
     checked=pool.read(args.parent/'checks.json');assert checked['status'].startswith('PASS')
     assert not(args.output/'checkpoint.json.gz').exists(),'saved preemption must not replay'
     pool.write(args.output/'experiment.json',dict(
-        hypothesis='the real worker preemption saves its own current context and selects/restores the previously saved System Thread context in this same reset',
+        hypothesis='the actual current-thread preemption saves its own context and selects/restores the highest-priority ready context in this same reset',
         expected='second SVC vector and actual selector to92D60 or the first strict missing input',
         exception_profile=traps.PROFILE,profile_native=False,
         parent_guest_replay=0,new_RAM_inputs=0,new_register_values=0,new_counter_observations=0))
