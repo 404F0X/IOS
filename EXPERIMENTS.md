@@ -1160,3 +1160,23 @@ AP DeviceMemoryManager：12新ABI/403词/C，孤立释放返回0，offset不存�
 VM/VFS/UPL：唯一panic字符串与LC_FUNCTION_STARTS把cluster_iodone定位818F320..818F9B4；对照公开XNU vfs_cluster.c及vm_pageout.c恢复实际818F780错误完成片段。11新ABI/231原词+C首跑通过：upl+50的context+10被最新错误覆盖，实际区分页入、缓存、ENXIO、swap和物理commit；real buf flags/error/resid写入后到真实buf_biodone。全部声明RAM、有序访存、callee参数/返回PC及严格停点一致；C按片段ABI比较，原target另存完整Frame。未提供成功VM/allocator/buffer callee；success/no-buf caller回边818F53C严格保留。见research/vm_upl_lifetime/error_completion.md。
 
 恢复包recovery-data/20261212-cache-task-upl-producers.tar.gz保存4目录113文件/9268449B原文件/1083348B压缩，相对Q解压，依赖3fd4120及更早包，排除so/o/pyc。保留旧包、原暂停状态及无关typed_turnstile文件。下一实验连接真实9B224 options，或在新cache输入下执行受影响的alignment/consumer；完整目标继续未完成。
+
+
+## 2026-12-12 option-aware线程、live cache组合与UPL abort页状态
+
+并行恢复真实9B224工厂、cache producer有序前驱、heap hash writer和UPL abort，旧通过前缀不重跑，原native88F4/AP865E3B8及VM启动停点保留。
+
+9B224：从原TaskPool实际options完整Frame消费0A/0B/0D，4383新词+Unicorn/C通过，真实3次分配产thread200056A518、context及registry，返回原caller38644；counter126→128，1139有序非栈beats/6348464B RAM与全部架构状态一致，无新硬件输入/成功返回服务。其他未执行options/失败cleanup严格保留。
+
+cache有序组合：原94AC0生产者→alignment→44574词三池→callbacks→host/objects在同初始Bus C实际执行，437新原词、50107累计保全词/7644有序beats/21536B/21架构动作首次C一致。成功读/栈/Device/架构输入独立性证明允许复用其余前缀。实际guard1/capacity64/line64、alignment64使first-record64走whole-cache，停93068 DMB SY缺明确接收器。没有payload扩容。target-ordered-frame.json.gz更正初始聚合Frame元数据，仅消费已保存结果。
+
+heap hash：真实writer872FAAC位于872F9C4，启动由ZALLOC rankMIDDLE调用，先于它的是rank2 kalloc_init。7新ABI/164词+C覆盖父kh_zstart/permanent TPIDR/空随机cache的严格依赖，以及两组明确post-early_random函数ABI：真实计算C003/4001，发布view链再由同Bus实际kalloc读取，下一8026C7C缺kh_zstart。原生父heap、permanent库存、熵与range配置继续待产，未把raw零hash当作live值。
+
+UPL：cluster_iodone错误写入→实际upl_abort_range入口已同Bus连接，wired/no-DUMP真实尾转commit200，其余到真实delayed-work依赖。另恢复18个内部页入口ABI，执行absent restart/unavailable/error优先级、clustered-needed/free、normal laundry/blocked/reference/queue、busy/waiter与工作入队；到下一页边界或实际811097C/8047C54/缺页库存。总24新ABI/953新原词、累计1048保全词与独立C通过，95条caller前缀以输入独立性复用。比较全部非私有RAM、有序访存、真实callee参数/严格停点和offset/work/count。C不读取raw最终RAM；页/工作区是明确内部ABI，原native库存未回填。
+
+UPL首次比较发现同一缺empty写指令触发两次Unicorn write/unmapped hook，原target和首C保留；只对相同PC/地址/宽度、无退休间隔的重复hook出receipt，修比较后全部缓存复用。尾B的pending PC按实际末条原字绑定，通用helper的LR-4原记录保留。执行器仅新增initial_nzcv/initial_q可选参数，实际suffix恢复原GPR/SP/NZCV/SIMD，未指定时行为不变。成功allocator/VM/wakeup服务为0。
+
+
+从38644续TaskPool原caller再634退休原词及1次未退休SVC fetch，Unicorn与独立C通过：record2000688150的+48/+50真实写入thread200056A518与registry ID3；priority1→47，旧ready摘除/新队列插入、bitmap/count更新，counter128→133。全部6348464B非栈RAM、123有序beats及架构一致。当前9B764 SVC D4000001严格暂停，尚未semaphore post/返回；下一步接既有SVC/context/selector，原生硬件未知不回填。
+
+本批五方向新增6571退休原词与独立C通过；旧prefix执行0次，未退休SVC另列。恢复包recovery-data/20261212-thread-options-cache-upl-abort.tar.gz保存5目录138文件/13306259B原文件/1699796B压缩，相对Q解压，依赖9bc9b22及更早包，排除so/o/pyc；原target、输入、C与必要失败诊断保留。五份无关typed_turnstile文件未纳入本批。完整系统、原native硬件/AP/SEP目标继续未完成。

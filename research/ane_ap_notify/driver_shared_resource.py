@@ -94,7 +94,10 @@ def original(c,words,decoded):
         memory.update((r['address']+j,b)for j,b in enumerate(r['data']))
     mapped(RETURN,4)
     for reg,v in zip(GPR,c['registers']):machine.reg_write(reg,v)
-    machine.reg_write(ar.UC_ARM64_REG_SP,c['sp']);machine.reg_write(ar.UC_ARM64_REG_NZCV,0x20000000)
+    machine.reg_write(ar.UC_ARM64_REG_SP,c['sp']);machine.reg_write(ar.UC_ARM64_REG_NZCV,c.get('initial_nzcv',0x20000000))
+    if 'initial_q' in c:
+        simd=bytes.fromhex(c['initial_q']);assert len(simd)==32*16
+        for j in range(32):machine.reg_write(ar.UC_ARM64_REG_Q0+j,int.from_bytes(simd[j*16:j*16+16],'little'))
     accesses=[];events=[];trace=[];strict=[];pending=[];architecture=[];stop=[0];status=[0];before=[None]
     def snapshot():return dict(x=[machine.reg_read(r)for r in GPR],sp=machine.reg_read(ar.UC_ARM64_REG_SP),
         pc=machine.reg_read(ar.UC_ARM64_REG_PC),nzcv=machine.reg_read(ar.UC_ARM64_REG_NZCV)>>28,
