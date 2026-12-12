@@ -1180,3 +1180,19 @@ UPL首次比较发现同一缺empty写指令触发两次Unicorn write/unmapped h
 从38644续TaskPool原caller再634退休原词及1次未退休SVC fetch，Unicorn与独立C通过：record2000688150的+48/+50真实写入thread200056A518与registry ID3；priority1→47，旧ready摘除/新队列插入、bitmap/count更新，counter128→133。全部6348464B非栈RAM、123有序beats及架构一致。当前9B764 SVC D4000001严格暂停，尚未semaphore post/返回；下一步接既有SVC/context/selector，原生硬件未知不回填。
 
 本批五方向新增6571退休原词与独立C通过；旧prefix执行0次，未退休SVC另列。恢复包recovery-data/20261212-thread-options-cache-upl-abort.tar.gz保存5目录138文件/13306259B原文件/1699796B压缩，相对Q解压，依赖9bc9b22及更早包，排除so/o/pyc；原target、输入、C与必要失败诊断保留。五份无关typed_turnstile文件未纳入本批。完整系统、原native硬件/AP/SEP目标继续未完成。
+
+
+## 2026-12-12 缓存维护返回、UPL收尾与delayed-work
+
+有限缓存域复用现有software CLIDR/CCSIDR/CTR与已验证请求契约，逐项按原PC/operand/顺序接收DMB→CLIDR→CSSELR→ISB→CCSIDR→DC CSW(0)→CSSELR→DSB。新59保全原词，50166累计词/7646有序beats/21536B/29架构动作首C一致；旧50107词重跑0。首record维护真实返回并进下一record，3C0EC缺10020848/8B；没有payload扩容或新硬件观察，没有声明物理cache效果。旧缺DMB、完全缺payload与native88F4保持。
+
+UPL尾：19内部ABI/531新退休词与C首跑一致，恢复device/lite完整bitmap字、packed/indexed memq占用与empty/notify/vector、activity递减及真实collapse/unlock/wakeup参数。旧单页组合缺class2-pageable处保留；两组另列明确既有pageability软件ABI，31词前缀各以成功读输入独立性复用，新增79原词/C通过。实际从overwrite页清busy→单页循环结束→packed queue为空→empty=1→activity递减→80E8418；多页原8100048保持严格。总21ABI/610新原词，原始Frame/全部RAM/有序访存/pending保留，无native页库存或成功VM服务。
+
+vm_page_do_delayed_work：从此前真实mask308 work record入实际811097C，缺TPIDR81109B0；另明确post-lock record ABI共19输入/330保全词/328退休词+C，恢复原wire/unwire/free/queue优先级和reference/busy/waiter。七例到8110A10单record边界，activate/唤醒/缺page array等保持真实callee或fault；不声称已取得queue锁。
+
+同Bus连接另由abort_delayed API实际执行页错误策略→工作入队→final-page flush→完整delayed-work callee。复用73caller词、只新增13退休词/一次未退休MRS fetch，C从初始输入实际执行所有前驱，完整非私有RAM/有序访问首C一致，新增输入0，停81109B0/D538D093。最初误选fetch-unmapped的before-Frame（仍在caller BL），失败suffix与正确首C保留；正确callee-frame另名运行新13词，C及caller没有重跑。数据fault则仍用fault前Frame，按停点类别处理。
+
+
+TaskPool同Bus三轮实际调度：从已存9B764开始，继承原bank/ready/1055有限counter；三次SVC分别保存当前线程、真实selector选择及ERET。新Task在38738初始化六对accounting后实际wait，System Thread恢复并从38994→9A97C真实post；新Task重新入ready47、清wait pointer/mode0，再恢复wait epilogue并尾转原callback11F2C。9个普通段共6260新退休原词/完整Unicorn、6次架构转换及15段独立C通过，counter133→173，新增RAM/硬件观察/成功callee服务/旧前缀重跑均0。TaskPool record2000688150仍指thread200056A518/ID3，semaphore200069C2B8=0、ready count3。System Thread post在ELR9B768被抢占、外层38268未返回7CAC；独立ABI opaque为既有pool，后续callback需要真实channel输入。见research/ane_ap_notify/mmu_runtime_channel_task_schedule.md及Q/ane-channel-task-schedule。首次C把current-ID读取归属为9C194而非真实9C190，原错误诊断保留，修正后复用全部原target。
+
+恢复包recovery-data/20261212-task-schedule-upl-finish.tar.gz保存4目录205文件/28954231B原文件/3530260B压缩，相对Q解压，依赖9d07d40及更早包；包含新输入、原字/target、C、失败诊断和可恢复Bus，排除so/o/pyc。只纳入本批19个实现/文档/检查文件及状态，保留5份无关typed_turnstile。完整系统目标继续未完成。
