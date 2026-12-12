@@ -1550,3 +1550,11 @@ main新image producer73B4C..74664五case23371原词/C通过，原source21字段�
 并行post-CTRR真实74EFC..74F90十case1281新原词/C通过，74067逻辑旧词（唯一14787）读证明复用、11546公共访问及RAM/strict/架构一致；实际A51A8=3000100000，AVAILABLE(kind0) PA3000100000/pages3FC0，PHYS_SLIDE(kind11) PA3000000000/pages800，count0→2/phase5→13，真实pending88770四参数匹配。原community输入续接2词缺BootArgs.memSize；正向另声明四BootArgs字段和caller X21/X28 ABI，未提供caller时真实74F78 unaligned atomic停点保留。源模型仍native false。证据Q/sptm-boot-post-ctrr/C2/checks.json。
 
 源lookup定位到固定m1n1 HV._write_boot_args1823..1837/call2252，以及HV.start2327..2330最终ADT序列化/写入。AuxKC没有默认sentinel；TrustCache原取live ADT pair，当前F600为显式file-backed选择，后期writer无round操作。连续source pipeline仍先缺live RTBuddySeg/SEPFW/preoslog及可能LPOL；未把静态文件宣称为运行态tuple。接下来实现原BootArgs writer的独立函数ABI并保留连续native缺口。原文路径和调用链补入sptm_boot_range_order.md。
+
+运行环境事件：C盘可用空间0导致两个尚未执行的新脚本write_text截断为0B；agents停止新增写入，各scope无存活guest进程。只读统计Q逻辑总大小2869967469B，未清理固件/结果/源码。项目旧结果已NTFS压缩；仅对本线程2026-12-03旧history JSONL执行透明NTFS压缩，454564519B逻辑/386367488B物理，释放约68MB。新main-fixups/bootargs-source/boot-layout-from-main结果目录在G:/Hackergame/research/apple-research-results-20261212，Q同名目录为junction；已有fixups文件先完整复制并逐字节比较，原目录另存为sptm-main-fixups-pre-storage-20261212，全部保留。WSL经原Q路径读取169168B source.json成功；未移动已有固件/WSL/Docker环境。被截断新脚本由持有完整会话文本的owner恢复，之后只执行新scope，所有新大产物落G。
+
+环境收尾：另两份本线程JSONL及thread_history_1.sqlite透明NTFS压缩完成；后者4797800448B逻辑/2379902976B物理，最终C可用3732856832B，原逻辑数据/路径全部保留。未删除或移动用户历史/固件/项目。新增dt-initialize与adt-source也经Q同名junction落G，已有代码继续在R。
+
+新88770真实caller后缀两target共22原词、7708组成词全读证明复用；原phase13在887A8分支到89AD0，89AE8调用94A44。独立C从raw CTRR→post重新产生同Bus后直接调用现有boot_layout_prefix，1181前缀公共访问+1新phase读、5223B RAM/架构/partial保持一致。现有C低两位判定本来正确，无需修改。真正bit1前驱为73694→72924 DT init，72954发布root/length、72970查chosen/memory-map、729A4实际LDSETL；下一步实现该producer。证据Q/sptm-boot-layout-from-main/C/checks.json。
+
+新增原HV._write_boot_args1823..1837完整执行，并调用原BootArgs_r1/r2/r3 parse/build；独立C直接从caller原raw字节重建五字段和原Construct padding并发布，13raw+2私有对象case全部通过，6次/4960B及地址匹配。当前32B显式ABI在top_of_kernel_data offset20缺8B；完整revision2需2E0、revision3需480。真实KeyError/unknown revision/非ASCII/范围溢出/缺发布backing保留pending，没有补native数据。原source结果先保存后C，输出均落Q→G，旧scope未重跑。证据Q/sptm-bootargs-source/checks.json及组件md。连续loader仍缺live RTBuddySeg等，finalDT继续实现原ADT source parser/builder/publisher。
