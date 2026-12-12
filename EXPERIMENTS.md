@@ -1451,3 +1451,19 @@ BootKC结果：属性名表原文件仍是chained pointer，直接使用原表�
 当前新单元累计226721原词。恢复包20261212-sptm-io-allocator-permissions.tar.gz保全四目录172成员/1569621B原文/1174433B压缩，依赖6134f9a及更早包，包含全部原输入/target/C/故障前Frame/失败、固定上游qsort.c及RESTORE，排除so/o/pyc；打包未运行测试。
 
 只读定位下一前驱：74F80→88770布局生产pool/metadata，88DA0→87334(kind8,1,pool0)物理分配返回后88DA8实际发布5BB30 rootPA；8909C才发布MMU bit8，故前MMU分配不递归进入权限查询。现成boot_layout.c/h及boot_layout_words.py保留算法/准确原字。原启动接回仍需BootArgs virtBase/physBase/memSize/topOfKernelData、883D4的40B描述符库存与BootKC-rs workspace59250/59218；不手填native root。新同Bus IO→allocator→permission实验正由独立组件消费者推进，优先保留第一个缺root读取。
+
+## 2026-12-12 前MMU库存生产者续接
+
+前一目标轮次为progress：a1601aa保存并推送IO/allocator/permissions与公开Libc排序源码、226721新原词及恢复包。刚完成同Bus IO查询→分配→权限1437新词，87821查询词通过CPU/原词/全有序读取证明复用；10553公共访问/402393B RAM一致，真实产count88、pool2_used1、kind2、16KiB清零，停8713C缺5BB30，59130尚未发布。
+
+本轮假设：直接复用boot_layout.c/allocator.c的完整88770前MMU前缀，可从明确原始BootArgs/descriptor/workspace ABI生产pool、metadata与root，移除下游手填root。并行实现实际883D4 descriptor publisher与73878 BootKC-rs必需查询→工作区clear/发布，后者直接执行现成72858查询和新的可复用SPTM bzero桥。输入保持PHYS3000000000的明确软件域，无旧LAB/RAM/PAC迁入；原生BootArgs仍缺。预期新原target先保存，C各自从原输入计算；PC-aware组件比较有序访问/RAM/架构/strict，原boot_layout C明确按数据算法语义边界比较全适用RAM和producer结果。任何真实缺失都保留首个边界，旧已过输入不重跑。
+
+组件结果：前MMU88770→88F14实际执行40505新词，现成boot_layout.c/allocator.c独立匹配307166B适用RAM及root/pool/metadata，真实rootPA3000024000、flags73，MMU bit8未发布；不宣称该旧数据API提供逐PC/全CPU输出。BootKC-rs workspace三case17528词、descriptor十case172词、bzero十九case9593词全部独立PC-aware C通过；workspace实际查询/clear256KiB再发布指针，unknownCPU在6BA24停；descriptor补齐zero-pages允许在name/kind/count之前返回的真实顺序。bzero原B.HI指向未实现handler的callsite元数据依据已存trace修正，失败保留，原词未重跑。workspace初次绑定使用Capstone bytearray，Unicorn在首条执行前拒绝；转bytes后仅执行一次各新target，保存后C通过。
+
+库存组合结果：earliest删除所有完成descriptor/workspace字段，count取原冷零、40slot及59250/59218为A5。原workspace→三883D4→88770同Bus57498词，93新词/57405全CPU与有序读取证明复用，262142公共访问/571294B适用RAM匹配；C从earliest自行查询/清零/发布/分配。首次descriptor driver继承layout stop元数据，原CPU已执行RETAB到opaque return；保留错误记录，依据完整Frame/最后原词与全read proof修正观察边界，没有重新执行其31词。调度是明确软件函数ABI，原启动main caller尚未接通。
+
+页表结果：新增87DE4 reserve3049词与8810C commit193词，前缀40505词通过初始CPU和38095次有序访问证明复用；C从earliest原输入重算prefix后自行分配L2/L3并写leaf。root→L2→L3 PA3000024000→300002C000→30001AC000，leaf槽S+1AE000/PTE0060003000000603；pool0used4/pool2used12，root metadata+8为0200→0201，两个子表+6/+8均1/1。精确保留88208 DMB ISH/action11未知，原词D5033BBF，部分PTE/refcount写入完整保存。C2匹配323599B RAM/逐PC公共访问/架构/strict，初次编译诊断保留，未重跑原target。
+
+最终earliest workspace/descriptor/inventory→tables七阶段组合60740词全部以CPU/原词/全有序读取证明复用，新增原词0。earliest只增加49B实际固件常量及16KiB raw A5页，C仅执行一次prefix后接reserve/commit，自产全部root/PTE/metadata；266354公共访问、587727B适用RAM/架构/strict一致。证据Q/sptm-boot-inventory-tables-composed/{checks.json,C/checks.json}及全部输入/原target/C/读证明。默认已过组合未重跑，原native上游与DMB未完成状态保持。路线检查：本轮移除了前驱字段手填，已沿真实生产者推进到页表写入和首个硬件屏障。
+
+本阶段72570新增有效原指令。源码2f7b638/d8c4976/4d9cca6，恢复包20261212-sptm-pre-mmu-inventory-tables.tar.gz含八目录235成员/9374022B原文/1384397B压缩，相对Q、依赖a1601aa及此前包；保留原输入/target/C/故障前Frame/失败/读证明与RESTORE，排除so/o/pyc，打包未执行实验。下一步处理DMB/ISB和88F14真实外层映射/bit8发布，再续接IO分配返回、排序及Args→AP pmap；完整系统与native BootArgs/loader仍未完成。
