@@ -85,7 +85,7 @@ def original(c,parent,out):
  exec(compile(text,__file__+':actual-main-arm-io-ctrr','exec'),ns)
  return ns['original'](c,parent,out)
 
-def reference(c,stages,out):
+def reference(c,stages,out,*,vendor_factory=None,continuation=None):
  alib=arm.build(out/'arm-io');clib=ctrr.build(out/'ctrr');serial=fixups.main.image.vr.pl.serial
  def run(ctx):
   b=fixups.base(c);p=ctx['descriptor_result'];entry=ctx['descriptor_state'];assert not p.status and p.stop==b+0x74d38 and entry.sp_known
@@ -98,7 +98,7 @@ def reference(c,stages,out):
   if not r.status:
    assert r.stop==b+0x74db0 and s.defined_mask&preserved==preserved
    seam=dict(x=list(s.x),known_mask=s.defined_mask,sp=s.sp,nzcv=s.nzcv,nzcv_known=s.nzcv_known)
-   w,d,_=descriptors.live.bind(c);v=ctrr.vendor_domain(c,w,d);read,write,parent_action,invoke=callbacks
+   w,d,_=descriptors.live.bind(c);v=ctrr.vendor_domain(c,w,d)if vendor_factory is None else vendor_factory(ctx,c,w,d);read,write,parent_action,invoke=callbacks
    @Action
    def action(_,kind,pc,operand,outp):
     if kind not in(11,13,14):return parent_action(None,kind,pc,operand,outp)
@@ -113,6 +113,8 @@ def reference(c,stages,out):
    accesses=rows[start[0]:],translated_accesses=paths[start[1]:],architecture_events=events[start[2]:],errors=errors[start[3]:],strict=strict[start[4]:],calls=calls[start[5]:],
    overlays=ctx['reader'].state()['overlays'],standard_pauth_keys={n:ctx['domain'].cpu.cpr_read(*enc)for n,enc in fixups.mmu.prior.KEY_ENCODINGS.items()},architecture_bank=v.state()if v else None,
    actual_main_caller_continuity=True,C_imports_target_RAM_or_Frame=False,raw_register_overrides=0,query_global_overrides=0,CTRR_bound_inputs_added=0,native_boot_admission=False))
+  if continuation is not None:
+   data['continuation']=continuation(dict(ctx,ctrr_bus=cbus if v else bus,ctrr_result=r,ctrr_state=cs,ctrr_vendor=v,ctrr_callbacks=(read,write,action,invoke)if v else callbacks))
   if v:v.close()
   return data
  return descriptors.reference(c,stages,out/'main-lineage',continuation=run)

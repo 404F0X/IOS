@@ -38,6 +38,7 @@
 - CTRR四bound来自固件DATA_CONST初值59230/59238=MAX、59240/59248=0，已在SPTM-ro；88770后按自产descriptor flags20/40更新min/max，首次CTRR无需fixture补值；证据sptm_ctrr_bounds_producer.md。
 - SourceSPRR显式masked扩展直接复用固定m1n1原VREG_MASKED/ALIAS，在既有同handle上38case及别名反写通过，扩展创建CPU0/host操作0；旧state/默认build不变，硬件强制未知；证据sptm_ctrr_cold_source.md。
 - PC-aware88770→88A78新结构化C两case493新词通过，原phase/descriptor组minmax/VA分配/87A74真PAuth及87388B全RAM/knownCPU匹配；外层帧仍活跃，后续workspace待接；证据sptm_boot_layout_entry_relocated.md。
+- 显式同cold原m1n1 masked域连续CTRR→post新增62词（9261原词仅续接）通过：2074访问/321PAC/16vendor/320494B全RAM及source/alias相同，十二寄存器写后真RETAB返回；实际top=RAMend导致AVAILABLE零页884C4→94A84，firstAvail已提交、库存仍20；证据sptm_main_ctrr_cold_source.md。
 - linked DT init→CTRR→post→layout同recipient8576词通过phase5→7→15→63，下一88A78缺59250/8；旧workspace producer已实现但尚未接该caller；证据sptm_dt_initialize.md及composed/checks.json。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
 - VM/VFS/UPL五模块及root mount/vnode引用/回滚、979词insert/UPL生命周期已恢复，原生pmap仍先缺814CA60 mem_size，完整zone/物理库存待产；证据research/vm_bootstrap/和vm_upl_lifetime/。
@@ -59,7 +60,7 @@
 - 新恢复包20261212-sptm-main-T8132-ctrr-boundary.tar.gz保存实际T8132同main新树全部152证据文件/5734500B原文/816487B压缩及MANIFEST/RESTORE；源/依赖010d5f8，保全75101新词及首vendor严格现场。
 
 ## 当前假设与下一个实验
-- 当前same-main真实首依赖为766C0 vendor语义；88770→88A78的PC-aware layout前缀并行实现，后续软件vendor继续须沿用同cold-bank并保留未知硬件强制效果；原生Aux/TrustCache/运行态ADT待真实生产输入。
+- 默认same-main首依赖766C0 native vendor语义保留；同cold软件域下一缺口为source最终top_of_kernel_data，prefix只到RTBuddySeg/used7058000，当前RAMend值产零AVAILABLE；须补源分配生产者及原生BootArgs/ADT，不能把prefix cursor当最终heap_top。
 - 同祖先真实生产所有输出后再接消费者；source21实际main缺Aux停73AA0及原模板求值缺口保留，明确软件raw控制单列。
 - VM/typed heap从原生BootArgs及物理启动生产者恢复kernel_map/submap/metadata/zone库存，再接data/shared heap和UPL；LAB范围保持EXCLUDED。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
