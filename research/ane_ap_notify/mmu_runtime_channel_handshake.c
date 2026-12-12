@@ -200,8 +200,9 @@ static void hh_copy_words(HostHandshake*s,U header,U dest,U count)
         cursor+=4;
     }
 }
-int runtime_channel_host_reference(const mapper_bus*bus,U entry,const U registers[31],U sp,
-    U daif,unsigned profile,service_table_invoke_fn invoke,void*opaque,channel_host_result*out)
+static int hh_run(const mapper_bus*bus,U entry,const U registers[31],U sp,
+    U daif,unsigned profile,service_table_invoke_fn invoke,void*opaque,
+    channel_host_tail_fn tail,void*tail_opaque,channel_host_result*out)
 {
     if(!out)return 4;
     memset(out,0,sizeof(*out));out->entry=entry;out->base.daif=daif;
@@ -247,7 +248,7 @@ int runtime_channel_host_reference(const mapper_bus*bus,U entry,const U register
         U gpio_vptr=hs_read(h,0x7560,gpio,8);
         hh_write(s,0x7564,aux_count,4,optional_zero_length);hh_write(s,0x7568,aux_other,4,aux_value);
         U gpio_method=hs_read(h,0x7570,gpio_vptr+0x30,8),copy_limit=hs_read(h,0x757c,header+0x68,4);
-        out->map_length=map_length<stub?map_length:stub;
+        out->map_length=map_length>stub?map_length:stub; /*7574 CSEL HI selects max. */
         if(gpio_method==0x8938){
             gpio_io_result r;(void)runtime_gpio_io_reference(bus,gpio_method,gpio,6,2,0x7588,&r);
             out->base.reads+=r.reads;out->base.writes+=r.writes;
@@ -314,6 +315,15 @@ int runtime_channel_host_reference(const mapper_bus*bus,U entry,const U register
         }
         U object=hs_read(h,0x7974,s->mapper_slot,8);
         if(!ipc||!out->map_length)hh_assert(s,0x7ab0,0xd5,0xb46a1);
+        if(tail){
+            channel_host_tail_call c={object,ipc,out->map_length,s->gpio_slot,sp,out->base.daif};
+            channel_host_tail_result r={.status=4,.stop=0x2c920,.missing=0x2c920,.daif=out->base.daif};
+            (void)tail(tail_opaque,&c,&r);
+            out->base.pending=r.pending;out->base.daif=r.daif;
+            out->base.reads+=r.reads;out->base.writes+=r.writes;out->base.actions+=r.actions;
+            out->base.value=r.value;out->base.returned=r.returned&&!r.status;
+            hs_stop(h,r.status?r.status:(r.returned?0:4),r.stop,r.missing,r.width);
+        }
         U mutex=hs_read(h,0x2c948,object+0x48,8);
         if(!mutex){
             U pool=hs_read(h,0x2c960,0x508758,8),a[8]={pool};
@@ -324,3 +334,11 @@ int runtime_channel_host_reference(const mapper_bus*bus,U entry,const U register
     }
     free(s);return(int)out->base.status;
 }
+
+int runtime_channel_host_reference(const mapper_bus*bus,U entry,const U registers[31],U sp,
+    U daif,unsigned profile,service_table_invoke_fn invoke,void*opaque,channel_host_result*out)
+{return hh_run(bus,entry,registers,sp,daif,profile,invoke,opaque,NULL,NULL,out);}
+int runtime_channel_host_with_tail_reference(const mapper_bus*bus,U entry,const U registers[31],U sp,
+    U daif,unsigned profile,service_table_invoke_fn invoke,void*opaque,
+    channel_host_tail_fn tail,void*tail_opaque,channel_host_result*out)
+{return hh_run(bus,entry,registers,sp,daif,profile,invoke,opaque,tail,tail_opaque,out);}

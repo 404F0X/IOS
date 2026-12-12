@@ -29,4 +29,22 @@ typedef struct {
 int runtime_channel_host_reference(const mapper_bus *,mapper_word entry,
     const mapper_word registers[31],mapper_word sp,mapper_word daif,
     unsigned serialized_profile,service_table_invoke_fn,void *,channel_host_result *);
+/* Optional post-host tail. All addresses and incoming private stack bytes belong
+ * to this same Bus. The callback starts at the actual7978/7980 map-call ABI;
+ * status/effects returned here are produced by that continuation, not a service
+ * supplying a mapped address. The original host API retains its strict tail. */
+typedef struct {
+    mapper_word mapper,physical,length,gpio_slot,sp,daif;
+} channel_host_tail_call;
+typedef struct {
+    service_table_call pending;
+    mapper_word value,stop,missing,width,daif,reads,writes,actions;
+    unsigned status,returned;
+} channel_host_tail_result;
+typedef int (*channel_host_tail_fn)(void *,const channel_host_tail_call *,
+                                    channel_host_tail_result *);
+int runtime_channel_host_with_tail_reference(const mapper_bus *,mapper_word entry,
+    const mapper_word registers[31],mapper_word sp,mapper_word daif,
+    unsigned serialized_profile,service_table_invoke_fn,void *,
+    channel_host_tail_fn,void *,channel_host_result *);
 #endif

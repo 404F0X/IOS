@@ -32,9 +32,11 @@ def sign(pointer,modifier,key='DA'):
     return qarma.sign_canonical48(pointer,modifier,*KEYS[key],algorithm='qarma5',version='base')
 def auth(word,pointer,modifier):
     if word==0xdac147f1:return(pointer&((1<<48)-1))|((0xffff<<48)if pointer&(1<<55)else 0)
-    key='IA'if word==0xd73f0911 else'DA'
+    if word==0xdac10230:return sign(pointer,modifier,'IA')
+    combined=word&0xfffffc00==0xd73f0800
+    key='IA'if combined else'DA'
     value,matched=authenticate48(pointer,modifier,*KEYS[key],algorithm='qarma5',version='base')
-    if word==0xd73f0911 and not matched:raise KeyError('combined IA authentication failed')
+    if combined and not matched:raise KeyError('combined IA authentication failed')
     return value
 
 def cases():
@@ -93,7 +95,7 @@ def original(c,words,decoded):
     mapped(RETURN,4)
     for reg,v in zip(GPR,c['registers']):machine.reg_write(reg,v)
     machine.reg_write(ar.UC_ARM64_REG_SP,c['sp']);machine.reg_write(ar.UC_ARM64_REG_NZCV,0x20000000)
-    accesses=[];events=[];trace=[];strict=[];pending=[];stop=[0];status=[0];before=[None]
+    accesses=[];events=[];trace=[];strict=[];pending=[];architecture=[];stop=[0];status=[0];before=[None]
     def snapshot():return dict(x=[machine.reg_read(r)for r in GPR],sp=machine.reg_read(ar.UC_ARM64_REG_SP),
         pc=machine.reg_read(ar.UC_ARM64_REG_PC),nzcv=machine.reg_read(ar.UC_ARM64_REG_NZCV)>>28,
         q=b''.join(machine.reg_read(ar.UC_ARM64_REG_Q0+j).to_bytes(16,'little')for j in range(32)).hex())
@@ -102,6 +104,7 @@ def original(c,words,decoded):
     def insn(_,pc,width,user):
         if pc==RETURN:stop[0]=pc;machine.emu_stop();return
         before[0]=snapshot()
+        if pc in c.get('boundaries',[]):halt(pc,4,pc);return
         if pc not in words:
             lr=machine.reg_read(ar.UC_ARM64_REG_LR)
             pending.append(dict(pc=lr-4,target=pc,arguments=[machine.reg_read(r)for r in GPR[:8]],
@@ -110,7 +113,13 @@ def original(c,words,decoded):
         trace.append(pc);raw=words[pc];word=int.from_bytes(raw,'little');op,operands=decoded[pc]
         if op=='pacibsp':machine.reg_write(ar.UC_ARM64_REG_PC,pc+4)
         elif op=='retab':machine.reg_write(ar.UC_ARM64_REG_PC,machine.reg_read(ar.UC_ARM64_REG_LR))
-        elif op in('autda','xpacd','blraa'):
+        elif op=='mrs':
+            values=c.get('architecture',{})
+            name=operands.split(',')[1].strip()
+            if name not in values:halt(pc,3,word);return
+            value=values[name];machine.reg_write(GPR[word&31],value)
+            architecture.append(dict(kind=8,pc=pc,operand=word,value=value));machine.reg_write(ar.UC_ARM64_REG_PC,pc+4)
+        elif op in('autda','xpacd','blraa','pacia'):
             rd=(word>>5&31)if op=='blraa'else(word&31)
             rm=(word&31)if op=='blraa'else(word>>5&31)
             ptr=machine.reg_read(GPR[rd]);modifier=0 if op=='xpacd'else machine.reg_read(GPR[rm])
@@ -143,7 +152,7 @@ def original(c,words,decoded):
         if not status[0]:raise
     assert stop[0],c['name']
     return dict(status=status[0],stop=stop[0],strict=strict,pending=pending,events=events,accesses=accesses,
-        frame=snapshot(),strict_before_frame=before[0],instructions=len(trace),trace=trace,
+        frame=snapshot(),strict_before_frame=before[0],instructions=len(trace),trace=trace,architecture_events=architecture,
         blocks=[dict(address=r['address'],data=bytes(memory[r['address']+j]for j in range(len(r['data']))).hex())for r in c['blocks']],
         Device=[],target_saved_before_C=True)
 

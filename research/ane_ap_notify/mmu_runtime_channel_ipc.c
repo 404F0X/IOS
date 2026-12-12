@@ -70,7 +70,7 @@ static void ip_unlock(IPC*s,U mapper,U load_pc,U query_pc,U owner_pc,U count_pc,
     if(count){count=ip_read(s,atomic_pc,lock+0x10,8);ip_write(s,atomic_pc,lock+0x10,8,count-1);}
     else{(void)drop_pc;(void)eh_drop(&s->h,lock);}
 }
-static U ip_map(IPC*s,U entry,const U*r)
+static U ip_map(IPC*s,U entry,const U*r,U sp)
 {
     U mapper,physical,length,lock;
     if(entry==0x34a70){
@@ -100,9 +100,12 @@ static U ip_map(IPC*s,U entry,const U*r)
                 ip_unlock(s,mapper,0x2caa4,0x2cab8,0x2cac0,0x2cad0,0x2cae0,0x2ccf8);return 0;}}
         }
         if(adjusted){
+            U attributes=ip_read(s,0x2cb60,0xb0348,8);
             U va=((0-page)&physical)+skip; mapped=va&UINT64_C(0xfffffffff);
-            U a[8]={mapped,va,adjusted,0};
-            (void)ip_call(s,0x2cb80,0x3b2c4,a,7,0x2cb84);
+            U private_attributes=(entry==0x34a70?sp:sp-0x70)+0x20;
+            ip_write(s,0x2cb78,private_attributes,8,attributes);
+            U a[8]={mapped,va,adjusted,private_attributes};
+            (void)ip_call(s,0x2cb80,0x3b2c4,a,15,0x2cb84);
             ip_stop(s,4,0x2cb84,0x2cb84,0);
         }
     }
@@ -183,10 +186,12 @@ static U ip_channels(IPC*s,const U*a,U sp)
         U amount=ip_read(s,0x6f10,d+0x48,8);ip_write(s,0x6f14,row+0x18,4,amount);
         ip_write(s,0x6f28,flags+j,1,1);n++;
     }
-    (void)ip_allocate(s,0x940b4,0xa8,0x6f3c);
+    U object=ip_allocate(s,0x940b4,0xa8,0x6f3c);
     U args[8]={a[0],sp-0xd0+0x48,0xb457b,type};
-    (void)ip_call(s,0x6f58,0x32c7c,args,15,0x6f5c);
-    ip_stop(s,4,0x6f5c,0x6be0,0);return 0;
+    U name=ip_call(s,0x6f58,0x32c7c,args,15,0x6f5c);
+    U constructor[8]={object,name,a[0],a[4],a[3],type,scratch,n};
+    (void)ip_call(s,0x6f7c,0x6be0,constructor,255,0x6f80);
+    ip_stop(s,4,0x6f80,0x6f80,0);return 0;
 }
 static U ip_gpio(IPC*s,U object_pc,U vptr_pc,U method_pc,U call_pc,U slot,U index,U value)
 {
@@ -217,7 +222,7 @@ int runtime_channel_ipc_reference(const mapper_bus*bus,U entry,const U registers
     s->h=(EnvironmentHook){.bus=bus,.out=&s->hook,.invoke=invoke,.opaque=opaque};
     if(!setjmp(s->h.escape)){
         if(!bus||!registers||profile!=1)ip_stop(s,4,entry,entry,0);
-        if(entry==0x2c920||entry==0x34a70)out->value=ip_map(s,entry,registers);
+        if(entry==0x2c920||entry==0x34a70)out->value=ip_map(s,entry,registers,sp);
         else if(entry==0x5700)out->value=ip_descriptors(s,registers[0],registers[1]);
         else if(entry==0x6cd8)out->value=ip_channels(s,registers,sp);
         else if(entry==0x7984)out->value=ip_caller(s,registers,sp);

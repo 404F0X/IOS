@@ -1103,3 +1103,21 @@ AP恢复包recovery-data/20261212-ane-ap-handshake-producer.tar.gz保存44文件
 恢复包recovery-data/20261212-ane-ipc-shared-resources.tar.gz保存六组件169文件/589158B原文件/225881B压缩，相对Q解压，依赖4d10199及更早包，含原target、输入、C结果、构建源和诊断receipt，so/o/pyc排除。旧包和五份无关typed_turnstile文件保留。
 
 下一实验：从IPC软件fixture真实32C7C pending参数恢复原formatter及6BE0对象构建，复用已产descriptor/heap/调用栈，不模拟成功返回。原native仍88F4等待AP真实共享资源及GPIO应答；原AP仍865E3B8缺kernel_task/VM/IOVM，完整启动与硬件目标继续未完成。
+
+## 2026-12-12 共享通道同Bus组合与AP真实allocator／映射依赖
+
+本批25个新ABI/续段、8906条退休原指令与独立C通过；原target均先保存。继续采用软件函数/内部入口ABI，原native88F4和AP865E3B8状态保留。
+
+host7478→cached map/clear65→2C920→7984→八descriptor→32C7C formatter→6BE0 constructor已真正同Bus连接。五新组合输入6447词，其中完整新增链4150词至11898读508760缺资源池global；另四输入覆盖缺pool34664、enabled VM真实2E08C、immediate原literal缺读2CB60与实际3B2C4调用。完整非栈RAM、有序访存、Device、架构/DAIF、真实pending参数及效应计数一致。
+
+连续调用发现并修复两处真实实现错误：7574 CSEL HI应取max(stub,header长度)，原host C写min；2CB60必须先读取B0348/8B，2CB78写实际private SP+20，3B2C4的X3指向该属性且mask15。未提供literal的原新输入停2CB60，明确primary literal新输入到真实3B2C4且四实参一致。三份修前C结果完整保留为EXCLUDED，修后仅重跑受影响的三份新C；原字与旧通过ABI均未重放。比较器r/w拼写修复仅使用缓存。
+
+对象组件另从保存32C7C现场恢复4新ABI/1913词：真实名称格式化、registry登记/节点与calloc三次真实堆分配、96B清零，停11898缺508760。原parent name不足分支严格停9FCC0读620080；已格式化但无registry输入分支停BC64读50858C。新软件parent名称/空registry/hooks及primary const/slot均在输入中明确，不作为原native库存。
+
+AP端allocator依赖3新续段/35词：真实8026C54入口准确缺heap hash7A93B24/2B，8088EB0真实读TPIDR后缺thread preemption；单独显式thread字段分支执行抢占0→1后准确缺zone cache+40。新增driver_handshake_allocator API把AP constructor/split→typed→allocator同Bus直接连接，另2新连续ABI/101词通过，保留三层pending和聚合效应计数；无分配成功服务。
+
+资源工厂／IOVM helper新11ABI/410词：按公开XNU kdebug/IODMACommand源码与目标字恢复8EA7B0C完整映射控制流；实际84197D8读取TPIDR/thread与trace gate，disabled分支返回，enabled停841A554。factory现真实越过trace后缺ACBA178类元数据；post-stock明确ABI真实执行descriptor叶方法使+40由8042→8043，再缺command vptr。其余prepare/gen/retry分支为严格C绑定、尚无本批原执行成功证据；没有产生IOVA。
+
+本批恢复包recovery-data/20261212-ane-connected-channel-allocators.tar.gz含115文件/834423B原文件/298115B压缩，相对Q解压，依赖d364c25及更早包；五组件输入/原target/C/诊断/构建源保留，so/o/pyc排除。旧资料/包及无关typed_turnstile文件保留。
+
+下一实验方案咨询Claude一次（仅事实摘要，无工具/读仓库/写代码）：选择在新的有序实验祖先执行已有ResourcePool producer，再接host→对象consumer。必须同一heap/registry/Bus、508760由真实构造分配/写入、先于consumer及锁/expander活动；禁止搬另一Bus成品或在11898现场晚插初始化。保留当前严格缺global现场，以越过11898的原字/C比较为判据，继续八组及最终caller；native AP/BootArgs硬件输入边界继续独立。

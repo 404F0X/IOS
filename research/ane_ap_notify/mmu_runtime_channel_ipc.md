@@ -89,3 +89,11 @@ C compute returned resources/addresses/allocations. It also supplies the
 caller's three private interior locals. No same-reset pool or AP-writer RAM
 is imported. Main native execution remains at88F4 awaiting its GPIO7 input;
 this component provides no ready magic or hardware observations to that Bus.
+# Object continuation addition
+
+`mmu_runtime_channel_objects.md` records the new independent32C7C/6BE0
+continuations and their saved1913-word comparison. The IPC result ABI is
+unchanged. After a supplied real formatter invoke returns, `ip_channels`
+now emits the original6F7C constructor invoke with its actual allocation,
+name, parent, mode/flag, type, scratch pointer and group count. The next
+unimplemented post-constructor boundary is6F80.
