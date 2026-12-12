@@ -1244,3 +1244,9 @@ ANE新登记callback ABI揭示实际基类对象D4460[28]=A0B00/CXXPureVirt→9F
 
 本批合计5569新退休原词；只运行新输入或受本次代码更改影响的C，原已通过输入保持缓存。完整系统目标仍未完成。
 恢复包recovery-data/20261212-vm-pages-context-channel-boundary.tar.gz：8目录215文件/10597104B原文件/1436284B压缩，相对Q、依赖d09b708及更早包，保留失败与原target/C/暂停现场，排除so/o/pyc。独立page_lifecycle整合仍在本轮执行，尚未纳入此包。
+
+
+同轮page_lifecycle已完成：新同Bus函数调用序列实际object_lock→vm_page_insert_internal两页→object_unlock→UPL postallocator context再取锁→两次真实lookup→页状态/cleanup返回K+818F850、结果0。原五阶段979新原词，独立C比较253有序适用访问、7032B RAM及全部架构事件通过；resident0→1→2、owner/hash/memq/offset均由insert原写者产生，page flags8001→800D→C，线程rwlock计数1→0→1→0，预抢占最终0。UPL保存caller在插页阶段保持，bitmap最终0。物理页backing/UPL/初始空hash是明确软件输入，原生物理页分配与特殊wired/cache/ledger策略仍未产。
+
+第一次新C序列因嵌套ctypes数组序列化失败，未形成可比较输出；诊断保留，递归serializer修正后该新C重算一次，五份原target没有重跑。旧case执行0，meta检查只读保存结果guest/C执行0。
+恢复包recovery-data/20261212-vm-page-lifecycle.tar.gz：1目录18文件/213076B原文件/46265B压缩，相对Q、依赖be7c6cb及更早包，排除so/o/pyc。完整系统goal继续active。
