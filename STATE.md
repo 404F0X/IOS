@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM 原树缺 /cpus，73174 停。896A8 显式加入 J717AP 10532B /cpus 的分支到 CPU0 首次登记，页数3/17/4，首张表页清零，实际请求停在 86EE0；接续 Q/sptm-entry-slot-cpu/j717ap-cpus/reservation/permissions/{target.json.gz,C-v2/C.json.gz}。早期发布尚待并入，原生 BootArgs 尾部424B、运行态 ADT、766C0 vendor、硬件、完整启动及 SEP/驱动仍缺。
+- SPTM 原树缺/cpus停73174；J717AP10532B子树软件分支的CPU0三组资源3/17/4页已真实发布，单核同步RAM域新增14047词/4352访问/234事件/1065640B RAM通过并返回896B8。接Q/sptm-entry-slot-cpu/j717ap-cpus/reservation/permissions/serial-cpu/cpu-resource-return/{target.json.gz,C-v2/C.json.gz}；request19独立handler再18词从实际DC0/DC8返回逻辑0，见同根cpu-id-handler。下一接896B8后CPU初始化及GENTER世界桥；BootArgs尾424B、运行态ADT、766C0 vendor/硬件和完整启动仍待。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

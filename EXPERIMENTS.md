@@ -1818,3 +1818,8 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 - 假设：active-pmap实际request19可以复用guarded pre-hook，并从既有thread producer读取当前线程的preemption_count=0，真实加为1后在缺GXF处停；显式GXF0软件域可到真实GENTER。预期同pmap原/C各自caller栈、typed未知内存及线程字段全部保留。只执行新hook，不重跑已通过登记或祖先。
 - 结果：request19新增六case全部PASS，共105新词；使用已产生的TPIDR/线程记录，真实4B读取/递增/存回thread+1A8，0→1。GXF未知三case各13词停7FC537C，显式GXF0三case各22词到GENTER且恢复SP。保留各自实际pmap完整state、24 opaque栈字节及known SIMD，public/已产caller RAM和所有有序访问匹配。登记响应和post-hook待接。
 - 路线回看：本轮从设备树产出的CPU物理号接到真实XNU受保护调用，新增状态写入是线程抢占计数；下一段依赖SPTM响应域，继续从已有SPTM现场推进。
+
+## 2026-12-13 SPTM登记记录的CPU编号查询
+- 假设：实际72DFC产生的CPU0/DC0物理号与DC8逻辑索引足够执行request19 handler734E4；在独立函数ABI中用AP待决request19的X0作参数，并保留SPTM原/C各自producer RAM，预期18原词返回逻辑0。只改变明确函数entry/LR/X0，原开机主帧作为pending metadata保留，不模拟GENTER切换或把结果注入AP。
+- 并行producer结果：SPTM CPU0资源从86EE0连续完成首次预留、重分类、3/17/4页映射，24个叶PTE及730D8 release=1真实发布，RETAB返回896B8。八段合计14047新原词/4352有序VA-PA访问/234事件/1065640B RAM通过。C的setjmp lifetime修复只重跑C-v2，保留全部原target。证据serial-cpu/{checks-C-v2,publications-C-v2}.json。
+- 查询结果：request19 handler734E4通过18新原词，6访问/2PAC及1065640B全RAM匹配，从实际CPU0 record+DC0/DC8读回phys0/index0，真实返回函数ABI的896B8。AP物理标量来自自产待决request19，SPTM原/C各用自己完成的资源RAM；pending boot/AP frame均保留。结果未注入AP，GENTER与返回世界桥继续待接。

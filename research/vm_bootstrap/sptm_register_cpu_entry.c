@@ -1,20 +1,16 @@
 /* 21G93 XNU register-CPU call, libsptm stub and guarded-entry pre-hook.
  * Public algorithms: machine_routines.c:1147 and arm64/locore.s.
  * Caller register values without a producer remain typed opaque values. */
-#include "pmap_bootstrap_dt.h"
+#include "sptm_register_cpu_entry.h"
 #include <setjmp.h>
 #include <string.h>
 
 typedef mapper_word U;
 #define K(x) (UINT64_C(0xfffffe0000000000) + UINT64_C(0x##x))
 typedef struct {
-    U stop, missing, width, reads, writes, actions, request, physical;
-    unsigned status, request_ready;
-} register_cpu_result;
-typedef struct {
     const pmap_bootstrap_dt_bus *bus;
     pmap_bootstrap_dt_state *s;
-    register_cpu_result *r;
+    sptm_register_cpu_entry_result *r;
     jmp_buf fault;
 } Context;
 
@@ -131,7 +127,7 @@ static void execute(Context *h, U entry) {
 }
 int vm_sptm_register_cpu_entry_reference(
     const pmap_bootstrap_dt_bus *bus, U entry,
-    const pmap_bootstrap_dt_state *input, register_cpu_result *result,
+    const pmap_bootstrap_dt_state *input, sptm_register_cpu_entry_result *result,
     pmap_bootstrap_dt_state *out) {
     if (!bus || !input || !result || !out)
         return 4;
