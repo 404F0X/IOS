@@ -60,7 +60,10 @@ typedef struct {
  * boot arguments, the four SMR domains and PE console configuration.
  * 8033060 builds the timeout names. The SecureDT return sites 80332E4,
  * 8033304, 8033524 and 8033570 resume the lookup and scaling decisions.
- * 8736B94 consumes the published timeouts and the running RTC divisor. */
+ * 8736B94 consumes the published timeouts and the running RTC divisor.
+ * The early LOCKS callbacks publish attributes, compact IDs, lock
+ * objects, hash buckets and the master SMR worker. At 8730D00 the
+ * dispatcher commits its upper phase and restores the arm_init caller. */
 int vm_pmap_bootstrap_phystokv_reference(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,

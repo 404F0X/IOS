@@ -142,13 +142,19 @@ def check_loop(cc, own, report, rows, expected_callback, *, next_label=None):
     assert cpu.read(cells, TABLE, 66768) == cpu.read(before, TABLE, 66768)
     frame = own["state"]["cpu"]
     assert frame["sp"] == cc["sp"] and frame["x"][22] == cursor
-    assert frame["x"][30] == RETURN
-    assert frame["x"][0] == int.from_bytes(cpu.read(cells, cursor + 16, 8), "little")
     calls = [event["value"] for event in own["architecture_events"] if event["pc"] == CALL]
     expected = [B + (r[2] & 0xFFFFFFFF) for r in rows.values()]
     if cc["entry"] != HEAD:
         assert expected.pop(0) == cc["entry"]
-    assert calls == expected + [expected_callback]
+    if expected_callback is not None:
+        assert frame["x"][30] == RETURN
+        assert frame["x"][0] == int.from_bytes(cpu.read(cells, cursor + 16, 8), "little")
+        expected.append(expected_callback)
+        report["next_arg"] = hex(frame["x"][0])
+    else:
+        assert own["result"]["stop"] == B + 0x8730D00
+        assert int.from_bytes(cpu.read(cells, cursor, 4), "little") > frame["x"][19]
+    assert calls == expected
     early = dispatch.early
     for address, length in [(early.RECORD, 128), (dispatch.TICKS, 8), (dispatch.SWAP, 4)]:
         assert cpu.read(cells, address, length) == cpu.read(before, address, length)
@@ -168,7 +174,7 @@ def check_loop(cc, own, report, rows, expected_callback, *, next_label=None):
         report.update(logged_subsystem=next_label.decode(), trace_index=index + 1,
                       software_counter=hex(stamp))
     report.update(first=min(rows), last=max(rows), cursor=hex(cursor), cursor_stores=len(moves),
-                  next_arg=hex(frame["x"][0]), architecture_events=len(own["architecture_events"]))
+                  architecture_events=len(own["architecture_events"]))
     return cells
 
 

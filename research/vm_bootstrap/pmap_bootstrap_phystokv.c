@@ -1047,9 +1047,9 @@ static void finish_startup_sort(Context *h) {
     h->result->stop = K(8730c94);
 }
 
-static void startup_log(Context *h) {
+static void startup_log(Context *h, U caller) {
     U *x = h->state.cpu.x;
-    set(h, 30, K(8730ce8));
+    set(h, 30, caller);
     set(h, 30, cpu_action(h, 17, K(805340c), UINT64_C(0xd503237f)));
     h->state.cpu.sp -= 0x50;
     U sp = h->state.cpu.sp;
@@ -1088,7 +1088,7 @@ static void startup_log(Context *h) {
     restore_caller(h, K(80534a4), sp + 0x38, 19);
     h->state.cpu.sp += 0x50;
     U next = cpu_action(h, 18, K(80534ac), UINT64_C(0xd65f0fff));
-    if (next != K(8730ce8))
+    if (next != caller)
         stop(h, 4, next, next, 0);
 }
 
@@ -1123,7 +1123,7 @@ static void dispatch_startup_record(Context *h) {
     set(h, 8, (uint32_t)(x[8] - 1));
     write_word(h, K(8730cdc), reg(h, 20, K(8730cdc)) + 0xe04, 4, x[8]);
     set(h, 0, read_word(h, K(8730ce0), cursor, 4));
-    startup_log(h);
+    startup_log(h, K(8730ce8));
     set(h, 8, read_word(h, K(8730ce8), cursor + 8, 8));
     set(h, 0, read_word(h, K(8730ce8), cursor + 16, 8));
     set(h, 17, 0x2abe);
@@ -1140,6 +1140,24 @@ static void advance_startup_record(Context *h) {
     set(h, 22, reg(h, 22, K(8730cf4)) + 24);
     write_word(h, K(8730cf8), reg(h, 21, K(8730cf8)) + 0xb18, 8, h->state.cpu.x[22]);
     h->result->stop = K(8730cc4);
+}
+
+static void finish_startup_dispatch(Context *h) {
+    set(h, 0, reg(h, 19, K(8730d00)));
+    startup_log(h, K(8730d08));
+    write_word(h, K(8730d08), reg(h, 20, K(8730d08)) + 0xe04, 4, reg(h, 19, K(8730d08)));
+    U sp = h->state.cpu.sp;
+    restore_caller(h, K(8730d0c), sp + 0x30, 29);
+    restore_caller(h, K(8730d0c), sp + 0x38, 30);
+    for (unsigned i = 0; i < 3; ++i) {
+        U pc = K(8730d10) + 4 * i;
+        U pair = sp + 0x20 - 16 * i;
+        restore_caller(h, pc, pair, 20 + 2 * i);
+        restore_caller(h, pc, pair + 8, 19 + 2 * i);
+    }
+    h->state.cpu.sp += 0x40;
+    h->result->stop = cpu_action(h, 18, K(8730d1c), UINT64_C(0xd65f0fff));
+    h->result->returned = 1;
 }
 
 #include "pmap_bootstrap_startup_tunable.inc"
@@ -1163,6 +1181,19 @@ static U startup_umulh(U a, U b) {
 
 #include "pmap_bootstrap_startup_timeout.inc"
 #include "pmap_bootstrap_startup_lock_timeout.inc"
+#include "pmap_bootstrap_startup_compact.inc"
+#include "pmap_bootstrap_startup_groups.inc"
+
+/* Single boot CPU. Each LDADD consumes the old 32-bit counter and
+ * publishes the increment on the same bus before any later instruction. */
+static void startup_lock_add(Context *h, U pc, U address, unsigned dest, U value) {
+    U prior = read_word(h, pc, address, 4);
+    write_word(h, pc, address, 4, (uint32_t)(prior + value));
+    set(h, dest, prior);
+}
+
+#include "pmap_bootstrap_startup_locks.inc"
+#include "pmap_bootstrap_startup_lock_tail.inc"
 
 /* The fourth startup record requests /defaults and a named property.
  * Both calls run on this stack via vm_pmap_bootstrap_dt_service. */
@@ -1343,6 +1374,7 @@ typedef void (*StartupHandler)(Context *);
 static StartupHandler startup_handler(U entry) {
     switch (entry) {
     case K(8730cf4): return advance_startup_record;
+    case K(8730d00): return finish_startup_dispatch;
     case K(8730e98): return startup_tunable;
     case K(8730a90): return startup_smr_interval;
     case K(872ce18): return startup_percpu;
@@ -1365,6 +1397,18 @@ static StartupHandler startup_handler(U entry) {
     case K(8033524): return timeout_base_scale;
     case K(8033570): return timeout_chosen_scale;
     case K(8736b94): return startup_lock_timeout;
+    case K(872ff20): return startup_lock_defaults;
+    case K(872fef0): return startup_lock_attr;
+    case K(872ffa0): return startup_lock_group;
+    case K(7ffd990): return startup_compact_table_lock;
+    case K(8730360): return startup_mutex;
+    case K(87303b4): return startup_rw;
+    case K(873043c): return startup_spin;
+    case K(8730490): return startup_simple;
+    case K(87304b0): return startup_ticket;
+    case K(873169c): return startup_lock_single;
+    case K(87334ac): return startup_lock_arrays;
+    case K(805098c): return startup_lock_master;
     default: return NULL;
     }
 }

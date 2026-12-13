@@ -639,6 +639,42 @@ The fourth trace record is `locks` at software tick 0x100048.
 Resume `record-250/{step-target.json.gz,C-v1/step-C.json.gz}` at
 872FF20 with SP 7E7EC0 and cursor AC709C8.
 
+### LOCKS and the return from kernel_startup_bootstrap
+
+Run `pmap_bootstrap_startup_groups_check.py` and then
+`pmap_bootstrap_startup_locks_check.py` from the same CPU6 checkpoint.
+The first entry consumes the live phase, thread and stack after record
+250. The second starts with the first compact-table lock.
+
+| Checkpoint under `startup-locks` | Guest instructions | Ordered accesses | Next PC |
+| --- | ---: | ---: | --- |
+| records-251-568 | 68,286 | 32,187 | 7FFD990 |
+| records-569-806 | 12,982 | 7,520 | 873169C |
+| records-807-810 | 11,159 | 6,443 | 8730D00 |
+| arm-init-return | 31 | 22 | 814FAB4 |
+
+The first callback creates the compatibility group with ID zero, then
+clears its pointer in the array. The bit remains consumed. After 55
+attribute declarations and 262 named groups, both count and first free
+ID are 263. The allocator traverses four exhausted bitmap words and
+leaves 0xFFFFFFFFFFFFFF80 in the fifth. This run uses the preallocated
+first slab and the early single-CPU path.
+
+Three compact-table mutexes, 152 other mutexes, 38 RW locks, 31 spin
+locks, four simple locks and ten ticket locks follow. They perform
+223 increments in 180 group counters. The final four callbacks publish
+the workload mutex with group ID 52, link 512 and 64 hash buckets to
+themselves and initialize the master SMR worker at AB48100. The target
+and C sides both use the preceding group records for the IDs and counts.
+
+The first record in subsystem 4 remains at AC73E48. The upper bound of
+this invocation is 3. The final startup log call finds the phase already
+logged, leaves the four trace records intact and commits phase 3.
+Both actors restore SP 7E7F00 and X19–X29 from their respective pre-sort
+callers. The C side also restores its opaque register origins. Continue
+from `arm-init-return/{step-target.json.gz,C-v1/step-C.json.gz}` at
+814FAB4, the call to `timer_call_init` in `arm_init_sptm.c:725`.
+
 ## First registration and the guarded entry
 
 `sptm_register_cpu_entry.c` implements the actual first registration call
