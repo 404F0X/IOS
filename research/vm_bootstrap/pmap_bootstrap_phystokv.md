@@ -137,7 +137,7 @@ the missing DAIF read. The call remains live at SP 09B07D50.
 `source-limits.json` records two upstream gaps. The firmware template
 has ten CPU nodes, all marked waiting. XNU selects a running node in
 `osfmk/arm64/machine_routines.c:975`; the runtime topology result at
-K+7A65260 is absent. The cold windows also skip `814F9A4..814F9FC` for
+K+7A65260 is absent. The original windows skip `814F9A4..814F9FC` for
 CPU stacks and CpuDataEntries. BootArgs.virtBase=K+20000000 lies above
 the static per-CPU address.
 
@@ -195,6 +195,51 @@ From the repository root in the analysis WSL environment, run
 `python -B research/vm_bootstrap/pmap_bootstrap_at_check.py` then
 `python -B research/vm_bootstrap/pmap_bootstrap_topology_check.py`.
 Saved target and reference outputs are reused when present.
+
+## Boot stacks and CpuDataEntries on the 4028-byte branch
+
+`python -B research/vm_bootstrap/pmap_bootstrap_cpu_entries_check.py`
+continues the second cold window at 814F9A4. The results below live under
+`Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries`.
+The corresponding public code is in XNU 10063.141.1,
+`osfmk/arm64/sptm/arm_init_sptm.c:694–701`. The earlier CPU0 input remains
+explicit. The firmware template supplies no running CPU.
+
+The 22 KC instructions set the interrupt stack top to K+AC04000, store
+the signed interrupt stack pointer and set the exception stack top to
+K+AC0C000. They read the two copied BootArgs fields and publish the
+physical and virtual addresses of BootCpuData to the 16-byte slot at
+K+AB82168. The original and C executions use the same Unicorn signing
+backend with separate CPU instances and an explicit software profile.
+The comparison covers all seven memory accesses, known registers, the
+architecture event and 1,104 bytes of memory for this fragment.
+
+| Input | Result |
+| --- | --- |
+| `missing-apda` | Eight instructions and one store before the missing CPU input at 814F9C4 |
+| `inherited` | The previous virtual base K+20000000 produces PA 2FEAB4C630, below the declared physical base 3000000000 |
+| `linear` | An effective BootKC-rw base K+1E48000 produces PA 3008D04630 for K+AB4C630 |
+
+The effective base is a software consistency control. The previous AT
+translations for K+AB4B010 and K+AB4B610 each supply an anchor on the
+preceding page. The next page's expected CPU address comes independently
+from the kernel's `__percpu` file offset 3B48630 and its loader extent.
+The pinned m1n1 writer in `Q/sptm-main-bootargs/full-source` instead
+published K+10000000. With that base, a linear projection of the loader
+locations would require offsets D970000, A0A8000 and E1B8000 for BootKC-ro,
+BootKC-rx and BootKC-rw respectively. See `placement-check.json`.
+The runtime mapping across all three regions remains open.
+
+The linear branch changes the raw software BootArgs before the copy.
+Only the copy and physical prefix execute again (565 instructions).
+The resulting three changed words are the source, copy and gVirtBase.
+The caller frame matches and the intervening pmap stages leave those
+words untouched. The new cold registers feed 391 thread instructions,
+with 365 ordered public accesses matching the C trace. Each side then
+replays its own 29 + 23 + 1 active accesses and preserves the new stack
+fields and slot through the CPU-index handoff. Resume under
+`linear/active` using `percpu-physical-id-target.json.gz` and
+`C-v1/percpu-physical-id-C.json.gz` with their respective input files.
 
 ## Own raw reconstruction and unknown values
 

@@ -523,6 +523,38 @@ static void boot_cpu(Context *h) {
     enter_cpu_translation(h);
 }
 
+/* arm_init_sptm.c:694..701. The static stack labels are addresses.
+ * Only the CpuDataEntries physical field uses the saved BootArgs pair. */
+static void publish_boot_cpu_entry(Context *h) {
+    U cpu = reg(h, 23, K(814f9ac));
+    set(h, 9, K(ac04000));
+    write_word(h, K(814f9ac), cpu + 0x18, 8, h->state.cpu.x[9]);
+    set(h, 9, cpu + 0x10);
+    set(h, 16, K(ac04000));
+    U modifier = (h->state.cpu.x[9] & UINT64_C(0xffffffffffff)) | UINT64_C(0xe94d000000000000);
+    set(h, 17, modifier);
+    U signed_stack = modifier;
+    if (!h->bus || !h->bus->action ||
+        !h->bus->action(h->bus->opaque, 28, K(814f9c4), h->state.cpu.x[16], &signed_stack))
+        stop(h, 3, K(814f9c4), UINT64_C(0xdac10a30), 0);
+    h->result->actions++;
+    set(h, 16, signed_stack);
+    set(h, 9, K(ac0c000));
+    write_word(h, K(814f9d0), cpu + 0x10, 8, signed_stack);
+    write_word(h, K(814f9d4), cpu + 0x20, 8, h->state.cpu.x[9]);
+    set(h, 9, K(ab82168));
+    set(h, 10, K(79d89f0));
+    U slot = h->state.cpu.x[9] + (reg(h, 8, K(814f9e8)) << 4);
+    set(h, 8, slot);
+    U virt = read_word(h, K(814f9ec), K(79d89f0), 8);
+    U phys = read_word(h, K(814f9ec), K(79d89f8), 8);
+    set(h, 10, virt);
+    set(h, 9, phys + cpu - virt);
+    write_word(h, K(814f9f8), slot, 8, h->state.cpu.x[9]);
+    write_word(h, K(814f9f8), slot + 8, 8, cpu);
+    h->result->stop = K(814f9fc);
+}
+
 /* Context is owned by the caller of setjmp; it remains defined after a
  * longjmp. The pointer itself is never modified after setjmp. */
 static void execute(Context *h, U entry) {
@@ -533,6 +565,10 @@ static void execute(Context *h, U entry) {
         }
         if (!h->state.cpu.sp_known)
             stop(h, 5, entry, 31, 8);
+        if (entry == K(814f9a4)) {
+            publish_boot_cpu_entry(h);
+            return;
+        }
         if (entry == K(7fc0c20))
             zero_and_publish(h);
         else if (entry == K(8726c8c))
@@ -557,7 +593,7 @@ int vm_pmap_bootstrap_phystokv_reference(
     if (input)
         h.state = *input;
     if (!input || (entry != K(8726c8c) && entry != K(7fc0c20) && entry != K(814cc1c) &&
-                   entry != K(8726880) && entry != K(814ed38))) {
+                   entry != K(8726880) && entry != K(814ed38) && entry != K(814f9a4))) {
         result->status = 4;
         result->stop = result->missing = entry;
     } else {

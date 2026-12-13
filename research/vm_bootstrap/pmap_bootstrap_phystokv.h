@@ -25,7 +25,10 @@ typedef struct {
  * supplies DAIF read (9), mask (23), AT (24, input X0), ISB (25), PAR
  * read (26), and DAIF restore (27, input X2) on its own CPU bank.
  * 814ED38 consumes the selected row's physical CPU ID. A successful
- * handoff at A8C8CC4 has status 0 and returned 0. */
+ * handoff at A8C8CC4 has status 0 and returned 0.
+ * The separate 814F9A4 arm_init entry publishes the boot CPU stacks and
+ * CpuDataEntries slot before thread_bootstrap. Action 28 consumes X16
+ * and X17 (in/out) and returns the signed stack pointer in the latter. */
 int vm_pmap_bootstrap_phystokv_reference(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,

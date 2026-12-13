@@ -71,7 +71,7 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 原684B与J717AP /defaults 4028B已过清零、629 PTD、线程及两次kvtophys；软件AP 16K TTBR1/DAIF各70词，缺表与无效PTE分支通过。J717AP /cpus独立十行1490词产phys_id 0..5、256..259，CPU0字段接活动栈各7词至sptm_cpu_id入口A8C8CC4，LR=814ED40。接 Q/{pmap-bootstrap-phystokv,pmap-bootstrap-defaults/phystokv}/zero/thread/ap/mapped/cpu-id/{percpu-physical-id-target.json.gz,C-v1/percpu-physical-id-C.json.gz}。待接服务返回、完整拓扑、真实AP表、814F9A4..9FC及88条IO；见pmap_bootstrap_phystokv.md。
+- 21G93 原684B与J717AP /defaults 4028B已过清零、629 PTD、线程及两次kvtophys；独立十行1490词产phys_id 0..5、256..259。4028B已补814F9A4..9FC栈与CpuDataEntries；读写段线性控制K+1E48000与PA3008D04630吻合，m1n1发布K+10000000，三段无法套统一位移。接 Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/active/{percpu-physical-id-target.json.gz,C-v1/percpu-physical-id-C.json.gz}，sptm_cpu_id入口A8C8CC4，LR=814ED40。待接服务返回、完整拓扑、真实AP表及88条IO；见pmap_bootstrap_phystokv.md。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 

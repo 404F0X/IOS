@@ -1797,3 +1797,9 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 - 两份有效映射各70词、23次访问、15个架构事件，两个物理地址为3008D03010/3610；缺表在AT停、显式无效PTE产生PAR=80F并恢复DAIF后停8726B20。证据Q/{pmap-bootstrap-phystokv,pmap-bootstrap-defaults/phystokv}/zero/thread/ap/*/C-v1/checks.json。
 - 21G93 在独立 DT 组件入口逐行执行 815BA2C..815BA5C，预期 SecureDT 读取 J717AP 十个 reg，经实际 0x78 步长写出各自 phys_id，与单独 C 解析一致。若CPU0写入缺失、非零行对不上或需引用另一生命周期RAM则排除。仅把已产生的CPU0字段供给活动pmap。
 - /cpus十个独立行片段1490词，实际815C724读取各自子节点、815BA5C写row+4，C解析十个phys_id一致（0..5、256..259）。仅CPU0四字节接两套原活动栈，各7词1读至A8C8CC4，SP=09B07D70，LR=814ED40。证据上述ap/mapped/{topology-rows/checks,cpu-id/C-v1/checks}.json，行片段共用684B输出。
+- 21G93 补齐 arm_init 814F9A4..9FC 的中断栈、异常栈及 CpuDataEntries 发布。旧 BootArgs 预计产生范围外的 PA；新增软件对照从 BootKC-rw 连续加载位置推导 virtBase，自 raw BootArgs 复制起验证受影响代码。若 CPU 地址与文件页摆放不符、旧访问读值改变而未重新执行或 C 与原指令不一致则排除。
+- 4028B新软件virtBase=K+1E48000，自raw重跑复制与physical-prefix 565词，42902次公共访问与C相同；缺APDA停814F9C4。显式软件CPU的22词产CPU条目，原输入PA=2FEAB4C630越出软件内存，加载布局对照PA=3008D04630与__percpu文件偏移3B48630吻合。证据Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/{missing-apda,inherited,linear}/C-v1/checks.json。
+- 将新增栈及CPU条目接回线性布局分支：预计新寄存器入口执行线程复制后，其365次公开访存与C同序，后续pmap各阶段可重放到原停点，栈和CPU条目保留。若任一读取不符、出现额外RAM差异或签名后现场被覆盖则排除。
+- 线性对照已在新入口运行391条线程指令，365次公开访问及3个线程寄存器匹配，重放29+23+1访问到A8C8CC4，保留864299个已知字节、24个符号字节。证据 cpu-entries/linear/active/C-v1/checks.json。
+- 用前一版两次独立AT输出推算只覆盖 BootKC-rw 的线性基址，再用BootCpuData所在文件区间独立预测下一页PA；对照m1n1既有BootArgs发布与三段装载偏移。若两个锚点不一致则排除局部线性控制，若三段位移不同则排除全局统一线性映射。
+- 旧原指令AT和C表遍历各自的两个地址均导出K+1E48000，下一页CPU PA与文件区间独立推算一致。m1n1 writer发布K+10000000，按BootKC-ro/rx/rw装载位置线性投影分别需D970000/A0A8000/E1B8000，排除统一位移。见cpu-entries/placement-check.json。
