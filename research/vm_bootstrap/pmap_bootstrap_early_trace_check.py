@@ -15,6 +15,7 @@ LABEL = b"kernel_startup_bootstrap"
 REGISTERS = {
     TPIDR: (0xD538D089, "tpidr_el1"),
     B + 0x872CE20: (0xD538D089, "tpidr_el1"),
+    B + 0x8730A04: (0xD538D088, "tpidr_el1"),
     COUNTER: (0xD53BE0CC, "cntvctss_el0"),
 }
 

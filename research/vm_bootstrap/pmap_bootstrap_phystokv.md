@@ -593,6 +593,23 @@ AB9A308 is `54435F5F-1FB9-373A-9FEF-D4640A2C54FB`, matching the
 archived iPad panic. The final command-line lookup for `debug` uses
 the same boot arguments. The next cursor is AC70458, at record 193.
 
+### Completing TUNABLES on CPU6
+
+`pmap_bootstrap_startup_tail_check.py` consumes the two record-192
+return frames. The 48 remaining records take 3,646 guest instructions
+and 1,620 ordered memory accesses including the first TIMEOUTS dispatch.
+The split is 24 per-CPU declarations, 16 SFI classes, four SMR domains,
+and one each of zone fixup, SK boot check, BSD options and console setup.
+
+Each SFI row receives the class continuation and both strings' pointers
+from the original registration. Each SMR domain publishes its embedded
+storage address minus 6 × 128. The live SK argument copy has a clear
+bootstrapped byte. Zone limits are 95 and 5,000, darkboot is zero and
+serial output is disabled. The first two trace records survive. Record
+three contains `timeouts` at software tick 0x100030. The next frame is
+`startup-tunable-tail/records-193-240`, PC 8033060, cursor AC708D8,
+X0 AB30290, LR 8730CF4.
+
 ## First registration and the guarded entry
 
 `sptm_register_cpu_entry.c` implements the actual first registration call

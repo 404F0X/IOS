@@ -1146,6 +1146,8 @@ static void advance_startup_record(Context *h) {
 #include "pmap_bootstrap_startup_stack.inc"
 #include "pmap_bootstrap_startup_uuid.inc"
 #include "pmap_bootstrap_startup_format.inc"
+#include "pmap_bootstrap_startup_parameters.inc"
+#include "pmap_bootstrap_startup_sfi.inc"
 
 /* The fourth startup record requests /defaults and a named property.
  * Both calls run on this stack via vm_pmap_bootstrap_dt_service. */
@@ -1273,7 +1275,80 @@ static void startup_percpu(Context *h) {
     h->result->returned = 1;
 }
 
-static void execute(Context *h, U entry, int follow_tunables) {
+/* exclaves_check_sk consumes the copy published earlier in arm_init. */
+static void startup_check_sk(Context *h) {
+    U args = read_word(h, K(872d320), K(7ad54b0), 8);
+    set(h, 8, read_word(h, K(872d324), args + 0xc0, 1));
+    if (h->state.cpu.x[8]) {
+        set(h, 8, 1);
+        set(h, 9, K(aba5000));
+        write_word(h, K(872d334), K(aba5da0), 4, 1);
+    }
+    h->result->stop = reg(h, 30, K(872d338));
+    h->result->returned = 1;
+}
+
+/* PE_init_kprintf_config, pexpert/arm/pe_kprintf.c:37-55. */
+static void startup_kprintf_config(Context *h) {
+    U *x = h->state.cpu.x;
+    U caller = reg(h, 30, K(8738414));
+    set(h, 30, cpu_action(h, 17, K(8738414), UINT64_C(0xd503237f)));
+    h->state.cpu.sp -= 0x20;
+    U sp = h->state.cpu.sp;
+    save_caller(h, K(873841c), sp + 0x10, 29);
+    save_caller(h, K(873841c), sp + 0x18, 30);
+    set(h, 29, sp + 0x10);
+    set(h, 8, read_word(h, K(8738428), K(7ad54c8), 4));
+    if (!x[8]) {
+        set(h, 8, K(70afc81));
+        set(h, 9, 0x26);
+        write_word(h, K(873845c), sp, 8, x[8]);
+        write_word(h, K(873845c), sp + 8, 8, x[9]);
+        set(h, 0, K(70afc5a));
+        set(h, 30, K(873846c));
+        stop(h, 4, K(872d078), K(872d078), 0);
+    }
+    set(h, 8, read_word(h, K(8738434), K(7ad5578), 1));
+    if (x[8] & 8) {
+        set(h, 8, K(7ad5000));
+        write_word(h, K(8738440), K(7ad54c0), 1, 0);
+    }
+    restore_caller(h, K(8738444), sp + 0x10, 29);
+    restore_caller(h, K(8738444), sp + 0x18, 30);
+    h->state.cpu.sp += 0x20;
+    U next = cpu_action(h, 18, K(873844c), UINT64_C(0xd65f0fff));
+    if (next != caller)
+        stop(h, 4, next, next, 0);
+    h->result->stop = next;
+    h->result->returned = 1;
+}
+
+typedef void (*StartupHandler)(Context *);
+
+static StartupHandler startup_handler(U entry) {
+    switch (entry) {
+    case K(8730cf4): return advance_startup_record;
+    case K(8730e98): return startup_tunable;
+    case K(8730a90): return startup_smr_interval;
+    case K(872ce18): return startup_percpu;
+    case K(8052c14): return startup_stack;
+    case K(872ceb0): return startup_uuid;
+    case K(8497994): return startup_snprintf;
+    case K(84979dc): return finish_uuid_format;
+    case K(872cf1c): return finish_panic_init;
+    case K(8730d20): return enter_dt_tunable;
+    case K(8730d4c): return dt_tunable_property;
+    case K(87324fc): return startup_zone_tunables;
+    case K(873090c): return startup_sfi;
+    case K(872d318): return startup_check_sk;
+    case K(84156d4): return startup_parse_bsd_args;
+    case K(87309b8): return startup_late_register;
+    case K(8738414): return startup_kprintf_config;
+    default: return NULL;
+    }
+}
+
+static void execute(Context *h, U entry, int follow_tunables, StartupHandler handler) {
     if (!setjmp(h->fault)) {
         for (unsigned j = 0; j < 31; j++) {
             if (((h->state.cpu.known_mask >> j) & 1) != (h->state.origin[j] == 0))
@@ -1281,6 +1356,10 @@ static void execute(Context *h, U entry, int follow_tunables) {
         }
         if (!h->state.cpu.sp_known)
             stop(h, 5, entry, 31, 8);
+        if (handler) {
+            handler(h);
+            return;
+        }
         if (entry == K(7fc5a44)) {
             set_current_thread(h);
             return;
@@ -1327,50 +1406,6 @@ static void execute(Context *h, U entry, int follow_tunables) {
                 h->result->returned = 0;
             }
         }
-        if (entry == K(8730cf4)) {
-            advance_startup_record(h);
-            return;
-        }
-        if (entry == K(8730e98)) {
-            startup_tunable(h);
-            return;
-        }
-        if (entry == K(8730a90)) {
-            startup_smr_interval(h);
-            return;
-        }
-        if (entry == K(872ce18)) {
-            startup_percpu(h);
-            return;
-        }
-        if (entry == K(8052c14)) {
-            startup_stack(h);
-            return;
-        }
-        if (entry == K(872ceb0)) {
-            startup_uuid(h);
-            return;
-        }
-        if (entry == K(8497994)) {
-            startup_snprintf(h);
-            return;
-        }
-        if (entry == K(84979dc)) {
-            finish_uuid_format(h);
-            return;
-        }
-        if (entry == K(872cf1c)) {
-            finish_panic_init(h);
-            return;
-        }
-        if (entry == K(8730d20)) {
-            enter_dt_tunable(h);
-            return;
-        }
-        if (entry == K(8730d4c)) {
-            dt_tunable_property(h);
-            return;
-        }
         if (entry == K(8730de8) || entry == K(8730e0c)) {
             finish_dt_tunable(h, entry);
             return;
@@ -1408,21 +1443,19 @@ static int run_reference(
     Context h = {.bus = bus, .result = result};
     if (input)
         h.state = *input;
-    if (!input || (entry != K(8726c8c) && entry != K(7fc0c20) && entry != K(814cc1c) &&
+    StartupHandler handler = startup_handler(entry);
+    if (!input || (!handler && entry != K(8726c8c) && entry != K(7fc0c20) && entry != K(814cc1c) &&
                    entry != K(8726880) && entry != K(814ed38) &&
                    entry != K(814f984) && entry != K(814f9a4) && entry != K(814f9fc) &&
                    entry != K(814f96c) && entry != K(814fa50) &&
                    entry != K(814fa7c) && entry != K(841b9ac) && entry != K(7fc5a44) &&
                    entry != K(814fab0) && entry != K(8730c20) &&
-                   entry != K(8730c94) && entry != K(8730cc4) && entry != K(8730cf4) &&
-                   entry != K(8730e98) && entry != K(8730d20) && entry != K(8730d4c) &&
-                   entry != K(8730de8) && entry != K(8730e0c) && entry != K(8730a90) &&
-                   entry != K(872ce18) && entry != K(8052c14) && entry != K(872ceb0) &&
-                   entry != K(8497994) && entry != K(84979dc) && entry != K(872cf1c))) {
+                   entry != K(8730c94) && entry != K(8730cc4) &&
+                   entry != K(8730de8) && entry != K(8730e0c))) {
         result->status = 4;
         result->stop = result->missing = entry;
     } else {
-        execute(&h, entry, follow_tunables);
+        execute(&h, entry, follow_tunables, handler);
     }
     h.state.cpu.q_known = (h.state.q_known_mask == UINT64_C(0xffffffff));
     if (out)

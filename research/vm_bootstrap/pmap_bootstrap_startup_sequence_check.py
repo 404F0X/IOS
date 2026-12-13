@@ -130,7 +130,7 @@ def run(out, lib, bound, pair):
     return target, own, report
 
 
-def check_loop(cc, own, report, rows, expected_callback):
+def check_loop(cc, own, report, rows, expected_callback, *, next_label=None):
     cells = memory(own["blocks"])
     before = memory(cc["blocks"])
     moves = [(pc, int.from_bytes(bytes.fromhex(raw), "little"))
@@ -149,9 +149,24 @@ def check_loop(cc, own, report, rows, expected_callback):
     if cc["entry"] != HEAD:
         assert expected.pop(0) == cc["entry"]
     assert calls == expected + [expected_callback]
-    for address, length in [(dispatch.early.INDEX, 4), (dispatch.early.RECORD, 128),
-                            (dispatch.TICKS, 8), (dispatch.SWAP, 4), (PHASE, 4)]:
+    early = dispatch.early
+    for address, length in [(early.RECORD, 128), (dispatch.TICKS, 8), (dispatch.SWAP, 4)]:
         assert cpu.read(cells, address, length) == cpu.read(before, address, length)
+    for address in (early.INDEX, dispatch.LOGGED, PHASE):
+        prior = int.from_bytes(cpu.read(before, address, 4), "little")
+        current = int.from_bytes(cpu.read(cells, address, 4), "little")
+        assert current == prior + int(next_label is not None)
+    if next_label is not None:
+        index = int.from_bytes(cpu.read(before, early.INDEX, 4), "little")
+        record = early.RECORD + 64 * index
+        assert cpu.read(cells, early.RECORD, 64 * index) == cpu.read(before, early.RECORD, 64 * index)
+        stamp = int.from_bytes(cpu.read(cells, record, 8), "little")
+        prior = int.from_bytes(cpu.read(before, record - 64, 8), "little")
+        assert stamp == prior + dispatch.TICK == cc["sample"]
+        assert cpu.read(cells, record + 8, 40) == next_label.ljust(40, b"\0")
+        assert cpu.read(cells, record + 48, 4) == struct.pack("<I", 0x07020010)
+        report.update(logged_subsystem=next_label.decode(), trace_index=index + 1,
+                      software_counter=hex(stamp))
     report.update(first=min(rows), last=max(rows), cursor=hex(cursor), cursor_stores=len(moves),
                   next_arg=hex(frame["x"][0]), architecture_events=len(own["architecture_events"]))
     return cells
@@ -209,6 +224,31 @@ def run_tunables(k, root, out, lib):
     finish(out, report)
 
 
+def percpu_slots(k, out, rows, cold):
+    slots = []
+    for index, (_, _, func, slot) in rows.items():
+        if func & 0xFFFFFFFF != PERCPU - B:
+            continue
+        raw, source = section(k, slot, 8)
+        base = pointer(raw, 0)
+        clock.add_storage(cold, dict(enumerate(struct.pack("<Q", base), slot)))
+        slots.append(dict(record=index, address=slot, raw=raw.hex(), source=source, base=base))
+    save(out / "percpu-declarations.json", slots)
+    return slots
+
+
+def fill_mutable(pair, cold, ranges):
+    for c in pair:
+        cells = memory(c["blocks"])
+        for address, length in ranges:
+            for a in range(address, address + length):
+                cells.setdefault(a, cold[a])
+        c["blocks"] = cpu.blocks(cells)
+    for address, length in ranges:
+        for a in range(address, address + length):
+            del cold[a]
+
+
 def run_percpu(k, parent, out, lib):
     if (out / "C-v1/checks.json").exists():
         return
@@ -223,50 +263,37 @@ def run_percpu(k, parent, out, lib):
     loop_dir = out / "loop"
     loop_dir.mkdir(exist_ok=True)
     lw, ld, _ = bind_loop(k, loop_dir)
-    slots = []
-    for index, (_, _, func, slot) in rows.items():
-        if index == 175:
-            assert func & 0xFFFFFFFF == STACK - B and slot == 0
-            continue
-        assert func & 0xFFFFFFFF == PERCPU - B
-        raw, source = section(k, slot, 8)
-        base = pointer(raw, 0)
-        clock.add_storage(cold, dict(enumerate(struct.pack("<Q", base), slot)))
-        slots.append(dict(record=index, address=slot, raw=raw.hex(), source=source, base=base))
-    save(out / "percpu-declarations.json", slots)
-    for c in pair:
-        cells = memory(c["blocks"])
-        for address, n in stack.MUTABLE_STORAGE:
-            for a in range(address, address + n):
-                cells.setdefault(a, cold[a])
-        c["blocks"] = cpu.blocks(cells)
-    for address, n in stack.MUTABLE_STORAGE:
-        for a in range(address, address + n):
-            del cold[a]
+    assert rows[175][2] & 0xFFFFFFFF == STACK - B and rows[175][3] == 0
+    slots = percpu_slots(k, out, rows, cold)
+    assert len(slots) == 29
+    fill_mutable(pair, cold, stack.MUTABLE_STORAGE)
     bound = sw | pw | tw | lw, sd | pd | td | ld, cold
     target, own, report = run(out, lib, bound, pair)
     cells = check_loop(pair[1], own, report, rows, PANIC)
-    frame = pair[1]
+    check_percpu(pair[1], own, report, cells, slots)
+    size = int.from_bytes(cpu.read(cells, stack.SIZE, 8), "little")
+    addr_mask, kernel_mask = struct.unpack("<QQ", cpu.read(cells, stack.ADDRESS_MASK, 16))
+    assert (size, addr_mask, kernel_mask) == (0x4000, 0x3FFF, 0xFFFFFFFFFFFFC000)
+    assert target["trace"].count(STACK) == target["trace"].count(B + 0x870136C) == 1
+    report.update(kernel_stack_size=size, stack_addr_mask=hex(addr_mask), kernel_stack_mask=hex(kernel_mask))
+    finish(out, report)
+
+
+def check_percpu(frame, own, report, cells, slots):
     initial = memory(frame["blocks"])
     thread = frame["architecture"]["tpidr_el1"]
     cpu_data = int.from_bytes(cpu.read(initial, thread + 0x1A0, 8), "little")
     number = int.from_bytes(cpu.read(initial, cpu_data, 2), "little", signed=True)
     assert number == 6
     events = [e for e in own["architecture_events"] if e["pc"] == PERCPU + 8]
-    assert len(events) == len(slots) == 29 and all(e["value"] == thread for e in events)
+    assert len(events) == len(slots) and all(e["value"] == thread for e in events)
     slot_writes = [(address, int.from_bytes(bytes.fromhex(raw), "little"))
                    for mode, pc, address, n, raw, _ in own["accesses"] if pc == PERCPU + 24]
     assert slot_writes == [(s["address"], s["base"] - (number << 14)) for s in slots]
     for address, value in slot_writes:
         assert int.from_bytes(cpu.read(cells, address, 8), "little") == value
-    size = int.from_bytes(cpu.read(cells, stack.SIZE, 8), "little")
-    addr_mask, kernel_mask = struct.unpack("<QQ", cpu.read(cells, stack.ADDRESS_MASK, 16))
-    assert (size, addr_mask, kernel_mask) == (0x4000, 0x3FFF, 0xFFFFFFFFFFFFC000)
-    assert target["trace"].count(STACK) == target["trace"].count(B + 0x870136C) == 1
     report.update(thread=hex(thread), cpu_data=hex(cpu_data), logical_cpu=number,
-                  adjusted_slots=len(slots), offset=hex(number << 14), kernel_stack_size=size,
-                  stack_addr_mask=hex(addr_mask), kernel_stack_mask=hex(kernel_mask))
-    finish(out, report)
+                  adjusted_slots=len(slots), offset=hex(number << 14))
 
 
 def run_uuid(k, parent, out, lib):
