@@ -57,7 +57,10 @@ typedef struct {
  * to panic_init at 872CF1C. The latter resumes the boot argument scan.
  * The final TUNABLES callbacks use the same thread, argument blocks
  * and phase for zone defaults, SFI classes, the SK startup flag, BSD
- * boot arguments, the four SMR domains and PE console configuration. */
+ * boot arguments, the four SMR domains and PE console configuration.
+ * 8033060 builds the timeout names. The SecureDT return sites 80332E4,
+ * 8033304, 8033524 and 8033570 resume the lookup and scaling decisions.
+ * 8736B94 consumes the published timeouts and the running RTC divisor. */
 int vm_pmap_bootstrap_phystokv_reference(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,

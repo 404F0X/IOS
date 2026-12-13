@@ -1149,6 +1149,21 @@ static void advance_startup_record(Context *h) {
 #include "pmap_bootstrap_startup_parameters.inc"
 #include "pmap_bootstrap_startup_sfi.inc"
 
+/* High half of the unsigned product, shared by the timeout scale
+ * saturation and the legacy lock time conversion. */
+static U startup_umulh(U a, U b) {
+    U a0 = (uint32_t)a, a1 = a >> 32;
+    U b0 = (uint32_t)b, b1 = b >> 32;
+    U low = a0 * b0;
+    U middle = a1 * b0 + (low >> 32);
+    U carry = middle >> 32;
+    middle = (uint32_t)middle + a0 * b1;
+    return a1 * b1 + carry + (middle >> 32);
+}
+
+#include "pmap_bootstrap_startup_timeout.inc"
+#include "pmap_bootstrap_startup_lock_timeout.inc"
+
 /* The fourth startup record requests /defaults and a named property.
  * Both calls run on this stack via vm_pmap_bootstrap_dt_service. */
 static void enter_dt_tunable(Context *h) {
@@ -1344,6 +1359,12 @@ static StartupHandler startup_handler(U entry) {
     case K(84156d4): return startup_parse_bsd_args;
     case K(87309b8): return startup_late_register;
     case K(8738414): return startup_kprintf_config;
+    case K(8033060): return startup_timeout_names;
+    case K(80332e4): return timeout_lookup_chosen;
+    case K(8033304): return timeout_defaults;
+    case K(8033524): return timeout_base_scale;
+    case K(8033570): return timeout_chosen_scale;
+    case K(8736b94): return startup_lock_timeout;
     default: return NULL;
     }
 }

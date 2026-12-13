@@ -26,6 +26,8 @@ DT_RECORDS = {
 }
 LOGGED, PHASE, NAME = B + 0xABC8120, B + 0x7A92E04, B + 0x79D2FA0
 TICK = 24  # research/xnu_trace/check.py:41, software counter increment per read
+PROBE_SLOT, PROBE = B + 0x79C4000, B + 0x8724E98
+PROBE_CALLS = (B + 0x80330F4, B + 0x803316C, B + 0x80331E4, B + 0x8033264)
 
 
 def bind(k, out):
@@ -91,11 +93,16 @@ def initial_input(root, own, cold):
 
 
 def authenticate(machine, c, pc, word, pointer, modifier, events):
-    assert (pc, word, modifier) == (CALL, 0xD73F0911, 0x2ABE)
+    if pc in PROBE_CALLS:
+        assert (word, modifier) == (0xD73F0A11, PROBE_SLOT)
+        allowed = (PROBE,)
+    else:
+        assert (pc, word, modifier) == (CALL, 0xD73F0911, 0x2ABE)
+        allowed = (TUNABLE, DT_TUNABLE, SMR, c["stop_pc"], *c.get("startup_callbacks", ()))
     if not hasattr(machine, "_dispatch_cpu"):
         machine._dispatch_cpu = Architecture(c, {})
     dest = machine._dispatch_cpu.branch(word, pointer, modifier)
-    assert dest in (TUNABLE, DT_TUNABLE, SMR, c["stop_pc"], *c.get("startup_callbacks", ())), hex(dest)
+    assert dest in allowed, hex(dest)
     events.append(dict(kind=31, pc=pc, word=word, operand=pointer, modifier=modifier, value=dest))
     return dest
 
@@ -108,7 +115,7 @@ def original(c, words, decoded, *, limit=20000):
             machine.reg_write(GPR[16], signed)
             return True
         if op == "blraa":
-            dest = authenticate(machine, c, pc, word, machine.reg_read(GPR[8]),
+            dest = authenticate(machine, c, pc, word, machine.reg_read(GPR[(word >> 5) & 31]),
                                 machine.reg_read(GPR[17]), events)
             machine.reg_write(GPR[30], pc + 4)
             machine.reg_write(pte.ar.UC_ARM64_REG_PC, dest)

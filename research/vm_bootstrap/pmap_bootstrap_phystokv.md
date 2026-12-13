@@ -610,6 +610,35 @@ three contains `timeouts` at software tick 0x100030. The next frame is
 `startup-tunable-tail/records-193-240`, PC 8033060, cursor AC708D8,
 X0 AB30290, LR 8730CF4.
 
+### The ten TIMEOUTS records
+
+`pmap_bootstrap_startup_timeout_check.py` runs both saved inputs from
+8033060. The public algorithms are in `osfmk/kern/machine.c:1305-1495`
+and `osfmk/arm64/machine_routines.c:643-701`.
+
+| Checkpoint under `startup-timeouts` | Guest instructions | Ordered accesses | Next PC |
+| --- | ---: | ---: | --- |
+| records-241-249 | 91,434 | 18,409 | 8736B94 |
+| record-250 | 1,130 | 337 | 872FF20 |
+
+The first nine callbacks build four names each on the live stack.
+The 36 stack probes run before the corresponding buffer writes.
+Both machine-timeout paths miss on this tree. SecureDT uses 54 property
+calls to walk node names. The callbacks make 18 more for global scale.
+All 27 argument scans miss on `cpumask=64`. The published defaults in
+ticks are debug-ack 240,000, ticket-lock 3,000,000, lock 6,000,000,
+mutex-spin 240, lock-panic 12,582,912 and zero for all four physical
+access delay thresholds. Nonempty timeout nodes and non-null skip
+predicates remain separate execution boundaries.
+
+Record 250 scans four legacy arguments and uses the 24 MHz RTC to
+publish 250,000 microseconds. It writes the ticket timeout as half of
+the lock timeout and publishes 240 ticks in both spin thresholds.
+In this KC the `max_wfe_us` parser returns directly to the epilogue.
+The fourth trace record is `locks` at software tick 0x100048.
+Resume `record-250/{step-target.json.gz,C-v1/step-C.json.gz}` at
+872FF20 with SP 7E7EC0 and cursor AC709C8.
+
 ## First registration and the guarded entry
 
 `sptm_register_cpu_entry.c` implements the actual first registration call
