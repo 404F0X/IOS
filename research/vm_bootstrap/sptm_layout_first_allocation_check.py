@@ -52,7 +52,7 @@ def original(c,parent,checkpoint,out):
     return workspace.original(c,parent,out,resume=resume)
 
 
-def reference(c,stages,out):
+def reference(c,stages,out,*,continuation=None):
     lib=workspace.build(out/'workspace');alloclib=allocate.build(out/'allocator')
     serial=live.fixups.main.image.vr.pl.serial
     def run(ctx):
@@ -71,11 +71,14 @@ def reference(c,stages,out):
         alloclib.vm_sptm_boot_allocate_state_at_reference(C.byref(ctx['helper_bus']),base,
             base+0x87334,x,state.sp,base+0x88d20,8,ctx['helper_invoke'],None,C.byref(r),C.byref(s))
         if r.status and len(strict)==start[4]:strict.append([r.status,r.stop,r.missing,r.width])
-        return copy.deepcopy(dict(scope='layout-first-allocation',result=serial(r),final_state=serial(s),
+        data=copy.deepcopy(dict(scope='layout-first-allocation',result=serial(r),final_state=serial(s),
             entry_state=serial(state),accesses=rows[start[0]:],translated_accesses=paths[start[1]:],
             architecture_events=events[start[2]:],errors=errors[start[3]:],strict=strict[start[4]:],calls=calls[start[5]:],
             overlays=ctx['reader'].state()['overlays'],
             standard_pauth_keys={n:ctx['domain'].cpu.cpr_read(*enc)for n,enc in live.fixups.mmu.prior.KEY_ENCODINGS.items()}))
+        if continuation is not None:
+            data['continuation']=continuation(dict(ctx,allocation_result=r,allocation_state=s))
+        return data
     return workspace.reference(lib,c,stages,out,continuation=run)
 
 
