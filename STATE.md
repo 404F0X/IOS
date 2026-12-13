@@ -5,7 +5,7 @@
 - 本文件是唯一当前状态；完整历史事实继承Git457cdb2:STATE.md及各组件md，默认采信，不重新审计；长过程仅在EXPERIMENTS.md和外部结果目录。
 - R=C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS；P=同级recovered-artifacts；Q=C:/Users/Color_Fox/apple-research-generated/20261210。
 - 新结果经Q同名junction落G:/Hackergame/research/apple-research-results-20261212；WSL Codex-AppleResearch/researcher的G盘VHD独立于Docker，venv有Unicorn2.1.4/Capstone/gcc；证据research/recovery/。
-- 私有404F0X/IOS的work/m4-state-continuation和草稿PR#1可授权私有推送；已推送恢复点3f6de0e，本批实现源f4579b7及下列恢复包；保留无关typed_turnstile五个未跟踪文件。
+- 私有404F0X/IOS的work/m4-state-continuation和草稿PR#1可授权私有推送；前批已推送恢复点39c5a23，本批保存下列布局/分配实现与证据；保留无关typed_turnstile五个未跟踪文件。
 - F盘恢复路线结束，旧RAM/swap无可恢复输入，不再扫描；核心代码/现场已恢复，旧完整Ghidra/总报告未找回；证据Gitd7151e6及recovery-data/。
 - 目标内核10063.142.1~1，公开基线xnu-10063.141.1在P/sources；21G93/101全部292成员10743345执行词及SPTM/TXM/ANE/DT相同，AP用21G93 KC；证据research/recovery/{build_compare,rebind_21g93,rebind_data_21g93}.py。
 - 原iPad16,3/J717AP实机17.6.1/21G93，panic UUID54435f5f-1fb9-373a-9fef-d4640a2c54fb；最近USB为iPhone17,2/t8140/27.2.1，身份检查后已停采集，历史日志/sysdiagnose无新增BootArgs；证据Q/device-*。
@@ -38,6 +38,9 @@
 - CTRR四bound来自固件DATA_CONST初值59230/59238=MAX、59240/59248=0，已在SPTM-ro；88770后按自产descriptor flags20/40更新min/max，首次CTRR无需fixture补值；证据sptm_ctrr_bounds_producer.md。
 - SourceSPRR显式masked扩展直接复用固定m1n1原VREG_MASKED/ALIAS，在既有同handle上38case及别名反写通过，扩展创建CPU0/host操作0；旧state/默认build不变，硬件强制未知；证据sptm_ctrr_cold_source.md。
 - PC-aware88770→88A78新结构化C两case493新词通过，原phase/descriptor组minmax/VA分配/87A74真PAuth及87388B全RAM/knownCPU匹配；外层帧仍活跃，后续workspace待接；证据sptm_boot_layout_entry_relocated.md。
+- 显式base/profile8的87334 allocator三case2838新词通过，pool0/2真返回88D20，provider拒写保留counter=1；另保留2790词默认provider控制；证据sptm_boot_allocate_relocated.md及Q/sptm-boot-allocate-relocated/C-v2/checks.json。
+- 活跃layout88A78→88D1C的新workspace/metadata实现通过两局部case5153词及完整软件RAM17990词，生成256KiB metadata/19个descriptor页kind/16个metadata页kind，4094DCZVA、349572B全RAM及knownCPU匹配；证据sptm_boot_layout_workspace_relocated.md。
+- 同layout recipient首BL88D1C→87334→88D20接通，新1396词/总19386词、264730访问/365956B全RAM通过，PA30086A4000、85PAuth/4094DCZVA；是函数ABI，actualmain=false；初版统计标签已离线纠正，证据sptm_layout_first_allocation.md及Q/sptm-layout-first-allocation/report-v2/checks.json。
 - 显式同cold原m1n1 masked域连续CTRR→post新增62词（9261原词仅续接）通过：2074访问/321PAC/16vendor/320494B全RAM及source/alias相同，十二寄存器写后真RETAB返回；实际top=RAMend导致AVAILABLE零页884C4→94A84，firstAvail已提交、库存仍20；证据sptm_main_ctrr_cold_source.md。
 - linked DT init→CTRR→post→layout同recipient8576词通过phase5→7→15→63，下一88A78缺59250/8；旧workspace producer已实现但尚未接该caller；证据sptm_dt_initialize.md及composed/checks.json。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
@@ -68,5 +71,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 持续完成约定系统组件的代码、数据结构、跨组件原生状态及独立验证；完整启动、硬件、SEP/驱动均未完成，goal保持active。
+- 持续完成约定系统组件的代码、数据结构、跨组件原生状态及独立验证；完整启动、硬件、SEP/驱动均未完成；goal按用户要求paused，本次仅保存并推送既有成果。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

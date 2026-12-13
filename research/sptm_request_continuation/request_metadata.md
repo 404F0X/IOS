@@ -49,5 +49,11 @@ python -B -m research.sptm_request_continuation.request_metadata \
   --output "$RESULT_ROOT/sptm-request-metadata"
 ```
 
-后续接入位置是同一启动生命周期中的74f80/88770，输入需来自真实BootArgs及
-loader/物理页布局生产者；接完早期构造、loader和MMU过渡后再恢复原93e14 Frame。
+后续接入位置是新recipient同一启动生命周期中的74f80/88770，输入需来自BootArgs及
+loader/物理页布局生产者。接完构造和MMU过渡后，从该recipient自身重新进入93c60及
+其93ad0/93294前驱；旧request的93e14 Frame保留在原函数ABI域。
+
+93e1c的X20是93294返回的kind0x12页metadata行指针；X19是93ad0返回的kind0x11
+页metadata行指针。93e18..93e3c用`(X19-*594e0)`换算物理页，故两行必须属于当前
+dense表。后续还消费行+0xa的selector、5c758粒度描述符及其+0x78掩码，再于93e58
+调用86c4c；启动metadata之外，仍需生产运行期页类型、selector及实际PTE。
