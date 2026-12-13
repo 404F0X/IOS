@@ -66,7 +66,7 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- 新恢复包20261213-sptm-source-workspace-maintenance.tar.gz保存11scope/557文件/74209160B原文/5154691B压缩，源码130161e、依赖7c39d3d及roots-tables链；含全部新target/C/源码/失败/事件离线纠正及MANIFEST/RESTORE，打包无guest/C运行。
+- 最新恢复包20261213-sptm-regions-sort-loader-publication.tar.gz保存8scope/556文件/59803386B原文/3992673B压缩，源码7818d6f、前推79dd6b7，依赖source-workspace-maintenance及前链；各包保留target/C/源码/失败/离线纠正及MANIFEST/RESTORE，打包无guest/C运行。
 
 ## 当前假设与下一个实验
 - 默认same-main首依赖766C0 native vendor语义保留；新source软件top已产3009080000，下一接source发布→main消费，严格暴露BootArgs736B对SPTM1160B、熵192B对128B及source TrustCache gap；原生BootArgs/运行态ADT/blob仍缺。
