@@ -70,7 +70,7 @@
 
 ## 当前假设与下一个实验
 - 默认same-main首依赖766C0 native vendor保留；显式cold source域的新top已沿实际main到88A78，下一沿真实BootKC-rs bounds接layout workspace/root库存/reserve/commit，保留r2/r3范围/debug指针、熵192B对128B和TrustCache gap；原生BootArgs/运行态ADT/blob仍缺。
-- 新同MMU/full438 recipient自产source top3009080000→实际883D4自产SPTM-ro/BootKC-rs两descriptor→73878 workspace→明确88770 ABI→88F14库存通过65508新词/541702访问/874048B RAM/703PAC/7932DCZVA；metadata40000B与BootKC-rx分离，root30086A8000/30086AC000在自产SPTM-ro；下一实际reserve/commit，actual_same_main=false；证据sptm_source_layout_check.md。
+- 新同MMU/full438 recipient自产top3009080000→实际883D4两descriptor/workspace→明确88770 ABI→root库存65508词通过；再237961新词reserve/commit通过，2124reserve/38页commit，648615访问/923200B RAM/5215PAC、epoch2/2一致；metadata与BootKC-rx分离，root30086A8000/30086AC000在SPTM-ro；下一regions/qsort，actual_same_main=false；证据sptm_source_layout{,_tables}_check.md。
 - VM已接pmap_init_pte_page814105C及ptd_alloc814E924消费自产库存，已接实际pmap_page_alloc814CDE8（SPTM双参数，非PPL同名）；软件页真init/release/dequeue后停8727010缺7AD6480 dense metadata，native队列仍缺AB481A0，随后arm_vm_init815153C才发布first_avail；pmap_steal_memory8106464所调813CC90真实映射尚缺，完整原生物理启动仍待；LAB保持EXCLUDED。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
