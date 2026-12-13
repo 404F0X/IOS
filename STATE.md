@@ -66,6 +66,7 @@
 - 新恢复包20261212-sptm-main-T8132-ctrr-boundary.tar.gz保存实际T8132同main新树全部152证据文件/5734500B原文/816487B压缩及MANIFEST/RESTORE；源/依赖010d5f8，保全75101新词及首vendor严格现场。
 - 新恢复包20261212-sptm-cold-ctrr-layout-entry.tar.gz保存三scope的174证据文件/3712799B原文/629610B压缩及MANIFEST/RESTORE；源f4579b7、依赖3f6de0e，保全原macro/ABI layout及同cold连续零页现场。
 - 新恢复包20261213-sptm-layout-first-allocation.tar.gz保存三scope的188证据文件/12817918B原文/1310743B压缩及MANIFEST/RESTORE，源码5b1bfe3、依赖39c5a23；含完整布局→首分配现场及统计纠正，无guest/C重跑。
+- 新恢复包20261213-sptm-layout-roots-tables.tar.gz保存五scope的225文件/19869304B原文/2103215B压缩，源码86cbb95、依赖8eb3593及first-allocation包；保存库存/表/权限/连续reserve完整原始和失败现场，打包无guest/C运行。
 
 ## 当前假设与下一个实验
 - 默认same-main首依赖766C0 native vendor语义保留；同cold软件域下一缺口为source最终top_of_kernel_data，prefix只到RTBuddySeg/used7058000，当前RAMend值产零AVAILABLE；须补源分配生产者及原生BootArgs/ADT，不能把prefix cursor当最终heap_top。
