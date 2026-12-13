@@ -35,7 +35,10 @@ def original(c,w,d,*,system=None,limit=20000):
  s=s.replace("known='tpidr_el1'in c['architecture'];event=dict(kind=8,pc=pc,operand=word,known=known)","known=False;event=dict(kind=8,pc=pc,operand=word,known=known)")
  s=s.replace('initial_frame=initial,frame=frame(),','initial_frame=initial,frame=frame(),strict_before_frame=before,')
  if system is not None:
-  s=s[:s.index("if op=='mrs':")]+"""if op in ('mrs','msr','at','isb','pacda') or (op=='pacia' and c.get('callback_signing')):
+  s=s[:s.index("if op=='mrs':")]+"""if op=='blraa' and c.get('startup_call'):
+            if not system(machine,pc,op,word,events):
+                status=3;missing=word;break
+        elif op in ('mrs','msr','at','isb','pacda') or (op=='pacia' and c.get('callback_signing')):
             if not system(machine,pc,op,word,events):
                 status=3;missing=word;break
             machine.reg_write(ar.UC_ARM64_REG_PC,pc+4)

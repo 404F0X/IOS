@@ -460,6 +460,7 @@ def build(co):
         C.POINTER(Result),
         C.POINTER(State),
     ]
+    lib.vm_pmap_bootstrap_dt_service.argtypes = lib.vm_pmap_bootstrap_dt_reference.argtypes
     return lib
 
 

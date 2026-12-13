@@ -42,8 +42,22 @@ typedef struct {
  * 8 reads TPIDR_EL1 and the counter. The latter can resume at 841B9AC.
  * 814FAB0 calls kernel_startup_bootstrap up to the qsort entry.
  * 8730C20 resumes from its return, restoring the original caller and
- * tail-calling kernel_startup at 8730C94. */
+ * tail-calling kernel_startup_initialize_upto at 8730C94. This entry
+ * and its loop head 8730CC4 load the next record and run startup_log.
+ * Action 31 authenticates the function in X8 with modifier X17 in *out
+ * and returns the branch target. Only 8730CF4, after the callback's
+ * return, advances the cursor and rejoins the loop. 8730E98 runs the
+ * ordinary tunable. 8730D20 and 8730D4C prepare the DT calls, and
+ * 8730DE8/8730E0C handle short DT values or misses and a boot override.
+ * 8730A90 sets the SMR check-in interval using the active RTC divisor. */
 int vm_pmap_bootstrap_phystokv_reference(
+    const pmap_bootstrap_dt_bus *, mapper_word entry,
+    const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,
+    pmap_bootstrap_dt_state *);
+
+/* Follow each ordinary tunable from the dispatcher through its own
+ * return and cursor store. Stop at the first different call target. */
+int vm_pmap_bootstrap_follow_tunables(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,
     pmap_bootstrap_dt_state *);

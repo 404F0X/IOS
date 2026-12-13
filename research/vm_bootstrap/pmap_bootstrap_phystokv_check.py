@@ -132,7 +132,7 @@ def inputs(parent, out, *, defaults=False):
     return tc, cc
 
 
-def reference(lib, c, words, *, system_action=None):
+def reference(lib, c, words, *, system_action=None, dt_service=False, follow_tunables=False):
     cells = memory(c["blocks"])
     accesses, events, strict = [], [], []
     origins = {a: (origin, offset) for a, origin, offset in c["unknown_memory"]}
@@ -208,14 +208,19 @@ def reference(lib, c, words, *, system_action=None):
         return 1
 
     bus = TypedBus(None, read, write, action)
-    initial, final, result = State(), State(), Result()
+    if dt_service:
+        from pmap_bootstrap_dt_check import Result as DTResult
+        invoke, result = lib.vm_pmap_bootstrap_dt_service, DTResult()
+    elif follow_tunables:
+        invoke, result = lib.vm_pmap_bootstrap_follow_tunables, Result()
+    else:
+        invoke, result = lib.vm_pmap_bootstrap_phystokv_reference, Result()
+    initial, final = State(), State()
     initial.cpu = frame.state(c)
     initial.cpu.q[:] = struct.unpack("<64Q", bytes.fromhex(c["initial_q"]))
     initial.q_known_mask = c["q_known_mask"]
     initial.origin[:] = c["origin"]
-    lib.vm_pmap_bootstrap_phystokv_reference(
-        C.byref(bus), c["entry"], C.byref(initial), C.byref(result), C.byref(final)
-    )
+    invoke(C.byref(bus), c["entry"], C.byref(initial), C.byref(result), C.byref(final))
     if result.status and not strict:
         strict.append([result.status, result.stop, result.missing, result.width])
     return dict(
@@ -460,6 +465,7 @@ def build_library(co, *, extra_sources=()):
         C.POINTER(Result),
         C.POINTER(State),
     ]
+    lib.vm_pmap_bootstrap_follow_tunables.argtypes = lib.vm_pmap_bootstrap_phystokv_reference.argtypes
     return lib
 
 

@@ -18,15 +18,17 @@ REGISTERS = {
 }
 
 
+TRACE_SPANS = [
+    (B + 0x8126370, B + 0x8126400),
+    (B + 0x7FC6820, B + 0x7FC68C0),
+    (B + 0x7FC0A50, B + 0x7FC0B2C),
+    (B + 0x7FC0C80, B + 0x7FC0D28),
+    (B + 0x841B92C, B + 0x841B9E8),
+]
+
+
 def bind(k, out):
-    spans = [
-        (BEGIN, DISPATCH),
-        (B + 0x8126370, B + 0x8126400),
-        (B + 0x7FC6820, B + 0x7FC68C0),
-        (B + 0x7FC0A50, B + 0x7FC0B2C),
-        (B + 0x7FC0C80, B + 0x7FC0D28),
-        (B + 0x841B92C, B + 0x841B9E8),
-    ]
+    spans = [(BEGIN, DISPATCH), *TRACE_SPANS]
     storage = [(B + 0x705B560, 32), (INDEX - 4, 1), (INDEX, 5), (RECORD, 64)]
     return clock.bind(
         k,

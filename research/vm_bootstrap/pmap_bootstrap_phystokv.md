@@ -495,6 +495,49 @@ opaque FP and LR 814FAB4. Continue at 8730C94 with W0=3 using
 `startup-sort/dispatch/{dispatch-target.json.gz,C-v1/dispatch-C.json.gz}`.
 The next step consumes the sorted records and the static cursor.
 
+### First 58 initializers on the selected CPU6 thread
+
+`pmap_bootstrap_startup_dispatch_check.py` continues at 8730C94. The
+two actors keep their own thread, CPU registers, BootArgs, 251,540-byte
+composed DT, 24 MHz clock, sorted array, stack and early log. The
+command line here is `cpumask=64`. The second counter read uses the
+software increment of 24 from `research/xnu_trace/check.py`. The first
+64-byte trace record survives. The second contains `tunables` and
+timestamp 0x100018. Subsequent visits with the same subsystem leave
+the log index at 2.
+
+The dispatcher takes the initial cursor from the format8 declaration.
+The authenticated call at 8730CF0 sets LR to 8730CF4. The store at
+8730CF8 runs after each callback returns. Across the first 58 returns
+the guest executed 21,443 instructions. The C run matched the known
+registers, typed spills, RAM, architectural events and 6,256 ordered
+memory accesses in beats of at most eight bytes. The first three
+ordinary names are `smr_call_size_cap`,
+`dk_shutdown_timeout_ms` and `iokit_print_verbose_match_logs`.
+
+| Record | Observed result |
+| --- | --- |
+| 4 | SecureDT found `/defaults` at 6F002AC. Its 31 properties omit `kern.memstat_more_free_mb`. The boot argument scan returned false. |
+| 5 | A four-byte `kern.swap_all_apps` value at 6F004D8 reached AB9AA90 through the short memcpy loop. The value became 1 and survived the following argument scan. |
+| 6–51 | 46 ordinary callbacks returned. Record 8 restored its caller and tail-called the string parser. |
+| 52 | The inherited tree supplied `/chosen` at 6F00038. Its single property was the node name. |
+| 53–57 | Five ordinary callbacks returned to the dispatcher. |
+| 58 | The SMR check-in initializer wrote 5,000 µs to ABC80D0, read 24,000,000 Hz at AB28000 and wrote 120,000 absolute ticks to ABC80D8. |
+
+For record 58 compare `osfmk/kern/smr.c:1986–2008` and
+`osfmk/arm/rtclock.c:506–515` in xnu-10063.141.1. The compiled
+multiply and shift implements the same division by 200. The older
+`research/xnu_startup_next` run had a zero-initialized clock and
+reached 161 callbacks on its own fixture. That count belongs to the
+separate empty-command-line run.
+
+Resume from `startup-dispatch/record-58-advance` with the two
+`input.json.gz` / `C-v1/own-input.json.gz` contexts and
+`step-target.json.gz` / `C-v1/step-C.json.gz` outputs. The loop head
+is 8730CC4, cursor AC6F7C8, SP 7E7EC0, phase 0, upto 3. Remaining
+branches include matching-value parsing, vector string comparison,
+DT chosen overrides and other callback families.
+
 ## First registration and the guarded entry
 
 `sptm_register_cpu_entry.c` implements the actual first registration call

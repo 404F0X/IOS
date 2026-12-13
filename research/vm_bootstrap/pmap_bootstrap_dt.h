@@ -34,4 +34,9 @@ typedef struct {
 int vm_pmap_bootstrap_dt_reference(const pmap_bootstrap_dt_bus *, mapper_word entry,
                                    const pmap_bootstrap_dt_state *, pmap_bootstrap_dt_result *,
                                    pmap_bootstrap_dt_state *);
+/* A single active SecureDT lookup or property call from another consumer.
+ * Return at its own authenticated LR with all typed registers preserved. */
+int vm_pmap_bootstrap_dt_service(const pmap_bootstrap_dt_bus *, mapper_word entry,
+                                 const pmap_bootstrap_dt_state *, pmap_bootstrap_dt_result *,
+                                 pmap_bootstrap_dt_state *);
 #endif

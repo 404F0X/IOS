@@ -83,7 +83,7 @@ class Architecture:
         try:
             core.emu_start(0x200000, 0, count=1)
         except uc.UcError:
-            if core.reg_read(ar.UC_ARM64_REG_PC) != CMP:
+            if core.reg_read(ar.UC_ARM64_REG_PC) == 0x200000:
                 raise
         assert core.reg_read(ar.UC_ARM64_REG_LR) == 0x200004
         return core.reg_read(ar.UC_ARM64_REG_PC)

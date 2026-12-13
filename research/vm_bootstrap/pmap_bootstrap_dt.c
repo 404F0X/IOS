@@ -366,7 +366,7 @@ done:
     retab(h, K(8700e7c), expected);
     h->r->property_returns++;
 }
-static void lookup(H *h) {
+static void lookup(H *h, U expected) {
     U *x = h->s.cpu.x;
     pac(h, K(8700a50));
     h->s.cpu.sp -= 0xe0;
@@ -522,7 +522,7 @@ done:
     }
     restore6(h, K(8700c00), sp, 0xd0);
     h->s.cpu.sp += 0xe0;
-    retab(h, K(8700c1c), K(814cc9c));
+    retab(h, K(8700c1c), expected);
     h->r->lookup_value = x[0];
     h->r->lookup_returns++;
 }
@@ -593,20 +593,30 @@ static void caller(H *h) {
 }
 /* H belongs to the caller of setjmp, so all mutated state remains defined
  * after longjmp. The automatic pointer itself is never modified. */
-static void execute(H *h) {
+static void execute(H *h, U entry, int service_only) {
     if (!setjmp(h->fault)) {
         for (unsigned j = 0; j < 31; j++) {
             if (((h->s.cpu.known_mask >> j) & 1) != (h->s.origin[j] == 0)) {
-                stop(h, 5, K(8700a50), j, 8);
+                stop(h, 5, entry, j, 8);
             }
         }
-        lookup(h);
-        caller(h);
+        if (!service_only) {
+            lookup(h, K(814cc9c));
+            caller(h);
+            return;
+        }
+        U lr = reg(h, 30, entry);
+        if (entry == K(8700a50))
+            lookup(h, lr);
+        else
+            property(h, lr);
+        h->r->stop = lr;
+        h->r->returned = 1;
+        h->r->value = h->s.cpu.x[0];
     }
 }
-int vm_pmap_bootstrap_dt_reference(const pmap_bootstrap_dt_bus *b, U entry,
-                                   const pmap_bootstrap_dt_state *input,
-                                   pmap_bootstrap_dt_result *r, pmap_bootstrap_dt_state *out) {
+static int run_dt(const pmap_bootstrap_dt_bus *b, U entry, const pmap_bootstrap_dt_state *input,
+                  pmap_bootstrap_dt_result *r, pmap_bootstrap_dt_state *out, int service_only) {
     if (!r) {
         return 4;
     }
@@ -615,16 +625,28 @@ int vm_pmap_bootstrap_dt_reference(const pmap_bootstrap_dt_bus *b, U entry,
     if (input) {
         h.s = *input;
     }
-    if (!input || entry != K(8700a50)) {
+    if (!input || (entry != K(8700a50) && !(service_only && entry == K(8700d6c)))) {
         r->status = 4;
         r->stop = entry;
         r->missing = entry;
     } else {
-        execute(&h);
+        execute(&h, entry, service_only);
     }
     h.s.cpu.q_known = (h.s.q_known_mask == UINT64_C(0xffffffff));
     if (out) {
         *out = h.s;
     }
     return (int)r->status;
+}
+
+int vm_pmap_bootstrap_dt_reference(const pmap_bootstrap_dt_bus *b, U entry,
+                                   const pmap_bootstrap_dt_state *input,
+                                   pmap_bootstrap_dt_result *r, pmap_bootstrap_dt_state *out) {
+    return run_dt(b, entry, input, r, out, 0);
+}
+
+int vm_pmap_bootstrap_dt_service(const pmap_bootstrap_dt_bus *b, U entry,
+                                 const pmap_bootstrap_dt_state *input,
+                                 pmap_bootstrap_dt_result *r, pmap_bootstrap_dt_state *out) {
+    return run_dt(b, entry, input, r, out, 1);
 }
