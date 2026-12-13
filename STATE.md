@@ -55,7 +55,7 @@
 - 显式同cold原m1n1 masked域连续CTRR→post新增62词（9261原词仅续接）通过：2074访问/321PAC/16vendor/320494B全RAM及source/alias相同，十二寄存器写后真RETAB返回；实际top=RAMend导致AVAILABLE零页884C4→94A84，firstAvail已提交、库存仍20；证据sptm_main_ctrr_cold_source.md。
 - linked DT init→CTRR→post→layout同recipient8576词通过phase5→7→15→63，下一88A78缺59250/8；旧workspace producer已实现但尚未接该caller；证据sptm_dt_initialize.md及composed/checks.json。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
-- VM/VFS/UPL五模块及root mount/vnode引用/回滚、979词insert/UPL生命周期已恢复，原生pmap仍先缺814CA60 mem_size，完整zone/物理库存待产；证据research/vm_bootstrap/和vm_upl_lifetime/。
+- VM/VFS/UPL五模块及root mount/vnode引用/回滚、979词insert/UPL生命周期已恢复；新PTE/PTD四scope44428词通过，bootstrap自产629库存真实用尽后停814CDE8，89688B适用RAM/PAC一致，显式独立PAC软件CPU；证据pmap_pte_page.md；native zone/物理启动仍待。
 - 四zone/三cram自产库存→PRNG→完整vm_map_create_options及object初始化/两页UPL已在各自Bus通过，真实kernel_map/submap仍待kmem_init及初始计数，VA-only捷径排除；证据early_map_{inventory,cram_sequence,prng,runtime,submap_runtime}.md、object_initialize.md。
 - 旧4MiB LAB PA800000000..800400000与原DT PCIe冲突，所有native映射准入EXCLUDED；LAB SPTM重分类→AP页roundtrip只保留该域；证据owned_page_lifecycle.md及ancestor-classification.json。
 - 完整软件KC→Args→VM/PE/DT→保护→BootKC→pmap组合178015词已通过，native仍缺IO/DRAM并在7FC0C20写FFFFFE0040200000缺backing；证据Q/arm-vm-pmap-composed/checks.json。
@@ -71,7 +71,7 @@
 ## 当前假设与下一个实验
 - 默认same-main首依赖766C0 native vendor语义保留；source软件top已产3009080000，接source发布→cold入口/main：r2发736B、r3发1152B，debug指针原值缺失；再保留熵192B对128B及TrustCache gap；原生BootArgs/运行态ADT/blob仍缺。
 - 同祖先真实生产所有输出后再接消费者；source21实际main缺Aux停73AA0及原模板求值缺口保留，明确软件raw控制单列。 现layout ABI metadata PA3002180000位于main BootKC-rx内，禁止合入native；新布局须接source自产top3009080000或真实最终游标，并从main自产SPTM-ro覆盖root；证据sptm_boot_{image_descriptors,post_ctrr}.c及descriptor-products.json。
-- VM先补pmap_init_pte_page814105C及ptd_alloc814E924，消费pmap_data_bootstrap自产PVH/PTD库存，随后arm_vm_init815153C才发布first_avail；pmap_steal_memory8106464所调813CC90真实映射尚缺，完整原生物理启动仍待；LAB保持EXCLUDED。
+- VM已接pmap_init_pte_page814105C及ptd_alloc814E924消费自产库存，下一实现pmap_alloc_page_for_kern814CDE8及真实物理页/zone，随后arm_vm_init815153C才发布first_avail；pmap_steal_memory8106464所调813CC90真实映射尚缺，完整原生物理启动仍待；LAB保持EXCLUDED。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
