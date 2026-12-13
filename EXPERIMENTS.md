@@ -1779,3 +1779,7 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 - PASS_PHYSICAL_SLOT_CONTEXT. Both recipients publish second root 30086AC000 and root 30086A8000, two ISBs and one current-CPU TLBI, with 1040266B RAM and keys matching. Under the installed TTBR1 the two translations resolve to 300907C000 and 300FFFC000. Strict 893C4 D503363F. Q/sptm-entry-slot-context/C-v1 and Q/sptm-main-source-context/backend-opcode-probe.json.
 - PASS_PMAP_ACTIVE_LOCK_GROUP_RETURN. Actual 21G93 lck_grp_init and callees return to 8141B10 on the preserved stack, 192 new instructions, 93 accesses, 5 authenticated helper returns. Q/pmap-bootstrap-lock-group/C-v2.
 - Naming correction from 21G93 callsite: lck_grp_init is the public source call. The optimized target receives flags in X2 and follows lck_grp_init_flags. The next actual caller instruction is 8141B10.
+- 893C4 实验：若单核同步 RAM 的 VMALLE1 收据与新根吻合，显式完成 NSHnXS 后，原指令与独立 C 应在 896A8 前产生相同的转换、访问和发布值；缺收据或异步域须停于屏障。
+- 893C4→896A8 通过：1 条软件完成、399 条后端执行、89 读 8 写，7 个转换值反查各自页表命中源 PA，末指针差值 0x38000。21G93 kernel_pmap 初始化及两个实际调用通过，82 词 52 访问至 SecureDTLookupEntry。
+- 896A8 实验：同一已重定位根和栈第二次调用 72924，预期目录查找成功、phase 17B→17F、RETAB 回 896AC；任一 RAM/页表路径或返回现场不一致则排除。
+- 896A8→896AC 通过：954 词、220 读/108 写、34 次 PACIBSP/RETAB，节点 FFFFFE001863C1E0、phase 17B→17F、1040338B RAM 一致。修正单条向量加载的第二次访存地址。XNU C-v2 将现场移出 setjmp 所在栈帧，已用此前原指令结果核对。
