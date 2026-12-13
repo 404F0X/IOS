@@ -37,16 +37,18 @@ class DeviceTreeArch(SortMixin, AllocationArch):
             return old
 
 
-def project_template(template):
+def project_template(template, *, node_spans=None):
     """Explicit loader input projection: clear property-length bit31 only.
 
     The target runtime readers do not mask that bit. This function is an input
     adapter, not an execution of iBoot/mBoot. All other template bytes, including
     every numeric property, remain identical. The caller retains the change list.
+    When requested, record the half-open span of each serialized subtree.
     """
     blob = bytearray(template)
     changes, nodes = [], {}
     def node(offset, parent):
+        start = offset
         if offset+8 > len(blob):
             raise ValueError('DT node header exceeds input')
         count, children = struct.unpack_from('<II', blob, offset)
@@ -70,6 +72,8 @@ def project_template(template):
         nodes[path] = props
         for _ in range(children):
             offset = node(offset, path)
+        if node_spans is not None:
+            node_spans[path] = (start, offset)
         return offset
     end = node(0, '')
     if end != len(blob):

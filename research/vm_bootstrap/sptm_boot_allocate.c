@@ -17,7 +17,18 @@ typedef struct {U count,physical,pages,virtual_base,linear_base,linear_virtual,f
 static U translate(H*h,U pa,U flags,const Translation*t){
  if(!(flags&0x100)){U base=rd(h,(h->base+t->linear_base),S(5bb40),8),va=rd(h,(h->base+t->linear_virtual),S(59220),8);return pa-base+va;}
  U count=rd(h,(h->base+t->count),S(a5a58),4);
- for(U i=0;i<count;i++){U row=S(a5a60)+24*i,base=rd(h,(h->base+t->physical),row,8);if(pa<base)continue;U pages=rd(h,(h->base+t->pages),row+16,4);if(pa>=base+(pages<<14))continue;return pa-base+rd(h,(h->base+t->virtual_base),row+8,8);}
+ for (U i = 0; i < count; ++i) {
+    U row = S(a5a60) + 24*i;
+    U base = rd(h, h->base + t->physical, row, 8);
+    if (pa < base) continue;
+    U end = base + (rd(h, h->base + t->pages, row + 16, 4) << 14);
+    if (pa >= end) continue;
+    /* CMP end, PA is the last flags writer before the nested call. */
+    U difference = end - pa;
+    h->nzcv = ((difference >> 63) << 3) | 2 | (((end ^ pa) & (end ^ difference)) >> 63);
+    h->nzcv_known = 1;
+    return pa - base + rd(h, h->base + t->virtual_base, row + 8, 8);
+ }
  return call(h,(h->base+t->fallback),S(8d558),pa,0,1);
 }
 static const Translation pool0={0x873d4,0x873f4,0x87400,0x87410,0x8772c,0x87734,0x87498};
@@ -73,10 +84,16 @@ static void run(H*h,U caller_sp,U ret){
  if(next!=ret)stop(h,4,next,next,0);
  h->r->returned=1;h->r->stop=next;
 }
+static void execute_allocation(H *h, U entry, U ret) {
+    if (setjmp(h->fault)) return;
+    if (entry != S(87334)) stop(h, 4, entry, entry, 0);
+    if (h->profile != 7 && h->profile != 8) stop(h, 3, entry, UINT64_C(0xd503237f), 8);
+    run(h, h->sp, ret);
+}
 int vm_sptm_boot_allocate_state_at_reference(const mapper_bus*b,U base,U entry,const U input[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_allocate_result*r,sptm_boot_allocate_state*state){
  if(!r)return 4;
  memset(r,0,sizeof(*r));if(state)memset(state,0,sizeof(*state));H h={.b=b,.r=r,.invoke=invoke,.opaque=opaque,.base=base,.profile=profile,.sp=sp,.known=UINT64_C(0x7ff80000)};if(input)memcpy(h.x,input,sizeof(h.x));
- if(!setjmp(h.fault)){if(entry!=base+0x87334)stop(&h,4,entry,entry,0);if(profile!=7&&profile!=8)stop(&h,3,entry,UINT64_C(0xd503237f),8);run(&h,sp,ret);}
+ execute_allocation(&h,entry,ret);
  if(state){memcpy(state->x,h.x,sizeof(h.x));state->known_mask=h.known;state->sp=h.sp;state->sp_known=1;state->nzcv=h.nzcv;state->nzcv_known=h.nzcv_known;}
  return(int)r->status;
 }

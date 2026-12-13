@@ -118,7 +118,19 @@ static void after_allocate(H*h,F*f){
 }
 int vm_sptm_io_ranges_at_reference(const mapper_bus*b,U base,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_io_ranges_result*r){
  (void)invoke;(void)opaque;if(!r)return 4;memset(r,0,sizeof(*r));H storage={.b=b,.r=r,.base=base,.profile=profile};H*h=&storage;F f={.sp=sp};if(x)memcpy(f.x,x,sizeof(f.x));r->value=f.x[0];
- if(!setjmp(h->escape)){if(profile!=7&&profile!=8)halt(h,3,entry,profile,0);if(entry==S(8a004))before_allocate(h,&f);else if(entry==S(8a0f8))after_allocate(h,&f);else if(entry==S(72440)){r->value=lookup(h,&f,f.x[0],f.x[1],f.x[2],f.x[3]);r->stop=ret;r->returned=1;}else halt(h,4,entry,entry,0);}return(int)r->status;
+ if (setjmp(h->escape)) return (int)r->status;
+ if (profile != 7 && profile != 8) halt(h, 3, entry, profile, 0);
+ if (entry == S(8a004)) before_allocate(h, &f);
+ else if (entry == S(8a0f8)) after_allocate(h, &f);
+ else {
+    if (entry == S(72440)) r->value = lookup(h, &f, f.x[0], f.x[1], f.x[2], f.x[3]);
+    else if (entry == S(72610)) r->value = skip_properties(h, &f, f.x[0], f.x[1]);
+    else if (entry == S(727c4)) r->value = skip_tree(h, &f, f.x[0], f.x[1]);
+    else halt(h, 4, entry, entry, 0);
+    r->stop = ret;
+    r->returned = 1;
+ }
+ return (int)r->status;
 }
 int vm_sptm_io_ranges_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_io_ranges_result*r){
  return vm_sptm_io_ranges_at_reference(b,UINT64_C(0xfffffff027000000),entry,x,sp,ret,profile,invoke,opaque,r);

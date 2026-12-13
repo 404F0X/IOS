@@ -102,9 +102,16 @@ static void run(H*h,U ret){
  h->known=(h->known&~UINT64_C(0x20780000))|(input_known&UINT64_C(0x20780000));
  U next=h->profile==8?auth(h,18,S(86ef4),UINT64_C(0xd65f0fff),x[30]):ret;if(next!=ret)stop(h,4,next,next,0);h->r->value=x[0];h->r->returned=1;h->r->stop=next;
 }
+/* The caller retains the partial frame across a deferred architecture action. */
+static void execute_dispatch(H *h, U entry, U ret) {
+    if (setjmp(h->fault)) return;
+    if ((h->profile != 7 && h->profile != 8) || entry != S(86c4c))
+        stop(h, 4, entry, entry, 0);
+    run(h, ret);
+}
 int vm_sptm_tlb_dispatch_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_tlb_dispatch_state*in,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_tlb_dispatch_result*r,sptm_tlb_dispatch_state*out){
  if(!r||!in)return 4;
  memset(r,0,sizeof(*r));if(out)memset(out,0,sizeof(*out));H h={.b=b,.r=r,.invoke=invoke,.opaque=opaque,.base=base,.profile=profile,.known=in->known_mask,.sp=in->sp,.nzcv=in->nzcv,.sp_known=in->sp_known,.nzcv_known=in->nzcv_known};memcpy(h.x,in->x,sizeof(h.x));
- if(!setjmp(h.fault)){if((profile!=7&&profile!=8)||entry!=base+0x86c4c)stop(&h,4,entry,entry,0);run(&h,ret);}
+ execute_dispatch(&h, entry, ret);
  if(out){memcpy(out->x,h.x,sizeof(h.x));out->known_mask=h.known;out->sp=h.sp;out->nzcv=h.nzcv;out->sp_known=h.sp_known;out->nzcv_known=h.nzcv_known;}return(int)r->status;
 }

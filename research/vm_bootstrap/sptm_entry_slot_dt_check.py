@@ -80,6 +80,19 @@ def original(case, saved):
     return state
 
 
+def pauth_step(domain, kind, pc, operand, modifier):
+    if kind == 17:
+        return domain.pac(kind, pc, operand, modifier)
+    if kind != 18:
+        raise ValueError(kind)
+    assert domain.main_decoded[pc][0] == "retab"
+    cpu = domain.cpu
+    cpu.reg_write(f.rid(30), operand)
+    cpu.reg_write(A.UC_ARM64_REG_SP, modifier)
+    cpu.emu_start(pc, 0, count=1)
+    return cpu.reg_read(A.UC_ARM64_REG_PC)
+
+
 def reference(case, saved, out):
     lib = dt.build(out / "dt")
     domain = enter(case, saved)
@@ -90,16 +103,7 @@ def reference(case, saved, out):
     def action(_, kind, pc, operand, result):
         modifier = result[0]
         try:
-            if kind == 17:
-                value = domain.pac(kind, pc, operand, modifier)
-            elif kind == 18:
-                assert domain.main_decoded[pc][0] == "retab"
-                cpu.reg_write(f.rid(30), operand)
-                cpu.reg_write(A.UC_ARM64_REG_SP, modifier)
-                cpu.emu_start(pc, 0, count=1)
-                value = cpu.reg_read(A.UC_ARM64_REG_PC)
-            else:
-                raise ValueError(kind)
+            value = pauth_step(domain, kind, pc, operand, modifier)
             events.append(event(domain, pc, kind, operand, modifier, value))
             result[0] = value
             return 1

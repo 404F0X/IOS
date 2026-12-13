@@ -29,6 +29,36 @@ static void leaf(H*h,U ret){U*x=h->x;if(h->profile==8)x[30]=auth(h,17,S(87100),U
 static void permissions(H*h,U ret){U*x=h->x;if(h->profile==8)x[30]=auth(h,17,S(877a8),UINT64_C(0xd503237f),x[30]);h->sp-=0x30;pair(h,S(877b0),h->sp+0x10,x[20],x[19]);pair(h,S(877b4),h->sp+0x20,x[29],x[30]);x[29]=h->sp+0x20;x[8]=S(a53f8);x[9]=rd(h,S(877c4),x[8],8);if(!(x[9]&0x100))panic(h,0);x[8]=rd(h,S(877cc),x[8],8);if(x[8]&0x20000)panic(h,1);x[20]=x[1];x[19]=x[0];x[30]=S(877e0);leaf(h,S(877e0));if(x[0]){x[8]=rd(h,S(877e4),x[0],8);x[8]=(uint32_t)~(uint32_t)x[8];testflags(h,x[8]&3);if(!(x[8]&3)){x[8]=rd(h,S(877f4),x[0],8);subflags(h,(uint32_t)x[20],16,32);if((uint32_t)x[20]>=16){x[0]=S(d416);call(h,S(87898),S(94a84),1);}x[9]=((uint32_t)x[20]<<4)&0xc0;x[10]=(uint32_t)x[20]&3;x[9]|=x[10]<<53;x[10]=UINT64_C(0xff9fffffffffff23);h->r->old_pte=x[8];x[8]=(x[8]&x[10])|x[9];h->r->new_pte=x[8];wr(h,S(87820),x[0],8,x[8]);}}
  barrier(h,S(87824),UINT64_C(0xd5033a9f));x[0]=rd(h,S(8782c),S(5bb30),8);x[1]=x[19];x[2]=1;x[3]=1;call(h,S(8783c),S(86c4c),15);barrier(h,S(87840),UINT64_C(0xd5033b9f));barrier(h,S(87844),UINT64_C(0xd5033fdf));load_pair(h,S(87848),h->sp+0x20,29,30);load_pair(h,S(8784c),h->sp+0x10,20,19);h->sp+=0x30;U next=h->profile==8?auth(h,18,S(87854),UINT64_C(0xd65f0fff),x[30]):ret;if(next!=ret)halt(h,4,next,next,0);
 }
-int vm_sptm_page_permissions_state_at_reference(const mapper_bus*b,U base,U entry,const U input[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_page_permissions_result*r,sptm_page_permissions_state*state){if(!r)return 4;memset(r,0,sizeof(*r));if(state)memset(state,0,sizeof(*state));H h={.b=b,.r=r,.invoke=invoke,.opaque=opaque,.base=base,.sp=sp,.profile=profile,.known=UINT64_C(0x7fffffff)};if(input)memcpy(h.x,input,sizeof(h.x));if(!setjmp(h.escape)){if(profile!=7&&profile!=8)halt(&h,3,entry,UINT64_C(0xd503237f),8);if(entry==base+0x87100)leaf(&h,ret);else if(entry==base+0x877a8)permissions(&h,ret);else halt(&h,4,entry,entry,0);r->value=h.x[0];r->returned=1;r->stop=ret;}if(state){memcpy(state->x,h.x,sizeof(h.x));state->known_mask=h.known;state->sp=h.sp;state->sp_known=1;state->nzcv=h.nzcv;state->nzcv_known=h.nzcv_known;}return(int)r->status;}
+static void execute_permissions(H *h, U entry, U ret) {
+    if (setjmp(h->escape)) return;
+    if (h->profile != 7 && h->profile != 8) halt(h, 3, entry, UINT64_C(0xd503237f), 8);
+    if (entry == S(87100)) leaf(h, ret);
+    else if (entry == S(877a8)) permissions(h, ret);
+    else halt(h, 4, entry, entry, 0);
+    h->r->value = h->x[0];
+    h->r->returned = 1;
+    h->r->stop = ret;
+}
+
+int vm_sptm_page_permissions_state_at_reference(
+    const mapper_bus *b, U base, U entry, const U input[31], U sp, U ret,
+    unsigned profile, service_table_invoke_fn invoke, void *opaque,
+    sptm_page_permissions_result *r, sptm_page_permissions_state *state) {
+    if (!r) return 4;
+    memset(r, 0, sizeof(*r));
+    H h = {.b=b, .r=r, .invoke=invoke, .opaque=opaque, .base=base,
+           .sp=sp, .profile=profile, .known=UINT64_C(0x7fffffff)};
+    if (input) memcpy(h.x, input, sizeof(h.x));
+    execute_permissions(&h, entry, ret);
+    if (state) {
+        memcpy(state->x, h.x, sizeof(h.x));
+        state->known_mask = h.known;
+        state->sp = h.sp;
+        state->sp_known = 1;
+        state->nzcv = h.nzcv;
+        state->nzcv_known = h.nzcv_known;
+    }
+    return (int)r->status;
+}
 int vm_sptm_page_permissions_at_reference(const mapper_bus*b,U base,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_page_permissions_result*r){return vm_sptm_page_permissions_state_at_reference(b,base,entry,x,sp,ret,profile,invoke,opaque,r,0);}
 int vm_sptm_page_permissions_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_page_permissions_result*r){return vm_sptm_page_permissions_at_reference(b,UINT64_C(0xfffffff027000000),entry,x,sp,ret,profile,invoke,opaque,r);}

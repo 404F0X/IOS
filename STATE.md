@@ -71,10 +71,10 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 VM外帧SP09B07E40→09B07DD0，lck_grp_init_flags同栈返回8141B10。kernel_pmap 根、2048 ASID、256B 位图和 0x40000B PV 大小已接，82 词/52 访问至 SecureDTLookupEntry@8700A50；下一步处理 X28/X27 未知保存。证据 pmap_bootstrap_kernel.md、Q/pmap-bootstrap-kernel/C-v2/checks.json。
+- 21G93 由 kernel_pmap 接到 SecureDTLookupEntry，原 684B 分析树缺 /defaults，查找返回 FFFFFFFF；430 词/209 访问、24B X27/X28 未知来源一致。下一步从 phystokv@8726C8C 继续，另有 J717AP /defaults 3344B 输入待接。证据 pmap_bootstrap_dt.md、Q/pmap-bootstrap-dt/C-v2/checks.json。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 新物理入口双 TTBR/VMALLE1 后，893C4 由单核同步 RAM 模型完成，1353 原词/425 访问、7 次转换、8 次写回及第二次 DT 返回通过，phase 17B→17F；从 Q/sptm-entry-slot-relocate/dt/{target.json.gz,C-v1/C.json.gz} 的 896AC 继续 MPIDR_EL1→72DFC。原生 BootArgs 尾部424B、运行态 ADT、766C0 vendor、硬件、完整启动及 SEP/驱动仍缺。
+- SPTM 原树缺 /cpus，73174 停。896A8 显式加入 J717AP 10532B /cpus 的分支到 CPU0 首次登记，页数3/17/4，首张表页清零，实际请求停在 86EE0；接续 Q/sptm-entry-slot-cpu/j717ap-cpus/reservation/permissions/{target.json.gz,C-v2/C.json.gz}。早期发布尚待并入，原生 BootArgs 尾部424B、运行态 ADT、766C0 vendor、硬件、完整启动及 SEP/驱动仍缺。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

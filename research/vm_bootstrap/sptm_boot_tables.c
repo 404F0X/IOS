@@ -46,12 +46,34 @@ static U allocate(H*h,U pool){
  if(r.status||!r.returned){h->r->pending=r.pending;stop(h,r.status?r.status:4,r.stop,r.missing,r.width);}return r.value;
 }
 static U linear(H*h,U pa,U base_pc,U virtual_pc){U base=rd(h,base_pc,S(5bb40),8),virt=rd(h,virtual_pc,S(59220),8);return pa-base+virt;}
+/* The root and each child table use separate inline searches after the
+ * region list has been published. Rows contain PA, VA, then a 16 KiB count. */
+static U reserve_address(H *h, U physical, U flags, int root) {
+    if (!(flags & 0x100))
+        return linear(h, physical, root ? S(880e0) : S(88048), root ? S(880e8) : S(88050));
+    U count = rd(h, root ? S(87e54) : S(87ffc), S(a5a58), 4);
+    U body = root ? S(87e74) : S(8801c);
+    for (U i = 0; i < count; ++i) {
+        U row = S(a5a60) + i * 24;
+        U start = rd(h, body, row, 8);
+        cmp(h, physical, start, 64);
+        if (physical >= start) {
+            U end = start + (rd(h, body + 12, row + 16, 4) << 14);
+            cmp(h, end, physical, 64);
+            if (physical < end)
+                return rd(h, body + 28, row + 8, 8) + (physical - start);
+        }
+        cmp(h, count - i, 1, 64);
+    }
+    pending(h, root ? S(87e9c) : S(87ed0), S(8d558), 1);
+    return 0;
+}
 static void reserve(H*h,U ret){
  U*x=h->x;prologue(h,S(87de4),0xa0);x[24]=x[5];x[23]=x[4];wr(h,S(87e10),h->sp+0x38,4,x[1]);wr(h,S(87e10),h->sp+0x3c,4,x[2]);x[22]=x[0];
  if(!(uint32_t)x[1]){cmp(h,x[3],9,32);if((uint32_t)x[3]!=9)unsupported(h,S(880cc));}
  cmp(h,x[3],9,32);if((uint32_t)x[3]!=9){cmp(h,x[3],0x13,32);if((uint32_t)x[3]!=0x13)unsupported(h,S(880f8));}
- x[0]=rd(h,S(87e38),S(5bb30),8);h->r->root=x[0];x[25]=S(a53f8);U flags=rd(h,S(87e44),x[25],8);x[20]=S(a5000);wr(h,S(87e4c),h->sp+0x28,8,x[3]);if(flags&0x100)unsupported(h,S(87e54));
- x[0]=linear(h,x[0],S(880e0),S(880e8));cmp(h,x[24],0,32);U protection=(uint32_t)x[24]?UINT64_C(0x0800000000000003):3;wr(h,S(87eb4),h->sp+0x30,8,protection);
+ x[0]=rd(h,S(87e38),S(5bb30),8);h->r->root=x[0];x[25]=S(a53f8);U flags=rd(h,S(87e44),x[25],8);x[20]=S(a5000);wr(h,S(87e4c),h->sp+0x28,8,x[3]);
+ x[0]=reserve_address(h,x[0],flags,1);cmp(h,x[24],0,32);U protection=(uint32_t)x[24]?UINT64_C(0x0800000000000003):3;wr(h,S(87eb4),h->sp+0x30,8,protection);
  x[28]=(uint32_t)x[23];x[21]=0x38;x[24]=S(fc80);x[27]=1;
  do{U geometry=x[24]+x[27]*x[21],shift=rd(h,S(87ee4),geometry+0x10,8),mask=rd(h,S(87ee4),geometry+0x18,8);x[23]=x[0]+(U)(uint32_t)((x[22]&mask)>>(shift&63))*8;x[19]=rd(h,S(87ef4),x[23],8);h->nzcv=(((~(uint32_t)x[19])&3)==0)?4:0;h->nzcv_known=1;
   if((x[19]&3)!=3){flags=rd(h,S(87f04),x[25],8);if(flags&0x800)unsupported(h,S(88080));x[26]=x[24];x[21]=x[20];cmp(h,x[27],1,64);U lower=rd(h,S(87f18),h->sp+0x38,4),upper=rd(h,S(87f18),h->sp+0x3c,4);cmp(h,x[27],2,64);U pool=x[27]==2?lower:x[27]==1?upper:0;U pa=allocate(h,pool);
@@ -60,7 +82,7 @@ static void reserve(H*h,U ret){
    U slot_pa=virtual_to_physical(h,x[23],S(87f7c)),parent=metadata(h,slot_pa,S(87f80)),dense=rd(h,S(87f84),S(594e0),8),old=rd(h,S(87f90),parent+8,2);wr(h,S(87f90),parent+8,2,old+1);cmp(h,old,0x800,32);if(old>=0x800)unsupported(h,S(8809c));
    U child=dense+x[24]*16;old=rd(h,S(87fa4),child+6,2);wr(h,S(87fa4),child+6,2,old+1);cmp(h,old,0xfff5,32);if(old>=0xfff5)unsupported(h,S(880ac));flags=rd(h,S(87fb4),x[25],8);if(flags&0x100)unsupported(h,S(87fbc));x[20]=x[21];x[21]=0x38;x[24]=x[26];
   }
-  x[0]=x[19]&UINT64_C(0xfffffffff000);flags=rd(h,S(87ff4),x[25],8);if(flags&0x100)unsupported(h,S(87ffc));x[0]=linear(h,x[0],S(88048),S(88050));x[27]++;cmp(h,x[27],x[28],64);
+  x[0]=x[19]&UINT64_C(0xfffffffff000);flags=rd(h,S(87ff4),x[25],8);x[0]=reserve_address(h,x[0],flags,0);x[27]++;cmp(h,x[27],x[28],64);
  }while(x[27]!=x[28]);
  epilogue(h,S(88060),0xa0,ret);
 }
@@ -79,11 +101,27 @@ static void commit(H*h,U ret){
  }while(x[25]);}
  barrier(h,S(88208),UINT64_C(0xd5033bbf));barrier(h,S(8820c),UINT64_C(0xd5033fdf));epilogue(h,S(88210),0x80,ret);
 }
+static void execute_tables(H *h, U entry, U ret) {
+    if (setjmp(h->fault)) return;
+    if (h->profile != 7 && h->profile != 8) stop(h, 3, entry, UINT64_C(0xd503237f), 8);
+    if (entry == S(87de4)) reserve(h, ret);
+    else if (entry == S(8810c)) commit(h, ret);
+    else unsupported(h, entry);
+}
 int vm_sptm_boot_tables_state_at_reference(const mapper_bus*b,U base,U entry,const U registers[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_tables_result*r,sptm_boot_tables_state*state){
  if(!r)return 4;
  memset(r,0,sizeof(*r));if(state)memset(state,0,sizeof(*state));H h={.b=b,.r=r,.invoke=invoke,.opaque=opaque,.base=base,.sp=sp,.profile=profile,.known=UINT64_C(0x7ff80001)};if(registers)memcpy(h.x,registers,sizeof(h.x));
- if(!setjmp(h.fault)){if(profile!=7&&profile!=8)stop(&h,3,entry,UINT64_C(0xd503237f),8);if(entry==base+0x87de4)reserve(&h,ret);else if(entry==base+0x8810c)commit(&h,ret);else unsupported(&h,entry);}
- if(state){memcpy(state->x,h.x,sizeof(h.x));state->known_mask=h.known&UINT64_C(0x7ff80001);state->sp=h.sp;state->sp_known=1;state->nzcv=h.nzcv;state->nzcv_known=h.nzcv_known;}return(int)r->status;
+ execute_tables(&h,entry,ret);
+ if(state){
+    U exported = UINT64_C(0x7ff80001);
+    if (r->pending.target == base + 0x877a8 && r->pending.pc == base + 0x87678)
+        exported |= 2; /* X1 is the attribute argument of this nested BL. */
+    memcpy(state->x,h.x,sizeof(h.x));
+    state->known_mask=h.known & exported;
+    state->sp=h.sp;state->sp_known=1;
+    state->nzcv=h.nzcv;state->nzcv_known=h.nzcv_known;
+ }
+ return(int)r->status;
 }
 int vm_sptm_boot_tables_at_reference(const mapper_bus*b,U base,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_tables_result*r){return vm_sptm_boot_tables_state_at_reference(b,base,entry,x,sp,ret,profile,invoke,opaque,r,0);}
 int vm_sptm_boot_tables_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_boot_tables_result*r){return vm_sptm_boot_tables_at_reference(b,UINT64_C(0xfffffff027000000),entry,x,sp,ret,profile,invoke,opaque,r);}
