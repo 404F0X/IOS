@@ -39,7 +39,10 @@ typedef struct {
  * stopping at 81625E0 for invalid inputs. Action 30 signs the callback
  * pointer (operand X16, modifier in *out, result returned in *out).
  * 814FA7C emits the startup label and enters kernel_debug_early. Action
- * 8 reads TPIDR_EL1 and the counter. The latter can resume at 841B9AC. */
+ * 8 reads TPIDR_EL1 and the counter. The latter can resume at 841B9AC.
+ * 814FAB0 calls kernel_startup_bootstrap up to the qsort entry.
+ * 8730C20 resumes from its return, restoring the original caller and
+ * tail-calling kernel_startup at 8730C94. */
 int vm_pmap_bootstrap_phystokv_reference(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,

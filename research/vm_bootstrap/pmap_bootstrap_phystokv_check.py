@@ -238,7 +238,7 @@ def reference(lib, c, words, *, system_action=None):
     )
 
 
-def compare_state(c, target, own, path):
+def compare_state(c, target, own, path, *, target_input=None):
     def beats(rows):
         return [
             [
@@ -258,12 +258,26 @@ def compare_state(c, target, own, path):
     # Resolve a saved opaque register only in the comparison. The C bus
     # retains its symbolic bytes and never consumes the target register.
     tags = {a: (tag, j) for a, tag, j in c["unknown_memory"]}
+    symbols = {
+        origin: (target["initial_frame"]["x"][j], c["registers"][j])
+        for j, origin in enumerate(c["origin"]) if origin
+    }
+    if target_input is not None:
+        # A caller may have spilled its opaque FP and installed a concrete
+        # frame pointer before entering this slice. Resolve that symbol from
+        # the matching input spill, never from the callee's current FP.
+        inputs = memory(target_input["blocks"]), memory(c["blocks"])
+        for a, (origin, offset) in tags.items():
+            if offset or not all(tags.get(a + j) == (origin, j) for j in range(8)):
+                continue
+            pair = tuple(int.from_bytes(bytes(m[a + j] for j in range(8)), "little") for m in inputs)
+            assert symbols.setdefault(origin, pair) == pair
     for row in ca:
         mode, pc, address, size, raw, origin = row
         if origin:
             assert size == 8 and 1 <= origin <= 31
-            assert c["origin"][origin - 1] == origin
-            row[4] = target["initial_frame"]["x"][origin - 1].to_bytes(8, "little").hex()
+            assert int.from_bytes(bytes.fromhex(raw), "little") == symbols[origin][1]
+            row[4] = symbols[origin][0].to_bytes(8, "little").hex()
             row[5] = 0
         if mode == "w" and (origin or tags):
             for j in range(size):
@@ -302,7 +316,8 @@ def compare_state(c, target, own, path):
         errors["known_RAM"] = different[:32]
     for address, (origin, offset) in unknown.items():
         assert 1 <= origin <= 31
-        assert tm[address] == (target["initial_frame"]["x"][origin - 1] >> (offset * 8) & 255)
+        assert tm[address] == (symbols[origin][0] >> (offset * 8) & 255)
+        assert cm[address] == (symbols[origin][1] >> (offset * 8) & 255)
     result, final = own["result"], own["state"]["cpu"]
     tf = target["strict_before_frame"] if target["status"] else target["frame"]
     if (target["status"], target["stop"], target["strict"]) != (
@@ -319,8 +334,7 @@ def compare_state(c, target, own, path):
     for j, origin in enumerate(own["state"]["origin"]):
         assert bool(final["known_mask"] >> j & 1) == (origin == 0)
         if origin:
-            assert origin == c["origin"][j] and final["x"][j] == c["registers"][j]
-            assert tf["x"][j] == target["initial_frame"]["x"][j]
+            assert origin == j + 1 and (tf["x"][j], final["x"][j]) == symbols[origin]
     tq = struct.unpack("<64Q", bytes.fromhex(tf["q"]))
     different_q = [
         j

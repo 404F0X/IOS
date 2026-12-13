@@ -465,6 +465,36 @@ one and the next PC is 814FAB0. Resume under
 `trace-target.json.gz` and `C-v1/trace-C.json.gz`. The parent directory
 retains the unsampled counter stop. Both use the original caller stack.
 
+### Same-stack kernel startup sort
+
+Run `pmap_bootstrap_startup_table_check.py` then
+`pmap_bootstrap_startup_sort_check.py` with the same Q and 21G93 kernel.
+The first reads the 66,768 bytes of `__init_entry_set` in compiler order.
+The C decoder takes the raw format8 fields at offsets 8 and 16 of each
+record. The other path uses the saved fixup membership and checks the
+underlying raw words. Each side applies the software IA profile on its
+own CPU. All 2,782 functions are signed, 2,719 argument fields are
+rebased, and 63 are zero. The initial cursor is a separate declaration
+at AC15B18. Its value is AC6F258 relative to K.
+
+From 814FAB0 the 29-instruction call path computes count and width from
+the section boundaries and signs the comparator with modifier E4FE.
+The qsort run uses its own unsorted table and the current thread stack
+on each side. The C build reuses the qsort and comparator from
+`typed-startup-cursor/map`, binding 1,459 + 15 words to the kernel.
+The harness records each executed PC, tracks unknown register spills
+and requires each recursive stack read to follow a write in this run.
+The raw and C paths agree on 314,265 instructions, 109,128 memory
+accesses in beats of at most eight bytes, 15 invocations and 7,039
+comparisons. The deepest access is 1,752 bytes below the qsort SP.
+Whole-record multiplicities are conserved, with keys ranging from
+(1, 0) through (16, 0xffffffff).
+
+Five more instructions at 8730C20 restore SP 7E7F00, the caller's
+opaque FP and LR 814FAB4. Continue at 8730C94 with W0=3 using
+`startup-sort/dispatch/{dispatch-target.json.gz,C-v1/dispatch-C.json.gz}`.
+The next step consumes the sorted records and the static cursor.
+
 ## First registration and the guarded entry
 
 `sptm_register_cpu_entry.c` implements the actual first registration call

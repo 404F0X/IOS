@@ -71,7 +71,7 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 两树已过清零629PTD、线程和kvtophys；请求14/19到软件GENTER前。以Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection为根。CPU6十核/仅P核后续登记字段+428和独立消费者=1006/0，见processor-fields。PE完整arm-io树取24MHz默认，RTC 125/3，精简树频率0到81625E0。首条trace缺计数器停841B9AC，软件样本100000后index1，接timebase/ten-running6-arm-io/early-trace/software-counter/{trace-target.json.gz,C-v1/trace-C.json.gz}的814FAB0。待接启动表、登记返回、原生三段映射及88条IO。
+- 21G93 两树已过清零629PTD、线程和kvtophys；请求14/19到软件GENTER前。Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection下processor-fields十核CPU6/仅P核登记字段+428及消费者1006/0。PE完整arm-io默认24MHz、RTC 125/3，精简树0到81625E0。首条trace软件样本100000后index1，原/C同栈qsort 2782条、7039比较、314265词、109128访存一致；接startup-sort/dispatch/{dispatch-target.json.gz,C-v1/dispatch-C.json.gz}的8730C94。待接首个初始化、登记返回、原生三段映射及88条IO。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 

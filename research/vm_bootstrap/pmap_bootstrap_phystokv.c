@@ -701,6 +701,15 @@ static void restore_caller(Context *h, U pc, U address, unsigned index) {
     }
 }
 
+static void sign_callback(Context *h, U pc) {
+    U callback = reg(h, 17, pc);
+    if (!h->bus || !h->bus->action ||
+        !h->bus->action(h->bus->opaque, 30, pc, reg(h, 16, pc), &callback))
+        stop(h, 3, pc, UINT64_C(0xdac10230), 0);
+    h->result->actions++;
+    set(h, 16, callback);
+}
+
 /* PE_register_timebase_callback and timebase_callback. The early caller
  * passes the PE clock frequency and the denominator in its own stack. */
 static void register_timebase(Context *h) {
@@ -708,14 +717,9 @@ static void register_timebase(Context *h) {
     U argument = h->state.cpu.sp + 0x40;
     set(h, 16, K(816253c));
     set(h, 17, 0x2abe);
-    U callback = x[17];
-    if (!h->bus || !h->bus->action ||
-        !h->bus->action(h->bus->opaque, 30, K(814fa5c), x[16], &callback))
-        stop(h, 3, K(814fa5c), UINT64_C(0xdac10230), 0);
-    h->result->actions++;
-    set(h, 16, callback);
+    sign_callback(h, K(814fa5c));
     set(h, 8, K(abf8000));
-    write_word(h, K(814fa64), K(abf84b8), 8, callback);
+    write_word(h, K(814fa64), K(abf84b8), 8, x[16]);
     set(h, 8, K(aba4000));
     set(h, 8, read_word(h, K(814fa6c), K(aba45e8), 8));
     write_word(h, K(814fa70), argument, 8, x[8]);
@@ -982,6 +986,49 @@ static void finish_boot_trace(Context *h) {
 
 /* Context is owned by the caller of setjmp; it remains defined after a
  * longjmp. The pointer itself is never modified after setjmp. */
+/* kernel_startup_bootstrap uses the linker section boundaries. Preserve
+ * the compiler's 64-bit divisibility test and all live qsort arguments. */
+static void prepare_startup_sort(Context *h) {
+    U *x = h->state.cpu.x;
+    set(h, 30, K(814fab4));
+    set(h, 30, cpu_action(h, 17, K(8730bb0), UINT64_C(0xd503237f)));
+    h->state.cpu.sp -= 0x30;
+    U frame = h->state.cpu.sp + 0x20;
+    save_caller(h, K(8730bb8), frame, 29);
+    save_caller(h, K(8730bb8), frame + 8, 30);
+    set(h, 29, frame);
+    set(h, 0, K(ac6f258));
+    set(h, 8, K(ac7f728) - x[0]);
+    set(h, 9, UINT64_C(0xaaaaaaaaaaaaaaab));
+    U product = x[8] * x[9];
+    set(h, 10, (product >> 3) | (product << 61));
+    set(h, 11, UINT64_C(0x0aaaaaaaaaaaaaab));
+    compare(h, x[10], x[11], 64);
+    if (x[10] >= x[11]) {
+        h->result->stop = K(8730c64);
+        return;
+    }
+    set(h, 8, x[8] >> 3);
+    set(h, 1, x[8] * x[9]);
+    set(h, 16, K(8730f10));
+    set(h, 17, 0xe4fe);
+    sign_callback(h, K(8730c10));
+    set(h, 3, x[16]);
+    set(h, 2, 24);
+    set(h, 30, K(8730c20));
+    h->result->stop = K(84e57b0);
+}
+
+static void finish_startup_sort(Context *h) {
+    U frame = h->state.cpu.sp + 0x20;
+    set(h, 0, 3);
+    restore_caller(h, K(8730c24), frame, 29);
+    restore_caller(h, K(8730c24), frame + 8, 30);
+    h->state.cpu.sp += 0x30;
+    set(h, 30, cpu_action(h, 22, K(8730c2c), UINT64_C(0xd50323ff)));
+    h->result->stop = K(8730c94);
+}
+
 static void execute(Context *h, U entry) {
     if (!setjmp(h->fault)) {
         for (unsigned j = 0; j < 31; j++) {
@@ -1011,6 +1058,14 @@ static void execute(Context *h, U entry) {
         }
         if (entry == K(841b9ac)) {
             finish_boot_trace(h);
+            return;
+        }
+        if (entry == K(814fab0)) {
+            prepare_startup_sort(h);
+            return;
+        }
+        if (entry == K(8730c20)) {
+            finish_startup_sort(h);
             return;
         }
         if (entry == K(814f9fc)) {
@@ -1050,7 +1105,8 @@ int vm_pmap_bootstrap_phystokv_reference(
                    entry != K(8726880) && entry != K(814ed38) &&
                    entry != K(814f984) && entry != K(814f9a4) && entry != K(814f9fc) &&
                    entry != K(814f96c) && entry != K(814fa50) &&
-                   entry != K(814fa7c) && entry != K(841b9ac) && entry != K(7fc5a44))) {
+                   entry != K(814fa7c) && entry != K(841b9ac) && entry != K(7fc5a44) &&
+                   entry != K(814fab0) && entry != K(8730c20))) {
         result->status = 4;
         result->stop = result->missing = entry;
     } else {
