@@ -3,7 +3,6 @@
 import argparse
 import copy
 import ctypes as C
-import inspect
 from pathlib import Path
 import subprocess
 
@@ -44,22 +43,11 @@ def fixture():
     return c
 
 
-def track_memory(domain, rows, paths):
-    # The original instruction executes the atomic. Its read/write callbacks
-    # are two beats at one VA, as for the existing LDSETL tracking rule.
-    source = inspect.getsource(live.track_memory)
-    assert 'inst.mnemonic != "ldsetl"' in source
-    source = source.replace('inst.mnemonic != "ldsetl"', 'inst.mnemonic not in ("ldsetl", "ldaddh")')
-    scope = dict(vars(live))
-    exec(compile(source, __file__ + ":atomic-access-tracker", "exec"), scope)
-    scope["track_memory"](domain, rows, paths)
-
-
 def original(c, saved, start, end):
     d = live.restore(c, saved, start)
     cpu, base = d.cpu, f.base(c)
     rows, paths, events = [], [], []
-    track_memory(d, rows, paths)
+    live.track_memory(d, rows, paths)
     strict = []
     ordering = barriers.SerialDomain(c)
     status = 0

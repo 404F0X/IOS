@@ -182,8 +182,8 @@ def track_memory(domain, rows, paths):
         inst = next(decoder.disasm(domain.main_words[pc], pc))
         operand = next((op for op in inst.operands if op.type == 3), None)
         # A vector load or register pair arrives as multiple physical beats.
-        # LDSETL reads and then writes the same location.
-        if last_fetch == len(domain.pac_fetches) and inst.mnemonic != "ldsetl":
+        # Atomic read/modify/write beats reuse one address.
+        if last_fetch == len(domain.pac_fetches) and inst.mnemonic not in ("ldsetl", "ldaddh", "ldseth"):
             va = (address + rows[-1][3]) & f.M
         elif operand is None:
             assert inst.mnemonic == "ldr"

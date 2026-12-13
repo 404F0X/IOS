@@ -13,11 +13,13 @@
  *
  * A row is complete immediately before its sptm_register_cpu call.  limit
  * caps the number of logical rows reached, independently of cpus=10.
- * Registration and post-loop topology updates remain pending.
+ * The cursor API also exposes ordinary multi-row accumulation and the final
+ * physical-cluster offsets. Registration and system-register writes are external.
  */
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include "pmap_bootstrap_cpu_selection.h"
 
 enum {
     CPU_BYTES = 0x78, CLUSTER_BYTES = 0x48,
@@ -193,38 +195,56 @@ static int boot_cpu(const dt_node *node)
     return memcmp(state.data, "running", 7) == 0 && state.data[7] == 0;
 }
 
-int vm_boot_cpu_rows(const unsigned char *tree, size_t bytes,
-                     unsigned char *cpu_rows, unsigned char *clusters,
-                     unsigned char *info, unsigned limit, uint64_t mask,
-                     unsigned char *config_correct)
+void vm_boot_topology_rows_begin(vm_boot_topology_cursor *state, uint64_t mask,
+                                 unsigned char offsets[16])
+{
+    memset(state, 0, sizeof(*state));
+    state->mask = mask;
+    for (unsigned i = 0; i < CLUSTER_CAPACITY; ++i) {
+        state->physical_to_logical[i] = -1;
+        write_le(offsets + 8 * i, UINT64_MAX, 8);
+    }
+}
+
+int vm_boot_topology_rows_next(const unsigned char *tree, size_t bytes,
+                               unsigned char *cpu_rows, unsigned char *clusters,
+                               unsigned char *info, unsigned char *config_correct,
+                               vm_boot_topology_cursor *state)
 {
     const unsigned cpus_boot_arg = 10;
-    int physical_to_logical[CLUSTER_CAPACITY] = { -1, -1 };
-    size_t cursor = 0;
-    dt_node root;
-    if (!tree || !cpu_rows || !clusters || !info || !config_correct ||
-        read_node(tree, bytes, &cursor, &root) < 0)
+    if (!tree || !cpu_rows || !clusters || !info || !config_correct || !state)
         return -1;
-    property name = root.properties[DT_NAME];
-    if (!name.data || name.size < 5 || memcmp(name.data, "cpus", 5))
-        return -1;
+    if (state->done)
+        return 0;
+    size_t cursor = (size_t)state->cursor;
+    if (!state->initialized) {
+        dt_node root;
+        if (read_node(tree, bytes, &cursor, &root) < 0)
+            return -1;
+        property name = root.properties[DT_NAME];
+        if (!name.data || name.size < 5 || memcmp(name.data, "cpus", 5))
+            return -1;
+        state->cursor = cursor;
+        state->children = root.children;
+        state->initialized = 1;
+    }
 
     /* These are guest addresses, never host addresses of the byte buffers. */
     uint64_t cpu_base = read_le(info + INFO_CPUS, 8);
     uint64_t cluster_base = read_le(info + INFO_CLUSTERS, 8);
-    for (uint32_t entry = 0; entry < root.children; ++entry) {
+    while (state->visited < state->children) {
         unsigned logical = read32(info + INFO_NUM_CPUS);
-        if (logical >= limit)
-            return (int)logical;
         dt_node node;
         if (read_node(tree, bytes, &cursor, &node) < 0 ||
             skip_descendants(tree, bytes, &cursor, node.children) < 0)
             return -1;
+        state->cursor = cursor;
+        ++state->visited;
         int is_boot = boot_cpu(&node);
         if (is_boot < 0)
             return -1;
-        int enabled = (mask & 1) != 0;
-        mask >>= 1;
+        int enabled = (state->mask & 1) != 0;
+        state->mask >>= 1;
         if (is_boot && !enabled)
             *config_correct = 0;
         if (!is_boot && !enabled)
@@ -232,8 +252,10 @@ int vm_boot_cpu_rows(const unsigned char *tree, size_t bytes,
         if (logical >= cpus_boot_arg - 1 &&
             read_le(info + INFO_BOOT_CPU, 8) == 0 && !is_boot)
             continue;
-        if (logical >= cpus_boot_arg)
-            return (int)logical;
+        if (logical >= cpus_boot_arg) {
+            state->done = 1;
+            return 0;
+        }
         if (logical >= CPU_CAPACITY)
             return -2;
         unsigned char *cpu = cpu_rows + logical * CPU_BYTES;
@@ -270,9 +292,9 @@ int vm_boot_cpu_rows(const unsigned char *tree, size_t bytes,
         unsigned physical_cluster = (physical >> 8) & 0xff;
         if (physical_cluster >= CLUSTER_CAPACITY)
             return -2;
-        unsigned cluster_id = physical_to_logical[physical_cluster] < 0 ?
+        unsigned cluster_id = state->physical_to_logical[physical_cluster] < 0 ?
             read32(info + INFO_NUM_CLUSTERS) :
-            (unsigned)physical_to_logical[physical_cluster];
+            (unsigned)state->physical_to_logical[physical_cluster];
         if (cluster_id >= CLUSTER_CAPACITY)
             return -2;
         write32(cpu + 0x08, cluster_id);
@@ -285,12 +307,14 @@ int vm_boot_cpu_rows(const unsigned char *tree, size_t bytes,
             write32(cluster, cluster_id);
             write32(cluster + 0x04, type);
             write32(cluster + 0x0c, logical);
-            physical_to_logical[physical_cluster] = (int)cluster_id;
+            state->physical_to_logical[physical_cluster] = (int64_t)cluster_id;
             increment32(info + INFO_TYPE_CLUSTERS + 4 * type);
             if (register_range(&node, DT_ACC, cluster + 0x20) < 0 ||
                 register_range(&node, DT_CPM, cluster + 0x38) < 0)
                 return -1;
         }
+        if ((physical & 0xff) > state->maximum_aff0[physical_cluster])
+            state->maximum_aff0[physical_cluster] = physical & 0xff;
         uint32_t die_cluster, cluster_core;
         if (integer_property(&node, DT_DIE_CLUSTER, physical_cluster, 0,
                              &die_cluster) < 0 ||
@@ -308,9 +332,45 @@ int vm_boot_cpu_rows(const unsigned char *tree, size_t bytes,
                      cluster_base + cluster_id * CLUSTER_BYTES, 8);
         }
         /* Stop point for this row: immediately before sptm_register_cpu. */
+        return 1;
     }
     if (cursor != bytes)
         return -1;
+    state->done = 1;
+    return 0;
+}
+
+unsigned vm_boot_topology_rows_offsets(const vm_boot_topology_cursor *state,
+                                      unsigned char offsets[16])
+{
+    unsigned next = 0;
+    for (unsigned i = 0; i < CLUSTER_CAPACITY; ++i) {
+        if (state->physical_to_logical[i] != -1) {
+            write_le(offsets + 8 * i, next, 8);
+            next += (unsigned)state->maximum_aff0[i] + 1;
+        }
+    }
+    return next;
+}
+
+int vm_boot_cpu_rows(const unsigned char *tree, size_t bytes,
+                     unsigned char *cpu_rows, unsigned char *clusters,
+                     unsigned char *info, unsigned limit, uint64_t mask,
+                     unsigned char *config_correct)
+{
+    vm_boot_topology_cursor state;
+    unsigned char offsets[16];
+    vm_boot_topology_rows_begin(&state, mask, offsets);
+    if (!info)
+        return -1;
+    while (read32(info + INFO_NUM_CPUS) < limit) {
+        int result = vm_boot_topology_rows_next(tree, bytes, cpu_rows, clusters,
+                                               info, config_correct, &state);
+        if (result < 0)
+            return result;
+        if (!result)
+            break;
+    }
     return (int)read32(info + INFO_NUM_CPUS);
 }
 

@@ -71,7 +71,7 @@ The final pair is under
 `checks-C-v2.json` aggregates the eight saved stages and
 `publications-C-v2.json` records the actual PTE and release writes.
 Run the new script with `--reference-name C-v2` for a fresh reproduction.
-The enclosing startup invocation remains paused before its next call.
+The resource-return pair is the starting state of the boot CPU initializer below.
 
 ## Runtime registration and CPU-ID lookup
 
@@ -117,6 +117,46 @@ The comparison includes all ordered memory bytes and VA/PA paths,
 architecture events, known GPRs, SP, NZCV and complete mutable RAM.
 The last comparison covers 1,065,640 mutable bytes. The firmware instruction
 trace and independent C state use separate checkpoints throughout.
+
+## CPU0 initialization and the ten stack records
+
+At 896B8 the boot caller passes index zero to 89D5C. The selected record
+is FFFFFE0018720030. Its state bytes at +410 and +438 are cleared. The
+first published region maps the CPU arena at PA 30090C0000 to VA
+FFFFFE003E044000, which is stored at +E38. Both halves of the constant
+loaded into Q0 pass through the real stack. The initializer reads the
+same software MPIDR as CPU discovery. LDSETH changes the cluster bitmap
+from 0 to 1 and the first-in-cluster byte becomes 1.
+
+The next caller publishes X24 to TPIDR_EL2. The software EL1 CPU uses
+an explicit register-storage projection for this single instruction. Its
+bytes are checked through the active root and its value is retained in
+each actor's architecture checkpoint. The instruction counts below
+exclude the projected write. Data accesses use the existing single-PE
+synchronous Normal RAM model.
+
+| Stage | Original instructions | Ordered accesses | Architecture events | Endpoint |
+| --- | ---: | ---: | ---: | --- |
+| CPU0 initialization | 72 | 32 | 3 | 896C0 |
+| First pool-2 page | 1,834 | 2,234 | 22 | 89714 |
+| Remaining pages and layout return | 115,712 | 142,272 | 1,185 | 74F90 |
+
+The allocator consumes six 16 KiB pages per CPU slot. The sequence of
+page kinds is 1, 2, 1, 2, 1, 0x22. The CPU records receive two stack tops
+at +420 and +428, a context page at +430 and a pointer to +438 in the
+global table. For CPU0 the monitor stack top is FFFFFE003E0A0000.
+These are ten preallocated records. CPU0 is the registered processor.
+Five shared pages follow the loop. The pool-2 counter advances from
+35 to 100, LDSETL changes the phase from 17F to 37F and the layout
+function authenticates its original saved LR and returns to main at
+74F90. The final comparison covers 2,130,714 mutable bytes, every
+ordered access and translation path, known registers, Q0, preserved
+vector lanes, stack, NZCV and architecture events.
+
+Run `sptm_entry_slot_cpu_init_check.py` then
+`sptm_entry_slot_cpu_stacks_check.py`. The checkpoints live under
+`permissions/serial-cpu/cpu-init`. Its `stacks/all-stacks` directory
+contains the main return pair in `target.json.gz` and `C-v1/C.json.gz`.
 
 ## Reuse
 

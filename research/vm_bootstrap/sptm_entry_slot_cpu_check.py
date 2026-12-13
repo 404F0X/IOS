@@ -144,8 +144,8 @@ def with_cpus(root, template):
     return case, second
 
 
-def restore(case, saved):
-    domain = prior.restore(case, saved, START)
+def restore(case, saved, start=START):
+    domain = prior.restore(case, saved, start)
     value = case["pauth_mpidr"]
     if value is None:
         raise ValueError("missing software MPIDR_EL1")
@@ -154,18 +154,24 @@ def restore(case, saved):
     return domain
 
 
-def original(case, saved):
-    domain = restore(case, saved)
+def mpidr_register(domain, base, pc):
+    reg = {START: 8, 0x89E4C: 9}[pc - base]
+    assert int.from_bytes(domain.main_words[pc], "little") == 0xD53800A0 | reg
+    return f.rid(reg)
+
+
+def original(case, saved, start=START, stops=(MISSING, MAPPING)):
+    domain = restore(case, saved, start)
     cpu, base = domain.cpu, f.base(case)
     rows, paths, events = [], [], []
     prior.track_memory(domain, rows, paths)
-    while (pc := cpu.reg_read(A.UC_ARM64_REG_PC)) - base not in (MISSING, MAPPING):
+    while (pc := cpu.reg_read(A.UC_ARM64_REG_PC)) - base not in stops:
         assert len(domain.pac_fetches) < 50000 and pc in domain.main_words, hex(pc - base)
         op, args = domain.main_decoded[pc]
         if op in ("pacibsp", "retab"):
             lr, sp = cpu.reg_read(f.rid(30)), cpu.reg_read(A.UC_ARM64_REG_SP)
         if op == "mrs":
-            assert pc == base + START and domain.main_words[pc] == bytes.fromhex("a80038d5")
+            destination = mpidr_register(domain, base, pc)
         try:
             cpu.emu_start(pc, 0, count=1)
         except Exception as exc:
@@ -175,7 +181,7 @@ def original(case, saved):
             value = cpu.reg_read(f.rid(30) if kind == 17 else A.UC_ARM64_REG_PC)
             events.append(dt.event(domain, pc, kind, lr, sp, value))
         elif op == "mrs":
-            value = cpu.reg_read(f.rid(8))
+            value = cpu.reg_read(destination)
             assert value == case["pauth_mpidr"]
             events.append(dt.event(domain, pc, 12, 0, 0, value))
     frame = prior.cpu_frame(cpu)
@@ -184,6 +190,8 @@ def original(case, saved):
     state.update(frame=frame, stop=pc, instructions=len(domain.pac_fetches), status=0, strict=[])
     if pc == base + MISSING:
         state.update(status=4, strict=[[4, pc, base + 0x94A84, 0]])
+    if pc == base + 0x89E0C:
+        state.update(status=4, strict=[[4, pc, base + 0x8D558, 0]])
     domain.main_reader.close()
     return state
 
@@ -194,7 +202,7 @@ class Result(C.Structure):
     ] + [("status", C.c_uint)]
 
 
-def build(out):
+def build(out, *, initializer=False):
     sources = [
         prior.context.HERE / f"sptm_{name}.c"
         for name in ("entry_slot_cpu", "io_ranges", "debug_header")
@@ -217,9 +225,11 @@ def build(out):
         ],
         check=True,
     )
-    run = C.CDLL(str(dest.resolve())).vm_sptm_entry_slot_cpu_reference
+    lib = C.CDLL(str(dest.resolve()))
+    run = lib.vm_sptm_entry_slot_cpu_init_reference if initializer else lib.vm_sptm_entry_slot_cpu_reference
     state = prior.regions.sort.State
-    run.argtypes = [C.POINTER(Bus), U, U, C.POINTER(state), C.POINTER(Result), C.POINTER(state)]
+    result_type = C.c_void_p if initializer else C.POINTER(Result)
+    run.argtypes = [C.POINTER(Bus), U, U, C.POINTER(state), result_type, C.POINTER(state)]
     return run
 
 
@@ -232,10 +242,10 @@ def reference(case, saved, run, domain, start, result):
         try:
             modifier = result[0]
             if kind == 12:
-                assert start == START and pc == base + START and operand == 0
-                assert domain.main_words[pc] == bytes.fromhex("a80038d5")
+                assert operand == 0
+                destination = mpidr_register(domain, base, pc)
                 cpu.emu_start(pc, 0, count=1)
-                value = cpu.reg_read(f.rid(8))
+                value = cpu.reg_read(destination)
                 assert value == case["pauth_mpidr"]
                 modifier = 0
             else:

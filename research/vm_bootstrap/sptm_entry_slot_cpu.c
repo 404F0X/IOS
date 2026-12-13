@@ -447,3 +447,125 @@ int vm_sptm_entry_slot_cpu_reference(const mapper_bus *b, U base, U entry,
     }
     return (int)r->status;
 }
+
+/* The CPU arena is a per-index physical page in the boot allocation.
+ * After region publication, resolve it using the same 24-byte table as
+ * the caller. Earlier phases use the linear physical and virtual bases. */
+static void resolve_arena(H *h, sptm_entry_slot_cpu_init_result *out) {
+    U *regs = h->s->x;
+    set(h, 8, rd(h, S(89da8), S(59268), 8));
+    set(h, 0, regs[8] + (regs[20] << 14));
+    set(h, 8, rd(h, S(89db8), S(a53f8), 8));
+    if (!(regs[8] & 0x100)) {
+        set(h, 8, rd(h, S(89ec0), S(5bb40), 8));
+        set(h, 9, rd(h, S(89ec8), S(59220), 8));
+        set(h, 8, regs[0] - regs[8]);
+        set(h, 0, regs[8] + regs[9]);
+        return;
+    }
+    set(h, 8, rd(h, S(89dc4), S(a5a58), 4));
+    if (regs[8])
+        set(h, 9, S(a5a68));
+    while (regs[8]) {
+        out->rows++;
+        ld(h, S(89de4), 11, 9, -UINT64_C(8), 8);
+        set(h, 10, cmp(h, regs[0], regs[11], 64));
+        if (regs[0] >= regs[11]) {
+            ld(h, S(89df0), 12, 9, 8, 4);
+            set(h, 11, regs[11] + (regs[12] << 14));
+            cmp(h, regs[11], regs[0], 64);
+            if (regs[0] < regs[11]) {
+                ld(h, S(89e00), 8, 9, 0, 8);
+                set(h, 0, regs[10] + regs[8]);
+                return;
+            }
+        }
+        set(h, 9, regs[9] + 24);
+        set(h, 8, cmp(h, regs[8], 1, 64));
+    }
+    boundary(h, S(89e0c), S(8d558));
+}
+
+static void initialize_record(H *h, sptm_entry_slot_cpu_init_result *out) {
+    set(h, 0, 0);
+    set(h, 30, S(896c0));
+    set(h, 30, act(h, 17, S(89d5c), UINT64_C(0xd503237f),
+                   h->s->x[30], sp(h, S(89d5c))));
+    h->s->sp -= 0x50;
+    U local = h->s->sp;
+    pair(h, S(89d64), local + 0x30, 20, 19);
+    pair(h, S(89d68), local + 0x40, 29, 30);
+    set(h, 29, local + 0x40);
+    uint32_t index = (uint32_t)h->s->x[0];
+    out->cpu.cpu_id = index;
+    cmp(h, index, 10, 32);
+    if (index >= 10)
+        boundary(h, S(89e84), S(89e84));
+    set(h, 19, S(9c030));
+    U record = h->s->x[19] + (U)index * 0xe40;
+    out->cpu.record = record;
+    set(h, 8, record);
+    ld(h, S(89d88), 8, 8, 1, 1);
+    if (h->s->x[8])
+        boundary(h, S(89ea4), S(89ea4));
+    set(h, 20, index);
+    set(h, 8, record);
+    wr(h, S(89d9c), record + 0x410, 1, 0);
+    wr(h, S(89da0), record + 0x438, 1, 0);
+    resolve_arena(h, out);
+    set(h, 8, record);
+    wr(h, S(89e18), record + 0xe38, 8, h->s->x[0]);
+    set(h, 9, 0xff);
+    wr(h, S(89e20), record + 0xe02, 1, h->s->x[9]);
+    out->q0[0] = rd(h, S(89e28), S(fb50), 8);
+    out->q0[1] = rd(h, S(89e28), S(fb58), 8);
+    out->q0_valid = 1;
+    wr(h, S(89e2c), local + 0x20, 8, out->q0[0]);
+    wr(h, S(89e2c), local + 0x28, 8, out->q0[1]);
+    lds(h, S(89e30), 9, 0x28, 8);
+    wr(h, S(89e34), record + 0xe30, 8, h->s->x[9]);
+    lds(h, S(89e38), 9, 0x20, 8);
+    wr(h, S(89e3c), record + 0xe28, 8, h->s->x[9]);
+    set(h, 9, 14);
+    wr(h, S(89e44), record + 0xe20, 8, h->s->x[9]);
+    wr(h, S(89e48), record + 0xe00, 2, 0);
+    set(h, 9, act(h, 12, S(89e4c), UINT64_C(0xd53800a9), 0, 0));
+    uint32_t bit = UINT32_C(1) << ((h->s->x[9] >> 8) & 31);
+    set(h, 9, bit);
+    set(h, 10, S(a53f2));
+    /* LDSETH executes as one RMW in the existing serial Normal RAM domain. */
+    U old = rd(h, S(89e64), S(a53f2), 2);
+    wr(h, S(89e64), S(a53f2), 2, old | bit);
+    set(h, 10, old);
+    h->s->nzcv = old & bit ? 0 : 4;
+    h->s->nzcv_known = 1;
+    set(h, 9, !(old & bit));
+    wr(h, S(89e70), record + 2, 1, h->s->x[9]);
+    lp(h, S(89e74), local + 0x40, 29, 30);
+    lp(h, S(89e78), local + 0x30, 20, 19);
+    h->s->sp = local + 0x50;
+    U next = act(h, 18, S(89e80), UINT64_C(0xd65f0fff), h->s->x[30], h->s->sp);
+    if (next != S(896c0))
+        boundary(h, next, next);
+    h->r->stop = next;
+}
+
+static void execute_init(H *h, U entry, sptm_entry_slot_cpu_init_result *out) {
+    if (setjmp(h->fault))
+        return;
+    if (entry != S(896b8))
+        boundary(h, entry, entry);
+    initialize_record(h, out);
+}
+
+int vm_sptm_entry_slot_cpu_init_reference(
+    const mapper_bus *bus, U base, U entry, const sptm_boot_allocate_state *input,
+    sptm_entry_slot_cpu_init_result *result, sptm_boot_allocate_state *out) {
+    if (!bus || !input || !result || !out)
+        return 4;
+    memset(result, 0, sizeof(*result));
+    *out = *input;
+    H h = {.up = bus, .base = base, .s = out, .r = &result->cpu};
+    execute_init(&h, entry, result);
+    return (int)result->cpu.status;
+}

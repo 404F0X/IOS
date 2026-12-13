@@ -71,10 +71,10 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 两树已过清零、629 PTD、线程和kvtophys；原生三段映射待补。新增14560B树四输入86789拓扑词，running0/6/9物理号0/256/259、逻辑0，mask0清config；CPU数据58词/栈22词合成及pmap接入通过。登记桥六case117新词，未知TPIDR停7FC5368、显式TPIDR0/GXF0到真实GENTER/request14。实际pmap request19再六case105词，线程count0→1，缺GXF停7FC537C或软件0到GENTER，原/C各自栈、knownCPU/Q/opaque匹配。接Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection/*/{registration,active-pmap/guarded-entry}。SPTM响应、拓扑返回、完整启动和88条IO待接；见pmap_bootstrap_phystokv.md。
+- 21G93 两树已过清零、629 PTD、线程和kvtophys。CPU选择与栈、请求14/19已到软件GENTER前。独立普通行ABI三case335471原词，十核CPU0/6启动的逻辑号0/6，簇offset[0,6]，仅P核CPU6启动逻辑0，offset[-1,0]。见Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection/{*/registration,*/active-pmap/guarded-entry,topology-rows}及pmap_bootstrap_phystokv.md。真实登记响应、parser尾部、原生三段映射和88条IO待接。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM 原树缺/cpus停73174；J717AP10532B子树软件分支的CPU0三组资源3/17/4页已真实发布，单核同步RAM域新增14047词/4352访问/234事件/1065640B RAM通过并返回896B8。接Q/sptm-entry-slot-cpu/j717ap-cpus/reservation/permissions/serial-cpu/cpu-resource-return/{target.json.gz,C-v2/C.json.gz}；request19独立handler再18词从实际DC0/DC8返回逻辑0，见同根cpu-id-handler。下一接896B8后CPU初始化及GENTER世界桥；BootArgs尾424B、运行态ADT、766C0 vendor/硬件和完整启动仍待。
+- SPTM 原树缺/cpus停73174。J717AP软件分支CPU0三资源及request19 handler已过，896B8后初始化72词，继承原栈分配65页和十组CPU栈117546词，单核RAM域TPIDR_EL2单列投影，phase37F，RETAB返回main 74F90。接Q/sptm-entry-slot-cpu/j717ap-cpus/reservation/permissions/serial-cpu/cpu-init/stacks/all-stacks/{target.json.gz,C-v1/C.json.gz}，输入在上级stacks/input.json.gz，见sptm_entry_slot_cpu.md。下一接主流程，原生BootArgs尾424B、运行态ADT、766C0 vendor、硬件及完整启动待补。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

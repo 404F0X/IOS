@@ -21,4 +21,16 @@ typedef struct {
 int vm_sptm_entry_slot_cpu_reference(const mapper_bus *, mapper_word base, mapper_word entry,
                                      const sptm_boot_allocate_state *, sptm_entry_slot_cpu_result *,
                                      sptm_boot_allocate_state *);
+typedef struct {
+    sptm_entry_slot_cpu_result cpu;
+    mapper_word q0_valid, q0[2], rows;
+} sptm_entry_slot_cpu_init_result;
+
+/* Main 896B8 calls 89D5C with index zero. Consume the published record and
+ * physical arena on the live stack. Action 12 reads the same MPIDR at 89E4C.
+ * On return Q0 is newly defined, and the other vector registers are preserved. */
+int vm_sptm_entry_slot_cpu_init_reference(
+    const mapper_bus *, mapper_word base, mapper_word entry,
+    const sptm_boot_allocate_state *, sptm_entry_slot_cpu_init_result *,
+    sptm_boot_allocate_state *);
 #endif

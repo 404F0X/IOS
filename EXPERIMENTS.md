@@ -1823,3 +1823,13 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 - 假设：实际72DFC产生的CPU0/DC0物理号与DC8逻辑索引足够执行request19 handler734E4；在独立函数ABI中用AP待决request19的X0作参数，并保留SPTM原/C各自producer RAM，预期18原词返回逻辑0。只改变明确函数entry/LR/X0，原开机主帧作为pending metadata保留，不模拟GENTER切换或把结果注入AP。
 - 并行producer结果：SPTM CPU0资源从86EE0连续完成首次预留、重分类、3/17/4页映射，24个叶PTE及730D8 release=1真实发布，RETAB返回896B8。八段合计14047新原词/4352有序VA-PA访问/234事件/1065640B RAM通过。C的setjmp lifetime修复只重跑C-v2，保留全部原target。证据serial-cpu/{checks-C-v2,publications-C-v2}.json。
 - 查询结果：request19 handler734E4通过18新原词，6访问/2PAC及1065640B全RAM匹配，从实际CPU0 record+DC0/DC8读回phys0/index0，真实返回函数ABI的896B8。AP物理标量来自自产待决request19，SPTM原/C各用自己完成的资源RAM；pending boot/AP frame均保留。结果未注入AP，GENTER与返回世界桥继续待接。
+
+## 2026-12-13 资源登记后的启动CPU初始化
+- 假设：从真实cpu-resource-return的896B8原/C各自栈和软件MPIDR开始，启动调用可用已发布区域表解析CPU0的arena，写记录、更新簇标记并RETAB到896C0。预期状态字段清零、16字节常量按原顺序发布、半字RMW和栈完全一致。缺已产映射则保留实际外部调用边界。
+- 结果：CPU0初始化72新原词/32有序访问/3架构事件/1065642B可变RAM通过。第一行区域表将30090C0000映射为FFFFFE003E044000，写record+E38，清410/438，Q0完整匹配，LDSETH簇掩码0→1并标记首核，RETAB真返回896C0。
+
+## 2026-12-13 CPU栈和上下文库存
+- 假设：沿896C0的原栈与继承X24能发布CPU0指针，并从pool2真实分配10组6页和5页公共资源。预期两侧独立产生首个清零页、全部CPU栈及状态指针，原/C用同一单核同步RAM约束，TPIDR_EL2仅按存储语义处理。任一未建模寄存器或映射必须保留实际停点。
+- 并行假设：XNU常规DT行计算可从冷输入独立产出双簇及只启用P核的offset和最大AFF0，直接用原收尾指令核对，保留待决登记。
+- SPTM 两段分配独立匹配117546条原指令、144506次内存访问、1207个事件（含单列的TPIDR_EL2存储投影）和2130714字节RAM。pool2用量35→100，共十组每组6页及5页公共分配。CPU0已登记，RETAB返回74F90。续跑见cpu-init/stacks/all-stacks。
+- XNU 普通行ABI三case匹配335471条原指令和53088次观测访问。十核CPU0/6启动的逻辑号为0/6，两个簇的offset为[0,6]，仅P核CPU6启动时为0和[-1,0]。停于815C240，登记响应仍需接通。

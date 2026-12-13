@@ -302,6 +302,28 @@ their separate representations, and public memory is compared.
 From the repository root, the three Python scripts run in the analysis
 WSL virtual environment. Saved completed outputs are reused.
 
+## Multiple CPU rows and cluster offsets
+
+The cursor in `pmap_bootstrap_cpu_selection.h` retains the DT position,
+remaining mask, physical-to-logical cluster map and maximum AFF0 for each
+physical cluster. The finalizer emits the two physical cluster offsets.
+`pmap_bootstrap_topology_rows_check.py` uses each actor's PE output and
+explicit row-level mask. Original ordinary row components start at
+815B894, end before each registration and accumulate memory across rows.
+The offset component runs from 815C208 to 815C240. Registration and the
+parser's final return are pending.
+
+| Running node | Enabled CPUs | Clusters | Boot logical ID | Cluster offsets |
+| --- | ---: | ---: | ---: | --- |
+| cpu0 | 10 | 2 | 0 | 0, 6 |
+| cpu6 | 10 | 2 | 6 | 0, 6 |
+| cpu6 | 4 performance cores | 1 | 0 | -1, 0 |
+
+The three cases execute 335,471 original instructions with 53,088
+memory accesses. Each row comparison checks public RAM, the cluster
+map, maximum AFF0, mask and visit count. The saved inputs and cursor
+snapshots are under `cpu-selection/topology-rows`.
+
 ## First registration and the guarded entry
 
 `sptm_register_cpu_entry.c` implements the actual first registration call
