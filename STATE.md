@@ -52,7 +52,7 @@
 - regions/small/median/large/20行递归及64行采样均已通过；direct64及direct32/64等键组通过；新非对齐4/8B及9B奇数宽三case14896原SPTM词+单列1368caller词，6033访问/222PAC/全RAM及knownCPU一致，完整记录/tag/payload真排序RET89098；接口additive、默认88750保留；证据sptm_qsort_{scalar,scalar_groups,unaligned}_check.md及原large文档。
 - 同source-workspace layout再88词regions+341词真实qsort+169词phase通过，总295696词/645386访问/902388B全RAM/4990PAC；phase173后因原节点缺SPTM-ro停72904→94A44；3cmp/2swap真返回89098；另新89094真实调用→20条区域自产→递归5099词/1875访问/86932B全RAM/96PAC通过，Q0由8864C真实读取产生；证据sptm_layout_recursive_sort_check.md及原sptm_layout_regions_sort.md。
 - 固定m1n1尾/late/finalADT七/八/四case通过；真实source handoff三scope409词通过：r3冷入口8词停6B01C缺+480指针，r2/r3 main ABI分别162/239词保留424/8B缺口；软件top3009080000/ADT3664B；证据sptm_loader_{late,final_adt,handoff}.md及各Q/checks.json。
-- source自产top3009080000先经BootArgs writer/245词copy，再全部main producers；新coldCTRR→真实74F8C BL88770到88A78共1201新词通过，复用73273后继/34342前驱词且旧guest0；AVAILABLE7136页、22descriptor，2385访问/337PAC/339826B RAM/knownCPU及8项producer比较通过；证据sptm_main_source{_top,_layout}.md。
+- 新loader物理X0=300907C000自然传至X1，经MMU/full438、copy、DT、header、两段熵和workspace到88A78；32234+1198+19614新词、55770词逐读复用，八producer及339090B RAM一致，22条描述符16375个互异PA；证据sptm_entry_{source_slot,slot_copy}.md及Q/sptm-entry-slot-copy/layout/C-v1/checks.json。
 - 同main实达88F14库存，539780新词，34798次预留再3845516新词，20次commit再2230003新词到89094；2577598次访问、149518事件、1039934B全RAM一致；单核同步RAM；证据sptm_main_source_{inventory,tables,commit}.md。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
 - VM/VFS/UPL五模块及root mount/vnode引用/回滚、979词insert/UPL生命周期已恢复；新PTE/PTD四scope44428词通过，bootstrap自产629库存真实用尽后停814CDE8，89688B适用RAM/PAC一致，显式独立PAC软件CPU；证据pmap_pte_page.md；native zone/物理启动仍待。
@@ -66,15 +66,15 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- 20261213-source-main-tables-export-root-tlbi.tar.gz保存424文件/52200911B原文/4425412B压缩，源码13ab945、前推7293232；继承source-top-layout-scalar-groups及此前各包，打包无guest/C运行。
+- 20261213-main-commit-pmap-asid.tar.gz保存1105文件/109407217B原文/19922896B压缩，源码826dd5a，依赖source-main-tables-export-root-tlbi（13ab945）及此前各包，推送f2ed44b。
 
 ## 当前假设与下一个实验
-- same-main默认766C0 vendor仍缺。软件域22条记录16375次访问16374个PA，提交13287叶/13286个PA；分析BootArgs与AVAILABLE末页重合，下一接实际loader槽300907C000及ADT。原生尾部、熵与TrustCache仍缺；证据Q/sptm-main-source-commit/report-v2/page-inventory.json。
-- 独立双descriptor函数ABI已接regions/qsort，397新词到72904→94A44缺SPTM-ro；same-main 89094另接自身22条记录排序；证据sptm_source_layout_regions_check.md。
-- 21G93 VM实际steal→813CC90→expand→page_alloc→810C364缺AB481A0；另接虚拟边界和ASID初始化，软件2048位清ASID0，停8141D70缺MMFR1，真实first_avail生产815153C和native IO/DRAM仍缺；证据pmap_{steal_mapping,bootstrap_virtual,bootstrap_asid}.md。
+- 旧分析树提交13287叶/13286个PA，BootArgs与AVAILABLE末页重合；新73670 ABI由loader槽300907C000出发，经74A84生成22条互异描述符，覆盖16375个PA到88A78；证据sptm_main_source_slot.md及Q/sptm-main-source-commit/report-v2/page-inventory.json。
+- 旧分析树真实89094→12 regions/29次比较/13交换，phase17B，单核同步RAM执行双DSB及自产TTBR0读取，停893A4写前，新增5493+8词；独立双descriptor路径缺SPTM-ro；证据sptm_main_source_{regions,ordering}.md。
+- 21G93 VM实际steal到810C364缺AB481A0；虚拟边界和2048位ASID已接，硬件停8141D70缺MMFR1，两个软件字段对照各114词/三次空BootArgs解析到8141E58缺外层保存帧；证据pmap_{steal_mapping,bootstrap_virtual,bootstrap_asid,bootstrap_features}.md。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 持续实现跨组件状态；当前接loader槽→实参和内存图、main regions及pmap CPU输入；保留原生BootArgs/debug指针/运行态ADT和硬件caller gap；完整启动、硬件、SEP/驱动仍待。
+- 下一步从Q/sptm-entry-slot-copy/layout/layout-target.json.gz和C-v1/C.json.gz的各自88A78现场接库存、预留、提交；原生BootArgs尾部424B、运行态ADT、766C0 vendor和硬件排序仍缺；完整启动及SEP/驱动继续待办。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

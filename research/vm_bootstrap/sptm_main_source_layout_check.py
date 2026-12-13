@@ -54,7 +54,7 @@ def original(c,stages,parent,checkpoint,out):
   t=ns['original'](c,parent,out);t['seams']={**checkpoint['seams'],**t['seams']};return t
  finally:source.source.close()
 
-def reference(c,stages,out,*,continuation=None):
+def reference(c,stages,out,*,continuation=None,copy_source=None,dt_reference=None):
  lib=layout.build(out/'post-layout');serial=fixups.main.image.vr.pl.serial
  def vendor(ctx,cc,w,d):return cold.ColdRangeDomain(cc,w,d,ctx['domain'],cold.BRIDGE)
  def run(ctx):
@@ -69,6 +69,13 @@ def reference(c,stages,out,*,continuation=None):
   data=copy.deepcopy(dict(scope='same-main-post-cold-ctrr-layout',result=serial(r),entry_state=serial(s),final_state=serial(state),accesses=rows[start[0]:],translated_accesses=paths[start[1]:],architecture_events=events[start[2]:],errors=errors[start[3]:],strict=strict[start[4]:],calls=calls[start[5]:],overlays=ctx['reader'].state()['overlays'],standard_pauth_keys={n:ctx['domain'].cpu.cpr_read(*enc)for n,enc in fixups.mmu.prior.KEY_ENCODINGS.items()},architecture_bank=ctx['ctrr_vendor'].state()))
   if continuation is not None:data['continuation']=continuation(dict(ctx,post_layout_result=r,post_layout_state=state))
   return data
+ if copy_source is not None or dt_reference is not None:
+  from functools import partial
+  from types import SimpleNamespace
+  from unittest.mock import patch
+  recipient=dt_reference or partial(top.dtmain.reference,copy_source=copy_source)
+  with patch.object(top.header,'dtmain',SimpleNamespace(reference=recipient,bind=top.dtmain.bind)):
+   return cold.prior.reference(c,stages,out/'main-lineage',vendor_factory=vendor,continuation=run)
  mmu=fixups.mmu;previous=mmu.reference
  def wrapped(lib,cc,tp,pp,**kw):return previous(lib,cc,tp,pp,prepublish=lambda reader,raw:top.publish(reader,c,'independent',out),**kw)
  try:

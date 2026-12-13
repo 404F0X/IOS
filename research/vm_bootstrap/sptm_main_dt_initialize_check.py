@@ -122,17 +122,20 @@ def saved_failure_checkpoint(c,parent,out):
  save(out/'adapter-experiment.json',dict(hypothesis='address annotation uses architectural before-Frame including fp/lr aliases, preindex stores, indexed loads and literal LDR',expected='resume53 saved retired words at724CC indexedLDRB; two retired PACIBSP events recovered from their actual signed-LR stores',reject='53 old words rerun or any successful read/write changes',first_attempt='fp alias ValueError escaped before target serialization; no completed case/C existed',preserved_attempt='MMU-main-Unicorn-failure.json.gz includes53-word Frame/access/fetch state',reexecuted_passed_scope_words=0))
  return checkpoint
 
-def reference(c,stages,out,*,continuation=None):
+def reference(c,stages,out,*,continuation=None,copy_source=None):
  co=out;co.mkdir(parents=True,exist_ok=True);blib=boot.build(co/'bootargs');dlib=dt.build(co/'dt');plib=publication.load_library(publication.build(co/'publication'))
  # First source producer: C whole BootArgs writer from raw caller/layout.
- own=boot.complete_source(c,co,False)
+ own=boot.complete_source(c,co,False) if copy_source is None else c
  def run(ctx):
   reader=ctx['reader'];domain=ctx['domain'];w,d,_=bind(c);domain.main_words.update(w);domain.main_decoded.update(d)
   publications=[]
   def publish(a,data):reader.write(a,data);publications.append(dict(address=a,length=len(data),data=data.hex()));return True
   # Whole source component independently rebuilds and publishes raw ADT. Its
   # repeated BootArgs publication must equal the already consumed own C bytes.
-  previous=reader.read(c['bootargs_address'],736);pr=publication.reference(c['publication'],publish,plib);assert not pr['status'] and reader.read(c['bootargs_address'],736)==previous
+  if copy_source is None:
+   previous=reader.read(c['bootargs_address'],736);pr=publication.reference(c['publication'],publish,plib);assert not pr['status'] and reader.read(c['bootargs_address'],736)==previous
+  else:
+   pr=dict(stage='published by copy source before 73670',status=0)
   accesses=[];translated=[];events=[];strict=[];calls=[];errors=[]
   def translate(a,n):
    physical,path=fixups.mmu.tables.walk(reader,domain.regs['ttbr1_el1'if a>>63 else'ttbr0_el1'],a)
@@ -171,7 +174,7 @@ def reference(c,stages,out,*,continuation=None):
   data=copy.deepcopy(data)
   if continuation is not None:data['continuation']=continuation(dict(ctx,dt_bus=bus,dt_result=r,dt_accesses=accesses,dt_callbacks=(read,write,action,invoke),entry_frame=entry_frame,defined_preserved_mask=preserved_mask,dt_signed_lr=data['retab_signed_lr']))
   return data
- return boot.reference(blib,own,stages,co/'lineage',continuation=run)
+ return boot.reference(blib,own,stages,co/'lineage',continuation=run,copy_source=copy_source)
 
 def compare(c,t,g,out):
  own=g['continuation']['continuation']['continuation'];r=own['result'];errors=list(own['errors']);diff={};sp=own['entry_sp'];private=lambda a:sp-0x4000<=a<sp

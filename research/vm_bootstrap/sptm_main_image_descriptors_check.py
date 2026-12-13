@@ -174,6 +174,9 @@ def compare(c,t,g,out):
   if own['calls']or t['pending']:errors.append('unexpected callee')
   if own['image']['appended']!=19 or own['optional']['appended']!=0 or own['runtime']['appended']!=1 or own['runtime']['count']!=20:errors.append('descriptor products')
  result=dict(status='FAIL'if errors else'PASS_SAME_MAIN_IMAGE_OPTIONAL_RUNTIME',errors=errors,new_original_words=t['instructions'],ordered_accesses=len(t['accesses']),PAuth_events=len(t['architecture_events']),all_mutable_physical_bytes=sum(len(s['data'])//2 for s in t['overlays']),stop=hex(t['stop']),image=own['image'],optional=own['optional'],runtime=own['runtime'],seam_known_GPRs={hex(int(pc)):[j for j in range(31)if s['known_mask']>>j&1]for pc,s in own['seams'].items()},raw_map_controls=c['raw_map_controls'],old_guest_scopes_reexecuted=0,native_boot_admission=False)
+ if t.get('reused_current_scope_words',0):
+  result['new_original_words']=t['newly_executed_words']
+  result['reused_original_words']=t['reused_current_scope_words']
  save(out/'difference.json',dict(errors=errors,difference=diff));save(out/'checks.json',result);return result
 
 def main():

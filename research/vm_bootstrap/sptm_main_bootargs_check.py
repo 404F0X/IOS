@@ -21,7 +21,7 @@ def build(out):
   p=subprocess.run(cmd,capture_output=True,text=True);save(out/'build.json',dict(command=cmd,returncode=p.returncode,stdout=p.stdout,stderr=p.stderr));assert not p.returncode,p.stderr
  lib=C.CDLL(str(so.resolve()));lib.vm_sptm_main_bootargs_reference.argtypes=[C.POINTER(Bus),U,C.POINTER(U),C.POINTER(U),U,U,C.c_uint,Invoke,C.c_void_p,C.POINTER(Result)];return lib
 
-def reference(lib,c,stages,out,*,continuation=None,domain_type=fixups.Domain):
+def reference(lib,c,stages,out,*,continuation=None,domain_type=fixups.Domain,copy_source=None):
  mainlib=fixups.build(out/'main');parentlib=fixups.mmu.build(out/'ancestor')
  def run(ctx):
   reader=ctx['reader'];domain=ctx['domain'];w,d,_=bind(c);domain.main_words.update(w);domain.main_decoded.update(d)
@@ -59,9 +59,18 @@ def reference(lib,c,stages,out,*,continuation=None,domain_type=fixups.Domain):
   def invoke(_,p,outp):
    call=p.contents;calls.append(fixups.main.image.vr.pl.serial(call));outp.contents.status=4;outp.contents.stop=call.target;outp.contents.missing=call.target;return 0
   bus=Bus(None,read,read,write,action);r=Result();p=ctx['main_result'];q=(U*64)()
-  lib.vm_sptm_main_bootargs_reference(C.byref(bus),p.pc,p.x,q,p.sp,p.nzcv,8,invoke,None,C.byref(r))
+  registers=p.x
+  if copy_source is not None:
+   source=copy_source(ctx)
+   if source['physical_entry_connected']:
+    assert p.x[1]==source['copy_va']
+   else:
+    registers=(U*31)(*p.x)
+    registers[1]=source['copy_va']
+  lib.vm_sptm_main_bootargs_reference(C.byref(bus),p.pc,registers,q,p.sp,p.nzcv,8,invoke,None,C.byref(r))
   if r.status and not strict:strict.append([r.status,r.stop,r.missing,r.width])
   data=dict(result=fixups.main.image.vr.pl.serial(r),defined_mask=ctx['main_defined_mask']|sum(1<<n for n in [2,3,4,5]),errors=errors,strict=strict,calls=calls,accesses=accesses,translated_accesses=translated,architecture_events=events,overlays=reader.state()['overlays'],target_RAM_or_Frame_imported=False)
+  if copy_source is not None:data['copy_source']=source
   data=copy.deepcopy(data)
   if continuation is not None:data['continuation']=continuation(dict(ctx,bootargs_bus=bus,bootargs_result=r,bootargs_callbacks=(read,write,action,invoke),bootargs_accesses=accesses,bootargs_strict=strict))
   return data
