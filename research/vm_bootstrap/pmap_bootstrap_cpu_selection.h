@@ -21,6 +21,17 @@ int vm_boot_topology_rows_next(const unsigned char *, size_t,
 unsigned vm_boot_topology_rows_offsets(const vm_boot_topology_cursor *,
                                       unsigned char offsets[16]);
 
+typedef struct {
+    uint64_t search_cursor, arm_io, tpidr_el0, tpidrro_el0;
+} vm_boot_topology_publication;
+
+/* Initialized flat DT, cold-or-accumulated info, and the completed CPU rows.
+ * Addresses in the publication are guest addresses. Stop before the epilogue. */
+int vm_boot_topology_publish(const unsigned char *tree, size_t bytes,
+                             uint64_t tree_address, unsigned char *info,
+                             const unsigned char *cpu_rows,
+                             vm_boot_topology_publication *publication);
+
 int vm_boot_cpu_rows(const unsigned char *, size_t, unsigned char *, unsigned char *,
                      unsigned char *, unsigned, uint64_t, unsigned char *);
 int vm_boot_master_cpu(const unsigned char *, const unsigned char *,

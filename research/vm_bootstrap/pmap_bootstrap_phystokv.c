@@ -523,6 +523,22 @@ static void boot_cpu(Context *h) {
     enter_cpu_translation(h);
 }
 
+/* arm_init_sptm.c:691..694. The optimized caller follows boot_cpu and
+ * sign-extends the row's logical ID before using it as a slot index. */
+static void select_boot_cpu(Context *h) {
+    set(h, 8, K(7a65000));
+    U row = read_word(h, K(814f988), K(7a65260), 8);
+    set(h, 8, row);
+    U logical = read_word(h, K(814f98c), row, 4);
+    if (logical & UINT64_C(0x80000000))
+        logical |= UINT64_C(0xffffffff00000000);
+    set(h, 8, logical);
+    set(h, 9, K(7a78000));
+    write_word(h, K(814f994), K(7a78db8), 4, logical);
+    set(h, 23, K(ab4c630));
+    write_word(h, K(814f9a0), h->state.cpu.x[23], 2, logical);
+}
+
 /* arm_init_sptm.c:694..701. The static stack labels are addresses.
  * Only the CpuDataEntries physical field uses the saved BootArgs pair. */
 static void publish_boot_cpu_entry(Context *h) {
@@ -565,7 +581,9 @@ static void execute(Context *h, U entry) {
         }
         if (!h->state.cpu.sp_known)
             stop(h, 5, entry, 31, 8);
-        if (entry == K(814f9a4)) {
+        if (entry == K(814f984))
+            select_boot_cpu(h);
+        if (entry == K(814f984) || entry == K(814f9a4)) {
             publish_boot_cpu_entry(h);
             return;
         }
@@ -593,7 +611,8 @@ int vm_pmap_bootstrap_phystokv_reference(
     if (input)
         h.state = *input;
     if (!input || (entry != K(8726c8c) && entry != K(7fc0c20) && entry != K(814cc1c) &&
-                   entry != K(8726880) && entry != K(814ed38) && entry != K(814f9a4))) {
+                   entry != K(8726880) && entry != K(814ed38) &&
+                   entry != K(814f984) && entry != K(814f9a4))) {
         result->status = 4;
         result->stop = result->missing = entry;
     } else {

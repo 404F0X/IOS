@@ -46,7 +46,7 @@ def cursor_json(state):
     }
 
 
-def build(out):
+def build(out, extra_sources=()):
     out.mkdir(parents=True, exist_ok=True)
     so = out / "topology-rows.so"
     command = [
@@ -59,6 +59,7 @@ def build(out):
         "-shared",
         "-fPIC",
         str(HERE / "pmap_bootstrap_cpu_selection.c"),
+        *map(str, extra_sources),
         "-o",
         str(so),
     ]

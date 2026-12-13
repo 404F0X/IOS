@@ -26,7 +26,9 @@ from pmap_bootstrap_at_check import (
 )
 from early_map_inventory_check import replay_read_proof
 
+SELECT = B + 0x814F984
 BEGIN, END = B + 0x814F9A4, B + 0x814F9FC
+MASTER = B + 0x7A78DB8
 SLOT = B + 0xAB82168
 BOOT_VA = boot.handoff.BOOT + 8
 COPY_VA = boot.handoff.BOOT_COPY + 8
@@ -194,23 +196,24 @@ def linear_prefix(k, q, base, out, layout, anchor):
     return stages[-1][1]["blocks"], ref["blocks"]
 
 
-def bind(k, out):
+def bind(k, out, *, include_selection=False):
     words = {}
     decoded = {}
     cs = pte.data.Cs(pte.data.CS_ARCH_ARM64, pte.data.CS_MODE_ARM)
-    for pc in range(BEGIN, END, 4):
+    start = SELECT if include_selection else BEGIN
+    for pc in range(start, END, 4):
         words[pc] = k.word(pc)[0]
         op = next(cs.disasm(words[pc], pc))
         decoded[pc] = (op.mnemonic, op.op_str)
-    storage, proof = section(k, SLOT, 16)
+    storage, proof = section(k, SLOT, 16 * (10 if include_selection else 1))
     assert proof["zero_fill"] and proof["section"] == "__common"
     save(
         out / "source.json",
         dict(
             build="21G93",
-            entry=BEGIN,
+            entry=start,
             stop=END,
-            public_source="osfmk/arm64/sptm/arm_init_sptm.c:694..701",
+            public_source="osfmk/arm64/sptm/arm_init_sptm.c:691..701",
             slot=proof,
             words=[[pc, raw.hex(), *decoded[pc]] for pc, raw in words.items()],
         ),
@@ -380,15 +383,30 @@ def compare(out, t_input, c_input, words, decoded, lib, layout):
     report.update(stop=hex(target["stop"]), native_boot_admission=False)
     if "stack_profile" not in t_input:
         assert target["strict"] == [[3, B + 0x814F9C4, 0xDAC10A30, 0]]
-        assert len(target["accesses"]) == 1
+        assert len(target["accesses"]) == (5 if t_input["entry"] == SELECT else 1)
     else:
-        assert target["stop"] == END and target["instructions"] == 22
+        assert target["stop"] == END and target["instructions"] == (END - t_input["entry"]) // 4
         cells = memory(own["blocks"])
         signed, interrupt, exception = struct.unpack("<QQQ", cpu.read(cells, cpu.CPU + 0x10, 24))
         assert interrupt == B + 0xAC04000 and exception == B + 0xAC0C000
         assert signed != interrupt and signed == own["architecture_events"][0]["value"]
         va, pa = struct.unpack("<QQ", cpu.read(cells, COPY_VA, 16))
-        entry_pa, entry_va = struct.unpack("<QQ", cpu.read(cells, SLOT, 16))
+        logical = (
+            int.from_bytes(cpu.read(cells, cpu.CPU, 2), "little")
+            if t_input["entry"] == SELECT
+            else c_input["registers"][8]
+        )
+        slot = SLOT + 16 * logical
+        entry_pa, entry_va = struct.unpack("<QQ", cpu.read(cells, slot, 16))
+        if t_input["entry"] == SELECT:
+            assert logical == int.from_bytes(cpu.read(cells, MASTER, 4), "little")
+            assert own["state"]["cpu"]["x"][8] == slot
+            before = memory(c_input["blocks"])
+            for i in range(10):
+                address = SLOT + 16 * i
+                if address != slot:
+                    assert cpu.read(cells, address, 16) == cpu.read(before, address, 16)
+            report.update(master_cpu=logical, slot=hex(slot))
         assert entry_va == cpu.CPU and entry_pa == (pa + cpu.CPU - va) & MASK
         fits = pa <= entry_pa and entry_pa + 0x430 <= pa + 0x20000000
         assert fits == bool(t_input["intervening_untouched"])

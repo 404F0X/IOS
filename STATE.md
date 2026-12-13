@@ -71,7 +71,7 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 两树已过清零、629 PTD、线程和kvtophys。CPU选择与栈、请求14/19已到软件GENTER前。独立普通行ABI三case335471原词，十核CPU0/6启动的逻辑号0/6，簇offset[0,6]，仅P核CPU6启动逻辑0，offset[-1,0]。见Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection/{*/registration,*/active-pmap/guarded-entry,topology-rows}及pmap_bootstrap_phystokv.md。真实登记响应、parser尾部、原生三段映射和88条IO待接。
+- 21G93 两树已过清零、629 PTD、线程和kvtophys。XNU请求14/19到软件GENTER前。普通行ABI三case后，四组DT查找及8次MSR停815C324；精简树revision=FF，追加完整J717AP arm-io子树的251540B树为0。物理CPU6十核/仅P核的TPIDR_EL0=1006/0，独立arm_init三十词到814F9FC，master_cpu=6/0且发布slot6/0。接Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection/topology-publication/stacks/*/{joined-target.json.gz,C-v1/joined-C.json.gz}。登记响应、parser返回、原生三段映射和88条IO待接。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 

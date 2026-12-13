@@ -14,7 +14,8 @@
  * A row is complete immediately before its sptm_register_cpu call.  limit
  * caps the number of logical rows reached, independently of cpus=10.
  * The cursor API also exposes ordinary multi-row accumulation and the final
- * physical-cluster offsets. Registration and system-register writes are external.
+ * physical-cluster offsets. The post-iteration component publishes the chip
+ * revision and the two thread registers. Registration remains external.
  */
 #include <stddef.h>
 #include <stdint.h>
@@ -28,7 +29,7 @@ enum {
     INFO_NUM_CLUSTERS = 0x0c, INFO_MAX_CLUSTER = 0x10,
     INFO_MAX_DIE = 0x14, INFO_CPUS = 0x18, INFO_CLUSTERS = 0x20,
     INFO_BOOT_CPU = 0x28, INFO_BOOT_CLUSTER = 0x30,
-    INFO_CLUSTER_TYPES = 0x3c, INFO_TYPE_CPUS = 0x40,
+    INFO_REVISION = 0x38, INFO_CLUSTER_TYPES = 0x3c, INFO_TYPE_CPUS = 0x40,
     INFO_TYPE_CLUSTERS = 0x4c
 };
 
@@ -36,7 +37,7 @@ enum property_id {
     DT_NAME, DT_STATE, DT_DIE, DT_REG,
     DT_L2_PENALTY, DT_L2_SIZE, DT_L2_ID, DT_L3_SIZE, DT_L3_ID,
     DT_UTTDBG, DT_IMPL, DT_CORESIGHT, DT_CLUSTER_TYPE,
-    DT_ACC, DT_CPM, DT_DIE_CLUSTER, DT_CLUSTER_CORE, DT_PROPERTY_COUNT
+    DT_ACC, DT_CPM, DT_DIE_CLUSTER, DT_CLUSTER_CORE, DT_REVISION, DT_PROPERTY_COUNT
 };
 
 static const char *const property_names[DT_PROPERTY_COUNT] = {
@@ -44,7 +45,7 @@ static const char *const property_names[DT_PROPERTY_COUNT] = {
     "l2-access-penalty", "l2-cache-size", "l2-cache-id",
     "l3-cache-size", "l3-cache-id", "cpu-uttdbg-reg", "cpu-impl-reg",
     "coresight-reg", "cluster-type", "acc-impl-reg", "cpm-impl-reg",
-    "die-cluster-id", "cluster-core-id"
+    "die-cluster-id", "cluster-core-id", "chip-revision"
 };
 
 typedef struct {
@@ -374,9 +375,41 @@ int vm_boot_cpu_rows(const unsigned char *tree, size_t bytes,
     return (int)read32(info + INFO_NUM_CPUS);
 }
 
-/* arm_init_sptm.c:691..694 reads the published row's logical ID. */
-int vm_boot_master_cpu(const unsigned char *info, const unsigned char *cpu_rows,
-                       unsigned char *master, unsigned char *cpu_data)
+/* device_tree.c:283 ff. The serialized order is depth-first. On success
+ * startingP points just past the matching name, even when more properties
+ * follow it. The subsequent property lookup uses a separate local cursor. */
+static int chip_revision(const unsigned char *tree, size_t bytes, uint64_t address,
+                         vm_boot_topology_publication *output, uint32_t *revision)
+{
+    size_t cursor = 0, pending = 1;
+    *revision = 0xff;
+    while (pending) {
+        size_t start = cursor;
+        dt_node node;
+        if (pending > (bytes - cursor) / 8 ||
+            read_node(tree, bytes, &cursor, &node) < 0 ||
+            !read32(tree + start))
+            return -1;
+        property name = node.properties[DT_NAME];
+        if (name.data && name.size >= sizeof("arm-io") &&
+            !memcmp(name.data, "arm-io", sizeof("arm-io"))) {
+            size_t after_name = (size_t)(name.data - tree) + name.size;
+            after_name += (4 - (after_name & 3)) & 3;
+            output->search_cursor = address + after_name;
+            output->arm_io = address + start;
+            return integer_property(&node, DT_REVISION, 0xff, 0, revision);
+        }
+        --pending;
+        if (node.children > SIZE_MAX - pending)
+            return -1;
+        pending += node.children;
+    }
+    output->search_cursor = address + cursor;
+    return 0;
+}
+
+static int boot_row(const unsigned char *info, const unsigned char *cpu_rows,
+                    const unsigned char **row)
 {
     uint64_t base = read_le(info + INFO_CPUS, 8);
     uint64_t boot = read_le(info + INFO_BOOT_CPU, 8);
@@ -386,7 +419,43 @@ int vm_boot_master_cpu(const unsigned char *info, const unsigned char *cpu_rows,
     if (boot < base || offset % CPU_BYTES || offset / CPU_BYTES >= CPU_CAPACITY ||
         offset / CPU_BYTES >= read32(info + INFO_NUM_CPUS))
         return -1;
-    uint32_t logical = read32(cpu_rows + offset);
+    *row = cpu_rows + offset;
+    return 1;
+}
+
+/* ml_parse_cpu_topology, 21G93 815C240..815C320. */
+int vm_boot_topology_publish(const unsigned char *tree, size_t bytes,
+                             uint64_t tree_address, unsigned char *info,
+                             const unsigned char *cpu_rows,
+                             vm_boot_topology_publication *publication)
+{
+    if (!tree || !info || !cpu_rows || !publication ||
+        bytes > UINT64_MAX - tree_address)
+        return -1;
+    const unsigned char *row;
+    int found = boot_row(info, cpu_rows, &row);
+    if (found != 1)
+        return found;
+    vm_boot_topology_publication result = {0};
+    uint32_t revision;
+    if (chip_revision(tree, bytes, tree_address, &result, &revision) < 0)
+        return -1;
+    write32(info + INFO_REVISION, revision);
+    result.tpidr_el0 = (read32(row) & 0xfff) | ((read32(row + 8) & 0xff) << 12);
+    result.tpidrro_el0 = 0;
+    *publication = result;
+    return 1;
+}
+
+/* arm_init_sptm.c:691..694 reads the published row's logical ID. */
+int vm_boot_master_cpu(const unsigned char *info, const unsigned char *cpu_rows,
+                       unsigned char *master, unsigned char *cpu_data)
+{
+    const unsigned char *row;
+    int found = boot_row(info, cpu_rows, &row);
+    if (found != 1)
+        return found;
+    uint32_t logical = read32(row);
     write32(master, logical);
     write_le(cpu_data, logical, 2);
     return 1;

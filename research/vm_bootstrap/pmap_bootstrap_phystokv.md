@@ -324,6 +324,49 @@ memory accesses. Each row comparison checks public RAM, the cluster
 map, maximum AFF0, mask and visit count. The saved inputs and cursor
 snapshots are under `cpu-selection/topology-rows`.
 
+## Chip revision, boot thread registers and CpuDataEntries
+
+Run `pmap_bootstrap_topology_publish_check.py` after the row checker.
+It joins the two DT page registers X22/X23 from the iterator exhaustion
+frame with the offset component's frame at 815C240. The intervening
+offset block uses neither register. The original find_entry at 8700834
+and property lookup at 8700D6C run on the software DT. The C reader
+walks the serialized nodes in depth-first order and records the global
+lookup cursor just past the matching name. Each run compares that cursor,
+the selected arm-io node, public RAM and both system registers. Unicorn
+executes both MSR instructions and reads each register back on the same
+CPU. The post-iteration window stops at 815C324 before the stack guard.
+
+| Boot node and enabled CPUs | DT bytes | Chip revision | TPIDR_EL0 | TPIDRRO_EL0 |
+| --- | ---: | ---: | ---: | ---: |
+| cpu0, all ten | 14,560 | 0xff | 0 | 0 |
+| cpu6, all ten | 14,560 | 0xff | 0x1006 | 0 |
+| cpu6, four performance cores | 14,560 | 0xff | 0 | 0 |
+| cpu6, all ten plus arm-io | 251,540 | 0 | 0x1006 | 0 |
+
+The first three trees omit arm-io. The fourth appends the entire J717AP
+arm-io subtree [33356,270336) after clearing property size flags with
+`project_template`. It increments the root's child count and runs the
+independent SecureDT initializer on both sides. The CPU rows retain
+their original address. This is an explicit input to the lookup stage.
+The original four-byte load at 815C364 reads revision zero. Together
+the four cases execute 53,016 instructions and observe 11,751 accesses,
+plus 13 instructions and four writes for that separate DT initialization.
+
+`pmap_bootstrap_topology_stacks_check.py` uses two of these publications
+as inputs to the independent arm_init entry at 814F984. Its C state
+starts with all GPRs unknown. Both actors consume their own cold CPU
+record, linear BootArgs pair and boot row. The 30 consecutive instructions
+to 814F9FC select master_cpu, update BootCpuData.cpu_number, sign the
+stack pointer under the existing software profile and store one slot.
+Physical CPU 0x100 selects slot 6 at K+AB821C8 with all ten CPUs and
+slot 0 at K+AB82168 with the performance cluster alone. Both slots
+point to the same boot CPU object at PA 3008D04630. All eleven ordered
+accesses, the signing event and the other nine slots agree in each case.
+The caller entry is separate from the pending registration and parser
+return. Saved results are under `cpu-selection/topology-publication`,
+including `stacks/<case>/{joined-target.json.gz,C-v1/joined-C.json.gz}`.
+
 ## First registration and the guarded entry
 
 `sptm_register_cpu_entry.c` implements the actual first registration call

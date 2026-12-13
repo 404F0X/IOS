@@ -26,7 +26,9 @@ typedef struct {
  * read (26), and DAIF restore (27, input X2) on its own CPU bank.
  * 814ED38 consumes the selected row's physical CPU ID. A successful
  * handoff at A8C8CC4 has status 0 and returned 0.
- * The separate 814F9A4 arm_init entry publishes the boot CPU stacks and
+ * The separate 814F984 arm_init entry loads the selected logical ID and
+ * publishes master_cpu and BootCpuData.cpu_number. It continues at
+ * 814F9A4, also a standalone entry, to publish the boot CPU stacks and
  * CpuDataEntries slot before thread_bootstrap. Action 28 consumes X16
  * and X17 (in/out) and returns the signed stack pointer in the latter. */
 int vm_pmap_bootstrap_phystokv_reference(
