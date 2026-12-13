@@ -81,4 +81,10 @@ python -u -B research/vm_bootstrap/sptm_main_bootargs_check.py --full-source --r
 
 The checks compile C with `-Wall -Wextra -Werror`; cached targets and C results
 are reused. Changed C needs a new reference-name, preserving earlier evidence.
-The native complete caller/DT and72924 initializer remain the next seam.
+The native complete caller/DT remain missing. The later source-handoff scope
+uses only bytes actually retired by each source publisher. Fixed m1n1 also
+supports revision3=0x480 bytes. The final8B at+480 is an SPTM debug-record
+pointer, read at cold-entry6B01C when the entire first64-bit word is signedGE3;
+nonzero initializes the buffer and publishes6A020. See sptm_entry_seed.md.
+Appending424B to the software revision2 input above does not convert its
+command-line/flags geometry into revision3 or recover the native pointer.

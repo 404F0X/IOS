@@ -44,12 +44,17 @@ repeated for that reporting correction.
 
 Standalone real qsort covers count0, count3, unknown BLRAA and count8 pending
 median (664 words); the separately implemented median closure covers six
-cases (553 words). Large-array partitioning is the next independent task.
+cases (553 words). Its caller continuation adds104 words, returning6D240 and
+then retaining real6D274→6DC10 swap pending. Partitioning remains in progress.
 
-Loader data is a separate pending bridge. Fixed m1n1 publishes revision2
-BootArgs of 736 bytes; this SPTM copies `0x488` (1160) bytes. The software late
-loader computes top `0x3009080000`, whereas the older full-main control used
-RAMend `0x3010000000`. Source CL4 entropy is 192 bytes; the iPad consumer tested
-so far requires 128. Native runtime ADT, inherited host BootArgs and runtime
-blobs remain missing. These differences must be consumed or stopped on their
-actual boundaries before claiming a continuous loader-to-main execution.
+Loader data is a separate pending bridge. The selected software revision2
+BootArgs are736 bytes; fixed m1n1 also supports revision3 of1152 bytes. This
+SPTM main copies `0x488` (1160) bytes. Its earlier cold entry6B010 compares the
+entire first64-bit word against3, then6B01C reads the extra+480 debug-record
+pointer on signedGE; a nonzero pointer receives theSPTM magic/version fields
+and is published at6A020. Thus the trailing8B has a real consumer, while its
+native value and the native revision remain missing. The software late loader
+computes top `0x3009080000`; the older full-main control used RAMend
+`0x3010000000`. Source CL4 entropy is192 bytes; the iPad consumer tested so far
+requires128. Native runtime ADT, inherited host BootArgs and runtime blobs
+remain missing. Each difference retains its actual consumption boundary.
