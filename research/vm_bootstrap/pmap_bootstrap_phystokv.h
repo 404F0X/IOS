@@ -32,7 +32,14 @@ typedef struct {
  * CpuDataEntries slot before thread_bootstrap. Action 28 consumes X16
  * and X17 (in/out) and returns the signed stack pointer in the latter.
  * 814F9FC continues with the inline boot thread initialization up to
- * 814FA50. Action 29 receives the source value for a TPIDR write. */
+ * 814FA50. Action 29 receives the source value for a TPIDR write.
+ * 7FC5A44 also accepts a standalone machine_set_current_thread call.
+ * 814F96C produces the caller's callee-saved denominator in X22.
+ * 814FA50 registers and calls the timebase callback through 814FA7C,
+ * stopping at 81625E0 for invalid inputs. Action 30 signs the callback
+ * pointer (operand X16, modifier in *out, result returned in *out).
+ * 814FA7C emits the startup label and enters kernel_debug_early. Action
+ * 8 reads TPIDR_EL1 and the counter. The latter can resume at 841B9AC. */
 int vm_pmap_bootstrap_phystokv_reference(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,

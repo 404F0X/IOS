@@ -642,6 +642,18 @@ static void copy_boot_template(Context *h) {
         stop(h, 4, next, next, 0);
 }
 
+static void set_current_thread(Context *h) {
+    U *x = h->state.cpu.x;
+    cpu_action(h, 29, K(7fc5a44), UINT64_C(0xd518d080));
+    set(h, 1, read_word(h, K(7fc5a48), x[0] + 0x1a0, 8));
+    write_word(h, K(7fc5a4c), x[1] + 0x28, 8, x[0]);
+    set(h, 2, read_word(h, K(7fc5a50), x[1] + 0x428, 8));
+    cpu_action(h, 29, K(7fc5a54), UINT64_C(0xd51bd042));
+    set(h, 1, read_word(h, K(7fc5a58), x[0] + 0x130, 8));
+    cpu_action(h, 29, K(7fc5a5c), UINT64_C(0xd51bd061));
+    h->result->stop = reg(h, 30, K(7fc5a60));
+}
+
 /* arm_init_sptm.c:703..713. The boot CPU pointer in X23 is inherited
  * from the slot publication. The TPIDR writes use the live record fields. */
 static void publish_boot_thread(Context *h) {
@@ -667,15 +679,305 @@ static void publish_boot_thread(Context *h) {
     write_word(h, K(814fa40), x[19] + 0x1a0, 8, reg(h, 23, K(814fa40)));
     set(h, 0, x[19]);
     set(h, 30, K(814fa4c));
-    cpu_action(h, 29, K(7fc5a44), UINT64_C(0xd518d080));
-    set(h, 1, read_word(h, K(7fc5a48), x[0] + 0x1a0, 8));
-    write_word(h, K(7fc5a4c), x[1] + 0x28, 8, x[0]);
-    set(h, 2, read_word(h, K(7fc5a50), x[1] + 0x428, 8));
-    cpu_action(h, 29, K(7fc5a54), UINT64_C(0xd51bd042));
-    set(h, 1, read_word(h, K(7fc5a58), x[0] + 0x130, 8));
-    cpu_action(h, 29, K(7fc5a5c), UINT64_C(0xd51bd061));
+    set_current_thread(h);
     write_word(h, K(814fa4c), x[19] + 0x1a8, 4, 0);
     h->result->stop = K(814fa50);
+}
+
+/* Store complete opaque caller registers without using them in arithmetic. */
+static void save_caller(Context *h, U pc, U address, unsigned index) {
+    write_typed(h, pc, address, 8, h->state.cpu.x[index], h->state.origin[index]);
+}
+
+static void restore_caller(Context *h, U pc, U address, unsigned index) {
+    U origin;
+    U value = read_typed(h, pc, address, 8, &origin);
+    if (origin && origin != index + 1)
+        stop(h, 5, pc, origin, 8);
+    set(h, index, value);
+    if (origin) {
+        h->state.origin[index] = origin;
+        h->state.cpu.known_mask &= ~(UINT64_C(1) << index);
+    }
+}
+
+/* PE_register_timebase_callback and timebase_callback. The early caller
+ * passes the PE clock frequency and the denominator in its own stack. */
+static void register_timebase(Context *h) {
+    U *x = h->state.cpu.x;
+    U argument = h->state.cpu.sp + 0x40;
+    set(h, 16, K(816253c));
+    set(h, 17, 0x2abe);
+    U callback = x[17];
+    if (!h->bus || !h->bus->action ||
+        !h->bus->action(h->bus->opaque, 30, K(814fa5c), x[16], &callback))
+        stop(h, 3, K(814fa5c), UINT64_C(0xdac10230), 0);
+    h->result->actions++;
+    set(h, 16, callback);
+    set(h, 8, K(abf8000));
+    write_word(h, K(814fa64), K(abf84b8), 8, callback);
+    set(h, 8, K(aba4000));
+    set(h, 8, read_word(h, K(814fa6c), K(aba45e8), 8));
+    write_word(h, K(814fa70), argument, 8, x[8]);
+    save_caller(h, K(814fa70), argument + 8, 22);
+    set(h, 0, argument);
+    set(h, 30, K(814fa7c));
+    set(h, 30, cpu_action(h, 17, K(816253c), UINT64_C(0xd503237f)));
+    h->state.cpu.sp -= 0x30;
+    U frame = h->state.cpu.sp + 0x20;
+    save_caller(h, K(8162544), frame, 29);
+    write_word(h, K(8162544), frame + 8, 8, x[30]);
+    set(h, 29, frame);
+    set(h, 9, read_word(h, K(816254c), argument + 8, 8));
+    set(h, 8, x[9] - 5);
+    adds(h, x[8], 4);
+    if (x[9] < 1 || x[9] > 4) {
+        h->result->stop = K(81625e0);
+        return;
+    }
+    set(h, 8, read_word(h, K(816255c), argument, 8));
+    compare(h, x[8], x[9], 64);
+    if (x[8] < x[9]) {
+        h->result->stop = K(81625e0);
+        return;
+    }
+    /* Reduce 1e9 * timebase_den / timebase_num by Euclid's algorithm. */
+    set(h, 9, x[9] * UINT64_C(1000000000));
+    compare(h, x[9], x[8], 64);
+    U bigger = x[9] > x[8] ? x[9] : x[8];
+    U smaller = x[9] < x[8] ? x[9] : x[8];
+    while (smaller) {
+        U remainder = bigger % smaller;
+        bigger = smaller;
+        smaller = remainder;
+    }
+    set(h, 11, bigger);
+    set(h, 12, smaller);
+    set(h, 9, x[9] / bigger);
+    set(h, 10, K(ab28000));
+    set(h, 8, x[8] / bigger);
+    write_word(h, K(81625b0), x[10] + 8, 4, x[9]);
+    write_word(h, K(81625b0), x[10] + 12, 4, x[8]);
+    set(h, 8, read_word(h, K(81625b4), argument, 8));
+    set(h, 9, read_word(h, K(81625b4), argument + 8, 8));
+    set(h, 8, x[9] ? x[8] / x[9] : 0);
+    set(h, 11, UINT64_C(0x431bde83));
+    set(h, 9, ((uint32_t)x[8] * x[11]) >> 50);
+    write_word(h, K(81625d0), x[10], 4, x[8]);
+    write_word(h, K(81625d0), x[10] + 4, 4, x[9]);
+    restore_caller(h, K(81625d4), frame, 29);
+    set(h, 30, read_word(h, K(81625d4), frame + 8, 8));
+    h->state.cpu.sp += 0x30;
+    U next = cpu_action(h, 18, K(81625dc), UINT64_C(0xd65f0fff));
+    if (next != K(814fa7c))
+        stop(h, 4, next, next, 0);
+    h->result->stop = next;
+}
+
+/* arm_init's first early trace uses a bounded 32-byte copy. These helpers
+ * cover the short, nonoverlapping case with a NUL in the first two vectors.
+ * All stack slots belong to the current caller, including opaque X20/X21. */
+static void trace_leaf_enter(Context *h, U start, U lr) {
+    set(h, 30, lr);
+    set(h, 30, cpu_action(h, 17, start, UINT64_C(0xd503237f)));
+    h->state.cpu.sp -= 16;
+    save_caller(h, start + 4, h->state.cpu.sp, 29);
+    save_caller(h, start + 4, h->state.cpu.sp + 8, 30);
+    set(h, 29, h->state.cpu.sp);
+}
+
+static void trace_return(Context *h, U pair_pc, U ret_pc, U lr) {
+    U frame = h->state.cpu.sp;
+    restore_caller(h, pair_pc, frame, 29);
+    restore_caller(h, pair_pc, frame + 8, 30);
+    h->state.cpu.sp += 16;
+    U next = cpu_action(h, 18, ret_pc, UINT64_C(0xd65f0fff));
+    if (next != lr)
+        stop(h, 4, next, next, 0);
+}
+
+static void load_vector(Context *h, U pc, U address, unsigned index) {
+    for (unsigned i = 0; i < 2; ++i)
+        h->state.cpu.q[2 * index + i] = read_word(h, pc, address + i * 8, 8);
+    h->state.q_known_mask |= UINT64_C(1) << index;
+}
+
+static void trace_string_length(Context *h) {
+    U *x = h->state.cpu.x;
+    U *q = h->state.cpu.q;
+    trace_leaf_enter(h, K(7fc682c), K(81263a8));
+    set(h, 2, x[0] & ~UINT64_C(15));
+    load_vector(h, K(7fc683c), x[2], 0);
+    load_vector(h, K(7fc6844), K(7fc6800), 2);
+    set(h, 4, x[0] & 15);
+    load_vector(h, K(7fc6850), K(7fc6810) - x[4], 1);
+    q[0] |= q[2];
+    q[1] |= q[3];
+    set(h, 1, x[1] + x[4]);
+    for (;;) {
+        unsigned char lanes[16], indices[16];
+        memcpy(lanes, q, sizeof(lanes));
+        memcpy(indices, q + 4, sizeof(indices));
+        if (memchr(lanes, 0, sizeof(lanes))) {
+            unsigned first = 255;
+            for (unsigned i = 0; i < 16; ++i) {
+                lanes[i] = lanes[i] ? 255 : indices[i];
+                if (lanes[i] < first)
+                    first = lanes[i];
+            }
+            memcpy(q, lanes, sizeof(lanes));
+            q[2] = first;
+            q[3] = 0;
+            set(h, 3, first);
+            compare(h, x[1], first, 64);
+            if (x[1] > first)
+                set(h, 1, first);
+            set(h, 0, x[2] - x[0] + x[1]);
+            break;
+        }
+        if (x[1] <= 16)
+            stop(h, 4, K(7fc6878), x[1], 0);
+        set(h, 1, x[1] - 16);
+        set(h, 2, x[2] + 16);
+        load_vector(h, K(7fc6860), x[2], 0);
+    }
+    trace_return(h, K(7fc68b8), K(7fc68bc), K(81263a8));
+}
+
+static void trace_string_copy(Context *h) {
+    U *x = h->state.cpu.x;
+    U dst = x[0], src = x[1], capacity = x[2];
+    set(h, 30, K(814fa9c));
+    set(h, 30, cpu_action(h, 17, K(8126370), UINT64_C(0xd503237f)));
+    h->state.cpu.sp -= 0x60;
+    U sp = h->state.cpu.sp;
+    save_caller(h, K(8126378), sp + 0x30, 22);
+    save_caller(h, K(8126378), sp + 0x38, 21);
+    save_caller(h, K(812637c), sp + 0x40, 20);
+    save_caller(h, K(812637c), sp + 0x48, 19);
+    save_caller(h, K(8126380), sp + 0x50, 29);
+    save_caller(h, K(8126380), sp + 0x58, 30);
+    set(h, 29, sp + 0x50);
+    set(h, 20, capacity);
+    set(h, 21, src);
+    set(h, 19, dst);
+    set(h, 0, src);
+    set(h, 1, capacity);
+    trace_string_length(h);
+    U bytes = x[0];
+    if (bytes >= capacity)
+        stop(h, 4, K(81263d8), bytes, 0);
+    set(h, 22, bytes);
+    set(h, 0, dst);
+    set(h, 1, src);
+    set(h, 2, bytes);
+    trace_leaf_enter(h, K(7fc0a50), K(81263c4));
+    if (dst - src < bytes)
+        stop(h, 4, K(7fc0b2c), bytes, 0);
+    U offset = 0;
+    for (; bytes - offset >= 8; offset += 8) {
+        set(h, 6, read_word(h, K(7fc0af8), src + offset, 8));
+        write_word(h, K(7fc0afc), dst + offset, 8, x[6]);
+    }
+    for (; offset < bytes; ++offset) {
+        set(h, 6, read_word(h, K(7fc0b10), src + offset, 1));
+        write_word(h, K(7fc0b14), dst + offset, 1, x[6]);
+    }
+    trace_return(h, K(7fc0b24), K(7fc0b28), K(81263c4));
+    set(h, 0, dst + bytes);
+    set(h, 2, capacity - bytes);
+    set(h, 1, 0);
+    trace_leaf_enter(h, K(7fc0c80), K(81263d4));
+    for (; capacity - offset >= 8; offset += 8)
+        write_word(h, K(7fc0cfc), dst + offset, 8, 0);
+    for (; offset < capacity; ++offset)
+        write_word(h, K(7fc0d10), dst + offset, 1, 0);
+    set(h, 2, 0);
+    set(h, 3, dst + capacity);
+    trace_return(h, K(7fc0d20), K(7fc0d24), K(81263d4));
+    set(h, 0, dst);
+    restore_caller(h, K(81263ec), sp + 0x50, 29);
+    restore_caller(h, K(81263ec), sp + 0x58, 30);
+    restore_caller(h, K(81263f0), sp + 0x40, 20);
+    restore_caller(h, K(81263f0), sp + 0x48, 19);
+    restore_caller(h, K(81263f4), sp + 0x30, 22);
+    restore_caller(h, K(81263f4), sp + 0x38, 21);
+    h->state.cpu.sp += 0x60;
+    U next = cpu_action(h, 18, K(81263fc), UINT64_C(0xd65f0fff));
+    if (next != K(814fa9c))
+        stop(h, 4, next, next, 0);
+}
+
+static void start_boot_trace(Context *h) {
+    U *x = h->state.cpu.x;
+    U arg = h->state.cpu.sp + 0x40;
+    h->state.cpu.q[0] = h->state.cpu.q[1] = 0;
+    h->state.q_known_mask |= 1;
+    for (unsigned i = 0; i < 4; ++i)
+        write_word(h, K(814fa80), arg + 8 * i, 8, 0);
+    set(h, 1, K(705b567));
+    set(h, 0, arg);
+    set(h, 2, 32);
+    set(h, 3, 32);
+    trace_string_copy(h);
+    for (unsigned i = 0; i < 4; ++i)
+        set(h, 1 + i, read_word(h, K(814fa9c) + 4 * (i / 2), arg + 8 * i, 8));
+    set(h, 0, UINT64_C(0x7020010));
+    set(h, 30, K(814fab0));
+    h->result->stop = K(814fab0);
+    set(h, 8, read_word(h, K(841b934), K(7a78dac), 1));
+    compare(h, x[8], 1, 32);
+    if (x[8] == 1)
+        stop(h, 4, K(841b940), x[8], 0);
+    set(h, 8, K(7a78000));
+    set(h, 11, read_word(h, K(841b958), K(7a78db0), 4));
+    compare(h, x[11], 255, 64);
+    set(h, 9, x[11] > 255);
+    set(h, 10, K(7a78000));
+    write_word(h, K(841b968), K(7a78db4), 1, x[9]);
+    if (x[11] > 255)
+        return;
+    set(h, 9, cpu_action(h, 8, K(841b974), UINT64_C(0xd538d089)));
+    set(h, 10, read_word(h, K(841b978), x[9] + 0x1a0, 8));
+    U number = read_word(h, K(841b97c), x[10], 2);
+    set(h, 10, number & 0x8000 ? number | UINT64_C(0xffff0000) : number);
+    set(h, 12, read_word(h, K(841b984), K(7a78db8), 4));
+    compare(h, x[12], x[10], 32);
+    if (x[12] != x[10])
+        return;
+    set(h, 10, K(ac10000));
+    set(h, 11, x[10] + x[11] * 64);
+    write_word(h, K(841b99c), x[11] + 0x30, 4, x[0]);
+    set(h, 11, read_word(h, K(841b9a0), x[9] + 0x1a0, 8));
+    set(h, 13, read_word(h, K(841b9a4), x[11] + 0x50, 8));
+    set(h, 11, x[13]);
+    h->result->stop = K(841b9ac);
+}
+
+static void finish_boot_trace(Context *h) {
+    U *x = h->state.cpu.x;
+    do {
+        set(h, 12, cpu_action(h, 8, K(841b9ac), UINT64_C(0xd53be0cc)));
+        set(h, 13, read_word(h, K(841b9b0), reg(h, 9, K(841b9b0)) + 0x1a0, 8));
+        set(h, 13, read_word(h, K(841b9b4), x[13] + 0x50, 8));
+        compare(h, x[13], reg(h, 11, K(841b9b8)), 64);
+        if (x[13] == x[11])
+            break;
+        set(h, 11, x[13]);
+    } while (1);
+    set(h, 9, x[12] + x[11]);
+    U global = reg(h, 8, K(841b9c4));
+    set(h, 11, read_word(h, K(841b9c4), global + 0xdb0, 4));
+    set(h, 10, reg(h, 10, K(841b9c8)) + x[11] * 64);
+    write_word(h, K(841b9cc), x[10], 8, x[9]);
+    for (unsigned i = 1; i <= 4; ++i) {
+        U pc = K(841b9cc) + 4 * (i / 2);
+        write_word(h, pc, x[10] + 8 * i, 8, reg(h, i, pc));
+    }
+    write_word(h, K(841b9d4), x[10] + 40, 8, 0);
+    set(h, 9, (uint32_t)(x[11] + 1));
+    write_word(h, K(841b9dc), global + 0xdb0, 4, x[9]);
+    h->result->stop = reg(h, 30, K(841b9e0));
 }
 
 /* Context is owned by the caller of setjmp; it remains defined after a
@@ -688,6 +990,29 @@ static void execute(Context *h, U entry) {
         }
         if (!h->state.cpu.sp_known)
             stop(h, 5, entry, 31, 8);
+        if (entry == K(7fc5a44)) {
+            set_current_thread(h);
+            return;
+        }
+        if (entry == K(814f96c)) {
+            set(h, 22, 1);
+            h->result->stop = K(814f970);
+            return;
+        }
+        if (entry == K(814fa50)) {
+            register_timebase(h);
+            return;
+        }
+        if (entry == K(814fa7c)) {
+            start_boot_trace(h);
+            if (h->result->stop == K(841b9ac))
+                finish_boot_trace(h);
+            return;
+        }
+        if (entry == K(841b9ac)) {
+            finish_boot_trace(h);
+            return;
+        }
         if (entry == K(814f9fc)) {
             publish_boot_thread(h);
             return;
@@ -723,7 +1048,9 @@ int vm_pmap_bootstrap_phystokv_reference(
         h.state = *input;
     if (!input || (entry != K(8726c8c) && entry != K(7fc0c20) && entry != K(814cc1c) &&
                    entry != K(8726880) && entry != K(814ed38) &&
-                   entry != K(814f984) && entry != K(814f9a4) && entry != K(814f9fc))) {
+                   entry != K(814f984) && entry != K(814f9a4) && entry != K(814f9fc) &&
+                   entry != K(814f96c) && entry != K(814fa50) &&
+                   entry != K(814fa7c) && entry != K(841b9ac) && entry != K(7fc5a44))) {
         result->status = 4;
         result->stop = result->missing = entry;
     } else {

@@ -389,8 +389,81 @@ Each run compares 391 instructions, 369 ordered accesses, the signed
 call and return, three executed MSRs, known registers, Q0, NZCV and the
 private stack origins. The original and C endpoints at 814FA50 are in
 `topology-publication/stacks/thread/<case>/{thread-target.json.gz,C-v1/thread-C.json.gz}`.
-This is the instant after the preemption count store. The later CPU
-initialization of the cached register field is still pending.
+This is the instant after the preemption count store.
+
+### Later processor fields and the next current-thread call
+
+From the same two thread snapshots, `pmap_bootstrap_processor_fields_check.py`
+uses the byte offset of each selected row as the input to the AppleARMSMP
+component at 86FF440..86FF4B0. Its processor_info fields feed the
+ml_processor_register component at 815CF14..815CF50. See the public
+counterparts in `iokit/Kernel/arm/AppleARMSMP.cpp:203` and
+`osfmk/arm64/machine_routines.c:1476`. Each case executes 43 instructions
+with 49 ordered accesses. Both CPU6 rows yield 16 MiB in the L2 size
+field. The L2 ID, L3 ID and L3 size fields contain zero.
+
+The 815CF4C store fills BootCpuData+428 from the CPU number and logical
+cluster. `pmap_bootstrap_processor_tpidr_check.py` independently calls
+machine_set_current_thread with the retained thread pointer. Its eight
+instructions perform four memory accesses and three actual MSRs per case.
+
+| CPU6 configuration | Logical CPU / cluster | EL0 before | Cached +428 | EL0 after |
+| --- | --- | --- | --- | --- |
+| All ten | 6 / 1 | 0 | 0x1006 | 0x1006 |
+| Four performance cores | 0 / 0 | 0 | 0 | 0 |
+
+The two field windows and consumer have explicit call boundaries.
+The scheduler, full processor registration and intervening startup code
+remain open. The arm_init frame at 814FA50 is stored separately from
+these component frames under `cpu-selection/processor-fields/<case>`.
+
+### PE clock identification and the timebase callback
+
+`pmap_bootstrap_pe_clock_check.py` executes the caller BL at 8702F60,
+the DT and string helpers, and the return to 8702F64. It uses the same
+CPU6 tree bytes and published DT bounds as the corresponding thread case.
+The C reader independently reconstructs the SoC fields and all 200 clock
+bytes. The full arm-io subtree produces the SoC base 0x200000000.
+The only nonzero write to the timebase field K+ABA45E8 is the **24 MHz
+default** at 870223C. The CPU6 properties leave this value in place.
+The compact tree lacks arm-io. Its SoC lookup returns early, leaving
+the entire cold clock table zero.
+
+| DT | PE instructions | PE accesses | Public bytes compared | Callback |
+| --- | ---: | ---: | ---: | --- |
+| With arm-io | 35,360 | 6,465 | 259,910 | 61 instructions to 814FA7C |
+| Compact | 12,984 | 2,917 | 22,930 | 22 instructions to 81625E0 |
+
+`pmap_bootstrap_timebase_check.py` consumes each actor's own clock table
+after checking the complete tree and bounds. It joins the saved 814FA50
+thread frame with the callee-saved W22 definition at 814F96C. That
+one-instruction producer is executed separately. The callback pointer
+uses a software EnIA profile and the same emulation backend on separate
+CPUs. The actual call at 814FA78 is direct. Its callback reduces
+1,000,000,000 / 24,000,000 to **125/3 ns per tick** and publishes the
+second and microsecond divisors 24,000,000 and 24. On the compact input
+execution stops at the first invalid-frequency instruction, before the
+panic arguments. The returned and rejected states are under
+`cpu-selection/timebase/<case>`. The PE inputs and paired outputs are
+under `cpu-selection/pe-clock`.
+
+### First early debug event
+
+`pmap_bootstrap_early_trace_check.py` continues the returned arm_init
+frame. The bounded copy packs `kernel_startup_bootstrap` into four
+arguments. kernel_debug_early uses the inherited TPIDR_EL1 to reach
+BootCpuData, compares the CPU number against master_cpu and writes
+debug ID 0x07020010. With the counter unknown, 155 instructions and
+56 ordered accesses end at 841B9AC. The record index is still zero.
+The 24 opaque stack bytes retain their X20, X21 and X29 origins.
+
+From that exact instruction, the explicit first software counter sample
+0x100000 from `research/xnu_trace/check.py:32` permits 14 more instructions
+and ten accesses. The recorded timestamp is 0x100000, the index becomes
+one and the next PC is 814FAB0. Resume under
+`timebase/ten-running6-arm-io/early-trace/software-counter` using
+`trace-target.json.gz` and `C-v1/trace-C.json.gz`. The parent directory
+retains the unsampled counter stop. Both use the original caller stack.
 
 ## First registration and the guarded entry
 
