@@ -66,11 +66,11 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- 最新恢复包20261213-sptm-handoff-recursion-real-tlbi.tar.gz保存6scope/255文件/3374936B原文/742882B压缩，源码252e464、前推30be159，依赖regions-sort-loader-publication及前链；各包保留target/C/源码/失败/证明及MANIFEST/RESTORE，打包无guest/C运行。
+- 最新恢复包20261213-sptm-sampled-layout-restrict.tar.gz保存3scope/143文件/1872854B原文/670929B压缩，源码3ba914a、前推9138659，依赖handoff-recursion-real-tlbi及前链；各包保留target/C/源码/失败/证明及MANIFEST/RESTORE，打包无guest/C运行。
 
 ## 当前假设与下一个实验
 - 默认same-main首依赖766C0 native vendor语义保留；source软件top已产3009080000，接source发布→cold入口/main：r2发736B、r3发1152B，debug指针原值缺失；再保留熵192B对128B及TrustCache gap；原生BootArgs/运行态ADT/blob仍缺。
-- 同祖先真实生产所有输出后再接消费者；source21实际main缺Aux停73AA0及原模板求值缺口保留，明确软件raw控制单列。
+- 同祖先真实生产所有输出后再接消费者；source21实际main缺Aux停73AA0及原模板求值缺口保留，明确软件raw控制单列。 现layout ABI metadata PA3002180000位于main BootKC-rx内，禁止合入native；新布局须接source自产top3009080000或真实最终游标，并从main自产SPTM-ro覆盖root；证据sptm_boot_{image_descriptors,post_ctrr}.c及descriptor-products.json。
 - VM先补pmap_init_pte_page814105C及ptd_alloc814E924，消费pmap_data_bootstrap自产PVH/PTD库存，随后arm_vm_init815153C才发布first_avail；pmap_steal_memory8106464所调813CC90真实映射尚缺，完整原生物理启动仍待；LAB保持EXCLUDED。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
