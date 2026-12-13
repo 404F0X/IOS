@@ -49,7 +49,10 @@ typedef struct {
  * return, advances the cursor and rejoins the loop. 8730E98 runs the
  * ordinary tunable. 8730D20 and 8730D4C prepare the DT calls, and
  * 8730DE8/8730E0C handle short DT values or misses and a boot override.
- * 8730A90 sets the SMR check-in interval using the active RTC divisor. */
+ * 8730A90 sets the SMR check-in interval using the active RTC divisor.
+ * 872CE18 adjusts one per-CPU pointer using TPIDR_EL1, 8052C14
+ * initializes the kernel stack size and masks, and 872CEB0 scans
+ * the kernel load commands and enters snprintf with the UUID bytes. */
 int vm_pmap_bootstrap_phystokv_reference(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,
@@ -61,5 +64,12 @@ int vm_pmap_bootstrap_follow_tunables(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,
     pmap_bootstrap_dt_state *);
+
+/* Link pmap_bootstrap_startup_sequence.c and pmap_bootstrap_dt.c to run
+ * successive callback and service boundaries on the caller's bus. */
+int vm_pmap_bootstrap_startup_sequence(
+    const pmap_bootstrap_dt_bus *, mapper_word entry,
+    const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,
+    pmap_bootstrap_dt_state *, mapper_word boundary);
 
 #endif

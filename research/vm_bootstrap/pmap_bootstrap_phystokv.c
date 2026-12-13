@@ -1143,6 +1143,8 @@ static void advance_startup_record(Context *h) {
 }
 
 #include "pmap_bootstrap_startup_tunable.inc"
+#include "pmap_bootstrap_startup_stack.inc"
+#include "pmap_bootstrap_startup_uuid.inc"
 
 /* The fourth startup record requests /defaults and a named property.
  * Both calls run on this stack via vm_pmap_bootstrap_dt_service. */
@@ -1254,6 +1256,22 @@ static void startup_smr_interval(Context *h) {
     h->result->returned = 1;
 }
 
+/* Per-CPU variables are addressed relative to the current logical CPU.
+ * Early startup corrects each loader pointer by the boot CPU's offset. */
+static void startup_percpu(Context *h) {
+    U *x = h->state.cpu.x;
+    U slot = reg(h, 0, K(872ce1c));
+    set(h, 8, read_word(h, K(872ce1c), slot, 8));
+    set(h, 9, cpu_action(h, 8, K(872ce20), UINT64_C(0xd538d089)));
+    set(h, 9, read_word(h, K(872ce24), x[9] + 0x1a0, 8));
+    U number = read_word(h, K(872ce28), x[9], 2);
+    set(h, 9, (U)(int64_t)(int16_t)number);
+    set(h, 8, x[8] - (x[9] << 14));
+    write_word(h, K(872ce30), slot, 8, x[8]);
+    h->result->stop = reg(h, 30, K(872ce34));
+    h->result->returned = 1;
+}
+
 static void execute(Context *h, U entry, int follow_tunables) {
     if (!setjmp(h->fault)) {
         for (unsigned j = 0; j < 31; j++) {
@@ -1320,6 +1338,18 @@ static void execute(Context *h, U entry, int follow_tunables) {
             startup_smr_interval(h);
             return;
         }
+        if (entry == K(872ce18)) {
+            startup_percpu(h);
+            return;
+        }
+        if (entry == K(8052c14)) {
+            startup_stack(h);
+            return;
+        }
+        if (entry == K(872ceb0)) {
+            startup_uuid(h);
+            return;
+        }
         if (entry == K(8730d20)) {
             enter_dt_tunable(h);
             return;
@@ -1373,7 +1403,8 @@ static int run_reference(
                    entry != K(814fab0) && entry != K(8730c20) &&
                    entry != K(8730c94) && entry != K(8730cc4) && entry != K(8730cf4) &&
                    entry != K(8730e98) && entry != K(8730d20) && entry != K(8730d4c) &&
-                   entry != K(8730de8) && entry != K(8730e0c) && entry != K(8730a90))) {
+                   entry != K(8730de8) && entry != K(8730e0c) && entry != K(8730a90) &&
+                   entry != K(872ce18) && entry != K(8052c14) && entry != K(872ceb0))) {
         result->status = 4;
         result->stop = result->missing = entry;
     } else {

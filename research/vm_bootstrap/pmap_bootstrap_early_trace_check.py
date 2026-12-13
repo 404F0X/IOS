@@ -14,6 +14,7 @@ SAMPLE = 0x100000  # research/xnu_trace/check.py, first explicit software timest
 LABEL = b"kernel_startup_bootstrap"
 REGISTERS = {
     TPIDR: (0xD538D089, "tpidr_el1"),
+    B + 0x872CE20: (0xD538D089, "tpidr_el1"),
     COUNTER: (0xD53BE0CC, "cntvctss_el0"),
 }
 
@@ -69,7 +70,7 @@ def inputs(parent, own, cold, continuation):
 def sysread(c, pc, word, events):
     expected, name = REGISTERS[pc]
     assert word == expected
-    if pc == TPIDR:
+    if name == "tpidr_el1":
         value = c["architecture"][name]
     else:
         used = any(e["pc"] == COUNTER and e["known"] for e in events)

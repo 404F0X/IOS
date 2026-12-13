@@ -95,12 +95,12 @@ def authenticate(machine, c, pc, word, pointer, modifier, events):
     if not hasattr(machine, "_dispatch_cpu"):
         machine._dispatch_cpu = Architecture(c, {})
     dest = machine._dispatch_cpu.branch(word, pointer, modifier)
-    assert dest in (TUNABLE, DT_TUNABLE, SMR), hex(dest)
+    assert dest in (TUNABLE, DT_TUNABLE, SMR, c["stop_pc"], *c.get("startup_callbacks", ())), hex(dest)
     events.append(dict(kind=31, pc=pc, word=word, operand=pointer, modifier=modifier, value=dest))
     return dest
 
 
-def original(c, words, decoded):
+def original(c, words, decoded, *, limit=20000):
     def system(machine, pc, op, word, events):
         if op == "blraa":
             dest = authenticate(machine, c, pc, word, machine.reg_read(GPR[8]),
@@ -115,7 +115,7 @@ def original(c, words, decoded):
         machine.reg_write(GPR[word & 31], value)
         return True
 
-    return group.original(c, words, decoded, system=system)
+    return group.original(c, words, decoded, system=system, limit=limit)
 
 
 def action(machine, c, words, events, kind, pc, operand, output):

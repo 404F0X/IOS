@@ -538,6 +538,45 @@ is 8730CC4, cursor AC6F7C8, SP 7E7EC0, phase 0, upto 3. Remaining
 branches include matching-value parsing, vector string comparison,
 DT chosen overrides and other callback families.
 
+### Startup records 59 through the UUID call
+
+`pmap_bootstrap_startup_sequence_check.py` resumes the saved record 58
+outputs on the selected CPU6 thread. The sequence driver passes the
+current register bank and bus to each actual callback, SecureDT service
+and caller continuation. The next PC comes from the preceding call.
+Checkpoints are in `cpu-selection/startup-sequence`.
+
+| Checkpoint | Guest instructions | Ordered accesses | Result |
+| --- | ---: | ---: | --- |
+| records-59-161 | 56,797 | 14,484 | 103 parser scans and cursor advances. Ten DT callbacks traverse the existing tree, including one relative `defaults` path. |
+| records-162-191 | 1,623 | 754 | 29 per-CPU pointer adjustments plus `stack_init`. The cursor advances to AC70440. |
+| record-192-uuid | 209 | 85 | The 23rd Mach-O load command supplies the UUID. The call to `snprintf` is pending. |
+
+The four matching properties were copied from the composed tree
+into kernel variables by the guest and the C implementation. The
+following values describe this input tree.
+
+| Key | Width | Value |
+| --- | ---: | ---: |
+| kern.max_task_pmem | 4 | 5,120 |
+| kern.entitled_max_task_pmem | 4 | 6,144 |
+| kern.vm_reclaim_max_threshold | 8 | 536,870,912 |
+| kern.swap_min_capacity | 8 | 69,793,218,560 |
+
+At 872CE20 TPIDR_EL1 supplies thread AC15D88. Its CPU pointer at
+offset 0x1A0 identifies AB4C630, whose signed 16-bit logical ID is 6.
+Each callback subtracts 6 × 16 KiB from its own format8 pointer.
+The intervening `stack_init` scans the same `cpumask=64` command line
+and publishes 0x4000, 0x3FFF and 0xFFFFFFFFFFFFC000 as the size,
+address mask and kernel mask.
+
+The first part of `panic_init` scans the inner kernel header at
+700C000 and publishes 700D350 in the kernel UUID pointer slot.
+The 16 zero-extended stack words match the UUID bytes in that command.
+At 8497994 the format string address is 70A2108, the output buffer
+address is AB9A308 and its capacity is 37. Resume with
+`record-192-uuid/{step-target.json.gz,C-v1/step-C.json.gz}`.
+
 ## First registration and the guarded entry
 
 `sptm_register_cpu_entry.c` implements the actual first registration call

@@ -132,7 +132,8 @@ def inputs(parent, out, *, defaults=False):
     return tc, cc
 
 
-def reference(lib, c, words, *, system_action=None, dt_service=False, follow_tunables=False):
+def reference(lib, c, words, *, system_action=None, dt_service=False, follow_tunables=False,
+              sequence=False):
     cells = memory(c["blocks"])
     accesses, events, strict = [], [], []
     origins = {a: (origin, offset) for a, origin, offset in c["unknown_memory"]}
@@ -208,7 +209,12 @@ def reference(lib, c, words, *, system_action=None, dt_service=False, follow_tun
         return 1
 
     bus = TypedBus(None, read, write, action)
-    if dt_service:
+    extra = ()
+    if sequence:
+        invoke, result = lib.vm_pmap_bootstrap_startup_sequence, Result()
+        invoke.argtypes = [*lib.vm_pmap_bootstrap_phystokv_reference.argtypes, U]
+        extra = (c["stop_pc"],)
+    elif dt_service:
         from pmap_bootstrap_dt_check import Result as DTResult
         invoke, result = lib.vm_pmap_bootstrap_dt_service, DTResult()
     elif follow_tunables:
@@ -220,7 +226,7 @@ def reference(lib, c, words, *, system_action=None, dt_service=False, follow_tun
     initial.cpu.q[:] = struct.unpack("<64Q", bytes.fromhex(c["initial_q"]))
     initial.q_known_mask = c["q_known_mask"]
     initial.origin[:] = c["origin"]
-    invoke(C.byref(bus), c["entry"], C.byref(initial), C.byref(result), C.byref(final))
+    invoke(C.byref(bus), c["entry"], C.byref(initial), C.byref(result), C.byref(final), *extra)
     if result.status and not strict:
         strict.append([result.status, result.stop, result.missing, result.width])
     return dict(
