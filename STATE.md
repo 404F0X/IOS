@@ -48,8 +48,8 @@
 - 真实BootKC-rs query/clear→明确layout ABI→库存/2084次reserve全部接通，291912新词/643795访问/902312B全RAM/4859PAC一致，14页pool1用1页；同recipient再381词提交首descriptor两页PTE/refcount后停88208 DMB，总292293词/4872PAC通过；证据sptm_layout_source_workspace_check.md、sptm_layout_commit.md及两Q/checks.json。
 - 同recipient独立leaf_commit_barrier_domain串行软件域再2805词通过，三个descriptor/18页映射结束到89094，总295098词/645147访问/902312B全RAM/4973PAC；六屏障epoch与known CPU一致，事件logger重复仅离线纠正、guest/C均未重跑；证据sptm_layout_commit_serial.md及Q/sptm-layout-commit-serial-isolated/audit-v2/checks.json。
 - 87B68类型转换316词、8789C撤映射612词及二者串联286词均通过；kind2→8或2→1、PTE与refcount依原序提交后停各自DSB，未知X4保留；证据sptm_boot_{retype,restrict}_relocated.md、sptm_boot_retype_restrict.md及各Q/checks.json。
-- 同writer877A8→软件DSB→86C4C原224词通过、86EE0前emitted0；新UC_TLB_CPU raw16KiB probe证实真实D50883E9两次使缓存地址/权限失效(15退休词+1真实异常)，无host flush；正接同CPU action20和writer尾部；证据sptm_permissions_tlb_relocated_check.md、sptm_tlbi_cpu_probe.md。
-- regions局部234词、small qsort664词、median553词及large caller续104词均通过；median真实返回6D240后保留6D274→6DC10 swap thunk，partition/递归正在实现；证据sptm_{boot_regions,qsort,qsort_median,qsort_large}_relocated_check.md及各Q/checks.json。
+- 同writer877A8→软件DSB→真实VAALE1IS→DSB/ISB→RETAB共236词通过(新增12)，88访问/85752B全RAM/8PAC/unknownX4保留；raw probe证实本CPU地址/权限失效，无host flush；native多核/DMA完成未知；证据sptm_permissions_tlb_cpu_check.md、sptm_tlbi_cpu_probe.md。
+- regions局部234词、small qsort664词、median553词及large caller104词通过；8行partition再701词/总886词真排序RET89098，17cmp/2swap，316访问/85836B全RAM/24PAC匹配，递归正在接；证据sptm_qsort_large_relocated.md及Q/sptm-qsort-partition-relocated/C-v3/checks.json。
 - 同source-workspace layout再88词regions+341词真实qsort+169词phase通过，总295696词/645386访问/902388B全RAM/4990PAC；phase173后因原节点缺SPTM-ro停72904→94A44；3cmp/2swap真返回89098；证据sptm_layout_regions_sort.md及Q/sptm-layout-switch/C-v2/checks.json。
 - 固定m1n1尾/late/finalADT七/八/四case通过；真实source handoff三scope409词通过：r3冷入口8词停6B01C缺+480指针，r2/r3 main ABI分别162/239词保留424/8B缺口；软件top3009080000/ADT3664B；证据sptm_loader_{late,final_adt,handoff}.md及各Q/checks.json。
 - 显式同cold原m1n1 masked域连续CTRR→post新增62词（9261原词仅续接）通过：2074访问/321PAC/16vendor/320494B全RAM及source/alias相同，十二寄存器写后真RETAB返回；实际top=RAMend导致AVAILABLE零页884C4→94A84，firstAvail已提交、库存仍20；证据sptm_main_ctrr_cold_source.md。
@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 持续完成约定系统组件代码/跨组件原生状态；goal active；当前接source handoff与大数组qsort partition，保留TLBI硬件issue/completion及loader硬件caller gap；完整启动、硬件、SEP/驱动均未完成。
+- 持续完成约定系统组件代码/跨组件原生状态；goal active；当前接大数组递归及retype/restrict真实TLBI返回，保留原生BootArgs/debug指针/运行态ADT和硬件caller gap；完整启动、硬件、SEP/驱动均未完成。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。
