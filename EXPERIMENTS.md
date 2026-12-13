@@ -1841,3 +1841,7 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 ## 2026-12-13 XNU 启动核选择到 CpuDataEntries
 - 假设：同一个启动物理核CPU6，十核与仅P核在真实814F984..814F9FC会选slot6和slot0。用各自的拓扑输出、冷CPU记录和线性BootArgs，C从未知X8、X23开始。按原序核对全部访存、签名事件、十个slot及已知寄存器，任一错位即否定。
 - 十核带arm-io及仅P核两组30词、各11次访存和签名事件全部匹配。CPU物理号0x100对应master_cpu 6/0，分别写K+AB821C8/K+AB82168，另外九个槽保持原值。两组PA=3008D04630，C已知寄存器掩码830700，原/C独立arm_init均停814F9FC。
+
+## 2026-12-13 从所选CPU槽接入启动线程
+- 假设：在814F9FC两侧原有现场上执行模板复制和machine_set_current_thread，后者将从BootCpuData+428重新取TPIDR_EL0。十核入口1006应随冷字段变为0，slot6及CPU号保留。预期C按序产生全部读写、保留X29来源、还原Q0和三次MSR。任何寄存器、栈来源或内存顺序差异都否定实现。
+- 启动线程两组均过391词、369次有序访存和5个架构事件，X29保留8字节来源30，Q0=0，NZCV=6，已知掩码408BFF2F。原/C同栈到814FA50，分别保留master及slot6/0，EL1=K+AC15D88，EL0从1006/0改为冷字段0。完整现场在topology-publication/stacks/thread。

@@ -30,7 +30,9 @@ typedef struct {
  * publishes master_cpu and BootCpuData.cpu_number. It continues at
  * 814F9A4, also a standalone entry, to publish the boot CPU stacks and
  * CpuDataEntries slot before thread_bootstrap. Action 28 consumes X16
- * and X17 (in/out) and returns the signed stack pointer in the latter. */
+ * and X17 (in/out) and returns the signed stack pointer in the latter.
+ * 814F9FC continues with the inline boot thread initialization up to
+ * 814FA50. Action 29 receives the source value for a TPIDR write. */
 int vm_pmap_bootstrap_phystokv_reference(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,

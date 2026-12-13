@@ -367,6 +367,31 @@ The caller entry is separate from the pending registration and parser
 return. Saved results are under `cpu-selection/topology-publication`,
 including `stacks/<case>/{joined-target.json.gz,C-v1/joined-C.json.gz}`.
 
+### First boot thread on the selected CPU
+
+`pmap_bootstrap_topology_thread_check.py` resumes each original and C
+checkpoint at 814F9FC with its own saved registers and memory. The added
+storage comes from `thread/cold-windows.json` for the thread template,
+destination, relocated publication pointer and its target. The C component
+executes the fixed 0x578-byte forward copy, including the overlapping
+alignment groups and the signed return. The private 16-byte frame carries
+X29 as eight bytes of origin 30 and the signed LR. The C model restores
+that same symbolic X29. Only the comparator resolves it to a numeric value.
+
+At 7FC5A44..7FC5A60, machine_set_current_thread publishes the boot thread
+in TPIDR_EL1 and BootCpuData+28. The 7FC5A50 load reads BootCpuData+428,
+which is still zero in these cold records. The following MSR therefore
+changes TPIDR_EL0 from 0x1006 to zero on the ten-CPU case. The four-CPU
+case enters and exits with zero. Both retain their selected master_cpu,
+CPU number and all ten slots. TPIDRRO_EL0 comes from thread+130.
+
+Each run compares 391 instructions, 369 ordered accesses, the signed
+call and return, three executed MSRs, known registers, Q0, NZCV and the
+private stack origins. The original and C endpoints at 814FA50 are in
+`topology-publication/stacks/thread/<case>/{thread-target.json.gz,C-v1/thread-C.json.gz}`.
+This is the instant after the preemption count store. The later CPU
+initialization of the cached register field is still pending.
+
 ## First registration and the guarded entry
 
 `sptm_register_cpu_entry.c` implements the actual first registration call

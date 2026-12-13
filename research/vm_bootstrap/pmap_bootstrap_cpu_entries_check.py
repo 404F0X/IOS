@@ -440,6 +440,20 @@ def apply_effects(cells, rows):
             cells.update(enumerate(data, addr))
 
 
+def bind_thread(k, source):
+    words = {}
+    decoded = {}
+    for f in source["functions"]:
+        if f["name"] not in ("copy_publish_boot_thread", "machine_set_current_thread", "memcpy"):
+            continue
+        for address, raw, op, args in f["words"]:
+            pc = int(address, 16)
+            words[pc] = k.word(pc)[0]
+            assert words[pc].hex() == raw
+            decoded[pc] = (op, args)
+    return words, decoded
+
+
 def thread_suffix(k, parent, out, actors, results, lib):
     (tc, tm), (_, cm) = actors
     for (_, cells), result in zip(actors, results, strict=True):
@@ -449,17 +463,7 @@ def thread_suffix(k, parent, out, actors, results, lib):
     # complete original frame instead of reusing the old thread entry.
     stage = out / "publisher-target.json.gz"
     if not stage.exists():
-        source = load(parent / "cold-windows.json")
-        words = {}
-        decoded = {}
-        for f in source["functions"]:
-            if f["name"] not in ("copy_publish_boot_thread", "machine_set_current_thread", "memcpy"):
-                continue
-            for address, raw, op, args in f["words"]:
-                pc = int(address, 16)
-                words[pc] = k.word(pc)[0]
-                assert words[pc].hex() == raw
-                decoded[pc] = (op, args)
+        words, decoded = bind_thread(k, load(parent / "cold-windows.json"))
         f = results[0]["frame"]
         helper = dict(
             tc,

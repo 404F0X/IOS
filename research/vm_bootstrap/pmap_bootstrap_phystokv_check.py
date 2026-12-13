@@ -162,11 +162,16 @@ def reference(lib, c, words, *, system_action=None):
         if any(address + j not in cells for j in range(size)):
             strict.append([2, pc, address, size])
             return 0
-        assert origin == 0
+        if origin:
+            assert size == 8 and 1 <= origin <= 31
+            assert any(lo <= address and address + size <= hi for lo, hi in c["private_ranges"])
         raw = (value & ((1 << (size * 8)) - 1)).to_bytes(size, "little")
         cells.update(enumerate(raw, address))
         for j in range(size):
-            origins.pop(address + j, None)
+            if origin:
+                origins[address + j] = (origin, j)
+            else:
+                origins.pop(address + j, None)
         accesses.append(["w", pc, address, size, raw.hex(), origin])
         return 1
 
@@ -250,6 +255,22 @@ def compare_state(c, target, own, path):
 
     errors = {}
     ta, ca = beats(target["accesses"]), beats(own["accesses"])
+    # Resolve a saved opaque register only in the comparison. The C bus
+    # retains its symbolic bytes and never consumes the target register.
+    tags = {a: (tag, j) for a, tag, j in c["unknown_memory"]}
+    for row in ca:
+        mode, pc, address, size, raw, origin = row
+        if origin:
+            assert size == 8 and 1 <= origin <= 31
+            assert c["origin"][origin - 1] == origin
+            row[4] = target["initial_frame"]["x"][origin - 1].to_bytes(8, "little").hex()
+            row[5] = 0
+        if mode == "w" and (origin or tags):
+            for j in range(size):
+                if origin:
+                    tags[address + j] = (origin, j)
+                else:
+                    tags.pop(address + j, None)
     if ta != ca:
         index = next(
             (j for j, pair in enumerate(zip(ta, ca)) if pair[0] != pair[1]), min(len(ta), len(ca))
@@ -271,7 +292,7 @@ def compare_state(c, target, own, path):
             produced.update(range(address, address + size))
     tm, cm = memory(target["blocks"]), memory(own["blocks"])
     unknown = {a: (origin, offset) for a, origin, offset in own["unknown_memory"]}
-    assert own["unknown_memory"] == c["unknown_memory"]
+    assert unknown == tags
 
     def applicable(address):
         return address in produced or not any(lo <= address < hi for lo, hi in c["private_ranges"])
@@ -280,7 +301,7 @@ def compare_state(c, target, own, path):
     if different:
         errors["known_RAM"] = different[:32]
     for address, (origin, offset) in unknown.items():
-        assert origin in (28, 29)
+        assert 1 <= origin <= 31
         assert tm[address] == (target["initial_frame"]["x"][origin - 1] >> (offset * 8) & 255)
     result, final = own["result"], own["state"]["cpu"]
     tf = target["strict_before_frame"] if target["status"] else target["frame"]

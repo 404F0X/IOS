@@ -35,24 +35,35 @@ static void set(Context *h, unsigned index, U value) {
     h->state.origin[index] = 0;
 }
 
-static U read_word(Context *h, U pc, U address, unsigned bytes) {
-    U value = 0, origin = 0;
+static U read_typed(Context *h, U pc, U address, unsigned bytes, U *origin) {
+    U value = 0;
+    *origin = 0;
     if (!h->bus || !h->bus->read ||
-        !h->bus->read(h->bus->opaque, pc, address, bytes, &value, &origin))
+        !h->bus->read(h->bus->opaque, pc, address, bytes, &value, origin))
         stop(h, 1, pc, address, bytes);
     h->result->reads++;
-    if (origin)
-        stop(h, 5, pc, origin, bytes);
     return bytes < 8 ? value & ((UINT64_C(1) << (bytes * 8)) - 1) : value;
 }
 
-static void write_word(Context *h, U pc, U address, unsigned bytes, U value) {
+static U read_word(Context *h, U pc, U address, unsigned bytes) {
+    U origin;
+    U value = read_typed(h, pc, address, bytes, &origin);
+    if (origin)
+        stop(h, 5, pc, origin, bytes);
+    return value;
+}
+
+static void write_typed(Context *h, U pc, U address, unsigned bytes, U value, U origin) {
     if (bytes < 8)
         value &= (UINT64_C(1) << (bytes * 8)) - 1;
     if (!h->bus || !h->bus->write ||
-        !h->bus->write(h->bus->opaque, pc, address, bytes, value, 0))
+        !h->bus->write(h->bus->opaque, pc, address, bytes, value, origin))
         stop(h, 2, pc, address, bytes);
     h->result->writes++;
+}
+
+static void write_word(Context *h, U pc, U address, unsigned bytes, U value) {
+    write_typed(h, pc, address, bytes, value, 0);
 }
 
 static void compare(Context *h, U a, U b, unsigned bits) {
@@ -337,6 +348,8 @@ static U cpu_action(Context *h, unsigned kind, U pc, U word) {
         input = reg(h, 0, pc);
     if (kind == 27)
         input = reg(h, 2, pc);
+    if (kind == 29)
+        input = reg(h, word & 31, pc);
     if (!h->bus || !h->bus->action ||
         !h->bus->action(h->bus->opaque, kind, pc, input, &value))
         stop(h, 3, pc, word, 0);
@@ -571,6 +584,100 @@ static void publish_boot_cpu_entry(Context *h) {
     h->result->stop = K(814f9fc);
 }
 
+/* memcpy's forward path for the fixed 0x578-byte thread image. The first
+ * transfer straddles the alignment boundary. The last two groups overlap. */
+static void load_group(Context *h, U pc, U source, unsigned first) {
+    for (unsigned i = 0; i < 4; ++i)
+        set(h, first + i, read_word(h, pc + 4 * (i / 2), source + 8 * i, 8));
+}
+
+static void store_group(Context *h, U pc, U dest, unsigned first) {
+    for (unsigned i = 0; i < 4; ++i)
+        write_word(h, pc + 4 * (i / 2), dest + 8 * i, 8, h->state.cpu.x[first + i]);
+}
+
+static void copy_boot_template(Context *h) {
+    U *x = h->state.cpu.x;
+    set(h, 30, cpu_action(h, 17, K(7fc0a50), UINT64_C(0xd503237f)));
+    h->state.cpu.sp -= 16;
+    U sp = h->state.cpu.sp;
+    write_typed(h, K(7fc0a54), sp, 8, x[29], h->state.origin[29]);
+    write_word(h, K(7fc0a54), sp + 8, 8, x[30]);
+    set(h, 29, sp);
+    set(h, 3, (x[0] + 32) & ~UINT64_C(31));
+    load_group(h, K(7fc0a7c), x[1], 12);
+    set(h, 5, x[3] - x[0]);
+    set(h, 1, x[1] + x[5]);
+    load_group(h, K(7fc0a8c), x[1], 8);
+    set(h, 1, x[1] + 32);
+    set(h, 2, x[2] - x[5]);
+    store_group(h, K(7fc0a9c), x[0], 12);
+    set(h, 2, x[2] - 64);
+    do {
+        store_group(h, K(7fc0aac), x[3], 8);
+        set(h, 3, x[3] + 32);
+        load_group(h, K(7fc0ab8), x[1], 8);
+        set(h, 1, x[1] + 32);
+        compare(h, x[2], 32, 64);
+        set(h, 2, x[2] - 32);
+    } while ((h->state.cpu.nzcv & 6) == 2); /* B.HI: carry set, zero clear. */
+    set(h, 1, x[1] + x[2]);
+    load_group(h, K(7fc0ad0), x[1], 12);
+    store_group(h, K(7fc0ad8), x[3], 8);
+    set(h, 3, x[3] + x[2]);
+    store_group(h, K(7fc0ae4), x[3] + 32, 12);
+    U origin;
+    U fp = read_typed(h, K(7fc0af0), sp, 8, &origin);
+    if (origin && origin != 30)
+        stop(h, 5, K(7fc0af0), origin, 8);
+    set(h, 29, fp);
+    if (origin) {
+        h->state.origin[29] = origin;
+        h->state.cpu.known_mask &= ~(UINT64_C(1) << 29);
+    }
+    set(h, 30, read_word(h, K(7fc0af0), sp + 8, 8));
+    h->state.cpu.sp += 16;
+    U next = cpu_action(h, 18, K(7fc0af4), UINT64_C(0xd65f0fff));
+    if (next != K(814fa24))
+        stop(h, 4, next, next, 0);
+}
+
+/* arm_init_sptm.c:703..713. The boot CPU pointer in X23 is inherited
+ * from the slot publication. The TPIDR writes use the live record fields. */
+static void publish_boot_thread(Context *h) {
+    U *x = h->state.cpu.x;
+    set(h, 1, K(79d3488));
+    set(h, 8, x[1] + 0x2f8);
+    h->state.cpu.q[0] = h->state.cpu.q[1] = 0;
+    h->state.q_known_mask |= 1;
+    write_word(h, K(814fa0c), x[8], 8, 0);
+    write_word(h, K(814fa0c), x[8] + 8, 8, 0);
+    set(h, 19, K(ac15d88));
+    set(h, 0, x[19]);
+    set(h, 2, 0x578);
+    set(h, 30, K(814fa24));
+    copy_boot_template(h);
+    set(h, 8, 0x5f);
+    write_word(h, K(814fa28), x[19] + 0x1ec, 2, x[8]);
+    set(h, 8, read_word(h, K(814fa30), K(ab2c7f0), 8));
+    write_word(h, K(814fa34), x[8], 8, x[19]);
+    set(h, 8, 0xfffff);
+    write_word(h, K(814fa3c), x[19] + 0x4a0, 4, x[8]);
+    write_word(h, K(814fa40), x[19] + 0x198, 8, 0);
+    write_word(h, K(814fa40), x[19] + 0x1a0, 8, reg(h, 23, K(814fa40)));
+    set(h, 0, x[19]);
+    set(h, 30, K(814fa4c));
+    cpu_action(h, 29, K(7fc5a44), UINT64_C(0xd518d080));
+    set(h, 1, read_word(h, K(7fc5a48), x[0] + 0x1a0, 8));
+    write_word(h, K(7fc5a4c), x[1] + 0x28, 8, x[0]);
+    set(h, 2, read_word(h, K(7fc5a50), x[1] + 0x428, 8));
+    cpu_action(h, 29, K(7fc5a54), UINT64_C(0xd51bd042));
+    set(h, 1, read_word(h, K(7fc5a58), x[0] + 0x130, 8));
+    cpu_action(h, 29, K(7fc5a5c), UINT64_C(0xd51bd061));
+    write_word(h, K(814fa4c), x[19] + 0x1a8, 4, 0);
+    h->result->stop = K(814fa50);
+}
+
 /* Context is owned by the caller of setjmp; it remains defined after a
  * longjmp. The pointer itself is never modified after setjmp. */
 static void execute(Context *h, U entry) {
@@ -581,6 +688,10 @@ static void execute(Context *h, U entry) {
         }
         if (!h->state.cpu.sp_known)
             stop(h, 5, entry, 31, 8);
+        if (entry == K(814f9fc)) {
+            publish_boot_thread(h);
+            return;
+        }
         if (entry == K(814f984))
             select_boot_cpu(h);
         if (entry == K(814f984) || entry == K(814f9a4)) {
@@ -612,7 +723,7 @@ int vm_pmap_bootstrap_phystokv_reference(
         h.state = *input;
     if (!input || (entry != K(8726c8c) && entry != K(7fc0c20) && entry != K(814cc1c) &&
                    entry != K(8726880) && entry != K(814ed38) &&
-                   entry != K(814f984) && entry != K(814f9a4))) {
+                   entry != K(814f984) && entry != K(814f9a4) && entry != K(814f9fc))) {
         result->status = 4;
         result->stop = result->missing = entry;
     } else {
