@@ -39,7 +39,7 @@ def bindlib(lib):
  lib.vm_sptm_boot_retype_state_at_reference.argtypes=[C.POINTER(Bus),U,U,C.POINTER(State),U,C.c_uint,Invoke,C.c_void_p,C.POINTER(Result),C.POINTER(State)];lib.vm_sptm_boot_retype_state_at_reference.restype=C.c_int;return lib
 
 def build(out):
- out.mkdir(parents=True,exist_ok=True);units=('sptm_boot_retype.c','sptm_page_permissions.c')
+ out.mkdir(parents=True,exist_ok=True);units=('sptm_boot_retype.c','sptm_page_permissions.c','sptm_boot_restrict.c')
  for name in [*units,*[n[:-2]+'.h'for n in units]]:
   p=out/name
   if not p.exists():p.write_bytes((HERE/name).read_bytes())
