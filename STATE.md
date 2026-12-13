@@ -43,7 +43,9 @@
 - 同layout recipient首BL88D1C→87334→88D20接通，新1396词/总19386词、264730访问/365956B全RAM通过，PA30086A4000、85PAuth/4094DCZVA；是函数ABI，actualmain=false；初版统计标签已离线纠正，证据sptm_layout_first_allocation.md及Q/sptm-layout-first-allocation/report-v2/checks.json。
 - 同recipient续88D20→88F14通过新增29682词/总49068词、295686访问/607228B全RAM/647PAuth；自产root30086A8000/second30086AC000/pool2十页、254空闲节点/10记录，外层帧活跃；证据sptm_boot_layout_inventory_relocated.md及Q/sptm-layout-inventory/C-v1/checks.json。
 - table reserve/commit显式base/profile8三scope3290新词通过，真分配两页并发布leaf/refcount后严格停88208 DMB；leaf/writer三scope342词通过，writer先87820写PTE再停87824 DSB；全RAM/PAC/knownCPU一致，证据sptm_boot_tables_relocated.md、sptm_page_permissions_relocated.md及各Q/C-v1/checks.json。
-- 同layout库存→reserve新增3642词/总52710、300187访问/639996B全RAM/674PAC一致；4次预留完成，第5次pool1提交计数/kind后6BAC0清零VAFFFFFE0010100000严格停：TTBR1下L2 slot3008734040=0；证据sptm_layout_reserve.md及Q/sptm-layout-reserve/。
+- 86C4C失效指令分派六case441新词/119访问/19PAuth通过，kind8/18与kind17 ASID、单页/范围/零页/坏对齐均保留实际语义；action20停于issue前，emitted0，证据sptm_tlb_dispatch_relocated.md及Q/sptm-tlb-dispatch-relocated/checks.json。
+- 87B68类型转换三case316新词通过，kind2→8真写metadata/PTE后停87824 DSB，kind不符跳过、零页诊断；未知X4未提升known，restricted保留8789C依赖；证据sptm_boot_retype_relocated.md及Q/sptm-boot-retype-relocated/checks.json。
+- 同layout库存→reserve新增3642词/总52710、300187访问/639996B全RAM/674PAC一致，4次预留后第5次6BAC0缺L2；原因是full-ram fixture工作区移入冷入口主动跳过的首32MiB，真实73878 producer从source21 BootKC-rs(30058F4000,3C000)自产映射内14页pool1；证据sptm_layout_reserve.md、sptm_boot_workspace.c及sptm_entry_tables.c。
 - 显式同cold原m1n1 masked域连续CTRR→post新增62词（9261原词仅续接）通过：2074访问/321PAC/16vendor/320494B全RAM及source/alias相同，十二寄存器写后真RETAB返回；实际top=RAMend导致AVAILABLE零页884C4→94A84，firstAvail已提交、库存仍20；证据sptm_main_ctrr_cold_source.md。
 - linked DT init→CTRR→post→layout同recipient8576词通过phase5→7→15→63，下一88A78缺59250/8；旧workspace producer已实现但尚未接该caller；证据sptm_dt_initialize.md及composed/checks.json。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
@@ -57,9 +59,7 @@
 - SEP/iBoot正文加密，SEP AP原协议/构造/发现/发送已接，原生映射/共享buffer待产；DART三实例DIAG_LOCK/等待重试及社区walker已实现，实际寄存器/页表仍缺；证据research/{sep_ap,boot,dart}/。
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
-- 恢复包20261212-sptm-dt-main-source.tar.gz含八scope/517成员，源d192c0c、依赖749bab3及此前包，已随9ffb9c1推送；原target/失败/全栈/源码快照均保留，排除完整执行镜像及so/o/pyc。
-- 新恢复包20261212-sptm-entropy-workspace.tar.gz含383成员/8352591B原文/1146324B压缩，源457cdb2、依赖9ffb9c1及dt-main-source包，保存entropy/workspace全部原输入、target、C、失败与RESTORE。
-
+- dt-main-source及entropy-workspace恢复包已私有推送，源d192c0c/457cdb2、依赖749bab3/9ffb9c1及此前包；各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈与源码快照，排除完整执行镜像及so/o/pyc。
 - 新恢复包20261212-sptm-main-entropy-asmb-workspace-range.tar.gz保存五scope的625证据文件/15084592B原文/2220519B压缩及MANIFEST/RESTORE；源4e172ac，依赖a889e7f此前包，原始输入/target/C/失败/全栈均已保全。
 - 新恢复包20261212-sptm-main-image-runtime-descriptors.tar.gz保存四scope的251证据文件/8255270B原文/1390748B压缩及MANIFEST/RESTORE；源24cdfb2，依赖ad55393及此前包，包含全部自产20行和CPU/RAM现场。
 - 新恢复包20261212-sptm-arm-io-ctrr-relocated.tar.gz保存四scope的250证据文件/12138274B原文/1671044B压缩及MANIFEST/RESTORE；源eca6566，依赖d724dd7，含三ABI与实际main缺arm-io现场。
@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 持续完成约定系统组件的代码、数据结构、跨组件原生状态及独立验证；goal active；当前同布局已接库存→预留，下一缺pool1目标32MiB区间的真实MMU映射生产者，随后接剩余预留/commit/屏障；完整启动、硬件、SEP/驱动均未完成。
+- 持续完成约定系统组件的代码、数据结构、跨组件原生状态及独立验证；goal active；当前接真实BootKC-rs工作区producer→layout库存/预留/commit，并实现86C4C失效分派及87B68类型转换；完整启动、硬件、SEP/驱动均未完成。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。
