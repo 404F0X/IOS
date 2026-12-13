@@ -96,8 +96,9 @@ def composed(g):
  for k in('accesses','translated_accesses','architecture_events','errors','strict','calls'):own[k]=prefix[k]+last[k]
  return own
 
-def compare(c,t,g,out):
- own=composed(g);r=own['result'];s=own['final_state'];errors=list(own['errors']);diff={}
+def compare(c,t,g,out,*,inventory_only=False):
+ own=g['continuation'] if inventory_only else composed(g)
+ r=own['result'];s=own['final_state'];errors=list(own['errors']);diff={}
  for k in('accesses','translated_accesses','architecture_events','overlays','standard_pauth_keys'):
   a,z=t[k],own[k]
   if a!=z:

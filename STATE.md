@@ -66,15 +66,15 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- 20261213-main-commit-pmap-asid.tar.gz保存1105文件/109407217B原文/19922896B压缩，源码826dd5a，依赖source-main-tables-export-root-tlbi（13ab945）及此前各包，推送f2ed44b。
+- 20261213-physical-slot-layout-and-pmap-features.tar.gz保存534文件/14381854B原文/3654562B压缩，源码aecd783、推送40e2d24；继承main-commit-pmap-asid（826dd5a）、source-main-tables-export-root-tlbi及前链。
 
 ## 当前假设与下一个实验
-- 旧分析树提交13287叶/13286个PA，BootArgs与AVAILABLE末页重合；新73670 ABI由loader槽300907C000出发，经74A84生成22条互异描述符，覆盖16375个PA到88A78；证据sptm_main_source_slot.md及Q/sptm-main-source-commit/report-v2/page-inventory.json。
-- 旧分析树真实89094→12 regions/29次比较/13交换，phase17B，单核同步RAM执行双DSB及自产TTBR0读取，停893A4写前，新增5493+8词；独立双descriptor路径缺SPTM-ro；证据sptm_main_source_{regions,ordering}.md。
-- 21G93 VM实际steal到810C364缺AB481A0；虚拟边界和2048位ASID已接，硬件停8141D70缺MMFR1，两个软件字段对照各114词/三次空BootArgs解析到8141E58缺外层保存帧；证据pmap_{steal_mapping,bootstrap_virtual,bootstrap_asid,bootstrap_features}.md。
+- 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
+- 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
+- 21G93 VM steal停810C364缺AB481A0；物理入口pmap外帧实际SP09B07E40，已保存88B到802B5D0；中段软件ASID2048及两个MMFR1字段对照可到8141E58，外帧ABI不同，硬件仍缺MMFR1；证据pmap_bootstrap_{features,frame}.md。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 下一步从Q/sptm-entry-slot-copy/layout/layout-target.json.gz和C-v1/C.json.gz的各自88A78现场接库存、预留、提交；原生BootArgs尾部424B、运行态ADT、766C0 vendor和硬件排序仍缺；完整启动及SEP/驱动继续待办。
+- 下一步从Q/sptm-entry-slot-tables/regions/{ordering-target.json.gz,C-v1/ordering/C.json.gz}两个893A4现场衔接上下文发布；原生BootArgs尾部424B、运行态ADT、766C0 vendor和硬件排序仍缺；完整启动及SEP/驱动继续待办。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

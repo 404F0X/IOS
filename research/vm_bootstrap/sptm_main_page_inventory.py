@@ -63,22 +63,30 @@ def inventory(q):
     checks = read_json(source / 'C-v1/checks.json')
     products = read_json(source / 'C-v1/descriptor-products.json')
     producer = read_json(q / 'sptm-main-source-top/source-producer-original.json')
-    loader_pa, size = producer['producer']['memory_map']['BootArgs']
-    if size != PAGE or loader_pa + size != producer['source_top']:
+    base = read_json(source / 'input.json.gz')['fields']['phys_base']
+    report = account(checks, products, producer['producer'], base,
+                     tables / 'own-predecessor.json.gz', tables / 'target.json.gz',
+                     commit / 'target.json.gz')
+    report['software_slot'] = hex(producer['software_BootArgs_address'])
+    return report
+
+
+def account(checks, products, producer, base, initial_path, barrier_path, committed_path):
+    loader_pa, size = producer['memory_map']['BootArgs']
+    if size != PAGE or loader_pa + size != producer['top']:
         raise ValueError('unexpected loader BootArgs extent')
     root = int(checks['products']['root'], 16)
     meta = checks['root_metadata']
     root_pa = int(meta['physical'], 16)
     root_va = int(meta['virtual'], 16)
-    base = read_json(source / 'input.json.gz')['fields']['phys_base']
     dense = checks['stages'][0]['result']['metadata_physical']
     if dense + (root - base) // PAGE * 16 != root_pa:
         raise ValueError('root metadata location disagrees with dense index')
     records = {}
     for stage, path in (
-        ('inventory', tables / 'own-predecessor.json.gz'),
-        ('first_dmb', tables / 'target.json.gz'),
-        ('commit', commit / 'target.json.gz'),
+        ('inventory', initial_path),
+        ('first_dmb', barrier_path),
+        ('commit', committed_path),
     ):
         memory = Snapshot(path)
         records[stage] = decode_root_record(
@@ -119,7 +127,6 @@ def inventory(q):
                 distinct_descriptor_pages=len(owners), leaf_slots=len(slots),
                 distinct_mapped_pages=len(mapped), duplicates=duplicates,
                 loader_slot=hex(loader_pa), loader_slot_owners=owners.get(loader_pa, []),
-                software_slot=hex(producer['software_BootArgs_address']),
                 native_boot_admission=False)
 
 
