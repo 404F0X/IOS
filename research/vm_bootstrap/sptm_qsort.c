@@ -122,3 +122,15 @@ int vm_sptm_qsort_state_at_reference(const mapper_bus*b,U base,U entry,const spt
  if(out)*out=h->s;
  return(int)r->status;
 }
+
+int vm_sptm_qsort_swap_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_qsort_state*input,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_qsort_result*r,sptm_qsort_state*out){
+ (void)invoke;(void)opaque;if(!r)return 4;memset(r,0,sizeof(*r));H storage={.b=b,.r=r,.base=base,.profile=profile};H*h=&storage;if(input)h->s=*input;
+ if(!setjmp(h->fault)){
+  if(profile!=8||entry!=S(6db0c)||!input||!input->sp_known)stop(h,4,entry,entry,0);
+  need(h,UINT64_C(0x4000001f),entry);swap_rows(h);h->r->swaps++;
+  if(h->s.x[30]!=ret)stop(h,4,h->s.x[30],h->s.x[30],0);
+  h->r->value=h->s.x[0];h->r->returned=1;h->r->stop=ret;
+ }
+ if(out)*out=h->s;
+ return(int)r->status;
+}

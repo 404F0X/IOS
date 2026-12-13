@@ -23,4 +23,9 @@ int vm_sptm_qsort_state_at_reference(const mapper_bus*,mapper_word image_base,
  mapper_word entry,const sptm_qsort_state*,mapper_word return_pc,
  unsigned profile,service_table_invoke_fn,void*,sptm_qsort_result*,
  sptm_qsort_state*);
+/* Actual checked6DB0C swap leaf: preserves its live LR and returns through
+ * plain RET. Exposed independently for other real qsort caller closures. */
+int vm_sptm_qsort_swap_state_at_reference(const mapper_bus*,mapper_word,
+ mapper_word,const sptm_qsort_state*,mapper_word,unsigned,
+ service_table_invoke_fn,void*,sptm_qsort_result*,sptm_qsort_state*);
 #endif
