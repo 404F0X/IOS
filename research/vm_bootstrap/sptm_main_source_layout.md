@@ -41,7 +41,8 @@ state structure and changes no register value.
 ## Products and boundary
 
 Main first produces its actual 20 descriptors. Post then adds AVAILABLE and
-TXM-ro, leaving 22 descriptors. Its `first_avail` and actual layout argument
+PHYS_SLIDE, leaving 22 descriptors. Post queries TXM-ro to calculate the
+slide. Its `first_avail` and actual layout argument
 X2 both equal the independently produced source top. AVAILABLE covers
 `[0x3009080000, 0x3010000000)`, kind 0, flags 0. The layout processes all 22
 records, assigns 20 and reaches `88A78` with phase `0x3B`, no pending call,
@@ -58,8 +59,8 @@ register or query-global override. The BootArgs writer/analysis ADT remain
 the explicit component ABI documented in `sptm_main_source_top.md`; native
 startup is still unresolved.
 
-`88A78` workspace is the next unexecuted scope. Its actual main-produced
-workspace globals currently contain VA bounds
+The following `88A78` workspace consumes the actual main-produced
+workspace globals with VA bounds
 `[0xFFFFFE00158F8000, 0xFFFFFE0015930000)`, from BootKC-rs
 `[0x30058F4000, 0x3005930000)` (kind 2, flags `0x41`). A subsequent allocator
 must consume these actual bounds and the new AVAILABLE extent. No missing
