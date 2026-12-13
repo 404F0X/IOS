@@ -104,7 +104,7 @@ def build(out):
  libs['workspace'].vm_sptm_boot_workspace_state_at_reference.argtypes=[C.POINTER(live.Bus),U,U,C.POINTER(U),U,U,U,C.c_uint,live.Invoke,C.c_void_p,C.POINTER(prior.mainworkspace.State),C.POINTER(workspace.Result)]
  return libs
 
-def reference(c,stages,out):
+def reference(c,stages,out,*,continuation=None):
  libs=build(out);mainlib=live.fixups.build(out/'main');ancestor=live.fixups.mmu.build(out/'ancestor');B=live.fixups.base(c)
  def run(ctx):
   p=publish(c,ctx['reader'].read,ctx['domain'].write_physical,'independent')
@@ -122,7 +122,9 @@ def reference(c,stages,out):
   x=(U*31)(*ws.x);x[30]=B+0x88d20;ar=allocate.Result();astate=State()
   libs['allocate'].vm_sptm_boot_allocate_state_at_reference(C.byref(h['helper_bus']),B,B+0x87334,x,ws.sp,B+0x88d20,8,h['helper_invoke'],None,C.byref(ar),C.byref(astate));assert not ar.status
   ir,istate=inventory.rawcall(libs['inventory'],h,state=astate)
-  data=prior.snapshot(h,ir,istate,'inventory88F14');data.update(producer=p,layout_workspace_products=live.fixups.main.image.vr.pl.serial(wr));return data
+  data=prior.snapshot(h,ir,istate,'inventory88F14');data.update(producer=p,layout_workspace_products=live.fixups.main.image.vr.pl.serial(wr))
+  if continuation is not None:data['continuation']=continuation(dict(h,source_producer=p,inventory_result=ir,inventory_state=istate))
+  return data
  return live.fixups.reference(mainlib,c,stages[0],stages[2],ancestor,continuation=run)
 
 def compare(c,t,g,out):
