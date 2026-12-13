@@ -330,9 +330,13 @@ static void run(Context *h) {
 }
 
 static U cpu_action(Context *h, unsigned kind, U pc, U word) {
-    int signing = kind == 17 || kind == 22;
+    int signing = kind == 17 || kind == 18 || kind == 22;
     U value = signing ? h->state.cpu.sp : 0;
     U input = signing ? reg(h, 30, pc) : word;
+    if (kind == 24)
+        input = reg(h, 0, pc);
+    if (kind == 27)
+        input = reg(h, 2, pc);
     if (!h->bus || !h->bus->action ||
         !h->bus->action(h->bus->opaque, kind, pc, input, &value))
         stop(h, 3, pc, word, 0);
@@ -354,7 +358,7 @@ static void restore_pair(Context *h, U pc, U addr, unsigned first, unsigned seco
 
 /* libsptm_kvtophys chooses the address-translation instruction for the
  * static boot CPU's per-CPU data outside the published linear range. */
-static void cpu_translation(Context *h) {
+static void enter_cpu_translation(Context *h) {
     U *x = h->state.cpu.x;
     set(h, 30, cpu_action(h, 17, K(8726990), UINT64_C(0xd503237f)));
     U sp = h->state.cpu.sp - 0x20;
@@ -384,8 +388,102 @@ static void cpu_translation(Context *h) {
     }
     set(h, 0, x[20]);
     set(h, 30, K(87269dc));
+}
+
+/* The AT instruction publishes PAR in the caller's AP register bank.
+ * A missing bank/table stops the instruction. A reported translation fault
+ * instead takes the guest's own fallback after the interrupt mask restore. */
+static void address_read(Context *h) {
+    U *x = h->state.cpu.x;
     set(h, 2, cpu_action(h, 9, K(8726880), UINT64_C(0xd53b4222)));
-    stop(h, 4, K(8726884), K(8726884), 0);
+    cpu_action(h, 23, K(8726884), UINT64_C(0xd50343df));
+    cpu_action(h, 24, K(8726888), UINT64_C(0xd5087800));
+    cpu_action(h, 25, K(872688c), UINT64_C(0xd5033fdf));
+    set(h, 1, cpu_action(h, 26, K(8726890), UINT64_C(0xd5387401)));
+    cpu_action(h, 27, K(8726894), UINT64_C(0xd51b4222));
+    if (x[1] & 1) {
+        set(h, 0, 0);
+    } else {
+        set(h, 1, (x[1] & ~UINT64_C(0xfff)) | (x[0] & 0xfff));
+        set(h, 0, x[1] & UINT64_C(0xffffffffffff));
+    }
+    U lr = reg(h, 30, K(87268a4));
+    if (lr != K(87269dc))
+        stop(h, 4, lr, lr, 0);
+}
+
+static void translation_fallback(Context *h) {
+    U *x = h->state.cpu.x;
+    set(h, 8, K(7ad6000));
+    set(h, 10, read_word(h, K(87269e8), x[8] + 0x4a0, 8));
+    set(h, 8, K(7ad6000));
+    set(h, 8, read_word(h, K(87269f0), x[8] + 0x480, 8));
+    compare(h, x[10], x[8], 64);
+    U below = x[10] < x[8];
+    set(h, 8, x[10] - x[8]);
+    if (below)
+        stop(h, 4, K(8726a98), K(8726a98), 0);
+    set(h, 9, K(7ad6000));
+    set(h, 9, read_word(h, K(8726a00), x[9] + 0x488, 8));
+    compare(h, x[9], x[10], 64);
+    if (x[9] <= x[10])
+        stop(h, 4, K(8726a98), K(8726a98), 0);
+    set(h, 9, K(7ad6000));
+    set(h, 9, read_word(h, K(8726a10), x[9] + 0x4a8, 8));
+    set(h, 8, x[9] + ((x[8] >> 10) & UINT64_C(0x3ffffffffffff0)));
+    if (!x[8])
+        stop(h, 4, K(8726c7c), K(8726c7c), 0);
+    set(h, 8, read_word(h, K(8726b20), x[8] + 10, 1));
+    stop(h, 4, K(8726b24), K(8726b24), 0);
+}
+
+static void finish_cpu_translation(Context *h, U expected_lr) {
+    U *x = h->state.cpu.x;
+    address_read(h);
+    set(h, 8, x[0]);
+    if (!x[0])
+        translation_fallback(h);
+    set(h, 0, 0);
+    write_word(h, K(8726a90), reg(h, 19, K(8726a90)), 8, x[8]);
+    U sp = h->state.cpu.sp;
+    restore_pair(h, K(8726c80), sp + 0x10, 29, 30);
+    restore_pair(h, K(8726c84), sp, 20, 19);
+    h->state.cpu.sp = sp + 0x20;
+    U next = cpu_action(h, 18, K(8726c88), UINT64_C(0xd65f0fff));
+    if (next != expected_lr)
+        stop(h, 4, next, next, 0);
+    h->result->translation_returns++;
+}
+
+static void publish_cpu_buffers(Context *h) {
+    U *x = h->state.cpu.x;
+    finish_cpu_translation(h, K(814ecfc));
+    U sp = h->state.cpu.sp;
+    set(h, 8, read_word(h, K(814ed00), sp + 0x28, 8));
+    write_word(h, K(814ed04), reg(h, 21, K(814ed04)) + 0x810, 8, x[8]);
+    set(h, 20, x[21] + 0x610);
+    write_word(h, K(814ed0c), sp + 0x28, 8, 0);
+    set(h, 1, sp + 0x28);
+    set(h, 0, x[20]);
+    set(h, 30, K(814ed1c));
+    enter_cpu_translation(h);
+    finish_cpu_translation(h, K(814ed1c));
+    set(h, 8, read_word(h, K(814ed20), sp + 0x28, 8));
+    write_word(h, K(814ed24), x[21] + 0x818, 8, x[8]);
+    set(h, 8, K(7a65000));
+    set(h, 8, read_word(h, K(814ed2c), x[8] + 0x250, 8));
+    set(h, 9, 0x78);
+    set(h, 8, x[8] + (uint32_t)reg(h, 19, K(814ed34)) * x[9]);
+}
+
+/* Read the current topology row, enter the CPU-index lookup stub and
+ * pause at its outgoing branch. The calling per-CPU frame is still live. */
+static void enter_cpu_index_lookup(Context *h) {
+    U row = reg(h, 8, K(814ed38));
+    set(h, 0, read_word(h, K(814ed38), row + 4, 4));
+    set(h, 30, K(814ed40));
+    set(h, 16, 0x13);
+    h->result->stop = K(a8c8cc4);
 }
 
 static void boot_cpu(Context *h) {
@@ -422,7 +520,7 @@ static void boot_cpu(Context *h) {
     set(h, 1, sp + 0x28);
     set(h, 0, x[20]);
     set(h, 30, K(814ecfc));
-    cpu_translation(h);
+    enter_cpu_translation(h);
 }
 
 /* Context is owned by the caller of setjmp; it remains defined after a
@@ -439,7 +537,12 @@ static void execute(Context *h, U entry) {
             zero_and_publish(h);
         else if (entry == K(8726c8c))
             run(h);
-        boot_cpu(h);
+        if (entry != K(814ed38)) {
+            if (entry != K(8726880))
+                boot_cpu(h);
+            publish_cpu_buffers(h);
+        }
+        enter_cpu_index_lookup(h);
     }
 }
 
@@ -453,7 +556,8 @@ int vm_pmap_bootstrap_phystokv_reference(
     Context h = {.bus = bus, .result = result};
     if (input)
         h.state = *input;
-    if (!input || (entry != K(8726c8c) && entry != K(7fc0c20) && entry != K(814cc1c))) {
+    if (!input || (entry != K(8726c8c) && entry != K(7fc0c20) && entry != K(814cc1c) &&
+                   entry != K(8726880) && entry != K(814ed38))) {
         result->status = 4;
         result->stop = result->missing = entry;
     } else {

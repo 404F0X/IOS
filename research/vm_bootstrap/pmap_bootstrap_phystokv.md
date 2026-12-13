@@ -139,8 +139,62 @@ has ten CPU nodes, all marked waiting. XNU selects a running node in
 `osfmk/arm64/machine_routines.c:975`; the runtime topology result at
 K+7A65260 is absent. The cold windows also skip `814F9A4..814F9FC` for
 CPU stacks and CpuDataEntries. BootArgs.virtBase=K+20000000 lies above
-the static per-CPU address. Continuing the actual conversion requires
-the AP interrupt state and stage-1 mapping for this address.
+the static per-CPU address.
+
+## AP address translation and CPU identity
+
+The continuation in `pmap_bootstrap_at_check.py` starts with each actor's
+own saved registers, stack, memory and PAuth configuration. The six system
+instructions at `8726880..8726894` execute at their KC addresses on an
+ARM64_MAX Unicorn CPU with CPU-managed translation. The outer interpreter
+keeps the pmap frame. X0..X2 move between the interpreters at each system
+instruction. DAIF and PAR persist across both conversions. The C reference
+uses a separate physical descriptor walk in `ane_ap_notify/mmu_at.py`.
+
+This experiment supplies software DAIF, TTBR1 and table contents. The
+published kernel_pmap root PA is 3000048000. Three child page locations
+are explicit controls. The 42-bit high VA, 16 KiB granule profile takes
+the two KC page placements from the separate m1n1 loader layout at
+`Q/sptm-loader-plan/large-prefix.json`. Each `ap/placement.json` records
+the corresponding image slices and file extents. The per-CPU page at
+K+AB48000 uses KC file offset 3B44000 and software PA 3008D00000.
+Native AP tables and the runtime interrupt bank remain outstanding.
+
+| Input under `zero/thread/ap` | Retired | Accesses | Outcome |
+| --- | ---: | ---: | --- |
+| 684B, `unknown` | 2 | 0 | Missing L3 backing stops before AT at 8726888, DAIF 3C0, PAR unknown |
+| 684B, `invalid` | 27 | 4 | Zero leaf gives PAR 80F, restores DAIF 300 and reaches an unbacked byte at 12A in the fallback at 8726B20 |
+| Both trees, `mapped`, each | 70 | 23 | Two returns, 15 architectural events, DAIF 3C0, topology read at 814ED38 |
+
+The two successful calls write 3008D03010 and 3008D03610 at K+AB4B810
+and K+AB4B818. The shared page and 0x600 displacement agree with the
+ops and templates pointers from `osfmk/arm64/sptm/pmap/pmap_data.c:2092`.
+The missing-table control checks backing before execution because treating
+absent RAM as zero would turn an unknown input into an architectural fault.
+
+`pmap_bootstrap_topology_check.py` uses the projected 10,532-byte J717AP
+`/cpus` subtree at template offsets [22024,32556). Each of ten separate
+row entries at 815BA2C takes an explicit child pointer, row index, stride
+0x78, row base and default die ID 0. The KC runs the row address calculation,
+`ml_readprop`, SecureDT and the store at 815BA5C. Each load at 815C724
+must come from its own child and match its 32-bit store at row+4.
+The ten entries total 1,490 instructions. The independent C tree parser
+produces the same physical IDs 0..5 and 256..259 in the same fields.
+The comparison here covers those fields. Full parsing, registration and
+selection of the running CPU are still pending.
+
+Only the four produced bytes of CPU0 enter each corresponding pmap
+actor at K+7A64CFC. Both saved trees keep their original DT contents.
+Each executes seven more words from 814ED38 to the outgoing
+`sptm_cpu_id` handoff at A8C8CC4. SP is 09B07D70 and LR is K+814ED40.
+The service return and the subsequent scratch and previous-PTE publications
+are pending. See `mapped/topology-rows/checks.json` under the 684B tree
+and `mapped/cpu-id/C-v1/checks.json` under each tree.
+
+From the repository root in the analysis WSL environment, run
+`python -B research/vm_bootstrap/pmap_bootstrap_at_check.py` then
+`python -B research/vm_bootstrap/pmap_bootstrap_topology_check.py`.
+Saved target and reference outputs are reused when present.
 
 ## Own raw reconstruction and unknown values
 

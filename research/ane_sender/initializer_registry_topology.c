@@ -20,7 +20,14 @@ int topology_pe_publication(const uint8_t *args, size_t bytes,
     return 0;
 }
 
-typedef struct {const uint8_t *data;size_t bytes;uint64_t count,first_reg;int first_seen;} DT;
+typedef struct {
+    const uint8_t *data;
+    size_t bytes;
+    uint64_t count,first_reg;
+    int first_seen;
+    uint8_t *rows;
+    size_t capacity;
+} DT;
 static int node(DT *dt,size_t *cursor,int parent_is_cpus) {
     size_t p=*cursor;
     if(p>dt->bytes||dt->bytes-p<8)return -1;
@@ -40,6 +47,11 @@ static int node(DT *dt,size_t *cursor,int parent_is_cpus) {
     }
     if(parent_is_cpus) {
         if(!has_reg)return -2;
+        if(dt->rows) {
+            if(dt->count>=dt->capacity)return -3;
+            uint8_t *field=dt->rows+dt->count*0x78+4;
+            for(unsigned i=0;i<4;i++)field[i]=(uint8_t)(reg>>(8*i));
+        }
         if(!dt->first_seen){dt->first_reg=reg;dt->first_seen=1;}
         dt->count++;
     }
@@ -48,7 +60,22 @@ static int node(DT *dt,size_t *cursor,int parent_is_cpus) {
 }
 
 int topology_dt_cpus(const uint8_t *data,size_t bytes,uint64_t out[2]) {
-    DT dt={data,bytes,0,0,0};size_t cursor=0;
+    DT dt={.data=data,.bytes=bytes};size_t cursor=0;
     if(node(&dt,&cursor,0)||cursor!=bytes||!dt.first_seen)return -1;
     out[0]=dt.count;out[1]=dt.first_reg;return 0;
+}
+
+/* ml_parse_cpu_topology: project only the 32-bit phys_id field into each
+ * target row. Commit to the caller only after parsing the whole subtree. */
+int topology_dt_phys_ids(const uint8_t *data, size_t bytes, uint8_t rows[10*0x78]) {
+    if (!data || !rows) return -1;
+    uint8_t pending[10*0x78];
+    DT dt={.data=data,.bytes=bytes,.rows=pending,.capacity=10};
+    size_t cursor=0;
+    if (node(&dt,&cursor,0) || cursor!=bytes || dt.count!=10) return -1;
+    for (size_t i=0;i<10;i++) {
+        size_t offset=i*0x78+4;
+        memcpy(rows+offset,pending+offset,4);
+    }
+    return 0;
 }

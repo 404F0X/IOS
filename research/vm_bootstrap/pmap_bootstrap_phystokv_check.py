@@ -283,7 +283,7 @@ def compare_state(c, target, own, path):
         assert origin in (28, 29)
         assert tm[address] == (target["initial_frame"]["x"][origin - 1] >> (offset * 8) & 255)
     result, final = own["result"], own["state"]["cpu"]
-    tf = target["strict_before_frame"]
+    tf = target["strict_before_frame"] if target["status"] else target["frame"]
     if (target["status"], target["stop"], target["strict"]) != (
         own["status"],
         result["stop"],

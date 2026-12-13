@@ -1793,3 +1793,7 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 - 21G93 两组通过。J717AP 原样追加3344B，5段变化6305词，查找返回1，5968词/906访问，三次各扫31属性。两组各246词/62访问完成4次地址转换；各21545词/343965访问完成清零及629项PTD发布，停814CC1C。证据 Q/pmap-bootstrap-defaults/C-v1/checks.json、Q/{pmap-bootstrap-phystokv,pmap-bootstrap-defaults/phystokv}/{C-v2,zero/C-v1}/checks.json。
 - 21G93 由两条 814CC1C 现场接当前线程和 CPU0，预期各自恢复原外层寄存器、SP、返回地址并进入 814ECB0。若需搬用另一调用栈、已完成的 per-CPU 状态或未知寄存器，或有序访问、实际 CPU 边界不一致则排除。
 - 两个现场各452词生产CPU/线程、410个公共访问匹配；C-v2直接调用可读C生产对象，以先前C访问序列独立对照。修正首片段保存X8被下段参数覆写，只重取该58词快照。每条活动栈再49词、29访问、6架构事件一致，尾调用进入814ECB0，首次kvtophys转8726880；实际模板10个CPU全waiting。证据 Q/{pmap-bootstrap-phystokv,pmap-bootstrap-defaults/phystokv}/zero/thread/{C-v2/checks,source-limits}.json。
+- 21G93 两份活动 per-CPU 现场继续：先用明确的软件 AP DAIF 验证原 MRS/MSR 和缺映射边界；另以同一软件 AP 的 16K 表做对照，预期两次 AT/PAR 各自还原 DAIF 并产生同页内相差 0x600 的输出。若需借用其他处理器页表、注入成功 PAR 或任一可见状态不同则排除。
+- 两份有效映射各70词、23次访问、15个架构事件，两个物理地址为3008D03010/3610；缺表在AT停、显式无效PTE产生PAR=80F并恢复DAIF后停8726B20。证据Q/{pmap-bootstrap-phystokv,pmap-bootstrap-defaults/phystokv}/zero/thread/ap/*/C-v1/checks.json。
+- 21G93 在独立 DT 组件入口逐行执行 815BA2C..815BA5C，预期 SecureDT 读取 J717AP 十个 reg，经实际 0x78 步长写出各自 phys_id，与单独 C 解析一致。若CPU0写入缺失、非零行对不上或需引用另一生命周期RAM则排除。仅把已产生的CPU0字段供给活动pmap。
+- /cpus十个独立行片段1490词，实际815C724读取各自子节点、815BA5C写row+4，C解析十个phys_id一致（0..5、256..259）。仅CPU0四字节接两套原活动栈，各7词1读至A8C8CC4，SP=09B07D70，LR=814ED40。证据上述ap/mapped/{topology-rows/checks,cpu-id/C-v1/checks}.json，行片段共用684B输出。
