@@ -71,7 +71,7 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 两树过629PTD清零、线程和kvtophys；请求14/19到软件GENTER前。Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection下processor-fields十核CPU6/仅P核登记字段+428及消费者1006/0。完整arm-io默认24MHz、RTC 125/3，精简树0到81625E0。CPU6组合树cpumask=64，软件计数器100000/100018；排序2782条后191次回调返回，29个per-CPU指针减18000，栈16KiB。第192条读23个load command，UUID指针700D350。接startup-sequence/record-192-uuid/{step-target.json.gz,C-v1/step-C.json.gz}的8497994，游标AC70440。后续接格式化、登记返回、原生三段映射及88条IO。
+- 21G93 两树过629PTD清零、线程和kvtophys；请求14/19到软件GENTER前。Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection下processor-fields十核CPU6/仅P核登记字段+428及消费者1006/0。完整arm-io默认24MHz、RTC 125/3，精简树0到81625E0。CPU6组合树cpumask=64，软件计数器100000/100018；排序2782条后192次回调返回，29个per-CPU指针减18000，栈16KiB。panic_init读23个load command并完成36字符UUID。接startup-format/record-192-advance/{step-target.json.gz,C-v1/step-C.json.gz}的8730CC4，游标AC70458。后续接193–240、登记返回、原生三段映射及88条IO。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 

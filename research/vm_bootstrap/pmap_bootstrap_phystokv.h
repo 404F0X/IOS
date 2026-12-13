@@ -52,7 +52,9 @@ typedef struct {
  * 8730A90 sets the SMR check-in interval using the active RTC divisor.
  * 872CE18 adjusts one per-CPU pointer using TPIDR_EL1, 8052C14
  * initializes the kernel stack size and masks, and 872CEB0 scans
- * the kernel load commands and enters snprintf with the UUID bytes. */
+ * the kernel load commands and enters snprintf with the UUID bytes.
+ * 8497994 prepares _doprnt, 84979DC terminates its output and returns
+ * to panic_init at 872CF1C. The latter resumes the boot argument scan. */
 int vm_pmap_bootstrap_phystokv_reference(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,

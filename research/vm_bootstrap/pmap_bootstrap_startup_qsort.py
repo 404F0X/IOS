@@ -29,10 +29,16 @@ SPECIAL = {"blraa", "pacibsp", "retab"}
 
 
 def bind(k, directory, co):
+    return bind_functions(k, directory, co, {
+        "qsort_complete": (SORT, SORT_END), "startup_entry_cmp": (CMP, CMP_END)
+    })
+
+
+def bind_functions(k, directory, co, spans):
     receipt = load(directory / "source-receipt.json")
-    functions = [fn for fn in receipt["functions"] if fn["name"] in ("qsort_complete", "startup_entry_cmp")]
+    functions = [fn for fn in receipt["functions"] if fn["name"] in spans]
     words = {int(row[0], 16): bytes.fromhex(row[1]) for fn in functions for row in fn["words"]}
-    assert words.keys() == set(range(SORT, SORT_END, 4)) | set(range(CMP, CMP_END, 4))
+    assert words.keys() == {pc for start, end in spans.values() for pc in range(start, end, 4)}
     dis = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
     dis.detail = True
     ops = {}
@@ -47,6 +53,13 @@ def build(directory, co):
     # Keep the shared map untouched. Observe the executed PCs before dispatch
     # so the C register-origin shadow runs entirely from the C side.
     source = (directory / "map.c").read_text()
+    # Keep machine state outside the automatic storage of the setjmp
+    # function. A strict stop can then report the exact partial frame.
+    start, end = "Machine m={0},*s=&m;", "return rc?-1:0;"
+    assert source.count(start) == source.count(end) == 1
+    source = "#include <stdlib.h>\n" + source.replace(
+        start, "Machine *s=calloc(1,sizeof(*s));if(!s)return -1;"
+    ).replace(end, "free(s);" + end)
     marker = "switch(s->pc){"
     assert source.count(marker) == 1
     source = f"unsigned long long startup_pc[{MAX_STEPS}];\n" + source.replace(
@@ -62,9 +75,10 @@ def build(directory, co):
 
 
 class Architecture:
-    def __init__(self, c, ops):
+    def __init__(self, c, ops, callback=(CMP, 0xE4FE)):
         assert c["callback_signing"] == "software-APIA-zero-EnIA"
         self.c, self.ops = c, ops
+        self.callback = callback
         self.machine = uc.Uc(uc.UC_ARCH_ARM64, uc.UC_MODE_ARM)
         pte.configure(self.machine, c)
         self.core = self.machine._pac_cpu
@@ -93,7 +107,7 @@ class Architecture:
         assert bytes(op.bytes) == struct.pack("<I", word)
         if op.mnemonic == "blraa":
             value = self.authenticate(word, pointer, modifier)
-            assert value == CMP and modifier == 0xE4FE
+            assert (value, modifier) == self.callback
         else:
             kind = {"pacibsp": 17, "retab": 18}[op.mnemonic]
             event = pte.pac(self.machine, self.c, kind, pc, pointer, modifier, {pc: bytes(op.bytes)})
@@ -103,6 +117,9 @@ class Architecture:
 
 
 class Bus:
+    callback = CMP, 0xE4FE
+    saved_pairs = (range(SORT + 8, SORT + 32, 4), range(SORT_END - 32, SORT_END - 8, 4))
+
     def __init__(self, c, arch):
         self.cells = memory(c["blocks"])
         self.sp = c["sp"]
@@ -112,6 +129,9 @@ class Bus:
         self.written = set()
         self.emitted = 0
 
+    def external_memory(self, mode, address, size):
+        return TABLE <= address < address + size <= LIMIT
+
     def record(self, mode, address, raw):
         size = len(raw)
         if self.sp - STACK_BYTES <= address and address + size <= self.sp:
@@ -120,7 +140,7 @@ class Bus:
                 self.written.update(range(address, address + size))
             elif not self.written.issuperset(range(address, address + size)):
                 self.fail(address, size)
-        elif not TABLE <= address < address + size <= LIMIT:
+        elif not self.external_memory(mode, address, size):
             self.fail(address, size)
         for j in range(0, size, 8):
             part = raw[j:j + 8]
@@ -154,14 +174,13 @@ class Bus:
         pass
 
 
-def original(c, words, ops):
+def original(c, words, ops, *, bus_type=Bus):
     engine = uc.Uc(uc.UC_ARCH_ARM64, uc.UC_MODE_ARM)
     engine.ctl_set_cpu_model(ar.UC_CPU_ARM64_MAX)
-    arch = Architecture(c, ops)
-    bus = Bus(c, arch)
-    pages = {pc & ~4095 for pc in words} | {RETURN & ~4095}
-    for start, end in [(TABLE, LIMIT), (c["sp"] - STACK_BYTES, c["sp"])]:
-        pages.update(range(start & ~4095, end, 4096))
+    arch = Architecture(c, ops, bus_type.callback)
+    bus = bus_type(c, arch)
+    pages = {pc & ~4095 for pc in words} | {c["stop_pc"] & ~4095}
+    pages.update(a & ~4095 for a in bus.cells)
     for page in pages:
         engine.mem_map(page, 4096)
     for pc, raw in words.items():
@@ -206,30 +225,30 @@ def original(c, words, ops):
     engine.hook_add(uc.UC_HOOK_CODE, instruction)
     engine.hook_add(uc.UC_HOOK_MEM_READ, read)
     engine.hook_add(uc.UC_HOOK_MEM_WRITE, write)
-    engine.emu_start(SORT, RETURN, count=MAX_STEPS)
-    assert engine.reg_read(ar.UC_ARM64_REG_PC) == RETURN
+    engine.emu_start(c["entry"], c["stop_pc"], count=MAX_STEPS)
+    assert engine.reg_read(ar.UC_ARM64_REG_PC) == c["stop_pc"]
     q = b"".join(engine.reg_read(ar.UC_ARM64_REG_Q0 + j).to_bytes(16, "little") for j in range(32))
     frame = dict(x=[engine.reg_read(r) for r in GPR], sp=engine.reg_read(ar.UC_ARM64_REG_SP),
-                 pc=RETURN, nzcv=engine.reg_read(ar.UC_ARM64_REG_NZCV) >> 28, q=q.hex())
+                 pc=c["stop_pc"], nzcv=engine.reg_read(ar.UC_ARM64_REG_NZCV) >> 28, q=q.hex())
     assert frame["sp"] == c["sp"] and frame["x"][19:30] == c["registers"][19:30]
     return dict(
-        status=0, stop=RETURN, strict=[], pending=[], instructions=len(trace), trace=trace,
-        initial_frame=dict(x=c["registers"], sp=c["sp"], pc=SORT, nzcv=c["initial_nzcv"] >> 28,
+        status=0, stop=c["stop_pc"], strict=[], pending=[], instructions=len(trace), trace=trace,
+        initial_frame=dict(x=c["registers"], sp=c["sp"], pc=c["entry"], nzcv=c["initial_nzcv"] >> 28,
                            q=c["initial_q"]),
         frame=frame, architecture=c["architecture"], architecture_events=arch.events,
         accesses=bus.accesses, blocks=cpu.blocks(bus.cells), stack_low=bus.low,
     )
 
 
-def effects(op):
+def effects(op, saved_pairs):
     def index(r):
         name = op.reg_name(r)
         if name in ("sp", "wsp", "nzcv", "wzr", "xzr"):
             return None
         if name in ("fp", "lr"):
             return 29 if name == "fp" else 30
-        assert name[0] in "xwqd" and name[1:].isdigit(), name
-        return int(name[1:]) + (32 if name[0] in "qd" else 0)
+        assert name[0] in "xwqdv" and name[1:].isdigit(), name
+        return int(name[1:]) + (32 if name[0] in "qdv" else 0)
 
     def mask(regs):
         return sum(1 << i for i in {index(r) for r in regs} if i is not None)
@@ -239,7 +258,7 @@ def effects(op):
     if op.mnemonic == "ret":
         read |= 1 << 30
     pair = ()
-    if SORT + 8 <= op.address <= SORT + 28 or SORT_END - 32 <= op.address <= SORT_END - 12:
+    if any(op.address in group for group in saved_pairs):
         assert op.mnemonic in ("stp", "ldp") and "[sp," in op.op_str
         pair = tuple(index(operand.reg) for operand in op.operands[:2])
         if op.mnemonic == "stp":
@@ -254,7 +273,7 @@ def shadow(c, ops, trace, bus):
     assert c["nzcv_known"] and all(tag in (0, j + 1) for j, tag in enumerate(c["origin"]))
     unknown = (~c["known_mask"] & 0x7FFFFFFF) | ((~c["q_known_mask"] & 0xFFFFFFFF) << 32)
     tags = {a: (origin, offset) for a, origin, offset in c["unknown_memory"]}
-    decoded = {pc: effects(ops[pc]) for pc in set(trace)}
+    decoded = {pc: effects(ops[pc], bus.saved_pairs) for pc in set(trace)}
     cursor = 0
     for step, pc in enumerate(trace):
         read, written, pair = decoded[pc]
@@ -292,17 +311,17 @@ def shadow(c, ops, trace, bus):
     return unknown, [[a, *v] for a, v in sorted(tags.items())]
 
 
-def reference(c, ops, so):
+def reference(c, ops, so, *, bus_type=Bus):
     abi = load_abi(Path(__file__).resolve().parents[3] / "recovered-artifacts")
-    arch = Architecture(c, ops)
-    bus = Bus(c, arch)
+    arch = Architecture(c, ops, bus_type.callback)
+    bus = bus_type(c, arch)
     frame = abi.Frame()
     frame.x[:] = c["registers"]
     frame.pc, frame.sp, frame.nzcv = c["entry"], c["sp"], c["initial_nzcv"] >> 28
     C.memmove(frame.q, bytes.fromhex(c["initial_q"]), 512)
     engine = abi.Native(bus, arch, frame, so)
-    stop = engine.run(RETURN)
-    assert stop is None and frame.error == 0 and frame.pc == RETURN, (stop, hex(frame.pc))
+    stop = engine.run(c["stop_pc"])
+    assert stop is None and frame.error == 0 and frame.pc == c["stop_pc"], (stop, hex(frame.pc))
     assert frame.sp == c["sp"] and list(frame.x)[19:30] == c["registers"][19:30]
     assert bus.emitted == len(arch.events)
     count = engine.library.r77_current_step()

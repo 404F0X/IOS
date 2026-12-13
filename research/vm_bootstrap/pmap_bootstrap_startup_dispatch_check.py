@@ -102,6 +102,11 @@ def authenticate(machine, c, pc, word, pointer, modifier, events):
 
 def original(c, words, decoded, *, limit=20000):
     def system(machine, pc, op, word, events):
+        if op == "pacia":
+            signed = clock.sign(machine, c, pc, word, machine.reg_read(GPR[16]),
+                                machine.reg_read(GPR[17]), events)
+            machine.reg_write(GPR[16], signed)
+            return True
         if op == "blraa":
             dest = authenticate(machine, c, pc, word, machine.reg_read(GPR[8]),
                                 machine.reg_read(GPR[17]), events)

@@ -577,6 +577,22 @@ At 8497994 the format string address is 70A2108, the output buffer
 address is AB9A308 and its capacity is 37. Resume with
 `record-192-uuid/{step-target.json.gz,C-v1/step-C.json.gz}`.
 
+The sibling `startup-format` continues both saved machines through
+the format engine and returns to the dispatcher at 8730CC4.
+
+| Checkpoint | Guest instructions | Ordered accesses | Next PC |
+| --- | ---: | ---: | --- |
+| snprintf | 18 | 5 | 8036178 |
+| doprnt | 3,466 | 777 | 84979DC |
+| terminated | 10 | 7 | 872CF1C |
+| record-192-advance | 233 | 71 | 8730CC4 |
+
+The format engine calls the character writer 36 times. One byte of
+capacity remains for the zero written by the caller. The result at
+AB9A308 is `54435F5F-1FB9-373A-9FEF-D4640A2C54FB`, matching the
+archived iPad panic. The final command-line lookup for `debug` uses
+the same boot arguments. The next cursor is AC70458, at record 193.
+
 ## First registration and the guarded entry
 
 `sptm_register_cpu_entry.c` implements the actual first registration call
