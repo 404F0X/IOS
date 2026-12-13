@@ -1,4 +1,4 @@
-"""Real recursive20-row qsort, with preserved eight-row continuation support."""
+"""Real sampled64-row qsort, preserving earlier raw recursive/continuation APIs."""
 from __future__ import annotations
 import argparse,copy,ctypes as C,inspect,struct,subprocess
 from pathlib import Path
@@ -8,13 +8,14 @@ from vnode_reference_check import U,Bus,Invoke,load,save,compressed
 live=small.live;HERE=small.HERE;Q=live.Q;State=small.State;Result=small.Result
 OLD=Q/'sptm-qsort-relocated/eight-rows-med3-boundary'
 SOURCE=Q/'sptm-qsort-large-relocated'
-RANGES=small.RANGES+median.RANGES+[[0x6d240,0x6d774],[0x6dc10,0x6dc20],[0x6dc24,0x6dc28]]
+RANGES=small.RANGES+median.RANGES+[[0x6d0fc,0x6d1f4],[0x6d240,0x6d774],[0x6dc10,0x6dc20],[0x6dc24,0x6dc28]]
 
-def fixture(*,recursive=False):
- if recursive:
-  c=small.fixture(count=20);pages=[5,18,2,15,9,20,1,12,4,17,7,14,3,19,6,11,8,16,10,13];c['name']='twenty-rows-recursive';c['recursive_scope']=True
+def fixture(*,recursive=False,sampled=False):
+ if recursive or sampled:
+  c=small.fixture(count=64 if sampled else 20);pages=[((37*i+11)%64)+1 for i in range(64)]if sampled else[5,18,2,15,9,20,1,12,4,17,7,14,3,19,6,11,8,16,10,13];c['name']='sixty-four-rows-sampled'if sampled else'twenty-rows-recursive';c['recursive_scope']=True
+  if sampled:c['sampled_scope']=True
   raw=b''.join(struct.pack('<QQII',0x3004000000+i*0x100000,0xfffffe0014000000+i*0x100000,n,0xB000+i)for i,n in enumerate(pages));c['helper_blocks'][0]['data']=raw.hex();c['qsort_geometry']['raw_pages']=pages
-  c['helper_input_scope']='explicit20-row raw qsort ABI; deterministic permutation requires real smaller-side recursion and larger-side tail dispatch; own PACIA signs comparator'
+  c['helper_input_scope']='explicit raw64-row qsort ABI: pages=((37*i+11)%64)+1, actualninther/recursion, ownPACIA comparator'if sampled else'explicit20-row raw qsort ABI; deterministic permutation requires real smaller-side recursion and larger-side tail dispatch; own PACIA signs comparator'
  else:c=load(OLD/'input.json.gz')
  c['helper_ranges']=copy.deepcopy(RANGES);return c
 
@@ -63,7 +64,7 @@ def original(c,parent,out,*,resume=None):
   if not pp.exists():compressed(pp,ns['run_original'](c,parent,out,None))
   resume=load(pp);assert not resume['status']and resume['stop']==live.fixups.base(c)+0x88694
   resume=copy.deepcopy(resume);resume['frame']=small.join_frame(c,resume['frame']);resume['strict_before_frame']=copy.deepcopy(resume['frame'])
-  save(Path(out)/'function-abi-join.json',dict(join='own four-word PACIA producer -> raw20-rowqsort ABI',actual_same_main=False,target_RAM_or_Frame_into_C=False,raw_redeclarations=0))
+  save(Path(out)/'function-abi-join.json',dict(join='own four-word PACIA producer -> rawqsort ABI',rows=c['qsort_geometry']['rows'],actual_same_main=False,target_RAM_or_Frame_into_C=False,raw_redeclarations=0))
  own=copy.deepcopy(c);own['helper_abi']['ret']=c['qsort_return_pc']
  return ns['run_original'](own,parent,out,load(SOURCE/'target.json.gz')if resume is None else resume)
 
@@ -104,14 +105,26 @@ def compare(c,t,g,out,prior):
  if prior is not None and(t['trace'][:prior['instructions']]!=prior['trace']or t['accesses'][:len(prior['accesses'])]!=prior['accesses']):row['errors'].append('changed saved prefix')
  recursive_calls={hex(off):t['trace'].count(B+off)for off in(0x6d6c8,0x6d6f8)}
  if c.get('recursive_scope')and not sum(recursive_calls.values()):row['errors'].append('raw pattern did not enter recursion')
- row.update(status='FAIL'if row['errors']else'PASS',total_scope_original_words=t['instructions'],new_original_words=t['instructions']if prior is None else t['newly_executed_words'],reused_original_scope_words=prior['instructions']if prior else 0,recursive_calls=recursive_calls,partition_complete=not t['status'])
+ sampled_calls={hex(off):t['trace'].count(B+off)for off in(0x6d138,0x6d190,0x6d1dc)}
+ if c.get('sampled_scope')and(not t['trace'].count(B+0x6d0fc)or not all(sampled_calls.values())):row['errors'].append('raw pattern did not enter all three ninther sample helpers')
+ if c.get('sampled_scope'):
+  trace=t['trace'];begin=trace.index(B+0x6d0fc)if B+0x6d0fc in trace else len(trace);end=next((i for i in range(begin,len(trace))if trace[i]==B+0x6d278),len(trace));calls=[pc-B for pc in trace[begin:end]if pc-B in(0x6d138,0x6d190,0x6d1dc,0x6d23c)]
+  if calls!=[0x6d138,0x6d190,0x6d1dc,0x6d23c]:row['errors'].append('sampled prefix must call three medians then the shared fourth median')
+  start=c['qsort_geometry']['array_PA'];initial=bytes.fromhex(next(b['data']for b in c['helper_blocks']if b['address']==start));raw=bytearray(initial)
+  for block in t['overlays']:
+   data=bytes.fromhex(block['data']);lo=max(start,block['address']);hi=min(start+len(raw),block['address']+len(data))
+   if hi>lo:raw[lo-start:hi-start]=data[lo-block['address']:hi-block['address']]
+  complete_records=sorted(initial[i:i+24]for i in range(0,len(initial),24))==sorted(bytes(raw[i:i+24])for i in range(0,len(raw),24))
+  if not complete_records:row['errors'].append('sampled sort changed complete raw24B records')
+  row.update(sampled_prefix_call_order=[hex(pc)for pc in calls],final_median_calls=trace.count(B+0x6d23c),complete_raw_records_preserved=complete_records)
+ row.update(status='FAIL'if row['errors']else'PASS',total_scope_original_words=t['instructions'],new_original_words=t['instructions']if prior is None else t['newly_executed_words'],reused_original_scope_words=prior['instructions']if prior else 0,recursive_calls=recursive_calls,sampled_median_calls=sampled_calls,partition_complete=not t['status'])
  if prior is not None:assert t['newly_executed_words']==t['instructions']-prior['instructions']
  save(out/'large-caller-check.json',row);return row
 
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--recursive',action='store_true',default=True);p.add_argument('--partition',dest='recursive',action='store_false');p.add_argument('--output',type=Path);p.add_argument('--reference-name',default='C-v4');p.add_argument('--targets-only',action='store_true');a=p.parse_args();out=a.output or Q/('sptm-qsort-recursive-relocated'if a.recursive else'sptm-qsort-partition-relocated');assert out.is_dir(),'G-backed output junction required'
- if not(out/'experiment.json').exists():save(out/'experiment.json',dict(hypothesis='raw20-row permutation makes actual6D6C8/6D6F8 smaller-side recursion and active-frame larger-side tail sort through authenticated return'if a.recursive else'saved count8 pending6DC10 continues through checked partition to return',expected='real recursion branch retired; actual rows sort descending and all VA-PA/access/PAuth/keys/physical RAM/known CPU match at89098; reuse ancestor only after its all-read proof',reject='semantic sort, target state or keys into C, old guest scope rerun, silently changed raw pattern, skipping callee/frame or fake return',native_boot_admission=False))
- c=fixture(recursive=a.recursive);ip=out/'input.json.gz'
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--sampled',dest='scope',action='store_const',const='sampled');p.add_argument('--recursive',dest='scope',action='store_const',const='recursive');p.add_argument('--partition',dest='scope',action='store_const',const='partition');p.set_defaults(scope='sampled');p.add_argument('--output',type=Path);p.add_argument('--reference-name',default='C-v6');p.add_argument('--targets-only',action='store_true');a=p.parse_args();out=a.output or Q/('sptm-qsort-'+a.scope+'-relocated');assert out.is_dir(),'G-backed output junction required'
+ if not(out/'experiment.json').exists():save(out/'experiment.json',dict(hypothesis='raw64-row permutation executes6D0FC ninther, three actual6D934 sample calls plus finalmedian and recursion through RET89098'if a.scope=='sampled'else'rawrecursive or saved partition scope reaches actualqsort return',expected='all three sample calls and real recursion retire; actual rows sort descending and all VA-PA/access/PAuth/keys/physical RAM/known CPU match at89098; reuse ancestor only after its all-read proof',reject='semantic sort or ninther, target state or keys into C, old guest scope rerun, silently changed raw pattern, new outer frame at0FC, skipping callee/frame or fake return',native_boot_admission=False))
+ c=fixture(recursive=a.scope=='recursive',sampled=a.scope=='sampled');ip=out/'input.json.gz'
  if not ip.exists():compressed(ip,c)
  assert load(ip)==c;stages,parent,prior=prepare(c,out);tp=out/'target.json.gz'
  if not tp.exists():
@@ -120,6 +133,6 @@ def main():
  if a.targets_only:return
  co=out/a.reference_name;lib=build(co);cp=co/'C.json.gz'
  if not cp.exists():compressed(cp,reference(lib,c,stages,co))
- row=compare(c,t,load(cp),co,prior);result=dict(status='FAIL'if row['errors']else'PASS_SPTM_QSORT_RECURSIVE'if a.recursive else'PASS_SPTM_QSORT_PARTITION',case=row,new_original_words=row['new_original_words'],reused_original_scope_words=prior['instructions']if prior else 0,reused_original_ancestor_words=32234,old_guest_scopes_reexecuted=0,target_RAM_or_Frame_into_C=False,successful_callee_services=0)
+ row=compare(c,t,load(cp),co,prior);result=dict(status='FAIL'if row['errors']else'PASS_SPTM_QSORT_'+a.scope.upper(),case=row,new_original_words=row['new_original_words'],reused_original_scope_words=prior['instructions']if prior else 0,reused_original_ancestor_words=32234,old_guest_scopes_reexecuted=0,target_RAM_or_Frame_into_C=False,successful_callee_services=0)
  save(co/'checks.json',result);save(out/'checks.json',result);print(result,flush=True);assert not row['errors'],row
 if __name__=='__main__':main()

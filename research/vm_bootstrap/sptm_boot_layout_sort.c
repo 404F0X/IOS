@@ -1,7 +1,7 @@
 /* Region merge and genuine authenticated qsort use the same live frame. */
 #include "sptm_boot_layout_sort.h"
 #include "sptm_boot_layout_regions.h"
-#include "sptm_qsort.h"
+#include "sptm_qsort_large.h"
 #include <string.h>
 int vm_sptm_boot_layout_sort_state_at_reference(const mapper_bus*b,
  mapper_word base,mapper_word entry,const sptm_boot_allocate_state*input,
@@ -23,7 +23,7 @@ int vm_sptm_boot_layout_sort_state_at_reference(const mapper_bus*b,
  memcpy(in.x,state.x,sizeof(in.x));in.known_mask=state.known_mask;
  in.sp=state.sp;in.nzcv=state.nzcv;in.sp_known=state.sp_known;
  in.nzcv_known=state.nzcv_known;
- vm_sptm_qsort_state_at_reference(b,base,base+0x6d014,&in,base+0x89098,
+ vm_sptm_qsort_large_state_at_reference(b,base,base+0x6d014,&in,base+0x89098,
   profile,invoke,opaque,&sorted,&qstate);
  r->value=sorted.value;r->stop=sorted.stop;r->missing=sorted.missing;
  r->width=sorted.width;r->reads+=sorted.reads;r->writes+=sorted.writes;

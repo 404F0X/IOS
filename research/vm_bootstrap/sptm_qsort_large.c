@@ -64,11 +64,25 @@ static void tail_flags(H*h){
  U*x=h->s.x,sp=h->s.sp;set(h,8,x[24]|x[20]);h->s.nzcv=((x[8]&7)==0)<<2;h->s.nzcv_known=1;if(x[8]&7)set(h,9,(uint32_t)x[11]);put32(h,S(6d098),sp+0x58,x[9]);h->s.nzcv=((x[8]&3)==0)<<2;set(h,8,(uint32_t)((x[8]&3)?x[11]:x[10]));put32(h,S(6d0a4),sp+0x44,x[8]);
  cmp(h,x[24],x[28],64);ccmp(h,x[24],x[21],0,!carry(h));set(h,9,carry(h));set(h,8,x[24]+x[20]);put(h,S(6d0b8),sp+0x18,x[8]);cmp(h,x[24],0,64);set(h,8,x[24]==0);put32(h,S(6d0c4),sp+0x14,x[9]);set(h,8,(uint32_t)(x[8]|x[9]));put32(h,S(6d0cc),sp+0x5c,x[8]);put(h,S(6d0d0),sp+0x70,x[24]);
 }
-/* Real0DC..23C median setup for the remaining <=40-row tail. */
+static void median_call(H*h,U ret){
+ sptm_qsort_result r;sptm_qsort_state s;vm_sptm_qsort_median_state_at_reference(h->b,h->base,S(6d934),&h->s,ret,h->profile,h->invoke,h->opaque,&r,&s);add(h,&r);h->s=s;if(r.status||!r.returned)failed(h,&r);
+}
+/* Real210..23C joins both sampling paths using the three selected records. */
+static void final_median(H*h){
+ U*x=h->s.x,sp=h->s.sp;pair(h,S(6d210),x[29]-0x78,24,23);put(h,S(6d214),x[29]-0x68,x[11]);pair(h,S(6d218),sp+0x1b0,19,26);put(h,S(6d21c),sp+0x1c0,x[22]);pair(h,S(6d220),sp+0x198,10,9);put(h,S(6d224),sp+0x1a8,x[8]);set(h,8,sp+0x1c8);set(h,0,x[29]-0x78);set(h,1,sp+0x1b0);set(h,2,sp+0x198);set(h,3,x[25]);set(h,30,S(6d240));median_call(h,S(6d240));caller(h);
+}
+/* Tukey's ninther: actual raw record construction and three separate real
+ * median frames, followed by the shared fourth median. No host selection. */
+static void sampled_median(H*h){
+ U*x=h->s.x,sp=h->s.sp;set(h,8,x[1]>>3);set(h,27,x[8]*x[20]);set(h,8,x[24]+x[27]);pair(h,S(6d108),x[29]-0xa8,8,28);put(h,S(6d10c),x[29]-0x98,x[21]);set(h,8,x[24]+(x[27]<<1));pair(h,S(6d114),x[29]-0xc0,8,28);put(h,S(6d118),x[29]-0xb0,x[21]);pair(h,S(6d11c),x[29]-0x78,24,28);put(h,S(6d120),x[29]-0x68,x[21]);set(h,8,x[29]-0x90);set(h,0,x[29]-0x78);set(h,1,x[29]-0xa8);set(h,2,x[29]-0xc0);set(h,3,x[25]);set(h,30,S(6d13c));median_call(h,S(6d13c));
+ loadpair(h,S(6d13c),x[29]-0x90,24,23);set(h,21,x[22]);set(h,8,get(h,S(6d144),x[29]-0x80,8));put(h,S(6d148),sp+0x48,x[8]);set(h,8,x[19]-x[27]);pair(h,S(6d150),x[29]-0xf0,8,28);set(h,8,get(h,S(6d154),sp+0x38,8));put(h,S(6d158),x[29]-0xe0,x[8]);set(h,8,x[19]+x[27]);put(h,S(6d160),sp+0x228,x[8]);put(h,S(6d164),sp+0x230,x[28]);set(h,8,get(h,S(6d168),sp+0x38,8));put(h,S(6d16c),sp+0x238,x[8]);pair(h,S(6d170),x[29]-0x78,19,28);set(h,8,get(h,S(6d174),sp+0x38,8));put(h,S(6d178),x[29]-0x68,x[8]);set(h,8,x[29]-0xd8);set(h,0,x[29]-0xf0);set(h,1,x[29]-0x78);set(h,2,sp+0x228);set(h,3,x[25]);set(h,30,S(6d194));median_call(h,S(6d194));
+ loadpair(h,S(6d194),x[29]-0xd8,19,26);set(h,22,get(h,S(6d198),x[29]-0xc8,8));set(h,8,x[21]-(x[27]<<1));pair(h,S(6d1a0),sp+0x1f8,8,28);set(h,8,get(h,S(6d1a4),sp+0x38,8));put(h,S(6d1a8),sp+0x208,x[8]);set(h,8,x[21]-x[27]);pair(h,S(6d1b0),sp+0x1e0,8,28);set(h,8,get(h,S(6d1b4),sp+0x38,8));put(h,S(6d1b8),sp+0x1f0,x[8]);pair(h,S(6d1bc),x[29]-0x78,21,28);set(h,21,get(h,S(6d1c0),sp+0x38,8));put(h,S(6d1c4),x[29]-0x68,x[21]);set(h,8,sp+0x210);set(h,0,sp+0x1f8);set(h,1,sp+0x1e0);set(h,2,x[29]-0x78);set(h,3,x[25]);set(h,30,S(6d1e0));median_call(h,S(6d1e0));
+ set(h,11,get(h,S(6d1e0),sp+0x48,8));set(h,10,get(h,S(6d1e4),sp+0x210,8));set(h,9,get(h,S(6d1e8),sp+0x218,8));set(h,8,get(h,S(6d1ec),sp+0x220,8));final_median(h);
+}
+/* Real0DC..23C setup for the remaining active-frame tail. */
 static void tail_median(H*h){
- U*x=h->s.x,sp=h->s.sp;set(h,8,x[1]>>1);set(h,19,x[8]*x[20]+x[24]);set(h,8,x[1]-1);set(h,22,x[8]*x[20]+x[24]);cmp(h,x[1],41,64);put(h,S(6d0f0),sp+0x28,x[1]);put(h,S(6d0f4),sp+0x50,x[22]);if(x[1]>=41)halt(h,4,S(6d0fc),S(6d0fc),0);
- set(h,8,x[21]);set(h,9,x[28]);set(h,10,x[22]);set(h,22,x[21]);set(h,26,x[28]);set(h,11,x[21]);set(h,23,x[28]);pair(h,S(6d210),x[29]-0x78,24,23);put(h,S(6d214),x[29]-0x68,x[11]);pair(h,S(6d218),sp+0x1b0,19,26);put(h,S(6d21c),sp+0x1c0,x[22]);pair(h,S(6d220),sp+0x198,10,9);put(h,S(6d224),sp+0x1a8,x[8]);set(h,8,sp+0x1c8);set(h,0,x[29]-0x78);set(h,1,sp+0x1b0);set(h,2,sp+0x198);set(h,3,x[25]);set(h,30,S(6d240));
- sptm_qsort_result r;sptm_qsort_state s;vm_sptm_qsort_median_state_at_reference(h->b,h->base,S(6d934),&h->s,S(6d240),h->profile,h->invoke,h->opaque,&r,&s);add(h,&r);h->s=s;if(r.status||!r.returned)failed(h,&r);caller(h);
+ U*x=h->s.x,sp=h->s.sp;set(h,8,x[1]>>1);set(h,19,x[8]*x[20]+x[24]);set(h,8,x[1]-1);set(h,22,x[8]*x[20]+x[24]);cmp(h,x[1],41,64);put(h,S(6d0f0),sp+0x28,x[1]);put(h,S(6d0f4),sp+0x50,x[22]);if(x[1]>=41){sampled_median(h);return;}
+ set(h,8,x[21]);set(h,9,x[28]);set(h,10,x[22]);set(h,22,x[21]);set(h,26,x[28]);set(h,11,x[21]);set(h,23,x[28]);final_median(h);
 }
 static void tail_insertion(H*h,U ret){
  U*x=h->s.x,sp=h->s.sp;pair(h,S(6d718),x[29]-0x78,24,28);put(h,S(6d71c),x[29]-0x68,x[21]);set(h,0,x[29]-0x78);set(h,2,x[20]);set(h,3,x[25]);set(h,4,0);set(h,5,get(h,S(6d730),sp+0x58,4));set(h,6,get(h,S(6d734),sp+0x44,4));set(h,30,S(6d73c));child(h,S(6d77c),S(6d73c),0);finish_main(h,ret);
@@ -138,12 +152,14 @@ static void run(H*h,U entry,U ret){
   const mapper_bus*b=h->b;U base=h->base;unsigned profile=h->profile;service_table_invoke_fn invoke=h->invoke;void*opaque=h->opaque;
   if(entry==S(6d014)||entry==S(6d01c)){
    sptm_qsort_result child;sptm_qsort_state s;vm_sptm_qsort_state_at_reference(b,base,entry,&h->s,ret,profile,invoke,opaque,&child,&s);add(h,&child);h->s=s;
-   if(child.status!=4||child.pending.pc!=S(6d23c)||child.pending.target!=S(6d934)){
+   if(child.status==4&&child.stop==S(6d0fc)&&!child.pending.target)entry=S(6d0fc);
+   else if(child.status==4&&child.pending.pc==S(6d23c)&&child.pending.target==S(6d934))entry=S(6d934);
+   else{
     if(child.status||!child.returned)failed(h,&child);
     h->r->value=child.value;h->r->stop=child.stop;h->r->returned=child.returned;return;
    }
-   entry=S(6d934);
   }
+  if(entry==S(6d0fc)){sampled_median(h);entry=S(6d278);}
   if(entry==S(6d934)){
    sptm_qsort_result child;sptm_qsort_state s;vm_sptm_qsort_median_state_at_reference(b,base,entry,&h->s,S(6d240),profile,invoke,opaque,&child,&s);add(h,&child);h->s=s;
    if(child.status||!child.returned)failed(h,&child);

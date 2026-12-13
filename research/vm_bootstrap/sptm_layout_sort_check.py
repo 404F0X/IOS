@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse,copy,ctypes as C,subprocess
 from pathlib import Path
 import sptm_layout_regions_check as previous
-import sptm_qsort_relocated_check as qsort
+import sptm_qsort_large_relocated_check as qsort
 from vnode_reference_check import U,Call,Bus,Action,Invoke,load,save,compressed
 commit=previous.commit;live=previous.live;Q=live.Q;HERE=Path(__file__).resolve().parent
 SOURCE=Q/'sptm-layout-regions';State=commit.State
@@ -30,7 +30,7 @@ def original(c,parent,t,out):
  return qsort.original(cc,parent,out,resume=t)
 
 def build(out):
- out.mkdir(parents=True,exist_ok=True);names=['sptm_boot_layout_sort.c','sptm_boot_layout_sort.h','sptm_boot_layout_regions.c','sptm_boot_layout_regions.h','sptm_boot_regions.c','sptm_boot_regions.h','sptm_io_sort.c','sptm_io_sort.h','sptm_qsort.c','sptm_qsort.h']
+ out.mkdir(parents=True,exist_ok=True);names=['sptm_boot_layout_sort.c','sptm_boot_layout_sort.h','sptm_boot_layout_regions.c','sptm_boot_layout_regions.h','sptm_boot_regions.c','sptm_boot_regions.h','sptm_io_sort.c','sptm_io_sort.h','sptm_qsort.c','sptm_qsort.h','sptm_qsort_large.c','sptm_qsort_large.h','sptm_qsort_median.c','sptm_qsort_median.h']
  for n in names:
   p=out/n
   if not p.exists():p.write_bytes((HERE/n).read_bytes())

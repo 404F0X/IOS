@@ -1,4 +1,50 @@
-# Real large-qsort caller, partition, recursion and return
+# Real large-qsort sampling, partition, recursion and return
+
+The current closure enters `6D0FC` for count>=41 on the main prefix's live
+frame. It constructs the actual three-record samples and calls the real
+`6D934` median at `6D138`, `6D190` and `6D1DC`; each call retains its own
+private PAC frame. The selected records join the shared fourth median at
+`6D23C`, followed by the existing checked swap, partition, smaller-side
+recursion, larger-side tails and authenticated main return. A sampled tail
+uses that same sampling block and active main frame.
+
+`Q/sptm-qsort-sampled-relocated/C-v6/checks.json` is
+**PASS_SPTM_QSORT_SAMPLED**. Its new raw function ABI contains 64 aligned
+24-byte records with page counts `((37*i+11)%64)+1` and distinct original
+addresses/tags. The original returns to `S+89098` with counts `64..1`; all
+24 bytes of each original record are preserved.
+
+- 22,067 original scope words include the own four-word PACIA comparator
+  producer; the subsequent qsort call executes 22,063 words. The saved
+  target predates both independent C results and is reused unchanged.
+- All three sampling callsites retire once, in order before the shared
+  fourth median. The final-median callsite retires 13 times overall.
+- The two recursive callsites `6D6C8/6D6F8` retire seven/two times, with
+  ten main-sort calls, 381 comparisons and 121 swaps.
+- All 7,554 ordered accesses, every VA-to-PA translation, 87,180 mutable
+  physical bytes, 456 PAuth events and all standard keys match.
+- All 31 known GPRs, SP, NZCV and preserved SIMD match at
+  `FFFFFE001870D098`; status0, returned1, empty strict/pending lists and
+  zero successful callee services.
+
+The new directory is a G-backed junction under the existing result root.
+It retains `experiment.json`, raw `input.json.gz`, source bindings,
+`pointer-producer-target.json.gz`, `target.json.gz`, the ancestor all-read
+proofs and both C snapshots. C-v5 already passed the sampled path; C-v6
+retains that C implementation and adds checks for the ordered four median
+calls and complete raw-record preservation, plus updated header comments.
+Its C recipient freshly recomputes the ancestor, RAM, keys and signed
+comparator from raw input. Target Frame/RAM/keys are never supplied to C.
+The unchanged 32,234-word ancestor is reused after its complete read proof;
+earlier eight/twenty-row and small-median guest scopes are not rerun.
+
+Default CLI selects `--sampled` and C-v6; `--recursive` selects the preserved
+twenty-row fixture and `--partition` the saved eight-row continuation.
+Unexecuted direct scalar/alignment swap alternatives remain strict at
+their original code boundaries. Those row/alignment alternatives are the
+next gap; this experiment exercises aligned 24-byte rows.
+
+## Preserved twenty-row recursive experiment
 
 The current closure implements both smaller-side recursive calls at
 `6D6C8/6D6F8`, calling the existing real main/insertion closure or itself on
@@ -34,11 +80,10 @@ The target was saved before C, which freshly produces its own ancestor RAM,
 tables, keys and signed comparator. The C-v3 snapshot is preserved. No new
 change to the small-qsort source/header was needed for this extension.
 
-Use `fixture(recursive=True)` for the new raw declaration. Default CLI now
-selects this scope and reference C-v4; `--partition` explicitly selects the
-preserved eight-row continuation. The exported State/Result ABI is unchanged.
-Unimplemented alternatives remain direct scalar swap arms and the
-count>=41 sampling block beginning `6D0FC`.
+Use `fixture(recursive=True)` for this raw declaration. Its original CLI
+selected this scope and reference C-v4. The exported State/Result ABI is
+unchanged. C-v4's count>=41 boundary at `6D0FC` is implemented by the current
+sampled closure described above.
 
 ## Preserved eight-row partition experiment
 
@@ -96,7 +141,8 @@ recipient.
 `vm_sptm_qsort_large_state_at_reference(bus, image_base, entry, input_state,
 return_pc, profile, invoke, opaque, result, output_state)` uses the existing
 `sptm_qsort_state` and `sptm_qsort_result` layouts. Entries `S+6D014` and
-`S+6D01C` execute the caller prefix from their own input. `S+6D934` and
+`S+6D01C` execute the caller prefix from their own input. `S+6D0FC` accepts
+the count>=41 prefix's live sampling State. `S+6D934` and
 `S+6D240`, `S+6DC10` and `S+6D278` accept caller-produced live State for continuation. Profile 8
 uses actual Bus actions 17/18 for PACIBSP/RETAB and 23 for BLRAA. The linked
 median implementation authenticates `X22` with modifier `X17`, and executes
