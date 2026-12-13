@@ -65,8 +65,8 @@
 - SEP/iBoot正文加密，SEP AP原协议/构造/发现/发送已接，原生映射/共享buffer待产；DART三实例DIAG_LOCK/等待重试及社区walker已实现，实际寄存器/页表仍缺；证据research/{sep_ap,boot,dart}/。
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
-- dt-main-source至layout-first-allocation的历批恢复包均已私有推送，详细源commit/依赖/成员统计继承Git7c39d3d:STATE.md，各包内MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；均排除完整镜像及so/o/pyc。
-- 新恢复包20261213-sptm-layout-roots-tables.tar.gz保存五scope的225文件/19869304B原文/2103215B压缩，源码86cbb95、依赖8eb3593及first-allocation包；保存库存/表/权限/连续reserve完整原始和失败现场，打包无guest/C运行。
+- dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
+- 新恢复包20261213-sptm-source-workspace-maintenance.tar.gz保存11scope/557文件/74209160B原文/5154691B压缩，源码130161e、依赖7c39d3d及roots-tables链；含全部新target/C/源码/失败/事件离线纠正及MANIFEST/RESTORE，打包无guest/C运行。
 
 ## 当前假设与下一个实验
 - 默认same-main首依赖766C0 native vendor语义保留；同cold软件域下一缺口为source最终top_of_kernel_data，prefix只到RTBuddySeg/used7058000，当前RAMend值产零AVAILABLE；须补源分配生产者及原生BootArgs/ADT，不能把prefix cursor当最终heap_top。
