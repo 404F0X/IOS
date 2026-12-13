@@ -66,7 +66,7 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- 最新恢复包20261213-sptm-sampled-layout-restrict.tar.gz保存3scope/143文件/1872854B原文/670929B压缩，源码3ba914a、前推9138659，依赖handoff-recursion-real-tlbi及前链；各包保留target/C/源码/失败/证明及MANIFEST/RESTORE，打包无guest/C运行。
+- 最新恢复包20261213-vm-pte-ptd-inventory.tar.gz保存33文件/8616721B原文/419448B压缩，源码b5ef30d、前推2370929，保留测试so/最终source-freeze/原target/C；前包sampled-layout-restrict为143文件/670929B，继承所有前链，打包无guest/C运行。
 
 ## 当前假设与下一个实验
 - 默认same-main首依赖766C0 native vendor语义保留；source软件top已产3009080000，接source发布→cold入口/main：r2发736B、r3发1152B，debug指针原值缺失；再保留熵192B对128B及TrustCache gap；原生BootArgs/运行态ADT/blob仍缺。
@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 持续完成约定系统组件代码/跨组件原生状态；goal active；当前接PTD库存初始化及retype/restrict根表元数据/region生产链、保留其他scalar swap分支，保留原生BootArgs/debug指针/运行态ADT和硬件caller gap；完整启动、硬件、SEP/驱动均未完成。
+- 持续完成约定系统组件代码/跨组件原生状态；goal active；当前接PTD耗尽后814CDE8物理页生产及retype/restrict根表元数据/region生产链、保留其他scalar swap分支，保留原生BootArgs/debug指针/运行态ADT和硬件caller gap；完整启动、硬件、SEP/驱动均未完成。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。
