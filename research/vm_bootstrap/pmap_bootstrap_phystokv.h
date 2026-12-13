@@ -19,7 +19,8 @@ typedef struct {
  * pmap-data caller and the real zero-entry prefix. Missing storage remains
  * a strict Bus write fault. Resume at 7FC0C20 with the faulting frame and
  * supplied backing to execute large bzero, PTD publication and the first
- * thread-register read. */
+ * thread-register read. Entry 814CC1C resumes the same outer frame after
+ * boot thread publication and enters the per-CPU address conversion. */
 int vm_pmap_bootstrap_phystokv_reference(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,

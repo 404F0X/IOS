@@ -87,7 +87,7 @@ sets the PTD head to `FFFFFE0040250000` and reserves physical addresses
 `[3000254000,30002A4000)`. Both branches match 21545 instructions,
 343965 ordered accesses and 5376 architectural events each. They stop
 before `MRS X8, TPIDR_EL1` at `814CC1C`, SP=`09B07D60`, NZCV=6.
-The active thread, CpuData and per-CPU initialization remain pending.
+The thread continuation below resumes both checkpoints.
 
 The parent with 684 bytes originally resumed from the C-v1 write fault.
 C-v2 reproduces both write faults and supplies the default parent for
@@ -96,6 +96,51 @@ under `zero/active-bzero-ptd-to-thread-target.json.gz` and
 `zero/C-v1/active-bzero-ptd-to-thread-C.json.gz`. These runs use software
 memory, CPU and BootArgs. Device execution and native DRAM ownership
 remain open.
+
+## Boot thread and first per-CPU address conversion
+
+Run `research/vm_bootstrap/pmap_bootstrap_cpu_check.py` in the same WSL
+environment. Both parent directories gain a `zero/thread/` directory.
+The saved continuation pair is `active-thread-to-kvtophys-target.json.gz`
+and `C-v2/active-thread-to-kvtophys-C.json.gz`. Each side retains its own
+software architecture inputs, pmap stack, frame and 24 symbolic RAM bytes.
+
+The checker executes three cold `arm_init` fragments with a separate helper
+frame on each original Bus. Their public algorithm is in
+`osfmk/arm/arm_init.c:364,435–460`. The 21G93 words determine addresses
+and widths.
+
+| Fragment | Instructions | Result |
+| --- | ---: | --- |
+| `814F730..814F818` | 58 | Initialize BootCpuData at K+AB4C630 |
+| `814F998..814F9A4` | 3 | Publish the explicit cold master_cpu value 0 |
+| `814F9FC..814FA50` | 391 | Copy the 0x578-byte thread template and publish three thread registers |
+
+The readable C producers `cold_cpu_data` and `ap_boot_thread` in
+`research/ane_sender/typed_cold.c` and `initializer_registry_thread.c`
+compute the CPU and thread objects for C-v2. The separate prior C trace
+from `research/typed_heap/thread_inventory.py` checks 410 ordered public
+accesses against the new target. The checker replays its loads and stores
+on a separate copy and compares the resulting memory with the readable
+producers. C-v1 used that trace directly. The cold declaration and public
+trace subsets are saved as `cold-windows.json` and `publisher-public-C.json.gz`.
+
+The suspended pmap resumes at `814CC1C` with TPIDR_EL1=K+AC15D88. It
+reads CpuDatap, restores the original ten registers and authenticates LR
+K+8141BE4 at SP 09B07DD0. The tail call to `814ECB0` publishes CPU number
+0 in BootCpuData+2D8, replacing FFFFFFFF. Its first `kvtophys` argument
+is K+AB4B010. The inherited linear interval is [K+40000000,K+42000000),
+so the machine executes `87269D8 BL 8726880`. Each branch compares 49
+retired instructions, 29 accesses and six architectural events including
+the missing DAIF read. The call remains live at SP 09B07D50.
+
+`source-limits.json` records two upstream gaps. The firmware template
+has ten CPU nodes, all marked waiting. XNU selects a running node in
+`osfmk/arm64/machine_routines.c:975`; the runtime topology result at
+K+7A65260 is absent. The cold windows also skip `814F9A4..814F9FC` for
+CPU stacks and CpuDataEntries. BootArgs.virtBase=K+20000000 lies above
+the static per-CPU address. Continuing the actual conversion requires
+the AP interrupt state and stage-1 mapping for this address.
 
 ## Own raw reconstruction and unknown values
 

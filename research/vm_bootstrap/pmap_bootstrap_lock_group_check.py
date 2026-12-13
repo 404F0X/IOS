@@ -26,7 +26,7 @@ def inputs(parent,out):
  save(out/'parent-replay.json',dict(original_parent=str(parent/(name+'-target.json.gz')),own_parent=str(parent/'C-v2'/(name+'-C.json.gz')),original_effects=len(tp),own_C_effects=len(cp),retained_outer_frame_bytes=len(retained),same_SP=hex(cc['sp']),PAuth='each actor retains its own unchanged software context declaration; no architectural key instruction in the parent modifies it',old_guest_or_C_reexecuted=0,target_RAM_Frame_or_keys_imported_into_C=False))
  return tc,cc
 
-def original(c,w,d):
+def original(c,w,d,*,system=None):
  s=inspect.getsource(frame.features.data.raw_oracle.original).replace('for _ in range(500):','for _ in range(20000):')
  s=s.replace("if pc==c['registers'][30]:break","if pc==c['stop_pc']:break")
  s=s.replace('initial=frame()','configure(machine,c);initial=frame();before=initial').replace('op,args=decoded[pc];','before=frame();op,args=decoded[pc];')
@@ -34,7 +34,14 @@ def original(c,w,d):
  s=s.replace("elif op=='retab':machine.reg_write(ar.UC_ARM64_REG_PC,machine.reg_read(ar.UC_ARM64_REG_LR))","elif op=='retab':events.append(pac(machine,c,18,pc,machine.reg_read(GPR[30]),machine.reg_read(ar.UC_ARM64_REG_SP),words))")
  s=s.replace("known='tpidr_el1'in c['architecture'];event=dict(kind=8,pc=pc,operand=word,known=known)","known=False;event=dict(kind=8,pc=pc,operand=word,known=known)")
  s=s.replace('initial_frame=initial,frame=frame(),','initial_frame=initial,frame=frame(),strict_before_frame=before,')
- ns=dict(vars(frame.features.data.raw_oracle));ns.update(configure=pte.configure,pac=pte.pac);exec(compile(s,__file__+':same-active-original','exec'),ns);return ns['original'](c,w,d)
+ if system is not None:
+  s=s[:s.index("if op=='mrs':")]+"""if op in ('mrs','msr','at','isb'):
+            if not system(machine,pc,op,word,events):
+                status=3;missing=word;break
+            machine.reg_write(ar.UC_ARM64_REG_PC,pc+4)
+        """+s[s.index("elif op=='paciza':"):]
+  s=s.replace("elif op=='autibsp':machine.reg_write(ar.UC_ARM64_REG_PC,pc+4)","elif op=='autibsp':events.append(pac(machine,c,22,pc,machine.reg_read(GPR[30]),machine.reg_read(ar.UC_ARM64_REG_SP),words))")
+ ns=dict(vars(frame.features.data.raw_oracle));ns.update(configure=pte.configure,pac=pte.pac,system=system);exec(compile(s,__file__+':same-active-original','exec'),ns);return ns['original'](c,w,d)
 
 def reference(lib,c,w):
  cells=memory(c['blocks']);accesses=[];events=[];strict=[];machine=pte.uc.Uc(pte.uc.UC_ARCH_ARM64,pte.uc.UC_MODE_ARM);pte.configure(machine,c)

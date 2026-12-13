@@ -34,7 +34,8 @@ def configure(machine,c):
  pcu.reg_write(ar.UC_ARM64_REG_PSTATE,p['pstate'])
 
 def pac(machine,c,kind,pc,operand,modifier,w):
- assert kind in(17,18)
+ assert kind in(17,18,22)
+ if kind==22:assert w[pc]==bytes.fromhex('ff2303d5')
  pcu=machine._pac_cpu;pcu.mem_write(0x200000,w[pc]);pcu.ctl_remove_cache(0x200000,0x200004)
  pcu.reg_write(ar.UC_ARM64_REG_LR,operand);pcu.reg_write(ar.UC_ARM64_REG_SP,modifier)
  try:pcu.emu_start(0x200000,0,count=1)
@@ -42,9 +43,10 @@ def pac(machine,c,kind,pc,operand,modifier,w):
   # RETAB has completed and published its authenticated PC. The auxiliary
   # physical CPU has no backing/translation for the KC recipient instruction.
   if kind!=18 or pcu.reg_read(ar.UC_ARM64_REG_PC)==0x200000:raise
- value=pcu.reg_read(ar.UC_ARM64_REG_LR if kind==17 else ar.UC_ARM64_REG_PC)
- machine.reg_write(ar.UC_ARM64_REG_LR if kind==17 else ar.UC_ARM64_REG_PC,value)
- if kind==17:machine.reg_write(ar.UC_ARM64_REG_PC,pc+4)
+ destination=ar.UC_ARM64_REG_PC if kind==18 else ar.UC_ARM64_REG_LR
+ value=pcu.reg_read(destination)
+ machine.reg_write(destination,value)
+ if kind!=18:machine.reg_write(ar.UC_ARM64_REG_PC,pc+4)
  return dict(kind=kind,pc=pc,word=int.from_bytes(w[pc],'little'),operand=operand,modifier=modifier,value=value)
 
 def bind(k):

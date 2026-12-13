@@ -132,7 +132,7 @@ def inputs(parent, out, *, defaults=False):
     return tc, cc
 
 
-def reference(lib, c, words):
+def reference(lib, c, words, *, system_action=None):
     cells = memory(c["blocks"])
     accesses, events, strict = [], [], []
     origins = {a: (origin, offset) for a, origin, offset in c["unknown_memory"]}
@@ -172,6 +172,8 @@ def reference(lib, c, words):
 
     @Action
     def action(_, kind, pc, operand, output):
+        if system_action is not None:
+            return system_action(machine, c, words, events, kind, pc, operand, output)
         if kind == 8:
             assert (pc, operand) == (B + 0x814CC1C, 0xD538D088)
             assert "tpidr_el1" not in c["architecture"]
@@ -393,7 +395,7 @@ def compare(c, target, own, path):
     )
 
 
-def build_library(co):
+def build_library(co, *, extra_sources=()):
     so = co / "reference.so"
     build = subprocess.run(
         [
@@ -406,6 +408,7 @@ def build_library(co):
             "-shared",
             "-fPIC",
             str(HERE / "pmap_bootstrap_phystokv.c"),
+            *map(str, extra_sources),
             "-o",
             str(so),
         ],

@@ -227,12 +227,6 @@ static void zero_and_publish(Context *h) {
     set(h, 8, x[8] + 0x50000);
     write_word(h, K(814cc10), x[20] + 0xe8, 8, x[8]);
     write_word(h, K(814cc18), x[9] + 0x8d8, 8, x[8]);
-    U thread = 0;
-    if (!h->bus->action || !h->bus->action(h->bus->opaque, 8, K(814cc1c), UINT64_C(0xd538d088), &thread))
-        stop(h, 3, K(814cc1c), UINT64_C(0xd538d088), 0);
-    h->result->actions++;
-    set(h, 8, thread);
-    stop(h, 4, K(814cc20), K(814cc20), 0);
 }
 
 static void zero_prefix(Context *h) {
@@ -335,6 +329,102 @@ static void run(Context *h) {
     zero_prefix(h);
 }
 
+static U cpu_action(Context *h, unsigned kind, U pc, U word) {
+    int signing = kind == 17 || kind == 22;
+    U value = signing ? h->state.cpu.sp : 0;
+    U input = signing ? reg(h, 30, pc) : word;
+    if (!h->bus || !h->bus->action ||
+        !h->bus->action(h->bus->opaque, kind, pc, input, &value))
+        stop(h, 3, pc, word, 0);
+    h->result->actions++;
+    return value;
+}
+
+static void save_pair(Context *h, U pc, U addr, unsigned first, unsigned second) {
+    write_word(h, pc, addr, 8, reg(h, first, pc));
+    write_word(h, pc, addr + 8, 8, reg(h, second, pc));
+}
+
+static void restore_pair(Context *h, U pc, U addr, unsigned first, unsigned second) {
+    U low = read_word(h, pc, addr, 8);
+    U high = read_word(h, pc, addr + 8, 8);
+    set(h, first, low);
+    set(h, second, high);
+}
+
+/* libsptm_kvtophys chooses the address-translation instruction for the
+ * static boot CPU's per-CPU data outside the published linear range. */
+static void cpu_translation(Context *h) {
+    U *x = h->state.cpu.x;
+    set(h, 30, cpu_action(h, 17, K(8726990), UINT64_C(0xd503237f)));
+    U sp = h->state.cpu.sp - 0x20;
+    save_pair(h, K(8726994), sp, 20, 19);
+    h->state.cpu.sp = sp;
+    save_pair(h, K(8726998), sp + 16, 29, 30);
+    set(h, 29, sp + 16);
+    set(h, 8, K(7ad6000));
+    set(h, 8, read_word(h, K(87269a4), x[8] + 0x468, 1));
+    if (!x[8])
+        stop(h, 4, K(8726a28), K(8726a28), 0);
+    set(h, 19, x[1]);
+    if (!x[1])
+        stop(h, 4, K(8726a30), K(8726a30), 0);
+    set(h, 20, x[0]);
+    set(h, 8, K(7ad6000));
+    set(h, 8, read_word(h, K(87269bc), x[8] + 0x490, 8));
+    set(h, 9, K(7ad6000));
+    set(h, 9, read_word(h, K(87269c4), x[9] + 0x498, 8));
+    compare(h, x[8], x[0], 64);
+    if (x[8] <= x[0]) {
+        compare(h, x[9], x[0], 64);
+        if (x[9] > x[0])
+            stop(h, 4, K(8726a38), K(8726a38), 0);
+    } else {
+        h->state.cpu.nzcv = 0;
+    }
+    set(h, 0, x[20]);
+    set(h, 30, K(87269dc));
+    set(h, 2, cpu_action(h, 9, K(8726880), UINT64_C(0xd53b4222)));
+    stop(h, 4, K(8726884), K(8726884), 0);
+}
+
+static void boot_cpu(Context *h) {
+    U *x = h->state.cpu.x;
+    U sp = h->state.cpu.sp;
+    set(h, 8, cpu_action(h, 8, K(814cc1c), UINT64_C(0xd538d088)));
+    set(h, 8, read_word(h, K(814cc20), x[8] + 0x1a0, 8));
+    set(h, 0, (uint32_t)(int32_t)(int16_t)read_word(h, K(814cc24), x[8], 2));
+    restore_pair(h, K(814cc28), sp + 0x60, 29, 30);
+    restore_pair(h, K(814cc2c), sp + 0x50, 20, 19);
+    restore_pair(h, K(814cc30), sp + 0x40, 22, 21);
+    restore_pair(h, K(814cc34), sp + 0x30, 24, 23);
+    restore_pair(h, K(814cc38), sp + 0x20, 26, 25);
+    h->state.cpu.sp = sp + 0x70;
+    set(h, 30, cpu_action(h, 22, K(814cc40), UINT64_C(0xd50323ff)));
+
+    /* Tail call into pmap_cpu_data_init_internal on the original caller SP. */
+    set(h, 30, cpu_action(h, 17, K(814ecb0), UINT64_C(0xd503237f)));
+    h->state.cpu.sp -= 0x60;
+    sp = h->state.cpu.sp;
+    save_pair(h, K(814ecb8), sp + 0x30, 22, 21);
+    save_pair(h, K(814ecbc), sp + 0x40, 20, 19);
+    save_pair(h, K(814ecc0), sp + 0x50, 29, 30);
+    set(h, 29, sp + 0x50);
+    set(h, 19, x[0]);
+    set(h, 8, cpu_action(h, 8, K(814eccc), UINT64_C(0xd538d088)));
+    set(h, 9, read_word(h, K(814ecd0), x[8] + 0x1a0, 8));
+    write_word(h, K(814ecd4), x[9] + 0x2d8, 4, x[0]);
+    set(h, 8, read_word(h, K(814ecd8), x[8] + 0x198, 8));
+    set(h, 9, K(ab4b000));
+    set(h, 21, x[9] + x[8]);
+    set(h, 20, x[21] + 0x10);
+    write_word(h, K(814ecec), sp + 0x28, 8, 0);
+    set(h, 1, sp + 0x28);
+    set(h, 0, x[20]);
+    set(h, 30, K(814ecfc));
+    cpu_translation(h);
+}
+
 /* Context is owned by the caller of setjmp; it remains defined after a
  * longjmp. The pointer itself is never modified after setjmp. */
 static void execute(Context *h, U entry) {
@@ -347,8 +437,9 @@ static void execute(Context *h, U entry) {
             stop(h, 5, entry, 31, 8);
         if (entry == K(7fc0c20))
             zero_and_publish(h);
-        else
+        else if (entry == K(8726c8c))
             run(h);
+        boot_cpu(h);
     }
 }
 
@@ -362,7 +453,7 @@ int vm_pmap_bootstrap_phystokv_reference(
     Context h = {.bus = bus, .result = result};
     if (input)
         h.state = *input;
-    if (!input || (entry != K(8726c8c) && entry != K(7fc0c20))) {
+    if (!input || (entry != K(8726c8c) && entry != K(7fc0c20) && entry != K(814cc1c))) {
         result->status = 4;
         result->stop = result->missing = entry;
     } else {

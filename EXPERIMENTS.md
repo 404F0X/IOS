@@ -1791,3 +1791,5 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 - 21G93 对照：把 J717AP 原始 /defaults 追加到现有 chosen 之后，通过实际初始化重算树边界，预期查找返回 1、三个 PV 覆盖字段仍缺失；若地址、已知现场或有序访问不同则排除。原树在 phystokv 继续验证有效返回。
 - 21G93 活动 pmap 已经从真实翻译结果请求 0x54000B 清零。仅补这段显式软件写入区及既有 64B ZVA 软件 CPU 输入，从首条 STP 接续；预期 5374 个 DC ZVA 加两端 128B、RETAB 后串起 PTD，任一写入、寄存器或 CPU 边界不同即排除。
 - 21G93 两组通过。J717AP 原样追加3344B，5段变化6305词，查找返回1，5968词/906访问，三次各扫31属性。两组各246词/62访问完成4次地址转换；各21545词/343965访问完成清零及629项PTD发布，停814CC1C。证据 Q/pmap-bootstrap-defaults/C-v1/checks.json、Q/{pmap-bootstrap-phystokv,pmap-bootstrap-defaults/phystokv}/{C-v2,zero/C-v1}/checks.json。
+- 21G93 由两条 814CC1C 现场接当前线程和 CPU0，预期各自恢复原外层寄存器、SP、返回地址并进入 814ECB0。若需搬用另一调用栈、已完成的 per-CPU 状态或未知寄存器，或有序访问、实际 CPU 边界不一致则排除。
+- 两个现场各452词生产CPU/线程、410个公共访问匹配；C-v2直接调用可读C生产对象，以先前C访问序列独立对照。修正首片段保存X8被下段参数覆写，只重取该58词快照。每条活动栈再49词、29访问、6架构事件一致，尾调用进入814ECB0，首次kvtophys转8726880；实际模板10个CPU全waiting。证据 Q/{pmap-bootstrap-phystokv,pmap-bootstrap-defaults/phystokv}/zero/thread/{C-v2/checks,source-limits}.json。

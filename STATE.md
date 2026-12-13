@@ -71,7 +71,7 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 原684B树及J717AP /defaults 4028B对照均已过 4 次 phystokv、0x54000B 软件清零、629 PTD 发布，停 814CC1C 读 TPIDR_EL1。阳性分支成功查到节点，三项 PV 各遍历31个属性后缺失，88条 IO 尚待生产。接续 Q/{pmap-bootstrap-phystokv,pmap-bootstrap-defaults/phystokv}/zero/{active-bzero-ptd-to-thread-target.json.gz,C-v1/active-bzero-ptd-to-thread-C.json.gz} 和 pmap_bootstrap_phystokv.md，下一步线程及 CpuData。
+- 21G93 原684B与J717AP /defaults 4028B均已过4次phystokv、344064B清零、629 PTD；新增自产BootCpuData/线程452词及活动栈49词进per-CPU，停8726880读DAIF。接 Q/{pmap-bootstrap-phystokv,pmap-bootstrap-defaults/phystokv}/zero/thread/{active-thread-to-kvtophys-target.json.gz,C-v2/active-thread-to-kvtophys-C.json.gz}；需AP DAIF和静态K+AB4B010映射。固件10核全waiting，CPU0取冷输入；运行态拓扑、814F9A4..9FC及88条IO待产，证据source-limits.json、pmap_bootstrap_phystokv.md。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
