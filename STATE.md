@@ -46,6 +46,7 @@
 - 86C4C失效指令分派六case441新词/119访问/19PAuth通过，kind8/18与kind17 ASID、单页/范围/零页/坏对齐均保留实际语义；action20停于issue前，emitted0，证据sptm_tlb_dispatch_relocated.md及Q/sptm-tlb-dispatch-relocated/checks.json。
 - 87B68类型转换三case316新词通过，kind2→8真写metadata/PTE后停87824 DSB，kind不符跳过、零页诊断；未知X4未提升known，restricted保留8789C依赖；证据sptm_boot_retype_relocated.md及Q/sptm-boot-retype-relocated/checks.json。
 - 同layout库存→reserve新增3642词/总52710、300187访问/639996B全RAM/674PAC一致，4次预留后第5次6BAC0缺L2；原因是full-ram fixture工作区移入冷入口主动跳过的首32MiB，真实73878 producer从source21 BootKC-rs(30058F4000,3C000)自产映射内14页pool1；证据sptm_layout_reserve.md、sptm_boot_workspace.c及sptm_entry_tables.c。
+- 真实BootKC-rs query/clear→明确layout ABI→库存/2084次reserve全部接通，291912新词/643795访问/902312B全RAM/4859PAC一致，14页pool1用1页；同recipient再381词提交首descriptor两页PTE/refcount后停88208 DMB，总292293词/4872PAC通过；证据sptm_layout_source_workspace_check.md、sptm_layout_commit.md及两Q/checks.json。
 - 显式同cold原m1n1 masked域连续CTRR→post新增62词（9261原词仅续接）通过：2074访问/321PAC/16vendor/320494B全RAM及source/alias相同，十二寄存器写后真RETAB返回；实际top=RAMend导致AVAILABLE零页884C4→94A84，firstAvail已提交、库存仍20；证据sptm_main_ctrr_cold_source.md。
 - linked DT init→CTRR→post→layout同recipient8576词通过phase5→7→15→63，下一88A78缺59250/8；旧workspace producer已实现但尚未接该caller；证据sptm_dt_initialize.md及composed/checks.json。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
@@ -63,8 +64,7 @@
 - 新恢复包20261212-sptm-main-entropy-asmb-workspace-range.tar.gz保存五scope的625证据文件/15084592B原文/2220519B压缩及MANIFEST/RESTORE；源4e172ac，依赖a889e7f此前包，原始输入/target/C/失败/全栈均已保全。
 - 新恢复包20261212-sptm-main-image-runtime-descriptors.tar.gz保存四scope的251证据文件/8255270B原文/1390748B压缩及MANIFEST/RESTORE；源24cdfb2，依赖ad55393及此前包，包含全部自产20行和CPU/RAM现场。
 - 新恢复包20261212-sptm-arm-io-ctrr-relocated.tar.gz保存四scope的250证据文件/12138274B原文/1671044B压缩及MANIFEST/RESTORE；源eca6566，依赖d724dd7，含三ABI与实际main缺arm-io现场。
-- 新恢复包20261212-sptm-main-T8132-ctrr-boundary.tar.gz保存实际T8132同main新树全部152证据文件/5734500B原文/816487B压缩及MANIFEST/RESTORE；源/依赖010d5f8，保全75101新词及首vendor严格现场。
-- 新恢复包20261212-sptm-cold-ctrr-layout-entry.tar.gz保存三scope的174证据文件/3712799B原文/629610B压缩及MANIFEST/RESTORE；源f4579b7、依赖3f6de0e，保全原macro/ABI layout及同cold连续零页现场。
+- T8132-ctrr-boundary及cold-ctrr-layout-entry恢复包已推送，源010d5f8/f4579b7、依赖010d5f8/3f6de0e，保全75101新词/首vendor现场及原macro/ABI layout/同cold零页现场；完整清单在各包MANIFEST/RESTORE。
 - 新恢复包20261213-sptm-layout-first-allocation.tar.gz保存三scope的188证据文件/12817918B原文/1310743B压缩及MANIFEST/RESTORE，源码5b1bfe3、依赖39c5a23；含完整布局→首分配现场及统计纠正，无guest/C重跑。
 - 新恢复包20261213-sptm-layout-roots-tables.tar.gz保存五scope的225文件/19869304B原文/2103215B压缩，源码86cbb95、依赖8eb3593及first-allocation包；保存库存/表/权限/连续reserve完整原始和失败现场，打包无guest/C运行。
 
