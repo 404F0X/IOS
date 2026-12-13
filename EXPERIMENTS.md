@@ -1803,3 +1803,9 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 - 线性对照已在新入口运行391条线程指令，365次公开访问及3个线程寄存器匹配，重放29+23+1访问到A8C8CC4，保留864299个已知字节、24个符号字节。证据 cpu-entries/linear/active/C-v1/checks.json。
 - 用前一版两次独立AT输出推算只覆盖 BootKC-rw 的线性基址，再用BootCpuData所在文件区间独立预测下一页PA；对照m1n1既有BootArgs发布与三段装载偏移。若两个锚点不一致则排除局部线性控制，若三段位移不同则排除全局统一线性映射。
 - 旧原指令AT和C表遍历各自的两个地址均导出K+1E48000，下一页CPU PA与文件区间独立推算一致。m1n1 writer发布K+10000000，按BootKC-ro/rx/rw装载位置线性投影分别需D970000/A0A8000/E1B8000，排除统一位移。见cpu-entries/placement-check.json。
+- 从4028B线性对照的args-copy入口接入J717AP /cpus，经原始复制和PE发布，由ml_parse_cpu_topology函数入口执行到首次注册前。预期模板只写首行，显式running发布boot_cpu/boot_cluster，cpumask=64跨六核选择物理256为逻辑0。若需要注入子节点/选中编号或C字段不同则排除。
+- 暂停前四个拓扑输入均已通过C对照：原模板访问1节点且boot指针空；running0访问1节点物理0；running6-mask64访问7节点物理256；running9-mask0访问10节点物理259并清cpu_config_correct。每个已选行均逻辑0，公开1456B拓扑区一致，注册尚待执行。
+- 继续将三个自产行分别作为pmap函数输入绑定：预期逻辑CPU号保持0、物理参数依次0/256/259，后续7词由原活动栈到sptm_cpu_id，LR仍814ED40。若需要模拟注册成功、整块移植拓扑生命周期或原/C参数不同则排除。
+- 三个拓扑输出分别接814ED38，原/C各7词均到A8C8CC4，参数0/256/259，SP=09B07D70且24B符号状态保留；见cpu-selection/*/active-pmap/C-v1/checks.json。
+- 从同一BootArgs复制的真实Frame接814F730的58词cpu_data_init，随后按每次读值重放PE与已完成拓扑片段，并从真实master Frame接22词栈发布。预期BootCpuData全字段、CpuDataEntries PA3008D04630及签名事件与C一致。若旧拓扑区有受CPU初始化影响的读取、pending Frame被替换或新master需注入编号则排除。
+- 四个拓扑分支合计86789原指令，4x1456B拓扑表与其余公共RAM和独立C一致。两个已选分支各58词CPU初始化接copy Frame，每次旧PE/parse/master读值一致后再22词产栈与PA3008D04630；保存selected-stacks/{joined-target,C-v1/joined-C}.json.gz。所有registration和拓扑返回仍pending。

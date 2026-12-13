@@ -241,6 +241,67 @@ fields and slot through the CPU-index handoff. Resume under
 `linear/active` using `percpu-physical-id-target.json.gz` and
 `C-v1/percpu-physical-id-C.json.gz` with their respective input files.
 
+## First selected CPU, startup pointers and the active consumer
+
+`pmap_bootstrap_cpu_selection_check.py` starts from a 14,560-byte software
+tree containing chosen, defaults and the 10,532-byte J717AP cpus subtree.
+The raw BootArgs declare that length and carry the command line. The
+original copy and PE initializer publish the DT pointers and bounds.
+The topology function then executes from 815B764 to its first registration
+call at 815B890. All four targets are saved under
+`cpu-entries/linear/cpu-selection`.
+
+| Case | Changed raw input | Nodes visited | Topology instructions | Logical / physical ID | Boot pointers | Config flag |
+| --- | --- | ---: | ---: | --- | --- | ---: |
+| template | Original waiting states | 1 | 16883 | 0 / 0 | Empty | 1 |
+| running0 | CPU0 state running | 1 | 16955 | 0 / 0 | CPU and cluster row 0 | 1 |
+| running6-mask64 | CPU6 state running, cpumask=64 | 7 | 24699 | 0 / 256 | CPU and cluster row 0 | 1 |
+| running9-mask0 | CPU9 state running, cpumask=0 | 10 | 28252 | 0 / 259 | CPU and cluster row 0 | 0 |
+
+The three running states are explicit software DT changes. Original
+firmware supplies waiting states for all ten nodes. The parser shifts the
+mask once for each visited node. A disabled running CPU is selected and
+clears cpu_config_correct. Each selected node here becomes logical row 0.
+The CPU6 and CPU9 controls produce P-type rows.
+
+`pmap_bootstrap_cpu_selection.c` independently parses that cpus subtree
+and computes the CPU, cluster and topology-info fields up to registration.
+`vm_boot_cpu_rows` consumes caller-owned cold buffers of 1200, 144 and
+112 bytes, a limit, a mask and the config flag. Each comparison covers
+all 1,456 bytes and all other public memory. Copied BootArgs, actual
+SecureDT publication and the command-line mask read sequence are also
+checked. Its target layout includes the die-id read and max_die_id update
+at 815B988..815BA44. The public source uses a constant for die_id.
+
+For each running case, an explicit arm_init component entry at 814F984
+reads the produced boot pointer and logical ID and publishes master_cpu
+and BootCpuData.cpu_number in eight instructions. The parser's original
+frame stays suspended before registration. Each `master-target.json.gz`
+is a separate component entry on the same Bus. Its presence records this
+binding, while the registration and topology return remain pending.
+
+`pmap_bootstrap_selected_cpu_check.py` binds the selected logical number
+and the four-byte phys_id to the existing pmap component input. It retains
+the pmap caller's own stack and state. Each `active-pmap` target and C
+comparison runs seven instructions, leaving X0 equal to 0, 256 or 259,
+respectively, at A8C8CC4. The config=0 case retains that diagnostic.
+The input also retains the pending topology frame. This composition uses
+explicit component inputs. The full boot invocation remains to be joined.
+
+`pmap_bootstrap_selected_stacks_check.py` connects the running0 and
+running6-mask64 cases to ordinary CPU initialization. From the real copy
+exit frame it runs 58 instructions at 814F730, independently compares the
+readable cold CPU producer, then replays each PE/topology/master access on
+that same memory. From the master frame it executes the next 22
+instructions to 814F9FC. Both original and C publish CpuDataEntries PA
+3008D04630 and preserve the selected CPU fields. The combined memory and
+the pending parser frame are saved in `selected-stacks/joined-target.json.gz`
+and `selected-stacks/C-v1/joined-C.json.gz`. Private parser stacks retain
+their separate representations, and public memory is compared.
+
+From the repository root, the three Python scripts run in the analysis
+WSL virtual environment. Saved completed outputs are reused.
+
 ## Own raw reconstruction and unknown values
 
 `parent-replay.json` records two independent saved-parent replays onto

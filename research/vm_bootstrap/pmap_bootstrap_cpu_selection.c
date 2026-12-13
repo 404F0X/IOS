@@ -1,0 +1,333 @@
+/*
+ * Readable, independent ml_parse_cpu_topology reference for the J717AP ADT.
+ *
+ * Selection: xnu-10063.141.1/osfmk/arm64/machine_routines.c:1018-1147.
+ * Layout and stores: 21G93 target.asm, 0xfffffe000815b938..815c204.
+ * 21G93 reads "die-id" and updates max_die_id (815b988..815ba44).
+ * The corresponding public source uses a constant die_id.
+ *
+ * Input is the little-endian /cpus node itself.
+ * Output buffers are caller-supplied KC cold bytes: 10 * 0x78 CPU bytes,
+ * 2 * 0x48 cluster bytes, and 0x70 info bytes.  Guest bases in info+0x18
+ * and info+0x20 remain unchanged; boot pointers use those bases.
+ *
+ * A row is complete immediately before its sptm_register_cpu call.  limit
+ * caps the number of logical rows reached, independently of cpus=10.
+ * Registration and post-loop topology updates remain pending.
+ */
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+enum {
+    CPU_BYTES = 0x78, CLUSTER_BYTES = 0x48,
+    CPU_CAPACITY = 10, CLUSTER_CAPACITY = 2,
+    INFO_NUM_CPUS = 0x04, INFO_MAX_CPU = 0x08,
+    INFO_NUM_CLUSTERS = 0x0c, INFO_MAX_CLUSTER = 0x10,
+    INFO_MAX_DIE = 0x14, INFO_CPUS = 0x18, INFO_CLUSTERS = 0x20,
+    INFO_BOOT_CPU = 0x28, INFO_BOOT_CLUSTER = 0x30,
+    INFO_CLUSTER_TYPES = 0x3c, INFO_TYPE_CPUS = 0x40,
+    INFO_TYPE_CLUSTERS = 0x4c
+};
+
+enum property_id {
+    DT_NAME, DT_STATE, DT_DIE, DT_REG,
+    DT_L2_PENALTY, DT_L2_SIZE, DT_L2_ID, DT_L3_SIZE, DT_L3_ID,
+    DT_UTTDBG, DT_IMPL, DT_CORESIGHT, DT_CLUSTER_TYPE,
+    DT_ACC, DT_CPM, DT_DIE_CLUSTER, DT_CLUSTER_CORE, DT_PROPERTY_COUNT
+};
+
+static const char *const property_names[DT_PROPERTY_COUNT] = {
+    "name", "state", "die-id", "reg",
+    "l2-access-penalty", "l2-cache-size", "l2-cache-id",
+    "l3-cache-size", "l3-cache-id", "cpu-uttdbg-reg", "cpu-impl-reg",
+    "coresight-reg", "cluster-type", "acc-impl-reg", "cpm-impl-reg",
+    "die-cluster-id", "cluster-core-id"
+};
+
+typedef struct {
+    const unsigned char *data;
+    uint32_t size;
+} property;
+
+typedef struct {
+    property properties[DT_PROPERTY_COUNT];
+    uint32_t children;
+} dt_node;
+
+static uint64_t read_le(const unsigned char *p, size_t size)
+{
+    uint64_t value = 0;
+    for (size_t i = 0; i < size; ++i)
+        value |= (uint64_t)p[i] << (8 * i);
+    return value;
+}
+
+static void write_le(unsigned char *p, uint64_t value, size_t size)
+{
+    for (size_t i = 0; i < size; ++i)
+        p[i] = (unsigned char)(value >> (8 * i));
+}
+
+static uint32_t read32(const unsigned char *p)
+{
+    return (uint32_t)read_le(p, 4);
+}
+
+static void write32(unsigned char *p, uint32_t value)
+{
+    write_le(p, value, 4);
+}
+
+static void increment32(unsigned char *p)
+{
+    write32(p, read32(p) + 1);
+}
+
+static void maximum32(unsigned char *p, uint32_t value)
+{
+    if (read32(p) < value)
+        write32(p, value);
+}
+
+/* An Apple flattened DT node: counts, then 32-byte name/u32 size/value
+ * properties padded to four bytes, then child nodes.  Length bit 31 is a
+ * property flag, not part of the payload size.  First matching property wins,
+ * as in SecureDTGetProperty.  No unaligned host integer loads are used. */
+static int read_node(const unsigned char *tree, size_t bytes, size_t *cursor,
+                     dt_node *node)
+{
+    size_t p = *cursor;
+    if (p > bytes || bytes - p < 8)
+        return -1;
+    uint32_t count = read32(tree + p);
+    memset(node, 0, sizeof(*node));
+    node->children = read32(tree + p + 4);
+    p += 8;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (bytes - p < 36)
+            return -1;
+        const unsigned char *name = tree + p;
+        size_t length = read32(name + 32) & UINT32_C(0x7fffffff);
+        p += 36;
+        if (length > bytes - p)
+            return -1;
+        for (unsigned j = 0; j < DT_PROPERTY_COUNT; ++j) {
+            size_t name_length = strlen(property_names[j]) + 1;
+            if (!node->properties[j].data &&
+                memcmp(name, property_names[j], name_length) == 0) {
+                node->properties[j].data = tree + p;
+                node->properties[j].size = (uint32_t)length;
+                break;
+            }
+        }
+        p += length;
+        size_t padding = (4 - (length & 3)) & 3;
+        if (padding > bytes - p)
+            return -1;
+        p += padding;
+    }
+    *cursor = p;
+    return 0;
+}
+
+/* Entry iterators visit immediate children.  Descendants still need to be
+ * skipped structurally so the next immediate child starts at the right byte. */
+static int skip_descendants(const unsigned char *tree, size_t bytes,
+                            size_t *cursor, uint32_t children)
+{
+    size_t pending = children;
+    while (pending) {
+        dt_node ignored;
+        if (pending > (bytes - *cursor) / 8 ||
+            read_node(tree, bytes, cursor, &ignored) < 0)
+            return -1;
+        --pending;
+        if ((size_t)ignored.children > SIZE_MAX - pending)
+            return -1;
+        pending += ignored.children;
+    }
+    return 0;
+}
+
+/* ml_readprop accepts exactly 1, 2, 4 or 8 bytes and zero-extends them. */
+static int integer_property(const dt_node *node, enum property_id id,
+                            uint64_t fallback, int mandatory, uint32_t *out)
+{
+    property prop = node->properties[id];
+    if (!prop.data) {
+        if (mandatory)
+            return -1;
+        *out = (uint32_t)fallback;
+        return 0;
+    }
+    if (prop.size != 1 && prop.size != 2 &&
+        prop.size != 4 && prop.size != 8)
+        return -1;
+    *out = (uint32_t)read_le(prop.data, prop.size);
+    return 0;
+}
+
+/* Absent register ranges leave the caller's cold bytes untouched. */
+static int register_range(const dt_node *node, enum property_id id,
+                          unsigned char *destination)
+{
+    property prop = node->properties[id];
+    if (!prop.data)
+        return 0;
+    if (prop.size != 16)
+        return -1;
+    memcpy(destination, prop.data, 16);
+    return 0;
+}
+
+static int boot_cpu(const dt_node *node)
+{
+    property state = node->properties[DT_STATE];
+    if (!state.data)
+        return -1;
+    /* Exact strncmp(state, "running", propSize) behavior, including prefixes
+     * and a zero-length property, without reading beyond the string literal. */
+    if (state.size <= 7)
+        return memcmp(state.data, "running", state.size) == 0;
+    return memcmp(state.data, "running", 7) == 0 && state.data[7] == 0;
+}
+
+int vm_boot_cpu_rows(const unsigned char *tree, size_t bytes,
+                     unsigned char *cpu_rows, unsigned char *clusters,
+                     unsigned char *info, unsigned limit, uint64_t mask,
+                     unsigned char *config_correct)
+{
+    const unsigned cpus_boot_arg = 10;
+    int physical_to_logical[CLUSTER_CAPACITY] = { -1, -1 };
+    size_t cursor = 0;
+    dt_node root;
+    if (!tree || !cpu_rows || !clusters || !info || !config_correct ||
+        read_node(tree, bytes, &cursor, &root) < 0)
+        return -1;
+    property name = root.properties[DT_NAME];
+    if (!name.data || name.size < 5 || memcmp(name.data, "cpus", 5))
+        return -1;
+
+    /* These are guest addresses, never host addresses of the byte buffers. */
+    uint64_t cpu_base = read_le(info + INFO_CPUS, 8);
+    uint64_t cluster_base = read_le(info + INFO_CLUSTERS, 8);
+    for (uint32_t entry = 0; entry < root.children; ++entry) {
+        unsigned logical = read32(info + INFO_NUM_CPUS);
+        if (logical >= limit)
+            return (int)logical;
+        dt_node node;
+        if (read_node(tree, bytes, &cursor, &node) < 0 ||
+            skip_descendants(tree, bytes, &cursor, node.children) < 0)
+            return -1;
+        int is_boot = boot_cpu(&node);
+        if (is_boot < 0)
+            return -1;
+        int enabled = (mask & 1) != 0;
+        mask >>= 1;
+        if (is_boot && !enabled)
+            *config_correct = 0;
+        if (!is_boot && !enabled)
+            continue;
+        if (logical >= cpus_boot_arg - 1 &&
+            read_le(info + INFO_BOOT_CPU, 8) == 0 && !is_boot)
+            continue;
+        if (logical >= cpus_boot_arg)
+            return (int)logical;
+        if (logical >= CPU_CAPACITY)
+            return -2;
+        unsigned char *cpu = cpu_rows + logical * CPU_BYTES;
+        write32(info + INFO_NUM_CPUS, logical + 1);
+        write32(cpu, logical);
+        maximum32(info + INFO_MAX_CPU, logical);
+
+        uint32_t die, physical, type_char, type;
+        if (integer_property(&node, DT_DIE, 0, 0, &die) < 0 ||
+            integer_property(&node, DT_REG, 0, 1, &physical) < 0)
+            return -1;
+        write32(cpu + 0x0c, die);
+        maximum32(info + INFO_MAX_DIE, die);
+        write32(cpu + 0x04, physical);
+        static const enum property_id cache_properties[] = {
+            DT_L2_PENALTY, DT_L2_SIZE, DT_L2_ID, DT_L3_SIZE, DT_L3_ID
+        };
+        for (unsigned i = 0; i < sizeof(cache_properties) /
+                                 sizeof(cache_properties[0]); ++i) {
+            uint32_t value;
+            if (integer_property(&node, cache_properties[i], 0, 0, &value) < 0)
+                return -1;
+            write32(cpu + 0x14 + 4 * i, value);
+        }
+        if (register_range(&node, DT_UTTDBG, cpu + 0x48) < 0 ||
+            register_range(&node, DT_IMPL, cpu + 0x30) < 0 ||
+            register_range(&node, DT_CORESIGHT, cpu + 0x60) < 0 ||
+            integer_property(&node, DT_CLUSTER_TYPE, 0, 0, &type_char) < 0)
+            return -1;
+        type = type_char == 'E' ? 1U : type_char == 'P' ? 2U : 0U;
+        write32(cpu + 0x10, type);
+        increment32(info + INFO_TYPE_CPUS + 4 * type);
+
+        unsigned physical_cluster = (physical >> 8) & 0xff;
+        if (physical_cluster >= CLUSTER_CAPACITY)
+            return -2;
+        unsigned cluster_id = physical_to_logical[physical_cluster] < 0 ?
+            read32(info + INFO_NUM_CLUSTERS) :
+            (unsigned)physical_to_logical[physical_cluster];
+        if (cluster_id >= CLUSTER_CAPACITY)
+            return -2;
+        write32(cpu + 0x08, cluster_id);
+        unsigned char *cluster = clusters + cluster_id * CLUSTER_BYTES;
+        if (read32(cluster + 0x08) == 0) {
+            increment32(info + INFO_NUM_CLUSTERS);
+            maximum32(info + INFO_MAX_CLUSTER, cluster_id);
+            write32(info + INFO_CLUSTER_TYPES,
+                    read32(info + INFO_CLUSTER_TYPES) | (UINT32_C(1) << type));
+            write32(cluster, cluster_id);
+            write32(cluster + 0x04, type);
+            write32(cluster + 0x0c, logical);
+            physical_to_logical[physical_cluster] = (int)cluster_id;
+            increment32(info + INFO_TYPE_CLUSTERS + 4 * type);
+            if (register_range(&node, DT_ACC, cluster + 0x20) < 0 ||
+                register_range(&node, DT_CPM, cluster + 0x38) < 0)
+                return -1;
+        }
+        uint32_t die_cluster, cluster_core;
+        if (integer_property(&node, DT_DIE_CLUSTER, physical_cluster, 0,
+                             &die_cluster) < 0 ||
+            integer_property(&node, DT_CLUSTER_CORE, physical & 0xff, 0,
+                             &cluster_core) < 0)
+            return -1;
+        write32(cpu + 0x70, die_cluster);
+        write32(cpu + 0x74, cluster_core);
+        increment32(cluster + 0x08);
+        write_le(cluster + 0x10,
+                 read_le(cluster + 0x10, 8) | (UINT64_C(1) << logical), 8);
+        if (is_boot) {
+            write_le(info + INFO_BOOT_CPU, cpu_base + logical * CPU_BYTES, 8);
+            write_le(info + INFO_BOOT_CLUSTER,
+                     cluster_base + cluster_id * CLUSTER_BYTES, 8);
+        }
+        /* Stop point for this row: immediately before sptm_register_cpu. */
+    }
+    if (cursor != bytes)
+        return -1;
+    return (int)read32(info + INFO_NUM_CPUS);
+}
+
+/* arm_init_sptm.c:691..694 reads the published row's logical ID. */
+int vm_boot_master_cpu(const unsigned char *info, const unsigned char *cpu_rows,
+                       unsigned char *master, unsigned char *cpu_data)
+{
+    uint64_t base = read_le(info + INFO_CPUS, 8);
+    uint64_t boot = read_le(info + INFO_BOOT_CPU, 8);
+    if (!boot)
+        return 0;
+    uint64_t offset = boot - base;
+    if (boot < base || offset % CPU_BYTES || offset / CPU_BYTES >= CPU_CAPACITY ||
+        offset / CPU_BYTES >= read32(info + INFO_NUM_CPUS))
+        return -1;
+    uint32_t logical = read32(cpu_rows + offset);
+    write32(master, logical);
+    write_le(cpu_data, logical, 2);
+    return 1;
+}
