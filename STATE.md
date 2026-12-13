@@ -5,7 +5,7 @@
 - 本文件是唯一当前状态；完整历史事实继承Git457cdb2:STATE.md及各组件md，默认采信，不重新审计；长过程仅在EXPERIMENTS.md和外部结果目录。
 - R=C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS；P=同级recovered-artifacts；Q=C:/Users/Color_Fox/apple-research-generated/20261210。
 - 新结果经Q同名junction落G:/Hackergame/research/apple-research-results-20261212；WSL Codex-AppleResearch/researcher的G盘VHD独立于Docker，venv有Unicorn2.1.4/Capstone/gcc；证据research/recovery/。
-- 私有404F0X/IOS的work/m4-state-continuation和草稿PR#1可授权私有推送；最新恢复点30be159；保留无关typed_turnstile五个未跟踪文件。
+- 私有404F0X/IOS的work/m4-state-continuation和草稿PR#1可授权私有推送；前批恢复点30be159，最新进度以分支HEAD及下列恢复包为准；保留无关typed_turnstile五个未跟踪文件。
 - F盘恢复路线结束，旧RAM/swap无可恢复输入，不再扫描；核心代码/现场已恢复，旧完整Ghidra/总报告未找回；证据Gitd7151e6及recovery-data/。
 - 目标内核10063.142.1~1，公开基线xnu-10063.141.1在P/sources；21G93/101全部292成员10743345执行词及SPTM/TXM/ANE/DT相同，AP用21G93 KC；证据research/recovery/{build_compare,rebind_21g93,rebind_data_21g93}.py。
 - 原iPad16,3/J717AP实机17.6.1/21G93，panic UUID54435f5f-1fb9-373a-9fef-d4640a2c54fb；最近USB为iPhone17,2/t8140/27.2.1，身份检查后已停采集，历史日志/sysdiagnose无新增BootArgs；证据Q/device-*。
@@ -66,7 +66,7 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- 最新恢复包20261213-sptm-regions-sort-loader-publication.tar.gz保存8scope/556文件/59803386B原文/3992673B压缩，源码7818d6f、前推79dd6b7，依赖source-workspace-maintenance及前链；各包保留target/C/源码/失败/离线纠正及MANIFEST/RESTORE，打包无guest/C运行。
+- 最新恢复包20261213-sptm-handoff-recursion-real-tlbi.tar.gz保存6scope/255文件/3374936B原文/742882B压缩，源码252e464、前推30be159，依赖regions-sort-loader-publication及前链；各包保留target/C/源码/失败/证明及MANIFEST/RESTORE，打包无guest/C运行。
 
 ## 当前假设与下一个实验
 - 默认same-main首依赖766C0 native vendor语义保留；source软件top已产3009080000，接source发布→cold入口/main：r2发736B、r3发1152B，debug指针原值缺失；再保留熵192B对128B及TrustCache gap；原生BootArgs/运行态ADT/blob仍缺。
