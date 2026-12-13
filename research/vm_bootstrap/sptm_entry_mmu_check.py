@@ -166,8 +166,9 @@ def build(out):
     lib.vm_sptm_entry_mmu_reference.argtypes=[C.POINTER(Bus),U,C.POINTER(prior.Input),C.POINTER(Result)]
     return lib
 
-def reference(lib,c,tp,pp,*,continuation=None,domain_type=Domain):
+def reference(lib,c,tp,pp,*,continuation=None,domain_type=Domain,prepublish=None):
     r=LoaderBacking(c['plan']);r.write(c['bootargs_address'],bytes.fromhex(c['partial_bootargs']))
+    publication=prepublish(r,c)if prepublish is not None else None
     accesses=[];strict=[];d=domain_type(c,bind(c),accesses)
     @Read
     def read(_,pc,a,n,out):
@@ -198,9 +199,11 @@ def reference(lib,c,tp,pp,*,continuation=None,domain_type=Domain):
     data=dict(name=c['name'],result=control.serial(result),strict=strict,architecture=d.state(),architecture_events=d.events,
         accesses=accesses,overlays=r.state()['overlays'],prefix_original_read_proof=True,target_state_imported=False,
         independently_recomputed_PAuth_keys={n:d.regs[n]for n in prior.KEYS})
+    if prepublish is not None:data['prepublication']=publication
     if continuation is not None:
         data['continuation']=continuation(dict(bus=b,reader=r,domain=d,result=result,library=lib,
-            producer_results=dict(seed=seed,tables=tr,control=cr,pauth=pr),callbacks=(read,write,action),strict=strict))
+            producer_results=dict(seed=seed,tables=tr,control=cr,pauth=pr),callbacks=(read,write,action),strict=strict,
+            **({'prepublication':publication}if prepublish is not None else{})))
     d.source.close();r.close();return data
 
 def main():

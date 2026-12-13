@@ -49,10 +49,10 @@
 - 同recipient独立leaf_commit_barrier_domain串行软件域再2805词通过，三个descriptor/18页映射结束到89094，总295098词/645147访问/902312B全RAM/4973PAC；六屏障epoch与known CPU一致，事件logger重复仅离线纠正、guest/C均未重跑；证据sptm_layout_commit_serial.md及Q/sptm-layout-commit-serial-isolated/audit-v2/checks.json。
 - 87B68类型转换316词、8789C撤映射612词及二者串联286词均通过；kind2→8或2→1、PTE与refcount依原序提交后停各自DSB，未知X4保留；证据sptm_boot_{retype,restrict}_relocated.md、sptm_boot_retype_restrict.md及各Q/checks.json。 新同recipient再38词进入86C4C，停86C78缺根表metadata PA3008667FB2/1；123访问/85768B全RAM/11PAC一致，TLBI0/两层return0；证据sptm_restrict_tlb_cpu_check.md。
 - 同writer877A8→软件DSB→真实VAALE1IS→DSB/ISB→RETAB共236词通过(新增12)，88访问/85752B全RAM/8PAC/unknownX4保留；raw probe证实本CPU地址/权限失效，无host flush；native多核/DMA完成未知；证据sptm_permissions_tlb_cpu_check.md、sptm_tlbi_cpu_probe.md。
-- regions局部234词、small qsort664词、median553词、large caller104词、8行partition701词均通过；新20行递归4699词真排序RET89098，4sort/71cmp/27swap，1707访问/86124B全RAM/94PAC匹配；新64行采样22067词通过；新direct64 pivot/crossing2192原SPTM词+单列424caller回调词通过，864访问/85804B RAM/70PAC/knownCPU一致；接口additive、默认88750保留；证据sptm_qsort_scalar_check.md及原large文档。
+- regions/small/median/large/20行递归及64行采样均已通过；direct64 pivot/crossing2192原SPTM词+424caller词通过；新direct32 pivot/crossing及32/64位左右等键组共5050原SPTM词+912caller词通过，2054访问/148PAC/全RAM及knownCPU一致，两case完整记录真排序RET89098；接口additive、默认88750保留；证据sptm_qsort_scalar{,_groups}_check.md及原large文档。
 - 同source-workspace layout再88词regions+341词真实qsort+169词phase通过，总295696词/645386访问/902388B全RAM/4990PAC；phase173后因原节点缺SPTM-ro停72904→94A44；3cmp/2swap真返回89098；另新89094真实调用→20条区域自产→递归5099词/1875访问/86932B全RAM/96PAC通过，Q0由8864C真实读取产生；证据sptm_layout_recursive_sort_check.md及原sptm_layout_regions_sort.md。
 - 固定m1n1尾/late/finalADT七/八/四case通过；真实source handoff三scope409词通过：r3冷入口8词停6B01C缺+480指针，r2/r3 main ABI分别162/239词保留424/8B缺口；软件top3009080000/ADT3664B；证据sptm_loader_{late,final_adt,handoff}.md及各Q/checks.json。
-- 显式同cold原m1n1 masked域连续CTRR→post新增62词（9261原词仅续接）通过：2074访问/321PAC/16vendor/320494B全RAM及source/alias相同，十二寄存器写后真RETAB返回；实际top=RAMend导致AVAILABLE零页884C4→94A84，firstAvail已提交、库存仍20；证据sptm_main_ctrr_cold_source.md。
+- 显式同cold原m1n1 masked域连续CTRR→post新增62词通过；旧top=RAMend使AVAILABLE零页884C4→94A84。新source自产top3009080000先经两侧BootArgs writer→真实245词copy，再1863词DT/header/firstentropy完整读证明保留新ambient；92924B全RAM及4项比较通过；证据sptm_main_source_top.md。
 - linked DT init→CTRR→post→layout同recipient8576词通过phase5→7→15→63，下一88A78缺59250/8；旧workspace producer已实现但尚未接该caller；证据sptm_dt_initialize.md及composed/checks.json。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
 - VM/VFS/UPL五模块及root mount/vnode引用/回滚、979词insert/UPL生命周期已恢复；新PTE/PTD四scope44428词通过，bootstrap自产629库存真实用尽后停814CDE8，89688B适用RAM/PAC一致，显式独立PAC软件CPU；证据pmap_pte_page.md；native zone/物理启动仍待。
@@ -69,12 +69,12 @@
 - 最新恢复包20261213-qsort-direct64.tar.gz保存75文件/698249B原文/206505B压缩，源码18bd031、前推bb1e498；前包post-layout-ptd-page为104文件/434691B，继承vm-pte-ptd-inventory（含测试so）及MMU/前链；所有原target/C/失败/证明/冻结source保留，打包无guest/C运行。
 
 ## 当前假设与下一个实验
-- 默认same-main首依赖766C0 native vendor语义保留；source软件top已产3009080000，接source发布→cold入口/main：r2发736B、r3发1152B，debug指针原值缺失；再保留熵192B对128B及TrustCache gap；原生BootArgs/运行态ADT/blob仍缺。
-- 同祖先真实生产所有输出后再接消费者；source21实际main缺Aux停73AA0及原模板求值缺口保留，明确软件raw控制单列。 现layout ABI metadata PA3002180000位于main BootKC-rx内，禁止合入native；新布局须接source自产top3009080000或真实最终游标，并从main自产SPTM-ro覆盖root；证据sptm_boot_{image_descriptors,post_ctrr}.c及descriptor-products.json。
+- 默认same-main首依赖766C0 native vendor保留；新source top已进实际main copy/DT/首次entropy，下一复用完整读取证明接第二entropy/workspace/range→20desc→coldCTRR→实际post/layout，保留r2/r3范围/debug指针、熵192B对128B和TrustCache gap；原生BootArgs/运行态ADT/blob仍缺。
+- 新同MMU/full438 recipient自产source top3009080000→实际883D4自产SPTM-ro/BootKC-rs两descriptor→73878 workspace→明确88770 ABI→88F14库存通过65508新词/541702访问/874048B RAM/703PAC/7932DCZVA；metadata40000B与BootKC-rx分离，root30086A8000/30086AC000在自产SPTM-ro；下一实际reserve/commit，actual_same_main=false；证据sptm_source_layout_check.md。
 - VM已接pmap_init_pte_page814105C及ptd_alloc814E924消费自产库存，已接实际pmap_page_alloc814CDE8（SPTM双参数，非PPL同名）；软件页真init/release/dequeue后停8727010缺7AD6480 dense metadata，native队列仍缺AB481A0，随后arm_vm_init815153C才发布first_avail；pmap_steal_memory8106464所调813CC90真实映射尚缺，完整原生物理启动仍待；LAB保持EXCLUDED。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 持续完成约定系统组件代码/跨组件原生状态；goal active；当前接libsptm dense metadata及source top→BootArgs/main→post/layout生产链、保留direct32/等键组scalar swap分支，保留原生BootArgs/debug指针/运行态ADT和硬件caller gap；完整启动、硬件、SEP/驱动均未完成。
+- 持续完成约定系统组件代码/跨组件原生状态；goal active；当前接libsptm dense metadata及source top→BootArgs/main→post/layout、source-layout reserve/commit；qsort补misaligned/odd-width完整路径，保留原生BootArgs/debug指针/运行态ADT和硬件caller gap；完整启动、硬件、SEP/驱动均未完成。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

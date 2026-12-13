@@ -50,7 +50,11 @@ static void caller(H*h){
   cmp(h,x[8],x[10],64);ccmp(h,x[8],x[9],0,!carry(h));if(!carry(h))halt(h,4,S(6d774),S(6d774),0);
   set(h,11,get(h,S(6d290),sp+0x70,8));set(h,9,get(h,S(6d294),x[11],8));set(h,10,get(h,S(6d298),x[8],8));put(h,S(6d29c),x[11],x[10]);put(h,S(6d2a0),x[8],x[9]);h->r->swaps++;return;
  }
- set(h,4,get(h,S(6d250),sp+0x44,4));if(!x[4])halt(h,4,S(6d2a8),S(6d2a8),0);
+ set(h,4,get(h,S(6d250),sp+0x44,4));if(!x[4]){
+  set(h,11,get(h,S(6d2a8),sp+0x14,4));if(!x[11])halt(h,4,S(6d774),S(6d774),0);
+  cmp(h,x[8],x[10],64);ccmp(h,x[8],x[9],0,!carry(h));if(!carry(h))halt(h,4,S(6d774),S(6d774),0);
+  set(h,11,get(h,S(6d2bc),sp+0x70,8));set(h,9,get(h,S(6d2c0),x[11],4));set(h,10,get(h,S(6d2c4),x[8],4));put32(h,S(6d2c8),x[11],x[10]);put32(h,S(6d2cc),x[8],x[9]);h->r->swaps++;return;
+ }
  set(h,11,get(h,S(6d258),sp+0x70,8));pair(h,S(6d25c),sp+0x180,11,28);put(h,S(6d260),sp+0x190,x[21]);pair(h,S(6d264),sp+0x168,8,10);put(h,S(6d268),sp+0x178,x[9]);set(h,0,sp+0x180);set(h,1,sp+0x168);set(h,30,S(6d278));
  thunk_swap(h);
 }
@@ -107,8 +111,19 @@ again:
    else{set(h,8,get(h,S(6d31c),sp+0x5c,4));if(!x[8])halt(h,4,S(6d774),S(6d774),0);}
    set(h,0,x[26]);set(h,1,get(h,S(6d328),sp+0x70,8));set(h,8,get(h,S(6d32c),sp+0x60,8));compare_rows(h,S(6d334));cmp(h,x[0],1,32);if((int32_t)x[0]>=1)break;
    if(!(uint32_t)x[0]){
-    set(h,8,get(h,S(6d344),sp+0x58,4));if(!x[8])halt(h,4,S(6d378),S(6d378),0);set(h,4,get(h,S(6d34c),sp+0x44,4));if(!x[4])halt(h,4,S(6d3a4),S(6d3a4),0);
-    set(h,8,get(h,S(6d354),sp+0x68,8));pair(h,S(6d358),sp+0x150,22,8);put(h,S(6d35c),sp+0x160,x[21]);pair(h,S(6d360),sp+0x138,26,8);put(h,S(6d364),sp+0x148,x[21]);set(h,0,sp+0x150);set(h,1,sp+0x138);set(h,30,S(6d374));thunk_swap(h);set(h,22,x[22]+x[20]);set(h,8,1);put32(h,S(6d3d4),sp+0x48,x[8]);
+    set(h,8,get(h,S(6d344),sp+0x58,4));
+    if(!x[8]){
+     set(h,8,get(h,S(6d378),sp+0x68,8));cmp(h,x[22],x[8],64);ccmp(h,x[22],x[21],0,!carry(h));ccmp(h,x[26],x[8],2,carry(h));ccmp(h,x[26],x[21],0,!carry(h));if(!carry(h))halt(h,4,S(6d774),S(6d774),0);
+     set(h,8,get(h,S(6d390),x[22],8));set(h,9,get(h,S(6d394),x[26],8));put(h,S(6d398),x[22],x[9]);put(h,S(6d39c),x[26],x[8]);h->r->swaps++;
+    }else{
+     set(h,4,get(h,S(6d34c),sp+0x44,4));if(!x[4]){
+      set(h,8,get(h,S(6d3a4),sp+0x68,8));cmp(h,x[22],x[8],64);ccmp(h,x[22],x[21],0,!carry(h));ccmp(h,x[26],x[8],2,carry(h));ccmp(h,x[26],x[21],0,!carry(h));if(!carry(h))halt(h,4,S(6d774),S(6d774),0);
+      set(h,8,get(h,S(6d3bc),x[22],4));set(h,9,get(h,S(6d3c0),x[26],4));put32(h,S(6d3c4),x[22],x[9]);put32(h,S(6d3c8),x[26],x[8]);h->r->swaps++;
+     }else{
+      set(h,8,get(h,S(6d354),sp+0x68,8));pair(h,S(6d358),sp+0x150,22,8);put(h,S(6d35c),sp+0x160,x[21]);pair(h,S(6d360),sp+0x138,26,8);put(h,S(6d364),sp+0x148,x[21]);set(h,0,sp+0x150);set(h,1,sp+0x138);set(h,30,S(6d374));thunk_swap(h);
+     }
+    }
+    set(h,22,x[22]+x[20]);set(h,8,1);put32(h,S(6d3d4),sp+0x48,x[8]);
    }
    set(h,9,x[28]);set(h,23,x[23]+x[20]);set(h,19,x[19]+x[20]);
   }
@@ -119,8 +134,18 @@ again:
    else{set(h,8,get(h,S(6d41c),sp+0x5c,4));if(!x[8])halt(h,4,S(6d774),S(6d774),0);}
    set(h,0,x[27]);set(h,1,get(h,S(6d428),sp+0x70,8));set(h,8,get(h,S(6d42c),sp+0x60,8));compare_rows(h,S(6d434));if((uint32_t)x[0]>>31)break;
    if(!(uint32_t)x[0]){
-    set(h,8,get(h,S(6d440),sp+0x58,4));if(!x[8])halt(h,4,S(6d47c),S(6d47c),0);set(h,4,get(h,S(6d448),sp+0x44,4));if(!x[4])halt(h,4,S(6d4b0),S(6d4b0),0);
-    set(h,9,get(h,S(6d450),sp+0x68,8));pair(h,S(6d454),sp+0x120,27,9);put(h,S(6d458),sp+0x130,x[21]);set(h,8,x[21]);set(h,21,get(h,S(6d460),sp+0x50,8));pair(h,S(6d464),sp+0x108,21,9);put(h,S(6d468),sp+0x118,x[8]);set(h,0,sp+0x120);set(h,1,sp+0x108);set(h,30,S(6d478));thunk_swap(h);
+    set(h,8,get(h,S(6d440),sp+0x58,4));
+    if(!x[8]){
+     set(h,9,get(h,S(6d47c),sp+0x68,8));cmp(h,x[27],x[9],64);ccmp(h,x[27],x[21],0,!carry(h));set(h,8,get(h,S(6d488),sp+0x50,8));ccmp(h,x[8],x[9],2,carry(h));ccmp(h,x[8],x[21],0,!carry(h));if(!carry(h))halt(h,4,S(6d774),S(6d774),0);
+     set(h,8,get(h,S(6d498),x[27],8));set(h,21,get(h,S(6d49c),sp+0x50,8));set(h,9,get(h,S(6d4a0),x[21],8));put(h,S(6d4a4),x[27],x[9]);put(h,S(6d4a8),x[21],x[8]);h->r->swaps++;
+    }else{
+     set(h,4,get(h,S(6d448),sp+0x44,4));if(!x[4]){
+      set(h,9,get(h,S(6d4b0),sp+0x68,8));cmp(h,x[27],x[9],64);ccmp(h,x[27],x[21],0,!carry(h));set(h,8,get(h,S(6d4bc),sp+0x50,8));ccmp(h,x[8],x[9],2,carry(h));ccmp(h,x[8],x[21],0,!carry(h));if(!carry(h))halt(h,4,S(6d774),S(6d774),0);
+      set(h,8,get(h,S(6d4cc),x[27],4));set(h,21,get(h,S(6d4d0),sp+0x50,8));set(h,9,get(h,S(6d4d4),x[21],4));put32(h,S(6d4d8),x[27],x[9]);put32(h,S(6d4dc),x[21],x[8]);h->r->swaps++;
+     }else{
+      set(h,9,get(h,S(6d450),sp+0x68,8));pair(h,S(6d454),sp+0x120,27,9);put(h,S(6d458),sp+0x130,x[21]);set(h,8,x[21]);set(h,21,get(h,S(6d460),sp+0x50,8));pair(h,S(6d464),sp+0x108,21,9);put(h,S(6d468),sp+0x118,x[8]);set(h,0,sp+0x120);set(h,1,sp+0x108);set(h,30,S(6d478));thunk_swap(h);
+     }
+    }
     set(h,8,get(h,S(6d4e0),sp+0x30,8));set(h,21,x[21]+x[8]);put(h,S(6d4e8),sp+0x50,x[21]);set(h,8,1);put32(h,S(6d4f0),sp+0x48,x[8]);set(h,21,get(h,S(6d4f4),sp+0x38,8));
    }
    set(h,24,x[24]-x[20]);
@@ -130,8 +155,12 @@ again:
    set(h,9,get(h,S(6d538),sp+0x68,8));cmp(h,x[26],x[9],64);ccmp(h,x[26],x[21],0,!carry(h));ccmp(h,x[8],x[9],2,carry(h));if(carry(h))halt(h,4,S(6d774),S(6d774),0);
    set(h,9,get(h,S(6d54c),x[26],8));set(h,10,get(h,S(6d550),x[8],8));put(h,S(6d554),x[26],x[10]);put(h,S(6d558),x[8],x[9]);h->r->swaps++;
   }else{
-   set(h,4,get(h,S(6d50c),sp+0x44,4));if(!x[4])halt(h,4,S(6d560),S(6d560),0);
-   set(h,9,get(h,S(6d514),sp+0x68,8));pair(h,S(6d518),sp+0xf0,26,9);put(h,S(6d51c),sp+0x100,x[21]);pair(h,S(6d520),sp+0xd8,8,9);put(h,S(6d524),sp+0xe8,x[21]);set(h,0,sp+0xf0);set(h,1,sp+0xd8);set(h,30,S(6d534));thunk_swap(h);
+   set(h,4,get(h,S(6d50c),sp+0x44,4));if(!x[4]){
+    set(h,9,get(h,S(6d560),sp+0x68,8));cmp(h,x[26],x[9],64);ccmp(h,x[26],x[21],0,!carry(h));ccmp(h,x[8],x[9],2,carry(h));if(carry(h))halt(h,4,S(6d774),S(6d774),0);
+    set(h,9,get(h,S(6d574),x[26],4));set(h,10,get(h,S(6d578),x[8],4));put32(h,S(6d57c),x[26],x[10]);put32(h,S(6d580),x[8],x[9]);h->r->swaps++;
+   }else{
+    set(h,9,get(h,S(6d514),sp+0x68,8));pair(h,S(6d518),sp+0xf0,26,9);put(h,S(6d51c),sp+0x100,x[21]);pair(h,S(6d520),sp+0xd8,8,9);put(h,S(6d524),sp+0xe8,x[21]);set(h,0,sp+0xf0);set(h,1,sp+0xd8);set(h,30,S(6d534));thunk_swap(h);
+   }
   }
   set(h,8,x[28]+x[20]);set(h,9,x[8]+x[23]);set(h,8,get(h,S(6d58c),sp+0x30,8));set(h,8,x[25]+x[8]);set(h,25,x[8]+x[24]);set(h,8,1);put32(h,S(6d59c),sp+0x48,x[8]);
  }
