@@ -63,7 +63,7 @@ def original(c,parent,t,out,*,serialized=False):
         assert last==dict(kind=11,pc=live.fixups.base(c)+0x88208,operand=0xd5033bbf,known=False)
     return ns['original'](cc,parent,t,out)
 
-def continuation(c,lib,*,barriers=None):
+def continuation(c,lib,*,barriers=None,continuation=None):
     serial=live.fixups.main.image.vr.pl.serial
     def run(h):
         state=h['reserve_state'];previous=h['reserve_result'];B=live.fixups.base(c)
@@ -89,7 +89,10 @@ def continuation(c,lib,*,barriers=None):
             overlays=h['reader'].state()['overlays'],
             standard_pauth_keys={n:h['domain'].cpu.cpr_read(*enc)for n,enc in live.fixups.mmu.prior.KEY_ENCODINGS.items()})
         for key,group,j in zip(('accesses','translated_accesses','architecture_events','errors','strict','calls'),groups,start):data[key]=group[j:]
-        return copy.deepcopy(data)
+        data=copy.deepcopy(data)
+        if continuation is not None:data['continuation']=continuation(dict(h,
+            helper_bus=bus,commit_result=r,commit_state=s))
+        return data
     return run
 
 def compare(c,t,own,out,*,serialized=False):

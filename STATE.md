@@ -5,12 +5,12 @@
 - 本文件是唯一当前状态；完整历史事实继承Git457cdb2:STATE.md及各组件md，默认采信，不重新审计；长过程仅在EXPERIMENTS.md和外部结果目录。
 - R=C:/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS；P=同级recovered-artifacts；Q=C:/Users/Color_Fox/apple-research-generated/20261210。
 - 新结果经Q同名junction落G:/Hackergame/research/apple-research-results-20261212；WSL Codex-AppleResearch/researcher的G盘VHD独立于Docker，venv有Unicorn2.1.4/Capstone/gcc；证据research/recovery/。
-- 私有404F0X/IOS的work/m4-state-continuation和草稿PR#1可授权私有推送；前批已推送恢复点39c5a23，本批保存下列布局/分配实现与证据；保留无关typed_turnstile五个未跟踪文件。
+- 私有404F0X/IOS的work/m4-state-continuation和草稿PR#1可授权私有推送；上一批已推送79dd6b7，本批接regions/qsort/phase与late loader；保留无关typed_turnstile五个未跟踪文件。
 - F盘恢复路线结束，旧RAM/swap无可恢复输入，不再扫描；核心代码/现场已恢复，旧完整Ghidra/总报告未找回；证据Gitd7151e6及recovery-data/。
 - 目标内核10063.142.1~1，公开基线xnu-10063.141.1在P/sources；21G93/101全部292成员10743345执行词及SPTM/TXM/ANE/DT相同，AP用21G93 KC；证据research/recovery/{build_compare,rebind_21g93,rebind_data_21g93}.py。
 - 原iPad16,3/J717AP实机17.6.1/21G93，panic UUID54435f5f-1fb9-373a-9fef-d4640a2c54fb；最近USB为iPhone17,2/t8140/27.2.1，身份检查后已停采集，历史日志/sysdiagnose无新增BootArgs；证据Q/device-*。
 - 社区21份原文/Wiki已保全，论文主实验18.4/18.5而M4/17.5.1用于日志，2026 Mac资料单列；已执行固定m1n1的SEP/DART/loader/SPRR、eiln ANE原ane_submit及AVD原仿真器；证据notes/community-sources.md及对应community*.md。
-- Native BootArgs的memSize/physBase/DT/video/heap_top/carveout/运行态blob仍缺，4d0000是组件容器；SPTM main复制0x488B到S+58258，XNU arm_init再复制公开0x480B到const_boot_args并发布指针，额外8B语义未知；证据sptm_main_bootargs.md、arm_vm_semantics.md。
+- Native BootArgs的memSize/physBase/DT/video/heap_top/carveout/运行态blob仍缺，4d0000是组件容器；SPTM main复制0x488字节到S+58258，XNU arm_init再复制公开0x480字节到const_boot_args并发布指针，额外8B语义未知；证据sptm_main_bootargs.md、arm_vm_semantics.md。
 - 固定m1n1@1c6e5d8914628250709350418546f6bdc426f8cd原loader产source21范围；连续source首先缺live RTBuddySeg/SEPFW/preoslog及可能LPOL，AuxKC无默认sentinel，TrustCache取live pair，当前F600是显式file输入；证据sptm_loader_plan.md、sptm_boot_range_order.md。
 - 原m1n1 BootArgs完整writer十五case通过，ADT原parser/build十三case通过，BootArgs→ADT原顺序发布五case通过，原_remove_oslog五case通过；独立C均从raw重建并保留partial，真实T8132模板无OS_LOG匹配；证据sptm_{bootargs_source,adt_source,boot_publication,adt_oslog_source}.md。
 - 实际物理入口→冷SPRR/PAuth→MMU已接，十标准key由producer产生，UC_TLB_CPU用自产16KiB根表真实RET到FFFFFE00186F7638；仅物理image映射，vendor/shadow仍是明确软件域；证据sptm_entry_{seed,control,sprr_source,pauth,mmu}.md。
@@ -44,14 +44,14 @@
 - 同recipient续88D20→88F14通过新增29682词/总49068词、295686访问/607228B全RAM/647PAuth；自产root30086A8000/second30086AC000/pool2十页、254空闲节点/10记录，外层帧活跃；证据sptm_boot_layout_inventory_relocated.md及Q/sptm-layout-inventory/C-v1/checks.json。
 - table reserve/commit显式base/profile8三scope3290新词通过，真分配两页并发布leaf/refcount后严格停88208 DMB；leaf/writer三scope342词通过，writer先87820写PTE再停87824 DSB；全RAM/PAC/knownCPU一致，证据sptm_boot_tables_relocated.md、sptm_page_permissions_relocated.md及各Q/C-v1/checks.json。
 - 86C4C失效指令分派六case441新词/119访问/19PAuth通过，kind8/18与kind17 ASID、单页/范围/零页/坏对齐均保留实际语义；action20停于issue前，emitted0，证据sptm_tlb_dispatch_relocated.md及Q/sptm-tlb-dispatch-relocated/checks.json。
-- 87B68类型转换三case316新词通过，kind2→8真写metadata/PTE后停87824 DSB，kind不符跳过、零页诊断；未知X4未提升known，restricted保留8789C依赖；证据sptm_boot_retype_relocated.md及Q/sptm-boot-retype-relocated/checks.json。
 - 同layout库存→reserve新增3642词/总52710、300187访问/639996B全RAM/674PAC一致，4次预留后第5次6BAC0缺L2；原因是full-ram fixture工作区移入冷入口主动跳过的首32MiB，真实73878 producer从source21 BootKC-rs(30058F4000,3C000)自产映射内14页pool1；证据sptm_layout_reserve.md、sptm_boot_workspace.c及sptm_entry_tables.c。
 - 真实BootKC-rs query/clear→明确layout ABI→库存/2084次reserve全部接通，291912新词/643795访问/902312B全RAM/4859PAC一致，14页pool1用1页；同recipient再381词提交首descriptor两页PTE/refcount后停88208 DMB，总292293词/4872PAC通过；证据sptm_layout_source_workspace_check.md、sptm_layout_commit.md及两Q/checks.json。
 - 同recipient独立leaf_commit_barrier_domain串行软件域再2805词通过，三个descriptor/18页映射结束到89094，总295098词/645147访问/902312B全RAM/4973PAC；六屏障epoch与known CPU一致，事件logger重复仅离线纠正、guest/C均未重跑；证据sptm_layout_commit_serial.md及Q/sptm-layout-commit-serial-isolated/audit-v2/checks.json。
-- 8789C撤映射三case612新词通过，先清PTE再减页表页metadata+8；87B68→8789C另286词通过，kind2→1/PTE清零/ref2→1均实际提交后停8792C DSB，未知X4保留；证据sptm_boot_restrict_relocated.md、sptm_boot_retype_restrict.md及各Q/checks.json。
+- 87B68类型转换316词、8789C撤映射612词及二者串联286词均通过；kind2→8或2→1、PTE与refcount依原序提交后停各自DSB，未知X4保留；证据sptm_boot_{retype,restrict}_relocated.md、sptm_boot_retype_restrict.md及各Q/checks.json。
 - 同writer877A8→串行软件DSB→86C4C接通224新词/78访问/6PAC/85752B全RAM，停86EE0 action20前，emitted0；software_dsb_domain独立，硬件completion未知；证据sptm_permissions_tlb_relocated.md及Q/sptm-permissions-tlb-relocated/checks.json。
-- regions88618显式base/profile8三case234新词通过，真实PACIA(X16,X17)/AUTIBSP及合并库存保留，正常pending886A8→6D014 qsort；未知PACIA/零库存诊断准确，旧profile7独立；证据sptm_boot_regions_relocated_check.md及Q/sptm-boot-regions-relocated/C-v2/checks.json。
-- 固定m1n1 loader2117..2161尾分配七源码scope通过，保留optional/runtime复制/发布/对齐/部分失败顺序；软件完整库存新增9行、候选3009080000，finaltop始终None，native runtime/LPOL/pool服务仍缺；证据sptm_loader_tail.md及Q/sptm-loader-tail/checks.json。
+- regions88618局部234词、真实small qsort四case664词和median六case553词通过；真实PACIA/BLRAA/AUTIBSP/RETAB及全RAM/knownCPU匹配，count>=8 partition待接；证据sptm_{boot_regions,qsort,qsort_median}_relocated_check.md及各Q/checks.json。
+- 同source-workspace layout再88词regions+341词真实qsort+169词phase通过，总295696词/645386访问/902388B全RAM/4990PAC；phase173后因原节点缺SPTM-ro停72904→94A44；3cmp/2swap真返回89098；证据sptm_layout_regions_sort.md及Q/sptm-layout-switch/C-v2/checks.json。
+- 固定m1n1 loader尾分配七case、late八case、finalADT四case通过；软件晚期真发布736B BootArgs/top3009080000及3664B ADT，2254..2325硬件caller仍是显式gap；证据sptm_loader_{tail,late,final_adt}.md及各Q/checks.json。
 - 显式同cold原m1n1 masked域连续CTRR→post新增62词（9261原词仅续接）通过：2074访问/321PAC/16vendor/320494B全RAM及source/alias相同，十二寄存器写后真RETAB返回；实际top=RAMend导致AVAILABLE零页884C4→94A84，firstAvail已提交、库存仍20；证据sptm_main_ctrr_cold_source.md。
 - linked DT init→CTRR→post→layout同recipient8576词通过phase5→7→15→63，下一88A78缺59250/8；旧workspace producer已实现但尚未接该caller；证据sptm_dt_initialize.md及composed/checks.json。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
@@ -69,12 +69,12 @@
 - 新恢复包20261213-sptm-source-workspace-maintenance.tar.gz保存11scope/557文件/74209160B原文/5154691B压缩，源码130161e、依赖7c39d3d及roots-tables链；含全部新target/C/源码/失败/事件离线纠正及MANIFEST/RESTORE，打包无guest/C运行。
 
 ## 当前假设与下一个实验
-- 默认same-main首依赖766C0 native vendor语义保留；同cold软件域下一缺口为source最终top_of_kernel_data，prefix只到RTBuddySeg/used7058000，当前RAMend值产零AVAILABLE；须补源分配生产者及原生BootArgs/ADT，不能把prefix cursor当最终heap_top。
+- 默认same-main首依赖766C0 native vendor语义保留；新source软件top已产3009080000，下一接source发布→main消费，严格暴露BootArgs736B对SPTM1160B、熵192B对128B及source TrustCache gap；原生BootArgs/运行态ADT/blob仍缺。
 - 同祖先真实生产所有输出后再接消费者；source21实际main缺Aux停73AA0及原模板求值缺口保留，明确软件raw控制单列。
 - VM/typed heap从原生BootArgs及物理启动生产者恢复kernel_map/submap/metadata/zone库存，再接data/shared heap和UPL；LAB范围保持EXCLUDED。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 持续完成约定系统组件的代码、数据结构、跨组件原生状态及独立验证；goal active；当前续layout的regions/qsort与完整loader尾链，保留TLBI硬件issue/completion边界；完整启动、硬件、SEP/驱动均未完成。
+- 持续完成约定系统组件代码/跨组件原生状态；goal active；当前接source handoff与大数组qsort partition，保留TLBI硬件issue/completion及loader硬件caller gap；完整启动、硬件、SEP/驱动均未完成。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。
