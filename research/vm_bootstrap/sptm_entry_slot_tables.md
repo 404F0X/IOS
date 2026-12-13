@@ -70,6 +70,14 @@ CPUs reach the context write at `893A4` after matching the two DSBs and
 the current TTBR0 read. The region and ordering checks cover the entire
 1,040,266-byte mutable image at that boundary.
 
+The next executable, `sptm_entry_slot_context.py`, loads the separate
+original and C ordering endpoints. In `Q/sptm-entry-slot-context` the two
+software CPUs install TTBR0 `0x30086AC000` and TTBR1 `0x30086A8000`.
+Each walk from the installed upper root resolves BootArgs and the last
+AVAILABLE page to their distinct physical pages. Both stop before
+`893C4` (`D503363F`). The backend's exception for that instruction is
+recorded in `Q/sptm-main-source-context/backend-opcode-probe.json`.
+
 ## Running the continuation
 
 Use the WSL project Python in `research/vm_bootstrap` and provide the
@@ -84,4 +92,5 @@ python -B sptm_entry_slot_tables_check.py --compare-inventory
 python -B sptm_entry_slot_replay.py
 python -B sptm_entry_slot_compare.py
 python -B sptm_entry_slot_regions.py
+python -B sptm_entry_slot_context.py
 ```
