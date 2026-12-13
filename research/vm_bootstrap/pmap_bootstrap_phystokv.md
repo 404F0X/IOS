@@ -335,6 +335,25 @@ Run `sptm_register_cpu_entry_check.py` in the same WSL environment.
 Each case is under `cpu-selection/<case>/registration/<mode>`, with
 separate original and C inputs, checkpoints and comparison reports.
 
+The same C entry also accepts the live A8C8CC4 wrapper with the
+already produced selector. `sptm_cpu_id_entry_check.py` resumes each
+actor's saved active pmap state for request 19. Its inherited TPIDR
+addresses the existing bootstrap-thread producer's record at
+FFFFFE000AC15D88. The actual pre-hook reads the four-byte nesting count
+at thread+1A8, adds one and writes it back. The original and C both
+change zero to one before the next system-register boundary.
+
+These six additional cases execute 105 new words. The three GXF-unknown
+cases stop after 13 words at 7FC537C, retaining the increment and nested
+frames. The three explicit inactive-GXF cases run 22 words to GENTER,
+restore the pmap caller's SP and retain request 19 with physical IDs
+0/256/259. C retains its own full pmap CPU state, known SIMD values and
+24 inherited opaque stack bytes. All public RAM, previously produced
+caller bytes, ordered accesses, known CPU/SIMD and opaque origins match.
+The increment stays pending until a real SPTM response allows the
+post-hook to execute. Results are in
+`<case>/active-pmap/guarded-entry/<mode>`.
+
 ## Own raw reconstruction and unknown values
 
 `parent-replay.json` records two independent saved-parent replays onto

@@ -109,14 +109,16 @@ static void before_enter(Context *h) {
 static void execute(Context *h, U entry) {
     if (setjmp(h->fault))
         return;
-    if (entry != K(815b890))
+    if (entry != K(815b890) && entry != K(a8c8cc4))
         halt(h, 4, entry, entry, 0);
     if (!h->s->cpu.sp_known)
         halt(h, 5, entry, 31, 8);
     h->r->physical = get(h, 0, entry);
-    set(h, 30, K(815b894)); /* Actual BL, preserving the parser's frame. */
-    set(h, 16, 0xe);       /* Four MOVKs at 8727460..872746C. */
-    h->r->request = h->s->cpu.x[16];
+    if (entry == K(815b890)) {
+        set(h, 30, K(815b894)); /* Actual BL, preserving the parser's frame. */
+        set(h, 16, 0xe);       /* Four MOVKs at 8727460..872746C. */
+    }
+    h->r->request = get(h, 16, entry);
     sign_lr(h, K(a8c8cc4));
     pair(h, K(a8c8cc8), 29, 30);
     set(h, 29, h->s->cpu.sp);

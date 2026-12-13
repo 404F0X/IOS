@@ -1813,3 +1813,8 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 ## 2026-12-13 CPU登记入口
 - 假设：保留首次解析的原始调用栈，815B890的BL可以沿request14和两层PAC帧到严格TPIDR读取；另在显式TPIDR0/GXF0软件域到真实GENTER。独立C从自产ROWS.phys_id构建X0，未知caller寄存器按origin保存，禁止移入target Frame或成功返回。预期三个running输入分别携带0/256/259；缺系统寄存器必须停7FC5368，完整软件输入停A8C8CDC且SP恢复、请求仍pending。下一实验只执行这一新增桥。
 - 结果：六case均PASS，共117新原词；默认各14词停7FC5368/TPIDR，软件inactive域各25词到A8C8CDC/GENTER前。三物理号0/256/259、request14、两层PAC/栈48B及恢复SP一致。C只从自产topology取X0，其余caller按origin处理，比较有序访问、全public RAM/新增栈、knownGPR及全部opaque保留值。登记返回仍缺。已执行raw target/C各一次，已有通过结果直接复用。
+
+## 2026-12-13 已发布线程的CPU身份调用
+- 假设：active-pmap实际request19可以复用guarded pre-hook，并从既有thread producer读取当前线程的preemption_count=0，真实加为1后在缺GXF处停；显式GXF0软件域可到真实GENTER。预期同pmap原/C各自caller栈、typed未知内存及线程字段全部保留。只执行新hook，不重跑已通过登记或祖先。
+- 结果：request19新增六case全部PASS，共105新词；使用已产生的TPIDR/线程记录，真实4B读取/递增/存回thread+1A8，0→1。GXF未知三case各13词停7FC537C，显式GXF0三case各22词到GENTER且恢复SP。保留各自实际pmap完整state、24 opaque栈字节及known SIMD，public/已产caller RAM和所有有序访问匹配。登记响应和post-hook待接。
+- 路线回看：本轮从设备树产出的CPU物理号接到真实XNU受保护调用，新增状态写入是线程抢占计数；下一段依赖SPTM响应域，继续从已有SPTM现场推进。

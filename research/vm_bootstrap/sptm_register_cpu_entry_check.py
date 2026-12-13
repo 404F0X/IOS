@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes as C
+import struct
 import subprocess
 from pathlib import Path
 
@@ -159,7 +160,8 @@ def build(out):
 
 
 def reference(run, c, words):
-    cells, origins = memory(c["blocks"]), {}
+    cells = memory(c["blocks"])
+    origins = {a: (tag, j) for a, tag, j in c.get("unknown_memory", [])}
     rows, events, strict = [], [], []
     machine = group.pte.uc.Uc(group.pte.uc.UC_ARCH_ARM64, group.pte.uc.UC_MODE_ARM)
     group.pte.configure(machine, c)
@@ -211,10 +213,14 @@ def reference(run, c, words):
     state.cpu.x[:] = c["registers"]
     state.cpu.sp, state.cpu.sp_known = c["sp"], 1
     state.cpu.known_mask, state.cpu.nzcv_known = c["known_mask"], c["nzcv_known"]
+    state.cpu.nzcv = c["initial_nzcv"] >> 28
+    state.cpu.q[:] = struct.unpack("<64Q", bytes.fromhex(c["initial_q"]))
+    state.cpu.q_known = c["q_known"]
+    state.q_known_mask = c.get("q_known_mask", 0)
     state.origin[:] = c["origin"]
     result, final = Result(), State()
     bus = TypedBus(None, read, write, action)
-    run(C.byref(bus), CALL, C.byref(state), C.byref(result), C.byref(final))
+    run(C.byref(bus), c["entry"], C.byref(state), C.byref(result), C.byref(final))
     if result.status and not strict:
         strict.append([result.status, result.stop, result.missing, result.width])
     return dict(
@@ -251,15 +257,16 @@ def compare(tc, cc, t, own, out):
     assert tm.keys() == cm.keys()
     symbolic = {a: (tag, j) for a, tag, j in own["unknown_memory"]}
     written = {a + j for m, pc, a, n, raw in observed if m == "w" for j in range(n)}
-    private = (
+    private = tuple(cc.get("private_ranges", [])) + (
         (selection.boot.handoff.STACK, selection.boot.handoff.STACK + 0x8000),
         (selection.boot.pe.STACK, selection.boot.pe.STACK + 0x4000),
         (selection.STACK - 0x4000, selection.STACK),
     )
+    retained = set(cc.get("retained_verified_bytes", []))
     compared = 0
     ram = []
     for a, value in cm.items():
-        if a not in written and any(lo <= a < hi for lo, hi in private):
+        if a not in written and a not in retained and any(lo <= a < hi for lo, hi in private):
             continue
         if a in symbolic:
             tag, j = symbolic[a]
@@ -286,14 +293,23 @@ def compare(tc, cc, t, own, out):
             registers.append(j)
     if registers or tf["sp"] != cf["sp"] or (cf["nzcv_known"] and tf["nzcv"] != cf["nzcv"]):
         diffs["CPU"] = dict(registers=registers, target_sp=tf["sp"], C_sp=cf["sp"])
+    tq = struct.unpack("<64Q", bytes.fromhex(tf["q"]))
+    bad_q = [
+        j
+        for j in range(32)
+        if state["q_known_mask"] >> j & 1 and cf["q"][2 * j : 2 * j + 2] != list(tq[2 * j : 2 * j + 2])
+    ]
+    if bad_q:
+        diffs["known_Q"] = bad_q
     r = own["result"]
     if (t["stop"], t["status"]) != (r["stop"], r["status"]):
         diffs["endpoint"] = [t["stop"], t["status"], r]
     save(out / "difference.json", diffs)
     assert not diffs, diffs
     complete = bool(r["request_ready"])
-    assert r["request"] == 14 and r["physical"] == tc["registers"][0]
-    assert r["stop"] == (GUARD if complete else TPIDR)
+    assert r["request"] == cc.get("expected_request", 14) and r["physical"] == tc["registers"][0]
+    unknown = TPIDR if "tpidr_el1" not in cc["architecture"] else GXF
+    assert r["stop"] == (GUARD if complete else unknown)
     assert cf["sp"] == tc["sp"] - (0 if complete else 0x30)
     save(
         out / "checks.json",
@@ -304,7 +320,7 @@ def compare(tc, cc, t, own, out):
             compared_ram_bytes=compared,
             typed_unknown_bytes=len(symbolic),
             physical=r["physical"],
-            request=14,
+            request=r["request"],
             request_ready=complete,
             stop=hex(r["stop"]),
             sp=hex(cf["sp"]),
