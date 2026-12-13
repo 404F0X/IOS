@@ -8,4 +8,8 @@
 int vm_sptm_qsort_median_state_at_reference(const mapper_bus*,mapper_word,
  mapper_word,const sptm_qsort_state*,mapper_word,unsigned,
  service_table_invoke_fn,void*,sptm_qsort_result*,sptm_qsort_state*);
+int vm_sptm_qsort_median_with_comparator_state_at_reference(const mapper_bus*,mapper_word,
+ mapper_word,const sptm_qsort_state*,mapper_word,unsigned,
+ service_table_invoke_fn,void*,const sptm_qsort_raw_comparator*,
+ sptm_qsort_result*,sptm_qsort_state*);
 #endif

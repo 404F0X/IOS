@@ -6,7 +6,7 @@
 
 typedef mapper_word U;
 typedef struct {const mapper_bus*b;sptm_qsort_result*r;sptm_qsort_state s;
- U base;unsigned profile;jmp_buf fault;} H;
+ U base;unsigned profile;const sptm_qsort_raw_comparator*callback;jmp_buf fault;} H;
 #define S(x) (h->base+UINT64_C(0x##x))
 #define BIT(n) (UINT64_C(1)<<(n))
 static void stop(H*h,unsigned status,U pc,U a,U n){h->r->status=status;h->r->stop=pc;h->r->missing=a;h->r->width=n;longjmp(h->fault,1);}
@@ -30,9 +30,21 @@ static void authenticate_return(H*h,U pc,U ret){U next=action(h,18,pc,UINT64_C(0
 static void compare_rows(H*h){
  U*x=h->s.x;U pc=S(6d838);set(h,17,0xe4fe);
  U target=action(h,SPTM_QSORT_BLRAA,pc,UINT64_C(0xd73f0911),x[8],x[17]);set(h,30,S(6d83c));
- if(target!=S(88750))dependency(h,pc,target,3);
- h->r->comparisons++;
- set(h,8,get(h,S(88754),x[1]+16,4));set(h,9,get(h,S(88758),x[0]+16,4));cmp(h,x[9],x[8],32);set(h,10,!carry(h));cmp(h,x[8],x[9],32);set(h,0,carry(h)?(uint32_t)x[10]:UINT32_MAX);
+ if(vm_sptm_qsort_comparator_state_at_reference(h->b,h->base,target,h->callback,&h->s,h->r)){
+  if(h->r->status)longjmp(h->fault,1);
+  dependency(h,pc,target,3);
+ }
+}
+
+/* The authenticated finite comparator target executes against this same
+ * recipient's Bus. No callee service or callback output installation. */
+int vm_sptm_qsort_comparator_state_at_reference(const mapper_bus*b,U base,U target,const sptm_qsort_raw_comparator*callback,sptm_qsort_state*s,sptm_qsort_result*r){
+ if(target!=base+0x88750&&!vm_sptm_qsort_raw_comparator_matches(callback,target))return 4;
+ H storage={.b=b,.r=r,.base=base};H*h=&storage;h->s=*s;
+ if(!setjmp(h->fault)){
+  U*x=h->s.x;unsigned offset=target==base+0x88750?16:0;h->r->comparisons++;set(h,8,get(h,target+4,x[1]+offset,4));set(h,9,get(h,target+8,x[0]+offset,4));cmp(h,x[9],x[8],32);set(h,10,!carry(h));cmp(h,x[8],x[9],32);set(h,0,carry(h)?(uint32_t)x[10]:UINT32_MAX);
+ }
+ *s=h->s;return(int)r->status;
 }
 
 /* Checked pointer triples are {current,upper,lower}. Keep the real CCMP
@@ -110,8 +122,8 @@ static void main_sort(H*h,U ret){
  h->s.sp=sp+0x2e0;for(unsigned i=0;i<6;i++){unsigned first=i?18+i*2:29;loadpair(h,S(6d758)+4*i,h->s.sp+0x50-i*16,first,i?first-1:30);}h->s.sp=caller_sp;authenticate_return(h,S(6d770),ret);h->r->value=x[0];h->r->returned=1;h->r->stop=ret;
 }
 
-int vm_sptm_qsort_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_qsort_state*input,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_qsort_result*r,sptm_qsort_state*out){
- (void)invoke;(void)opaque;if(!r)return 4;memset(r,0,sizeof(*r));H storage={.b=b,.r=r,.base=base,.profile=profile};H*h=&storage;if(input)h->s=*input;
+int vm_sptm_qsort_with_comparator_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_qsort_state*input,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,const sptm_qsort_raw_comparator*callback,sptm_qsort_result*r,sptm_qsort_state*out){
+ (void)invoke;(void)opaque;if(!r)return 4;memset(r,0,sizeof(*r));H storage={.b=b,.r=r,.base=base,.profile=profile,.callback=callback};H*h=&storage;if(input)h->s=*input;
  if(!setjmp(h->fault)){
   if(profile!=8)stop(h,3,entry,UINT64_C(0xd503237f),0);
   if(!input||!input->sp_known)stop(h,4,entry,entry,0);
@@ -121,6 +133,10 @@ int vm_sptm_qsort_state_at_reference(const mapper_bus*b,U base,U entry,const spt
  }
  if(out)*out=h->s;
  return(int)r->status;
+}
+
+int vm_sptm_qsort_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_qsort_state*input,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_qsort_result*r,sptm_qsort_state*out){
+ return vm_sptm_qsort_with_comparator_state_at_reference(b,base,entry,input,ret,profile,invoke,opaque,NULL,r,out);
 }
 
 int vm_sptm_qsort_swap_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_qsort_state*input,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_qsort_result*r,sptm_qsort_state*out){

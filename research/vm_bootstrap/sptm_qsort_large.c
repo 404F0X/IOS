@@ -6,7 +6,7 @@
 #include <string.h>
 typedef mapper_word U;
 typedef struct {const mapper_bus*b;sptm_qsort_result*r;sptm_qsort_state s;
- U base;unsigned profile;service_table_invoke_fn invoke;void*opaque;jmp_buf fault;} H;
+ U base;unsigned profile;service_table_invoke_fn invoke;void*opaque;const sptm_qsort_raw_comparator*callback;jmp_buf fault;} H;
 #define S(x) (h->base+UINT64_C(0x##x))
 #define BIT(n) (UINT64_C(1)<<(n))
 static void halt(H*h,unsigned status,U pc,U a,U n){h->r->status=status;h->r->stop=pc;h->r->missing=a;h->r->width=n;longjmp(h->fault,1);}
@@ -26,7 +26,7 @@ static void failed(H*h,const sptm_qsort_result*r){h->r->pending=r->pending;halt(
 static void child(H*h,U entry,U ret,int swap){
  sptm_qsort_result r;sptm_qsort_state s;
  if(swap)vm_sptm_qsort_swap_state_at_reference(h->b,h->base,entry,&h->s,ret,h->profile,h->invoke,h->opaque,&r,&s);
- else vm_sptm_qsort_state_at_reference(h->b,h->base,entry,&h->s,ret,h->profile,h->invoke,h->opaque,&r,&s);
+ else vm_sptm_qsort_with_comparator_state_at_reference(h->b,h->base,entry,&h->s,ret,h->profile,h->invoke,h->opaque,h->callback,&r,&s);
  add(h,&r);h->s=s;if(r.status||!r.returned)failed(h,&r);
 }
 /* Real tail thunk6DC10: its checked plain return protects LR bit62. */
@@ -37,13 +37,19 @@ static void thunk_swap(H*h){
 }
 static void compare_rows(H*h,U pc){
  U*x=h->s.x;set(h,17,0xe4fe);U target=action(h,23,pc,UINT64_C(0xd73f0911),x[8],x[17]);set(h,30,pc+4);
- if(target!=S(88750))dependency(h,pc,target,3);
- h->r->comparisons++;set(h,8,get(h,S(88754),x[1]+16,4));set(h,9,get(h,S(88758),x[0]+16,4));cmp(h,x[9],x[8],32);set(h,10,!carry(h));cmp(h,x[8],x[9],32);set(h,0,carry(h)?(uint32_t)x[10]:UINT32_MAX);
+ if(vm_sptm_qsort_comparator_state_at_reference(h->b,h->base,target,h->callback,&h->s,h->r)){
+  if(h->r->status)longjmp(h->fault,1);
+  dependency(h,pc,target,3);
+ }
 }
 static void caller(H*h){
  U*x=h->s.x,sp=h->s.sp;U required=BIT(20)|BIT(21)|BIT(28);if(!h->s.sp_known||(h->s.known_mask&required)!=required)halt(h,4,S(6d240),S(6d240),0);
  set(h,8,get(h,S(6d240),sp+0x1c8,8));set(h,10,get(h,S(6d240),sp+0x1d0,8));set(h,9,get(h,S(6d244),sp+0x1d8,8));set(h,11,get(h,S(6d248),sp+0x58,4));
- if(!x[11])halt(h,4,S(6d27c),S(6d27c),0);
+ if(!x[11]){
+  set(h,11,get(h,S(6d27c),sp+0x14,4));if(!(x[11]&1))halt(h,4,S(6d774),S(6d774),0);
+  cmp(h,x[8],x[10],64);ccmp(h,x[8],x[9],0,!carry(h));if(!carry(h))halt(h,4,S(6d774),S(6d774),0);
+  set(h,11,get(h,S(6d290),sp+0x70,8));set(h,9,get(h,S(6d294),x[11],8));set(h,10,get(h,S(6d298),x[8],8));put(h,S(6d29c),x[11],x[10]);put(h,S(6d2a0),x[8],x[9]);h->r->swaps++;return;
+ }
  set(h,4,get(h,S(6d250),sp+0x44,4));if(!x[4])halt(h,4,S(6d2a8),S(6d2a8),0);
  set(h,11,get(h,S(6d258),sp+0x70,8));pair(h,S(6d25c),sp+0x180,11,28);put(h,S(6d260),sp+0x190,x[21]);pair(h,S(6d264),sp+0x168,8,10);put(h,S(6d268),sp+0x178,x[9]);set(h,0,sp+0x180);set(h,1,sp+0x168);set(h,30,S(6d278));
  thunk_swap(h);
@@ -56,7 +62,7 @@ static void finish_main(H*h,U ret){
  U next=action(h,18,S(6d770),UINT64_C(0xd65f0fff),x[30],h->s.sp);if(next!=ret)halt(h,4,next,next,0);h->r->value=x[0];h->r->returned=1;h->r->stop=ret;
 }
 static void recurse(H*h,U ret){
- sptm_qsort_result r;sptm_qsort_state s;vm_sptm_qsort_large_state_at_reference(h->b,h->base,S(6d01c),&h->s,ret,h->profile,h->invoke,h->opaque,&r,&s);add(h,&r);h->s=s;if(r.status||!r.returned)failed(h,&r);
+ sptm_qsort_result r;sptm_qsort_state s;vm_sptm_qsort_large_with_comparator_state_at_reference(h->b,h->base,S(6d01c),&h->s,ret,h->profile,h->invoke,h->opaque,h->callback,&r,&s);add(h,&r);h->s=s;if(r.status||!r.returned)failed(h,&r);
 }
 /* A tail partition reuses main's live frame. It must reenter the real
  * setup blocks, not allocate another frame or manufacture a caller ABI. */
@@ -65,7 +71,7 @@ static void tail_flags(H*h){
  cmp(h,x[24],x[28],64);ccmp(h,x[24],x[21],0,!carry(h));set(h,9,carry(h));set(h,8,x[24]+x[20]);put(h,S(6d0b8),sp+0x18,x[8]);cmp(h,x[24],0,64);set(h,8,x[24]==0);put32(h,S(6d0c4),sp+0x14,x[9]);set(h,8,(uint32_t)(x[8]|x[9]));put32(h,S(6d0cc),sp+0x5c,x[8]);put(h,S(6d0d0),sp+0x70,x[24]);
 }
 static void median_call(H*h,U ret){
- sptm_qsort_result r;sptm_qsort_state s;vm_sptm_qsort_median_state_at_reference(h->b,h->base,S(6d934),&h->s,ret,h->profile,h->invoke,h->opaque,&r,&s);add(h,&r);h->s=s;if(r.status||!r.returned)failed(h,&r);
+ sptm_qsort_result r;sptm_qsort_state s;vm_sptm_qsort_median_with_comparator_state_at_reference(h->b,h->base,S(6d934),&h->s,ret,h->profile,h->invoke,h->opaque,h->callback,&r,&s);add(h,&r);h->s=s;if(r.status||!r.returned)failed(h,&r);
 }
 /* Real210..23C joins both sampling paths using the three selected records. */
 static void final_median(H*h){
@@ -119,8 +125,14 @@ again:
    }
    set(h,24,x[24]-x[20]);
   }
-  set(h,8,x[25]+x[24]);set(h,9,get(h,S(6d504),sp+0x58,4));if(!x[9])halt(h,4,S(6d538),S(6d538),0);set(h,4,get(h,S(6d50c),sp+0x44,4));if(!x[4])halt(h,4,S(6d560),S(6d560),0);
-  set(h,9,get(h,S(6d514),sp+0x68,8));pair(h,S(6d518),sp+0xf0,26,9);put(h,S(6d51c),sp+0x100,x[21]);pair(h,S(6d520),sp+0xd8,8,9);put(h,S(6d524),sp+0xe8,x[21]);set(h,0,sp+0xf0);set(h,1,sp+0xd8);set(h,30,S(6d534));thunk_swap(h);
+  set(h,8,x[25]+x[24]);set(h,9,get(h,S(6d504),sp+0x58,4));
+  if(!x[9]){
+   set(h,9,get(h,S(6d538),sp+0x68,8));cmp(h,x[26],x[9],64);ccmp(h,x[26],x[21],0,!carry(h));ccmp(h,x[8],x[9],2,carry(h));if(carry(h))halt(h,4,S(6d774),S(6d774),0);
+   set(h,9,get(h,S(6d54c),x[26],8));set(h,10,get(h,S(6d550),x[8],8));put(h,S(6d554),x[26],x[10]);put(h,S(6d558),x[8],x[9]);h->r->swaps++;
+  }else{
+   set(h,4,get(h,S(6d50c),sp+0x44,4));if(!x[4])halt(h,4,S(6d560),S(6d560),0);
+   set(h,9,get(h,S(6d514),sp+0x68,8));pair(h,S(6d518),sp+0xf0,26,9);put(h,S(6d51c),sp+0x100,x[21]);pair(h,S(6d520),sp+0xd8,8,9);put(h,S(6d524),sp+0xe8,x[21]);set(h,0,sp+0xf0);set(h,1,sp+0xd8);set(h,30,S(6d534));thunk_swap(h);
+  }
   set(h,8,x[28]+x[20]);set(h,9,x[8]+x[23]);set(h,8,get(h,S(6d58c),sp+0x30,8));set(h,8,x[25]+x[8]);set(h,25,x[8]+x[24]);set(h,8,1);put32(h,S(6d59c),sp+0x48,x[8]);
  }
 separated:
@@ -151,7 +163,7 @@ separated:
 static void run(H*h,U entry,U ret){
   const mapper_bus*b=h->b;U base=h->base;unsigned profile=h->profile;service_table_invoke_fn invoke=h->invoke;void*opaque=h->opaque;
   if(entry==S(6d014)||entry==S(6d01c)){
-   sptm_qsort_result child;sptm_qsort_state s;vm_sptm_qsort_state_at_reference(b,base,entry,&h->s,ret,profile,invoke,opaque,&child,&s);add(h,&child);h->s=s;
+   sptm_qsort_result child;sptm_qsort_state s;vm_sptm_qsort_with_comparator_state_at_reference(b,base,entry,&h->s,ret,profile,invoke,opaque,h->callback,&child,&s);add(h,&child);h->s=s;
    if(child.status==4&&child.stop==S(6d0fc)&&!child.pending.target)entry=S(6d0fc);
    else if(child.status==4&&child.pending.pc==S(6d23c)&&child.pending.target==S(6d934))entry=S(6d934);
    else{
@@ -161,7 +173,7 @@ static void run(H*h,U entry,U ret){
   }
   if(entry==S(6d0fc)){sampled_median(h);entry=S(6d278);}
   if(entry==S(6d934)){
-   sptm_qsort_result child;sptm_qsort_state s;vm_sptm_qsort_median_state_at_reference(b,base,entry,&h->s,S(6d240),profile,invoke,opaque,&child,&s);add(h,&child);h->s=s;
+   sptm_qsort_result child;sptm_qsort_state s;vm_sptm_qsort_median_with_comparator_state_at_reference(b,base,entry,&h->s,S(6d240),profile,invoke,opaque,h->callback,&child,&s);add(h,&child);h->s=s;
    if(child.status||!child.returned)failed(h,&child);
    if(child.stop!=S(6d240))halt(h,4,child.stop,child.stop,0);
    entry=S(6d240);
@@ -171,9 +183,9 @@ static void run(H*h,U entry,U ret){
   if(entry!=S(6d278))halt(h,4,entry,entry,0);
   partition(h,ret);
 }
-int vm_sptm_qsort_large_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_qsort_state*input,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_qsort_result*r,sptm_qsort_state*out){
+int vm_sptm_qsort_large_with_comparator_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_qsort_state*input,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,const sptm_qsort_raw_comparator*callback,sptm_qsort_result*r,sptm_qsort_state*out){
  if(!r)return 4;
- memset(r,0,sizeof(*r));H storage={.b=b,.r=r,.base=base,.profile=profile,.invoke=invoke,.opaque=opaque};H*h=&storage;if(input)h->s=*input;
+ memset(r,0,sizeof(*r));H storage={.b=b,.r=r,.base=base,.profile=profile,.invoke=invoke,.opaque=opaque,.callback=callback};H*h=&storage;if(input)h->s=*input;
  if(!setjmp(h->fault)){
   if(profile!=8)halt(h,3,entry,UINT64_C(0xd503237f),0);
   if(!input||!input->sp_known)halt(h,4,entry,entry,0);
@@ -181,4 +193,7 @@ int vm_sptm_qsort_large_state_at_reference(const mapper_bus*b,U base,U entry,con
  }
  if(out)*out=h->s;
  return(int)r->status;
+}
+int vm_sptm_qsort_large_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_qsort_state*input,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_qsort_result*r,sptm_qsort_state*out){
+ return vm_sptm_qsort_large_with_comparator_state_at_reference(b,base,entry,input,ret,profile,invoke,opaque,NULL,r,out);
 }

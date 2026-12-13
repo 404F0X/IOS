@@ -5,7 +5,7 @@
 
 typedef mapper_word U;
 typedef struct {const mapper_bus*b;sptm_qsort_result*r;sptm_qsort_state s;
- U base;jmp_buf fault;} H;
+ U base;const sptm_qsort_raw_comparator*callback;jmp_buf fault;} H;
 #define S(x) (h->base+UINT64_C(0x##x))
 #define BIT(n) (UINT64_C(1)<<(n))
 static void stop(H*h,unsigned status,U pc,U a,U n){h->r->status=status;h->r->stop=pc;h->r->missing=a;h->r->width=n;longjmp(h->fault,1);}
@@ -23,8 +23,8 @@ static void dependency(H*h,U pc,U target){h->r->pending=(service_table_call){.pc
 
 static void compare_rows(H*h,U pc){
  U*x=h->s.x;set(h,17,0xe4fe);U target=action(h,SPTM_QSORT_BLRAA,pc,UINT64_C(0xd73f0ad1),x[22],x[17]);set(h,30,pc+4);
- if(target!=S(88750))dependency(h,pc,target);
- h->r->comparisons++;set(h,8,get(h,S(88754),x[1]+16,4));set(h,9,get(h,S(88758),x[0]+16,4));cmp(h,x[9],x[8],32);set(h,10,!carry(h));cmp(h,x[8],x[9],32);set(h,0,carry(h)?(uint32_t)x[10]:UINT32_MAX);
+ if(target!=S(88750)&&!vm_sptm_qsort_raw_comparator_matches(h->callback,target))dependency(h,pc,target);
+ unsigned offset=target==S(88750)?16:0;h->r->comparisons++;set(h,8,get(h,target+4,x[1]+offset,4));set(h,9,get(h,target+8,x[0]+offset,4));cmp(h,x[9],x[8],32);set(h,10,!carry(h));cmp(h,x[8],x[9],32);set(h,0,carry(h)?(uint32_t)x[10]:UINT32_MAX);
 }
 /* Real leaf6DBFC reads A's lower/upper fields through the caller's saved
  * pointer, then returns its CMP flags for the caller's CCMP. */
@@ -68,8 +68,8 @@ static void run(H*h,U ret){
  for(unsigned i=0;i<6;i++){unsigned first=i?18+i*2:29;loadpair(h,S(6dae8)+4*i,sp+0x60-i*16,first,i?first-1:30);}h->s.sp=caller_sp;
  U next=action(h,18,S(6db04),UINT64_C(0xd65f0fff),x[30],caller_sp);if(next!=ret)stop(h,4,next,next,0);h->r->value=x[0];h->r->stop=ret;h->r->returned=1;
 }
-int vm_sptm_qsort_median_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_qsort_state*input,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_qsort_result*r,sptm_qsort_state*out){
- (void)invoke;(void)opaque;if(!r)return 4;memset(r,0,sizeof(*r));H storage={.b=b,.r=r,.base=base};H*h=&storage;if(input)h->s=*input;
+int vm_sptm_qsort_median_with_comparator_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_qsort_state*input,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,const sptm_qsort_raw_comparator*callback,sptm_qsort_result*r,sptm_qsort_state*out){
+ (void)invoke;(void)opaque;if(!r)return 4;memset(r,0,sizeof(*r));H storage={.b=b,.r=r,.base=base,.callback=callback};H*h=&storage;if(input)h->s=*input;
  if(!setjmp(h->fault)){
   if(profile!=8)stop(h,3,entry,UINT64_C(0xd503237f),0);
   if(entry!=S(6d934)||!input||!input->sp_known)stop(h,4,entry,entry,0);
@@ -77,4 +77,7 @@ int vm_sptm_qsort_median_state_at_reference(const mapper_bus*b,U base,U entry,co
  }
  if(out)*out=h->s;
  return(int)r->status;
+}
+int vm_sptm_qsort_median_state_at_reference(const mapper_bus*b,U base,U entry,const sptm_qsort_state*input,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_qsort_result*r,sptm_qsort_state*out){
+ return vm_sptm_qsort_median_with_comparator_state_at_reference(b,base,entry,input,ret,profile,invoke,opaque,NULL,r,out);
 }
