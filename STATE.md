@@ -71,7 +71,7 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 两树已过清零、629 PTD、线程和kvtophys。4028B读写段线性控制已补栈与CpuDataEntries；原生三段映射仍缺。新增14560B树四输入共86789拓扑词见cpu-selection/*/C-v1/checks.json；全waiting无boot指针，running0/6/9分别物理0/256/259、逻辑0，mask0清config。接Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection/*/{active-pmap,selected-stacks}，CPU数据58词及栈22词合成通过，消费者到sptm_cpu_id入口A8C8CC4、LR814ED40。登记、拓扑返回、完整启动和88条IO待接；见pmap_bootstrap_phystokv.md。
+- 21G93 两树已过清零、629 PTD、线程和kvtophys；原生三段映射待补。新增14560B树四输入86789拓扑词，running0/6/9的物理号0/256/259、逻辑0，mask0清config；CPU数据58词/栈22词合成及pmap接入通过。首次登记桥六case117新词，默认缺TPIDR停7FC5368，显式TPIDR0/GXF0到A8C8CDC真实GENTER前，request14、SP恢复；C从自产ROW建X0并保留caller符号。接Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection/*/registration。登记响应、拓扑返回、完整启动和88条IO待接；见pmap_bootstrap_phystokv.md。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 

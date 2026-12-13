@@ -302,6 +302,39 @@ their separate representations, and public memory is compared.
 From the repository root, the three Python scripts run in the analysis
 WSL virtual environment. Saved completed outputs are reused.
 
+## First registration and the guarded entry
+
+`sptm_register_cpu_entry.c` implements the actual first registration call
+at 815B890, the five-word stub at 8727460, and the guarded-entry pre-hook.
+The stub selects request 14. Its X0 is the parsed physical CPU identifier.
+The hook at 7FC5358 saves two nested PAC frames and X20/X21, reads
+TPIDR_EL1, increments thread.preemption_count at +1A8 when it has a thread,
+and requires GXF_STATUS_EL1 to be zero before returning. The wrapper then
+restores its input SP and reaches GENTER #0 at A8C8CDC. This vendor word
+is 00201420 and requires an explicit decoder entry.
+
+The checker resumes each saved running-case original parser frame.
+The independent C entry uses its own topology output for X0 and the
+statically known parser stack depth of 0x120 bytes. Other incoming
+registers are typed opaque values. New stack spills carry these origins.
+Comparison resolves origins against the original input only after C has
+finished. Ordered accesses, all public RAM, the newly written stack,
+known registers, preserved opaque registers and PAuth events agree.
+The pending parser is retained; the C entry is an explicit callee ABI.
+
+Six new cases execute 117 original instructions. The default three
+stop after 14 words at 7FC5368 because TPIDR is unknown. The other three
+declare a software CPU with TPIDR_EL1=0 and GXF_STATUS_EL1=0. Each runs
+25 words to the real GENTER boundary with request 14, physical identifier
+0, 256 or 259 and restored SP. The public start_sptm.s has an earlier
+TPIDR-clear instruction at A8C4020; this analysis lifecycle has not
+executed that entry. The software declarations are stored in each input.
+SPTM response, post-hook and topology return remain pending.
+
+Run `sptm_register_cpu_entry_check.py` in the same WSL environment.
+Each case is under `cpu-selection/<case>/registration/<mode>`, with
+separate original and C inputs, checkpoints and comparison reports.
+
 ## Own raw reconstruction and unknown values
 
 `parent-replay.json` records two independent saved-parent replays onto

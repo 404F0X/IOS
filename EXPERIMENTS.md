@@ -1809,3 +1809,7 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 - 三个拓扑输出分别接814ED38，原/C各7词均到A8C8CC4，参数0/256/259，SP=09B07D70且24B符号状态保留；见cpu-selection/*/active-pmap/C-v1/checks.json。
 - 从同一BootArgs复制的真实Frame接814F730的58词cpu_data_init，随后按每次读值重放PE与已完成拓扑片段，并从真实master Frame接22词栈发布。预期BootCpuData全字段、CpuDataEntries PA3008D04630及签名事件与C一致。若旧拓扑区有受CPU初始化影响的读取、pending Frame被替换或新master需注入编号则排除。
 - 四个拓扑分支合计86789原指令，4x1456B拓扑表与其余公共RAM和独立C一致。两个已选分支各58词CPU初始化接copy Frame，每次旧PE/parse/master读值一致后再22词产栈与PA3008D04630；保存selected-stacks/{joined-target,C-v1/joined-C}.json.gz。所有registration和拓扑返回仍pending。
+
+## 2026-12-13 CPU登记入口
+- 假设：保留首次解析的原始调用栈，815B890的BL可以沿request14和两层PAC帧到严格TPIDR读取；另在显式TPIDR0/GXF0软件域到真实GENTER。独立C从自产ROWS.phys_id构建X0，未知caller寄存器按origin保存，禁止移入target Frame或成功返回。预期三个running输入分别携带0/256/259；缺系统寄存器必须停7FC5368，完整软件输入停A8C8CDC且SP恢复、请求仍pending。下一实验只执行这一新增桥。
+- 结果：六case均PASS，共117新原词；默认各14词停7FC5368/TPIDR，软件inactive域各25词到A8C8CDC/GENTER前。三物理号0/256/259、request14、两层PAC/栈48B及恢复SP一致。C只从自产topology取X0，其余caller按origin处理，比较有序访问、全public RAM/新增栈、knownGPR及全部opaque保留值。登记返回仍缺。已执行raw target/C各一次，已有通过结果直接复用。
