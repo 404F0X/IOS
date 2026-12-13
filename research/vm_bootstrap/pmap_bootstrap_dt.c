@@ -218,6 +218,50 @@ static void skip(H *h, U expected) {
     retab(h, K(8700d04), expected);
     h->r->skip_returns++;
 }
+/* Actual8700F14 recursively advances past one complete sibling subtree.
+ * All saved values, including symbolic caller registers, remain typed. */
+static void skip_tree(H *h, U expected) {
+    U *x = h->s.cpu.x;
+    pac(h, K(8700f14));
+    h->s.cpu.sp -= 0x40;
+    U sp = h->s.cpu.sp;
+    save(h, K(8700f1c), sp + 0x20, 20, 19);
+    save(h, K(8700f20), sp + 0x30, 29, 30);
+    set(h, 29, sp + 0x30);
+    set(h, 8, K(7ad5000));
+    set(h, 10, rd(h, K(8700f2c), x[8] + 0x3d8, 8));
+    set(h, 9, K(7ad5000));
+    set(h, 11, rd(h, K(8700f34), x[9] + 0x3e8, 8));
+    set(h, 8, reg(h, 0, K(8700f38)) + 8);
+    cmp(h, x[8], x[10], 64);
+    if (x[8] >= x[10]) {
+        cmp(h, x[11], x[8], 64);
+    } else {
+        h->s.cpu.nzcv = 0;
+    }
+    bounds(h, x[8], x[10], x[11], K(8700f84));
+    set(h, 19, x[0]);
+    set(h, 30, K(8700f50));
+    skip(h, K(8700f50));
+    if (x[0]) {
+        set(h, 8, rd(h, K(8700f54), x[19] + 4, 4));
+        if (x[8]) {
+            set(h, 20, 0);
+            do {
+                set(h, 30, K(8700f64));
+                skip_tree(h, K(8700f64));
+                set(h, 20, (uint32_t)(x[20] + 1));
+                set(h, 8, rd(h, K(8700f68), x[19] + 4, 4));
+                cmp(h, x[20], x[8], 32);
+            } while ((uint32_t)x[20] < (uint32_t)x[8]);
+        }
+    }
+    restore(h, K(8700f74), sp + 0x30, 29, 30);
+    restore(h, K(8700f78), sp + 0x20, 20, 19);
+    h->s.cpu.sp += 0x40;
+    retab(h, K(8700f80), expected);
+    h->r->skip_returns++;
+}
 static void property(H *h, U expected) {
     U *x = h->s.cpu.x;
     pac(h, K(8700d6c));
@@ -377,11 +421,16 @@ static void lookup(H *h) {
         while (x[9]) {
             cmp(h, x[9], 47, 32);
             if (x[9] == 47) {
-                stop(h, 3, K(8700b1c), 0, 0);
+                set(h, 9, x[20] + x[8]);
+                set(h, 20, x[9] + 1);
+                set(h, 9, x[26] + x[8]);
+                goto component;
             }
             cmp(h, x[8], 63, 64);
             if (x[8] == 63) {
-                stop(h, 3, K(8700b2c), 0, 0);
+                set(h, 9, sp + 0x30);
+                set(h, 20, x[20] + x[8]);
+                goto component;
             }
             wr(h, K(8700b04), x[26] + x[8], 1, x[9]);
             set(h, 8, x[8] + 1);
@@ -389,6 +438,7 @@ static void lookup(H *h) {
         }
         set(h, 9, x[26] + x[8]);
         set(h, 20, x[20] + x[8]);
+component:
         wr(h, K(8700b34), x[9], 1, 0);
         set(h, 8, rd(h, K(8700b38), sp + 0x30, 1));
         if (!x[8]) {
@@ -418,44 +468,43 @@ static void lookup(H *h) {
         skip(h, K(8700b6c));
         set(h, 23, x[0]);
         set(h, 27, 1);
-        set(h, 4, rd(h, K(8700b74), x[25] + 0x3d8, 8));
-        set(h, 8, rd(h, K(8700b78), x[24] + 0x3e8, 8));
-        set(h, 5, x[8] - x[4]);
-        set(h, 2, sp + 0x28);
-        set(h, 3, sp + 0x24);
-        set(h, 0, x[23]);
-        set(h, 1, x[22]);
-        set(h, 30, K(8700b94));
-        property(h, K(8700b94));
-        cmp(h, x[0], 1, 32);
-        if ((uint32_t)x[0] != 1) {
-            goto absent;
-        }
-        set(h, 0, rd(h, K(8700b9c), sp + 0x28, 8));
-        set(h, 1, sp + 0x30);
-        set(h, 30, K(8700ba8));
-        strings(h, K(8700ba8));
-        if (!(uint32_t)x[0]) {
-            set(h, 0, UINT32_MAX);
-            set(h, 21, x[23]);
-            if (x[23]) {
-                continue;
+        for (;;) {
+            set(h, 4, rd(h, K(8700b74), x[25] + 0x3d8, 8));
+            set(h, 8, rd(h, K(8700b78), x[24] + 0x3e8, 8));
+            set(h, 5, x[8] - x[4]);
+            set(h, 2, sp + 0x28);
+            set(h, 3, sp + 0x24);
+            set(h, 0, x[23]);
+            set(h, 1, x[22]);
+            set(h, 30, K(8700b94));
+            property(h, K(8700b94));
+            cmp(h, x[0], 1, 32);
+            if ((uint32_t)x[0] != 1) {
+                goto absent;
             }
-            goto done;
+            set(h, 0, rd(h, K(8700b9c), sp + 0x28, 8));
+            set(h, 1, sp + 0x30);
+            set(h, 30, K(8700ba8));
+            strings(h, K(8700ba8));
+            if (!(uint32_t)x[0]) {
+                set(h, 0, UINT32_MAX);
+                set(h, 21, x[23]);
+                if (x[23]) {
+                    break;
+                }
+                goto done;
+            }
+            set(h, 8, rd(h, K(8700bac), x[21] + 4, 4));
+            cmp(h, x[27], x[8], 64);
+            if (x[27] >= x[8]) {
+                goto absent;
+            }
+            set(h, 0, x[23]);
+            set(h, 30, K(8700bc0));
+            skip_tree(h, K(8700bc0));
+            set(h, 23, x[0]);
+            set(h, 27, x[27] + 1);
         }
-        set(h, 8, rd(h, K(8700bac), x[21] + 4, 4));
-        cmp(h, x[27], x[8], 64);
-        if (x[27] >= x[8]) {
-            goto absent;
-        }
-        set(h, 0, x[23]);
-        set(h, 30, K(8700bc0));
-        h->r->pending = (service_table_call){.pc = K(8700bbc),
-                                             .target = K(8700f14),
-                                             .return_pc = K(8700bc0),
-                                             .arguments = {x[0]},
-                                             .defined_argument_mask = 1};
-        stop(h, 4, K(8700f14), K(8700f14), 0);
     }
 found:
     wr(h, K(8700c20), x[19], 8, x[21]);

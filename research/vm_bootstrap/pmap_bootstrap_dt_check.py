@@ -215,7 +215,7 @@ def reference(lib, c, w):
     )
 
 
-def compare(c, t, g, path, words):
+def compare(c, t, g, path, words, *, expected_lookup=(0xFFFFFFFF, 4, 1)):
     def beats(rows):
         return [
             [m, pc, a + j, min(8, n - j), raw[2 * j : 2 * (j + min(8, n - j))], o[0] if o else 0]
@@ -328,9 +328,7 @@ def compare(c, t, g, path, words):
         r["status"] == 4
         and r["stop"] == NEXT
         and r["lookup_returns"] == 1
-        and r["lookup_value"] == 0xFFFFFFFF
-        and r["property_returns"] == 4
-        and r["skip_returns"] == 1
+        and (r["lookup_value"], r["property_returns"], r["skip_returns"]) == expected_lookup
     )
     return dict(
         status="PASS",
@@ -415,6 +413,25 @@ def main():
         return
     co = out / a.reference_name
     co.mkdir(exist_ok=True)
+    lib = build(co)
+    cp = co / (NAME + "-C.json.gz")
+    if not cp.exists():
+        compressed(cp, reference(lib, c, w))
+    row = compare(c, load(tp), load(cp), co / "difference.json", w)
+    result = dict(
+        status="PASS_PMAP_ACTIVE_DT_AND_SYMBOLIC_SPILLS",
+        row=row,
+        old_guest_or_C_reexecuted=0,
+        target_RAM_Frame_or_keys_imported_into_C=False,
+        same_active_CPU_context=True,
+        real_outer_pmap_return=False,
+        next_dependency="actual phystokv8726C8C called814CAAC; own sparse RAM/typed CPU/origins retained",
+    )
+    save(co / "checks.json", result)
+    print(result)
+
+
+def build(co):
     so = co / "reference.so"
     b = subprocess.run(
         [
@@ -443,21 +460,7 @@ def main():
         C.POINTER(Result),
         C.POINTER(State),
     ]
-    cp = co / (NAME + "-C.json.gz")
-    if not cp.exists():
-        compressed(cp, reference(lib, c, w))
-    row = compare(c, load(tp), load(cp), co / "difference.json", w)
-    result = dict(
-        status="PASS_PMAP_ACTIVE_DT_AND_SYMBOLIC_SPILLS",
-        row=row,
-        old_guest_or_C_reexecuted=0,
-        target_RAM_Frame_or_keys_imported_into_C=False,
-        same_active_CPU_context=True,
-        real_outer_pmap_return=False,
-        next_dependency="actual phystokv8726C8C called814CAAC; own sparse RAM/typed CPU/origins retained",
-    )
-    save(co / "checks.json", result)
-    print(result)
+    return lib
 
 
 if __name__ == "__main__":

@@ -88,31 +88,34 @@ Its `/device-tree/defaults` subtree is exactly `[277464,280808)`,
 has bit31 set**; this complete subtree can be copied byte-for-byte into
 a separately labeled software raw-input control. No template conversion
 is required for this subtree. It has no `pmap-pv-count`,
-`pmap-kern-pv-count` or `pmap-kern-pv-min` property, so those three override
-queries would normally return absent even after a successful defaults
-lookup. Such a control would additionally exercise sibling-tree skipping,
-positive lookup and non-NULL absent-property scans, which remain strict
-where unimplemented in this current finite closure.
+`pmap-kern-pv-count` or `pmap-kern-pv-min` property.
 
-Append defaults **after** the current chosen subtree. The raw root child
-count changes1→2 and ADT length684→4028. Existing chosen/memory-map
-addresses and its offset108 remain identical; the BootKC/TrustCache/
-AuxKC/SPTM/TXM directory property payloads and SPTM node pointer need no
-relocation. The changed input must update BootArgs.deviceTreeLength+68
-and its own raw tree-size metadata, then let the actual DT initializer
-publish its new size/end. Any copied derived DT bounds would break the
-producer chain. Adding it before chosen would additionally relocate the
-chosen/memory-map node and its explicit SPTM producer address.
+### J717AP positive control
 
-There is one additional downstream source coupling: defaults includes
-`pmap-io-ranges` (2112 bytes /88 rows, original payload offset278576).
-The current ancestor's empty IO inventory comes from its explicitly
-separate software SPTM Args input; it is not derived from that new
-property. A DT-only control can preserve this separate declared input.
-A future composed actual SPTM IO producer must instead consume the88 rows
-and recompute its IO inventory and downstream admission. Native runtime
-ADT/BootArgs, installed DRAM and hardware inputs remain their existing
-producer gaps. This scope executes no new firmware-defaults control.
+`pmap_bootstrap_defaults_check.py` starts with the same software 2048-ASID
+producer and appends the raw 3344-byte subtree after chosen. The memory-map
+offset remains 108. The root child count changes from 1 to 2 and the raw
+BootArgs tree length from 684 to 4028. The guest executes the affected
+Args copy, PE/DT publication, VM protection, BootKC ranges and VM offsets
+again (6305 instructions). The other ten stages reuse 170743 instructions
+through entry-frame and ordered-read equality. The independent C prefix
+matches 42902 public accesses. At the active lookup, the only changes to
+existing RAM are the root child count and two bytes each at six locations
+for the raw length, copied length, PE length, DT size/end and VM extra size.
+
+On this input, `skipTree` passes chosen and its child. The original and C
+write `FFFFFE0006F002AC` to the output slot at `09B07D28`, return 1 and
+read it back in the PV caller. The name lookup inspects 16 property lengths,
+then each PV query visits all 31 in order. The comparison covers 5968
+instructions, 906 ordered beats, 12 RETABs and 24 symbolic RAM bytes.
+The template includes 88 rows in `pmap-io-ranges`. This test sources the
+IO getter from the separate software SPTM Args inventory, which is empty.
+Both branches pass the same arguments to phystokv. X5, X10, X11 and X12
+still differ at that point, so each branch continues on its own CPU.
+
+Receipts are under `Q/pmap-bootstrap-defaults` in `tree.json`,
+`prefix/C-v1/checks.json`, `{input,own-input}-replay.json` and
+`C-v1/checks.json`. Run the checker from the same environment as below.
 
 ## Reproduction and saved continuation
 
@@ -130,10 +133,6 @@ No source from another middle-frame ABI is inherited.
 wsl -d Codex-AppleResearch -u researcher --cd /mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS -- /home/researcher/apple-research/.venv/bin/python -B research/vm_bootstrap/pmap_bootstrap_dt_check.py --reference-name C-v2
 ```
 
-The next shortest same-stack extension is actual `phystokv@8726C8C` from
-call814CAAC, followed by the original pmap-data initialization of its PVH
-area. Its existing profile7 implementation needs an additive active-state
-closure before it can return through this active caller. Unknown branches,
-additional siblings, unsupported property override arms and the outer
-return remain strict. Native backing, IO production, free-page/cache and
-unprovided CPU/loader inputs retain their separate boundaries.
+The two downstream translation, zero and PTD runs are described in
+[pmap_bootstrap_phystokv.md](pmap_bootstrap_phystokv.md). The branch for
+a present PV override property still stops at its caller boundary.

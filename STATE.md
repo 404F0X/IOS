@@ -71,7 +71,7 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 由 kernel_pmap 接到 SecureDTLookupEntry，原 684B 分析树缺 /defaults，查找返回 FFFFFFFF；430 词/209 访问、24B X27/X28 未知来源一致。下一步从 phystokv@8726C8C 继续，另有 J717AP /defaults 3344B 输入待接。证据 pmap_bootstrap_dt.md、Q/pmap-bootstrap-dt/C-v2/checks.json。
+- 21G93 原684B树及J717AP /defaults 4028B对照均已过 4 次 phystokv、0x54000B 软件清零、629 PTD 发布，停 814CC1C 读 TPIDR_EL1。阳性分支成功查到节点，三项 PV 各遍历31个属性后缺失，88条 IO 尚待生产。接续 Q/{pmap-bootstrap-phystokv,pmap-bootstrap-defaults/phystokv}/zero/{active-bzero-ptd-to-thread-target.json.gz,C-v1/active-bzero-ptd-to-thread-C.json.gz} 和 pmap_bootstrap_phystokv.md，下一步线程及 CpuData。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 

@@ -116,7 +116,7 @@ def same_entry(p, t):
             p['initial_nzcv'] >> 28 == f['nzcv'])
 
 
-def targets(k, a, c):
+def targets(k, a, c, *, through_offsets=False):
     work = copy.deepcopy(c)
     manifest, result = [], []
 
@@ -186,7 +186,7 @@ def targets(k, a, c):
     ranges = stage('bootkc-ranges', frame_abi(c, protection['frame'], offsets.ENTRY),
                    boot.bind, 'bootkc_ranges', old[8])
     images = stage('vm-offsets', frame_abi(c, ranges['frame'], offsets.AFTER), offsets.bind, 'arm_vm_offsets')
-    if a.pmap_shared:
+    if a.pmap_shared and not through_offsets:
         assert images['stop'] == pmap.ENTRY and images['frame']['x'][30] == offsets.AFTER
         stage('pmap-initialize', frame_abi(c, images['frame'], offsets.AFTER), pmap.bind, 'pmap_initialize')
     save(a.output/'stages.json', manifest)
@@ -285,8 +285,17 @@ def main():
     if not gp.exists():
         compressed(gp, reference(lib, c, manifest, stages))
     g, t = load(gp), stages[-1][1]
+    checks = compare_prefix(c, manifest, stages, g, co, pmap_entry=a.pmap_shared)
+    save(a.output/'checks.json', checks)
+    compressed(a.output/'checkpoint.json.gz', dict(frame=t['strict_before_frame'] if t['status'] in (1, 2, 3) else t['frame'], blocks=t['blocks'],
+                                                  architecture=c['architecture'], native_boot_admission=False))
+    print(checks)
+
+
+def compare_prefix(c, manifest, stages, g, co, *, pmap_entry):
+    t = stages[-1][1]
     ap_sp = stages[-1][0]['sp']
-    query_slots = [(ap_sp-0x124, ap_sp-0x110)] if a.pmap_shared else []
+    query_slots = [(ap_sp-0x124, ap_sp-0x110)] if pmap_entry else []
     private = lambda addr: any(lo <= addr < hi for lo, hi in c['private_ranges']) and not any(lo <= addr < hi for lo, hi in query_slots)
     escaped = [(ap_sp+0x38, ap_sp+0x60), (ap_sp-0xb0+0x28, ap_sp-0xb0+0x50)]
     def public(pc, addr):
@@ -326,20 +335,16 @@ def main():
     call, raw = image_result['pending'], stages[images][1]['pending'][0]
     assert all(call[key] == raw[key] for key in ('pc', 'target', 'return_pc'))
     assert call['arguments'][0] == raw['arguments'][0] == image_result['dynamic_memory_begin']
-    if a.pmap_shared:
+    if pmap_entry:
         assert stages[-1][0]['registers'][0] == image_result['dynamic_memory_begin']
         assert (g['status'], g['stop'], g['strict']) == (t['status'], t['stop'], t['strict'])
-    checks = dict(status='PASS_REAL_SPTM_SHARED_ARGS_TO_PMAP' if a.pmap_shared else 'PASS_REAL_SPTM_ARGS_TO_AP_IMAGE_OFFSETS',
+    return dict(status='PASS_REAL_SPTM_SHARED_ARGS_TO_PMAP' if pmap_entry else 'PASS_REAL_SPTM_ARGS_TO_AP_IMAGE_OFFSETS',
                   new_original_words=sum(s['instructions'] for s in manifest if not s['reused']),
                   reused_original_words=sum(s['instructions'] for s in manifest if s['reused']),
                   composed_words=sum(s['instructions'] for s in manifest),
                   ordered_public_accesses=len(ta), applicable_RAM_bytes=sum(not private(a) for a in tm),
                   sptm_image=image_result['sptm_base'], txm_image=image_result['txm_base'],
                   strict=t['strict'], successful_callee_services=0, native_boot_admission=False)
-    save(a.output/'checks.json', checks)
-    compressed(a.output/'checkpoint.json.gz', dict(frame=t['strict_before_frame'] if t['status'] in (1, 2, 3) else t['frame'], blocks=t['blocks'],
-                                                  architecture=c['architecture'], native_boot_admission=False))
-    print(checks)
 
 
 if __name__ == '__main__':

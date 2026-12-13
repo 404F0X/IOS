@@ -1,0 +1,375 @@
+/* Ordinary 21G93 pmap-data allocation and libsptm physical translation.
+ * Source algorithm: public XNU arm64/sptm/pmap/pmap_data.c:276..395.
+ * Exact register, memory and flag effects follow the archived KC words. */
+#include "pmap_bootstrap_phystokv.h"
+#include <setjmp.h>
+#include <string.h>
+
+typedef mapper_word U;
+#define K(x) (UINT64_C(0xfffffe0000000000) + UINT64_C(0x##x))
+
+typedef struct {
+    const pmap_bootstrap_dt_bus *bus;
+    pmap_bootstrap_phystokv_result *result;
+    pmap_bootstrap_dt_state state;
+    jmp_buf fault;
+} Context;
+
+static void stop(Context *h, unsigned status, U pc, U address, U bytes) {
+    h->result->status = status;
+    h->result->stop = pc;
+    h->result->missing = address;
+    h->result->width = bytes;
+    longjmp(h->fault, 1);
+}
+
+static U reg(Context *h, unsigned index, U pc) {
+    if (h->state.origin[index] || !(h->state.cpu.known_mask >> index & 1))
+        stop(h, 5, pc, index, 8);
+    return h->state.cpu.x[index];
+}
+
+static void set(Context *h, unsigned index, U value) {
+    h->state.cpu.x[index] = value;
+    h->state.cpu.known_mask |= UINT64_C(1) << index;
+    h->state.origin[index] = 0;
+}
+
+static U read_word(Context *h, U pc, U address, unsigned bytes) {
+    U value = 0, origin = 0;
+    if (!h->bus || !h->bus->read ||
+        !h->bus->read(h->bus->opaque, pc, address, bytes, &value, &origin))
+        stop(h, 1, pc, address, bytes);
+    h->result->reads++;
+    if (origin)
+        stop(h, 5, pc, origin, bytes);
+    return bytes < 8 ? value & ((UINT64_C(1) << (bytes * 8)) - 1) : value;
+}
+
+static void write_word(Context *h, U pc, U address, unsigned bytes, U value) {
+    if (bytes < 8)
+        value &= (UINT64_C(1) << (bytes * 8)) - 1;
+    if (!h->bus || !h->bus->write ||
+        !h->bus->write(h->bus->opaque, pc, address, bytes, value, 0))
+        stop(h, 2, pc, address, bytes);
+    h->result->writes++;
+}
+
+static void compare(Context *h, U a, U b, unsigned bits) {
+    U mask = bits == 32 ? UINT32_MAX : UINT64_MAX;
+    U sign = UINT64_C(1) << (bits - 1);
+    a &= mask;
+    b &= mask;
+    U difference = (a - b) & mask;
+    h->state.cpu.nzcv = (difference & sign ? 8 : 0) | (!difference ? 4 : 0) |
+                       (a >= b ? 2 : 0) | (((a ^ b) & (a ^ difference) & sign) ? 1 : 0);
+    h->state.cpu.nzcv_known = 1;
+}
+
+static U adds(Context *h, U a, U b) {
+    U value = a + b;
+    h->state.cpu.nzcv = (value >> 63 ? 8 : 0) | (!value ? 4 : 0) |
+                       (value < a ? 2 : 0) | ((~(a ^ b) & (a ^ value)) >> 63);
+    h->state.cpu.nzcv_known = 1;
+    return value;
+}
+
+/* The authentic leaf uses 24-byte rows: physical base, virtual base and
+ * 32-bit 16KB-page count. Its plain RET consumes the actual current LR. */
+static void translate(Context *h, U expected_return) {
+    U *x = h->state.cpu.x;
+    reg(h, 0, K(8726c8c));
+    reg(h, 1, K(8726c8c));
+    set(h, 8, K(7ad6000));
+    set(h, 8, read_word(h, K(8726c94), x[8] + 0x468, 1));
+    if (!x[8])
+        stop(h, 3, K(8726d04), 0, 0);
+    if (!x[1])
+        stop(h, 3, K(8726d14), 0, 0);
+    set(h, 8, K(7ad6000));
+    set(h, 8, read_word(h, K(8726ca4), x[8] + 0x470, 8));
+    set(h, 8, read_word(h, K(8726ca8), x[8], 4));
+    if (!x[8])
+        stop(h, 3, K(8726d0c), 0, 0);
+    set(h, 9, K(7ad6000));
+    set(h, 9, read_word(h, K(8726cb4), x[9] + 0x478, 8));
+    set(h, 9, x[9] + 8);
+    for (;;) {
+        set(h, 10, read_word(h, K(8726ccc), x[9] - 8, 8));
+        h->result->translation_rows++;
+        compare(h, x[10], x[0], 64);
+        if (x[10] <= x[0]) {
+            set(h, 11, read_word(h, K(8726cd8), x[9] + 8, 4));
+            set(h, 11, x[10] + (x[11] << 14));
+            compare(h, x[11], x[0], 64);
+            if (x[11] > x[0])
+                break;
+        }
+        set(h, 9, x[9] + 24);
+        U old_count = x[8];
+        set(h, 8, x[8] - 1);
+        compare(h, old_count, 1, 64);
+        if (!x[8])
+            stop(h, 3, K(8726d0c), 0, 0);
+    }
+    set(h, 8, read_word(h, K(8726ce8), x[9], 8));
+    set(h, 9, x[0] - x[10]);
+    set(h, 8, adds(h, x[8], x[9]));
+    if (!x[8])
+        stop(h, 3, K(8726d0c), 0, 0);
+    set(h, 0, 0);
+    write_word(h, K(8726cfc), x[1], 8, x[8]);
+    U actual_return = reg(h, 30, K(8726d00));
+    if (actual_return != expected_return)
+        stop(h, 4, actual_return, actual_return, 0);
+    h->result->translation_returns++;
+}
+
+static void call_translate(Context *h, U return_pc) {
+    set(h, 30, return_pc);
+    translate(h, return_pc);
+}
+
+static U translation_result(Context *h, U load_pc, U stack) {
+    set(h, 8, read_word(h, load_pc, stack + 0x18, 8));
+    compare(h, reg(h, 0, load_pc + 4), 0, 32);
+    return (uint32_t)h->state.cpu.x[0] ? 0 : h->state.cpu.x[8];
+}
+
+static void zero_line(Context *h, U pc, U address) {
+    for (unsigned i = 0; i < 4; ++i) {
+        write_word(h, pc + i * 4, address + i * 16, 8, h->state.cpu.x[1]);
+        write_word(h, pc + i * 4, address + i * 16 + 8, 8, h->state.cpu.x[1]);
+    }
+}
+
+/* The large bzero arm uses normal stores at both ends. Interior lines
+ * require an explicit DC ZVA capability and writable output storage. */
+static void zero_and_publish(Context *h) {
+    U *x = h->state.cpu.x;
+    const U entry = K(7fc0c20);
+    U base = reg(h, 0, entry), bytes = reg(h, 2, entry);
+    if (reg(h, 1, entry) || bytes < 128)
+        stop(h, 5, entry, base, bytes);
+    h->result->clear_started = 1;
+    h->result->clear_va = base;
+    h->result->clear_bytes = bytes;
+    zero_line(h, entry, base);
+    set(h, 3, (base + 64) & ~UINT64_C(63));
+    set(h, 2, bytes + base);
+    set(h, 4, x[3] + 64);
+    U previous = x[2];
+    set(h, 2, previous - x[4]);
+    compare(h, previous, x[4], 64);
+    if (previous > x[4]) {
+        do {
+            U fault = 0;
+            if (!h->bus->action ||
+                !h->bus->action(h->bus->opaque, 10, K(7fc0c48), x[3], &fault)) {
+                if (fault == 2)
+                    stop(h, 2, K(7fc0c48), x[3], 64);
+                stop(h, 3, K(7fc0c48), UINT64_C(0xd50b7423), 0);
+            }
+            h->result->actions++;
+            set(h, 3, x[3] + 64);
+            previous = x[2];
+            set(h, 2, previous - 64);
+            compare(h, previous, 64, 64);
+        } while (previous > 64);
+    }
+    set(h, 3, x[3] + x[2]);
+    zero_line(h, K(7fc0c5c), x[3]);
+    U sp = reg(h, 29, K(7fc0c6c));
+    h->state.cpu.sp = sp;
+    U fp = read_word(h, K(7fc0c70), sp, 8);
+    U lr = read_word(h, K(7fc0c70), sp + 8, 8);
+    set(h, 29, fp);
+    set(h, 30, lr);
+    h->state.cpu.sp = sp + 16;
+    U next = h->state.cpu.sp;
+    if (!h->bus->action || !h->bus->action(h->bus->opaque, 18, K(7fc0c74), lr, &next))
+        stop(h, 3, K(7fc0c74), UINT64_C(0xd65f0fff), 0);
+    h->result->actions++;
+    if (next != K(814cb98))
+        stop(h, 4, next, next, 0);
+
+    /* pmap_data_bootstrap threads the final descriptor in each PTD page. */
+    U count = (uint32_t)reg(h, 24, K(814cb98));
+    compare(h, count, UINT32_C(0xfffffd8b), 32);
+    if (count >= UINT32_C(0xfffffd8b)) {
+        set(h, 8, read_word(h, K(814cba0), reg(h, 21, K(814cba0)) + 0x8c0, 4));
+    } else {
+        set(h, 9, K(abea000));
+        set(h, 11, read_word(h, K(814cbac), x[9] + 0x870, 8));
+        set(h, 8, read_word(h, K(814cbb0), reg(h, 21, K(814cbb0)) + 0x8c0, 4));
+        set(h, 10, (uint32_t)(x[8] - 1) * UINT64_C(24));
+        set(h, 12, reg(h, 22, K(814cbc0)));
+        do {
+            write_word(h, K(814cbc4), reg(h, 23, K(814cbc4)) + x[10], 8, x[11]);
+            set(h, 11, x[23]);
+            set(h, 23, x[23] + 0x4000);
+            compare(h, x[12], 1, 32);
+            set(h, 12, (uint32_t)(x[12] - 1));
+        } while (x[12]);
+        set(h, 10, x[23] - 0x4000);
+        write_word(h, K(814cbdc), x[9] + 0x870, 8, x[10]);
+    }
+    set(h, 8, (uint32_t)(x[8] * reg(h, 22, K(814cbe0))));
+    set(h, 9, K(abea000));
+    write_word(h, K(814cbe8), x[9] + 0x878, 4, x[8]);
+    set(h, 8, K(abea880));
+    set(h, 9, 17);
+    write_word(h, K(814cbf8), x[8] + 8, 8, x[9]);
+    write_word(h, K(814cbfc), x[8], 8, 0);
+    set(h, 8, read_word(h, K(814cc00), reg(h, 20, K(814cc00)) + 0xe8, 8));
+    set(h, 9, K(79d8000));
+    write_word(h, K(814cc08), x[9] + 0x8d0, 8, x[8]);
+    set(h, 8, x[8] + 0x50000);
+    write_word(h, K(814cc10), x[20] + 0xe8, 8, x[8]);
+    write_word(h, K(814cc18), x[9] + 0x8d8, 8, x[8]);
+    U thread = 0;
+    if (!h->bus->action || !h->bus->action(h->bus->opaque, 8, K(814cc1c), UINT64_C(0xd538d088), &thread))
+        stop(h, 3, K(814cc1c), UINT64_C(0xd538d088), 0);
+    h->result->actions++;
+    set(h, 8, thread);
+    stop(h, 4, K(814cc20), K(814cc20), 0);
+}
+
+static void zero_prefix(Context *h) {
+    U *x = h->state.cpu.x;
+    U lr = reg(h, 30, K(7fc0c00));
+    if (!h->state.cpu.sp_known)
+        stop(h, 5, K(7fc0c00), 31, 8);
+    U signed_lr = h->state.cpu.sp;
+    if (!h->bus || !h->bus->action ||
+        !h->bus->action(h->bus->opaque, 17, K(7fc0c00), lr, &signed_lr))
+        stop(h, 3, K(7fc0c00), UINT64_C(0xd503237f), 0);
+    h->result->actions++;
+    set(h, 30, signed_lr);
+    /* Actual pre-index STP has no writeback when its first access faults. */
+    U stack = h->state.cpu.sp - 16;
+    write_word(h, K(7fc0c04), stack, 8, reg(h, 29, K(7fc0c04)));
+    write_word(h, K(7fc0c04), stack + 8, 8, reg(h, 30, K(7fc0c04)));
+    h->state.cpu.sp = stack;
+    set(h, 29, stack);
+    set(h, 2, reg(h, 1, K(7fc0c0c)));
+    set(h, 1, 0);
+    set(h, 3, reg(h, 0, K(7fc0c14)));
+    compare(h, x[2], 0x80, 64);
+    if (x[2] < 0x80)
+        stop(h, 3, K(7fc0d00), 0, 0);
+    zero_and_publish(h);
+}
+
+static void run(Context *h) {
+    U *x = h->state.cpu.x;
+    U stack = h->state.cpu.sp;
+    h->result->pp_attr_pa = reg(h, 0, K(8726c8c));
+    translate(h, K(814cab0));
+    set(h, 8, translation_result(h, K(814cab0), stack));
+    set(h, 9, K(79d8000));
+    write_word(h, K(814cac0), x[9] + 0x8a8, 8, x[8]);
+    h->result->pp_attr_va = x[8];
+    set(h, 8, read_word(h, K(814cac4), reg(h, 20, K(814cac4)) + 0xe8, 8));
+    set(h, 8, x[8] + ((U)(uint32_t)reg(h, 24, K(814cac8)) << 1));
+    set(h, 8, x[8] + 7);
+    set(h, 0, x[8] & ~UINT64_C(7));
+    h->result->pv_head_pa = x[0];
+    write_word(h, K(814cad4), x[20] + 0xe8, 8, x[0]);
+    write_word(h, K(814cad8), stack + 0x18, 8, 0);
+    set(h, 1, stack + 0x18);
+    call_translate(h, K(814cae4));
+    set(h, 8, translation_result(h, K(814cae4), stack));
+    set(h, 9, K(79d8000));
+    write_word(h, K(814caf4), x[9] + 0x8b0, 8, x[8]);
+    h->result->pv_head_va = x[8];
+    set(h, 8, read_word(h, K(814caf8), x[20] + 0xe8, 8));
+    set(h, 8, x[8] + reg(h, 26, K(814cafc)));
+    U before_rounding = x[8];
+    set(h, 8, adds(h, x[8], reg(h, 25, K(814cb00))));
+    if (x[8] < before_rounding)
+        stop(h, 3, K(814cc48), 0, 0);
+    set(h, 9, reg(h, 23, K(814cb08)) >> 24);
+    set(h, 9, (uint32_t)x[9] & UINT32_C(0xfffffffe));
+    set(h, 10, UINT32_C(0xd6e5));
+    set(h, 10, UINT32_C(0x6830d6e5));
+    set(h, 9, (U)(uint32_t)x[9] * (uint32_t)x[10]);
+    set(h, 9, x[9] >> 40);
+    set(h, 24, (uint32_t)((uint32_t)x[9] * (uint32_t)reg(h, 22, K(814cb20))));
+    set(h, 9, (uint32_t)(x[24] + 0x275));
+    set(h, 9, (U)(uint32_t)x[9] * (uint32_t)x[10]);
+    set(h, 22, x[9] >> 40);
+    set(h, 25, (uint32_t)(x[22] << 14));
+    h->result->ptd_pages = x[22];
+    h->result->ptd_bytes = x[25];
+    set(h, 0, x[8] & ~UINT64_C(0x3fff));
+    h->result->ptd_root_pa = x[0];
+    write_word(h, K(814cb38), x[20] + 0xe8, 8, x[0]);
+    write_word(h, K(814cb3c), stack + 0x18, 8, 0);
+    set(h, 1, stack + 0x18);
+    call_translate(h, K(814cb48));
+    set(h, 23, translation_result(h, K(814cb48), stack));
+    h->result->ptd_root_va = x[23];
+    set(h, 8, read_word(h, K(814cb54), x[20] + 0xe8, 8));
+    set(h, 9, 0x3fff);
+    set(h, 8, x[8] + x[25]);
+    before_rounding = x[8];
+    set(h, 8, adds(h, x[8], x[9]));
+    if (x[8] < before_rounding)
+        stop(h, 3, K(814cc4c), 0, 0);
+    set(h, 8, x[8] & ~UINT64_C(0x3fff));
+    write_word(h, K(814cb6c), x[20] + 0xe8, 8, x[8]);
+    write_word(h, K(814cb70), stack + 0x18, 8, 0);
+    set(h, 1, stack + 0x18);
+    set(h, 0, reg(h, 19, K(814cb78)));
+    h->result->clear_pa = x[0];
+    call_translate(h, K(814cb80));
+    set(h, 8, read_word(h, K(814cb80), stack + 0x18, 8));
+    set(h, 9, read_word(h, K(814cb84), x[20] + 0xe8, 8));
+    set(h, 1, x[9] - x[19]);
+    compare(h, x[0], 0, 32);
+    set(h, 0, (uint32_t)x[0] ? 0 : x[8]);
+    h->result->clear_va = x[0];
+    h->result->clear_bytes = x[1];
+    set(h, 30, K(814cb98));
+    zero_prefix(h);
+}
+
+/* Context is owned by the caller of setjmp; it remains defined after a
+ * longjmp. The pointer itself is never modified after setjmp. */
+static void execute(Context *h, U entry) {
+    if (!setjmp(h->fault)) {
+        for (unsigned j = 0; j < 31; j++) {
+            if (((h->state.cpu.known_mask >> j) & 1) != (h->state.origin[j] == 0))
+                stop(h, 5, entry, j, 8);
+        }
+        if (!h->state.cpu.sp_known)
+            stop(h, 5, entry, 31, 8);
+        if (entry == K(7fc0c20))
+            zero_and_publish(h);
+        else
+            run(h);
+    }
+}
+
+int vm_pmap_bootstrap_phystokv_reference(
+    const pmap_bootstrap_dt_bus *bus, U entry,
+    const pmap_bootstrap_dt_state *input, pmap_bootstrap_phystokv_result *result,
+    pmap_bootstrap_dt_state *out) {
+    if (!result)
+        return 4;
+    memset(result, 0, sizeof(*result));
+    Context h = {.bus = bus, .result = result};
+    if (input)
+        h.state = *input;
+    if (!input || (entry != K(8726c8c) && entry != K(7fc0c20))) {
+        result->status = 4;
+        result->stop = result->missing = entry;
+    } else {
+        execute(&h, entry);
+    }
+    h.state.cpu.q_known = (h.state.q_known_mask == UINT64_C(0xffffffff));
+    if (out)
+        *out = h.state;
+    return (int)result->status;
+}

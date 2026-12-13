@@ -26,9 +26,11 @@ typedef struct {
     unsigned status, returned;
 } pmap_bootstrap_dt_result;
 /* Actual8700A50 caller continuation, active SecureDT helpers and PV caller.
- * The inherited /defaults absence returns normally; NULL-node PV queries
- * execute their actual helper return paths. IO getter is real, and the
- * following8726C8C translation remains pending. No successful service. */
+ * Lookup handles path components and recursive sibling-subtree skipping;
+ * absent queries work for NULL and nonempty nodes. skip_returns counts
+ * both property-only and recursive subtree helper returns. IO getter is
+ * real; the following8726C8C translation remains pending. No successful
+ * service or host query result supplies a node/property. */
 int vm_pmap_bootstrap_dt_reference(const pmap_bootstrap_dt_bus *, mapper_word entry,
                                    const pmap_bootstrap_dt_state *, pmap_bootstrap_dt_result *,
                                    pmap_bootstrap_dt_state *);

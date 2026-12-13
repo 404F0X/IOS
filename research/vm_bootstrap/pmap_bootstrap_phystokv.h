@@ -1,0 +1,28 @@
+#ifndef VM_PMAP_BOOTSTRAP_PHYSTOKV_H
+#define VM_PMAP_BOOTSTRAP_PHYSTOKV_H
+
+#include "pmap_bootstrap_dt.h"
+
+typedef struct {
+    service_table_call pending;
+    mapper_word value, stop, missing, width, reads, writes, actions;
+    mapper_word translation_returns, translation_rows;
+    mapper_word pp_attr_pa, pp_attr_va, pv_head_pa, pv_head_va;
+    mapper_word ptd_root_pa, ptd_root_va, ptd_pages, ptd_bytes;
+    mapper_word clear_pa, clear_va, clear_bytes;
+    unsigned status, returned, clear_started;
+} pmap_bootstrap_phystokv_result;
+
+/* Same active caller at actual libsptm_phystokv@8726C8C. The typed state
+ * retains unknown register and stack origins. Translation reads its own raw
+ * published inventory, returns through its actual LR, then executes the
+ * pmap-data caller and the real zero-entry prefix. Missing storage remains
+ * a strict Bus write fault. Resume at 7FC0C20 with the faulting frame and
+ * supplied backing to execute large bzero, PTD publication and the first
+ * thread-register read. */
+int vm_pmap_bootstrap_phystokv_reference(
+    const pmap_bootstrap_dt_bus *, mapper_word entry,
+    const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,
+    pmap_bootstrap_dt_state *);
+
+#endif
