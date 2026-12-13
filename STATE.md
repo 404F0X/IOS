@@ -47,6 +47,7 @@
 - 87B68类型转换三case316新词通过，kind2→8真写metadata/PTE后停87824 DSB，kind不符跳过、零页诊断；未知X4未提升known，restricted保留8789C依赖；证据sptm_boot_retype_relocated.md及Q/sptm-boot-retype-relocated/checks.json。
 - 同layout库存→reserve新增3642词/总52710、300187访问/639996B全RAM/674PAC一致，4次预留后第5次6BAC0缺L2；原因是full-ram fixture工作区移入冷入口主动跳过的首32MiB，真实73878 producer从source21 BootKC-rs(30058F4000,3C000)自产映射内14页pool1；证据sptm_layout_reserve.md、sptm_boot_workspace.c及sptm_entry_tables.c。
 - 真实BootKC-rs query/clear→明确layout ABI→库存/2084次reserve全部接通，291912新词/643795访问/902312B全RAM/4859PAC一致，14页pool1用1页；同recipient再381词提交首descriptor两页PTE/refcount后停88208 DMB，总292293词/4872PAC通过；证据sptm_layout_source_workspace_check.md、sptm_layout_commit.md及两Q/checks.json。
+- 同recipient独立leaf_commit_barrier_domain串行软件域再2805词通过，三个descriptor/18页映射结束到89094，总295098词/645147访问/902312B全RAM/4973PAC；六屏障epoch与known CPU一致，事件logger重复仅离线纠正、guest/C均未重跑；证据sptm_layout_commit_serial.md及Q/sptm-layout-commit-serial-isolated/audit-v2/checks.json。
 - 8789C撤映射三case612新词通过，先清PTE再减页表页metadata+8；87B68→8789C另286词通过，kind2→1/PTE清零/ref2→1均实际提交后停8792C DSB，未知X4保留；证据sptm_boot_restrict_relocated.md、sptm_boot_retype_restrict.md及各Q/checks.json。
 - 同writer877A8→串行软件DSB→86C4C接通224新词/78访问/6PAC/85752B全RAM，停86EE0 action20前，emitted0；software_dsb_domain独立，硬件completion未知；证据sptm_permissions_tlb_relocated.md及Q/sptm-permissions-tlb-relocated/checks.json。
 - regions88618显式base/profile8三case234新词通过，真实PACIA(X16,X17)/AUTIBSP及合并库存保留，正常pending886A8→6D014 qsort；未知PACIA/零库存诊断准确，旧profile7独立；证据sptm_boot_regions_relocated_check.md及Q/sptm-boot-regions-relocated/C-v2/checks.json。

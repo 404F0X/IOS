@@ -31,7 +31,7 @@ def build(out):
     lib.vm_sptm_boot_layout_commit_state_at_reference.restype=C.c_int
     return lib
 
-def original(c,parent,t,out):
+def original(c,parent,t,out,*,serialized=False):
     source=inspect.getsource(reserve.original);real_inspect=inspect
     class WithBarriers:
         @staticmethod
@@ -43,15 +43,27 @@ def original(c,parent,t,out):
                 check="""  if op in('dmb','dsb','isb'):
    word=int.from_bytes(w[pc],'little');events.append(dict(kind=11,pc=pc,operand=word,known=False));strict.append([3,pc,word,0]);break
   try:u.emu_start(pc,0,count=1)"""
+                if serialized:
+                    check="""  if op in('dmb','dsb','isb'):
+   word=int.from_bytes(w[pc],'little');barrier_event=barriers.event(pc,word,accesses);events.append(barrier_event)
+   if not barrier_event['known']:strict.append([3,pc,word,0]);break
+  try:u.emu_start(pc,0,count=1)"""
                 patch="    text=text.replace('  try:u.emu_start(pc,0,count=1)',"+repr(check)+")\n"
+                if serialized:
+                    old=" initial=copy.deepcopy(resume['initial_frame'])if resume else frame();boundary="
+                    new=" from sptm_boot_barriers import SerialDomain\n barriers=SerialDomain(c)\n"+old
+                    patch+="    text=text.replace("+repr(old)+","+repr(new)+")\n"
                 assert marker in text;text=text.replace(marker,patch+marker)
             return text
     ns=dict(vars(reserve));ns['inspect']=WithBarriers
     exec(compile(source,__file__+':same-recipient-original','exec'),ns)
     cc=copy.deepcopy(c);cc['helper_abi']=copy.deepcopy(c['layout_abi'])
+    if serialized:
+        t=copy.deepcopy(t);last=t['architecture_events'].pop()
+        assert last==dict(kind=11,pc=live.fixups.base(c)+0x88208,operand=0xd5033bbf,known=False)
     return ns['original'](cc,parent,t,out)
 
-def continuation(c,lib):
+def continuation(c,lib,*,barriers=None):
     serial=live.fixups.main.image.vr.pl.serial
     def run(h):
         state=h['reserve_state'];previous=h['reserve_result'];B=live.fixups.base(c)
@@ -61,6 +73,10 @@ def continuation(c,lib):
         @Action
         def action(opaque,kind,pc,operand,out):
             if kind==11:
+                if barriers is not None:
+                    event=barriers.event(pc,operand,groups[0]);groups[2].append(event)
+                    if event['known']:out[0]=0;return 1
+                    groups[4].append([3,pc,operand,0]);return 0
                 groups[2].append(dict(kind=11,pc=pc,operand=operand,known=False))
                 groups[4].append([3,pc,operand,0]);return 0
             return old_action(opaque,kind,pc,operand,out)
@@ -76,7 +92,7 @@ def continuation(c,lib):
         return copy.deepcopy(data)
     return run
 
-def compare(c,t,own,out):
+def compare(c,t,own,out,*,serialized=False):
     r=own['result'];s=own['final_state'];errors=list(own['errors']);diff={}
     for key in('accesses','translated_accesses','architecture_events','overlays','standard_pauth_keys'):
         if t[key]!=own[key]:
@@ -93,12 +109,17 @@ def compare(c,t,own,out):
     if s['sp_known']and s['sp']!=f['sp']:errors.append('SP')
     if s['nzcv_known']and s['nzcv']!=f['nzcv']:errors.append('NZCV')
     B=live.fixups.base(c)
-    if t['strict'][0][:4]!=[3,B+0x88208,0xd5033bbf,0]or r['returned']:errors.append('first commit DMB boundary')
-    row=dict(status='FAIL'if errors else'PASS_LAYOUT_COMMIT_STRICT_DMB',errors=errors,
+    if serialized:
+        if r['status']or r['stop']!=B+0x89094 or r['returned']:errors.append('descriptor commit boundary')
+        barriers=[e for e in own['architecture_events']if e['kind']==11]
+        if len(barriers)!=2*r['commit_calls']or any(not e['known']for e in barriers):errors.append('software barrier retirement')
+    elif t['strict'][0][:4]!=[3,B+0x88208,0xd5033bbf,0]or r['returned']:errors.append('first commit DMB boundary')
+    row=dict(status='FAIL'if errors else('PASS_LAYOUT_COMMIT_SERIAL_DOMAIN'if serialized else'PASS_LAYOUT_COMMIT_STRICT_DMB'),errors=errors,
         new_original_words=t['newly_executed_words'],total_original_scope_words=t['instructions'],
         ordered_accesses=len(t['accesses']),PAuth_events=sum(e['kind']in(16,17,18,19)for e in t['architecture_events']),
         all_mutable_physical_bytes=sum(len(v['data'])//2 for v in t['overlays']),stop=hex(r['stop']),
         known_mask=hex(s['known_mask']),commit_calls=r['commit_calls'],pages_requested=r['pages_requested'],
+        serialized_software_domain=serialized,native_hardware_completion=False,
         same_live_layout_recipient=True,outer_layout_frame_active=True,
         target_RAM_or_CPU_imported_into_C=False,old_passed_guest_words_reexecuted=0,
         native_boot_admission=False,actual_main_caller_continuity=False)

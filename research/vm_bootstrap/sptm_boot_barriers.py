@@ -17,7 +17,10 @@ SITES={B+0x88208:0xd5033bbf,B+0x8820c:0xd5033fdf}
 class SerialDomain:
     """Derive ordering and context synchronization from this execution's writes."""
     def __init__(self,c):
-        self.known=c.get('barrier_domain')==PROFILE and not c.get('native_boot_admission',False)
+        self.known=c.get('leaf_commit_barrier_domain',c.get('barrier_domain'))==PROFILE and not c.get('native_boot_admission',False)
+        image_base=c.get('barrier_image_base',B)
+        self.sites={image_base+offset:word for offset,word in
+            ((0x88208,0xd5033bbf),(0x8820c,0xd5033fdf))}
         self.private=c.get('private_ranges',[])
         # Continuation callers derive these counters from their own witnessed
         # prefix. They describe software ordering, never a hardware completion.
@@ -30,7 +33,7 @@ class SerialDomain:
         self.fetch_epoch=state.get('fetch_epoch',0)
 
     def event(self,pc,word,accesses):
-        if not self.known or SITES.get(pc)!=word:
+        if not self.known or self.sites.get(pc)!=word:
             return dict(kind=11,pc=pc,operand=word,known=False)
         public=[row for row in accesses if not any(lo<=row[2]<hi for lo,hi in self.private)]
         beats=self.prior_accesses+sum((row[3]+7)//8 for row in public)
