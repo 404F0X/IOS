@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import struct
 
+import pmap_bootstrap_arm_cache as cache
+import pmap_bootstrap_arm_cpu_tail as cpu_tail
 import pmap_bootstrap_dt_check as dt
 import pmap_bootstrap_early_trace_check as early
 import pmap_bootstrap_startup_sort_check as sort
@@ -107,8 +109,33 @@ def authenticate(machine, c, pc, word, pointer, modifier, events):
     return dest
 
 
+def system_write(c, events, kind, pc, word, operand):
+    if kind == 34:
+        assert pc == B + 0x814FB4C and word == operand == 0xD500419F
+        c["architecture"]["pan"] = 1
+    elif kind == 32 and pc in cpu_tail.WRITES:
+        expected, name = cpu_tail.WRITES[pc]
+        assert word == expected
+        c["architecture"][name] = operand
+    elif kind == 32:
+        assert cache.SELECTORS[pc] == (word, word & 31)
+    else:
+        assert kind == 33 and cache.ISBS[pc] == word == operand
+        pending = events[-1]
+        assert pending["kind"] == 32 and pending["pc"] == pc - 4
+        c["architecture"]["csselr_el1"] = pending["operand"]
+    events.append(dict(kind=kind, pc=pc, word=word, operand=operand))
+    return True
+
+
 def original(c, words, decoded, *, limit=20000):
     def system(machine, pc, op, word, events):
+        if op == "msr" and pc == B + 0x814FB4C:
+            return system_write(c, events, 34, pc, word, word)
+        if op == "msr":
+            return system_write(c, events, 32, pc, word, machine.reg_read(GPR[word & 31]))
+        if op == "isb":
+            return system_write(c, events, 33, pc, word, word)
         if op == "pacia":
             signed = clock.sign(machine, c, pc, word, machine.reg_read(GPR[16]),
                                 machine.reg_read(GPR[17]), events)
@@ -131,6 +158,8 @@ def original(c, words, decoded, *, limit=20000):
 
 
 def action(machine, c, words, events, kind, pc, operand, output):
+    if kind in (32, 33, 34):
+        return system_write(c, events, kind, pc, int.from_bytes(words[pc], "little"), operand)
     if kind == 31:
         word = int.from_bytes(words[pc], "little")
         output[0] = authenticate(machine, c, pc, word, operand, output[0], events)

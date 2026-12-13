@@ -63,7 +63,16 @@ typedef struct {
  * 8736B94 consumes the published timeouts and the running RTC divisor.
  * The early LOCKS callbacks publish attributes, compact IDs, lock
  * objects, hash buckets and the master SMR worker. At 8730D00 the
- * dispatcher commits its upper phase and restores the arm_init caller. */
+ * dispatcher commits its upper phase and restores the arm_init caller.
+ * 814FAB4 and 814FAB8 enter timer_call_init and cpu_init. The latter
+ * resumes at 8153034 (MIDR), 81544FC (CLIDR), 8153064 (DFR0),
+ * 81679C8 and 81679E0 (PMCR1/0). Action 8 reads a register, 32
+ * writes the source GPR and 33 synchronizes a cache selection.
+ * 814FABC starts the boot processor set. 8038A50 resumes the DAIF
+ * read before membership publication. 814FAC0 uses the recovered
+ * X20/X21 to select a memory limit. 814FB4C records the immediate
+ * PAN write (action 34) and calls arm_vm_init. Its prefix at 814FEDC
+ * uses the caller's BootArgs and translation rows through 8150028. */
 int vm_pmap_bootstrap_phystokv_reference(
     const pmap_bootstrap_dt_bus *, mapper_word entry,
     const pmap_bootstrap_dt_state *, pmap_bootstrap_phystokv_result *,

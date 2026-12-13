@@ -101,7 +101,7 @@ def bind_tunables(k, out, rows, defaults):
     return (tw | dw | cw | lw, td | dd | cd | ld, cold), declarations
 
 
-def run(out, lib, bound, pair):
+def run(out, lib, bound, pair, *, missing_register=None):
     words, decoded, cold = bound
     co = out / "C-v1"
     co.mkdir(parents=True, exist_ok=True)
@@ -111,21 +111,30 @@ def run(out, lib, bound, pair):
         c["blocks"] = cpu.blocks(cells)
     tc, cc = pair
     tp = out / "step-target.json.gz"
-    if tp.exists():
+    saved_target = tp.exists()
+    if saved_target:
         assert load(out / "input.json.gz") == tc
         target = load(tp)
     else:
         compressed(out / "input.json.gz", tc)
         target = dispatch.original(tc, words, decoded, limit=150000)
-        assert target["status"] == 0 and target["stop"] == tc["stop_pc"], (
-            hex(target["stop"]), target["strict"], target["pending"][:1]
-        )
+    if missing_register is None:
+        expected = (0, tc["stop_pc"], [])
+    else:
+        word = int.from_bytes(words[missing_register], "little")
+        assert decoded[missing_register][0] == "mrs"
+        expected = (3, missing_register, [[3, missing_register, word, 0]])
+    assert (target["status"], target["stop"], target["strict"]) == expected, (
+        hex(target["stop"]), target["strict"], target["pending"][:1]
+    )
+    if not saved_target:
         compressed(tp, dict(target, architecture=tc["architecture"]))
         print(out.name, "guest", target["instructions"], hex(target["stop"]))
     compressed(co / "own-input.json.gz", cc)
     own = phys.reference(lib, cc, words, system_action=dispatch.action, sequence=True)
     compressed(co / "step-C.json.gz", dict(own, architecture=cc["architecture"]))
     report = phys.compare_state(cc, target, own, co / "difference.json", target_input=tc)
+    assert target.get("architecture", tc["architecture"]) == cc["architecture"]
     report.update(entry=hex(cc["entry"]), stop=hex(target["stop"]), native_boot_admission=False)
     return target, own, report
 

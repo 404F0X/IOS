@@ -178,7 +178,8 @@ def inputs(parent, clock, own, denominator, cold, stop):
 
 
 def sign(machine, c, pc, word, pointer, modifier, events):
-    assert pc in (B + 0x814FA5C, B + 0x8730C10, B + 0x84979BC) and word == 0xDAC10230
+    assert pc - B in (0x814FA5C, 0x8730C10, 0x84979BC, 0x807AC1C,
+                      0x8038960, 0x80389B0, 0x80389FC) and word == 0xDAC10230
     assert c["callback_signing"] == "software-APIA-zero-EnIA"
     core, ar = machine._pac_cpu, pte.ar
     core.cpr_write(3, 0, 1, 0, 0, c["pauth"]["sctlr_el1"] | (1 << 31))

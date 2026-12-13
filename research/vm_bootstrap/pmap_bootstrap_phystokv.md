@@ -675,6 +675,113 @@ callers. The C side also restores its opaque register origins. Continue
 from `arm-init-return/{step-target.json.gz,C-v1/step-C.json.gz}` at
 814FAB4, the call to `timer_call_init` in `arm_init_sptm.c:725`.
 
+### CPU6 timers, identity and cache geometry
+
+`pmap_bootstrap_arm_init_check.py` resumes both actors from their own
+LOCKS return. Outputs live under `cpu-selection/arm-init/`. The target
+executes the 21G93 kernel words. The public 10063.141.1 tree provides
+the algorithms in `kern/timer_call.c`, `arm64/cpu.c`, `arm/cpuid.c`
+and `arm/machine_cpuid.c`. The CPU6 tree, single-CPU execution and
+software register inputs are carried in the saved input files.
+
+| Stage | Original words | Ordered accesses | State at the next PC |
+| --- | ---: | ---: | --- |
+| timer-call | 405 | 148 | 814FAB8, global timer queue and callback published |
+| cpu-before-midr | 27 | 14 | 8153034, CPU6 local queue initialized, MIDR missing |
+| donan-p | 87 | 20 | 81544FC, type 2 claimed, CLIDR missing |
+| cache-l2-16way | 87 | 22 | 8153064, 64 colors, DFR0 missing |
+| cache-l2-8way | 87 | 22 | 8153064, 128 colors, DFR0 missing |
+| cpu-running | 41 | 17 | 81679AC, CPU6 running, X0 points to BootCpuData |
+| pmc-restore | 7 | 4 | 81679C8, CPU snapshots written to PMC0 and PMC1, PMCR1 missing |
+| cpu-return | 54 | 8 | 814FABC, mt_cpu_up returned to arm_init |
+| processor | 206 | 157 | 8043138, master processor and first pset linked |
+| running-timers | 119 | 107 | 8038A50, three running timers initialized, DAIF missing |
+| processor-return | 119 | 66 | 814FAC0, CPU6 published and caller restored |
+| vm-call | 3379 | 618 | 814FEDC, arm_vm_init receives the memory cap and BootArgs pointer |
+| vm-entry | 111 | 52 | 8150028, memory bounds and root translation published |
+
+The actual `longterm` lookup misses. The disabled threshold still leads
+to queue and callback initialization. At 24 MHz the 10 µs adjustment is
+240 ticks and the 400/40 µs scan limits convert to 9600/960 ticks.
+The independent conversion check uses the kernel's nanosecond tables.
+
+The first hardware boundary is the MIDR read. In the `donan-p` child,
+[m1n1](https://github.com/AsahiLinux/m1n1/blob/1c6e5d8914628250709350418546f6bdc426f8cd/src/midr.h#L46-L47)
+and [Linux](https://github.com/torvalds/linux/blob/e1a93c1918306748a44cba93fdb3acc0cbfc2c68/arch/arm64/include/asm/cputype.h#L166)
+identify the performance core as part 0x053. Linux's
+[model encoding](https://github.com/torvalds/linux/blob/e1a93c1918306748a44cba93fdb3acc0cbfc2c68/arch/arm64/include/asm/cputype.h#L43-L52)
+gives 0x610F0530 under mask 0xFF0FFFF0. The projection uses zero for
+the unknown variant and revision. XNU replaces the architecture
+nibble with 0xD. The [T8132 device tree](https://github.com/torvalds/linux/blob/e1a93c1918306748a44cba93fdb3acc0cbfc2c68/arch/arm64/boot/dts/apple/t8132.dtsi#L126-L182)
+supplies P0 affinity 0x10100. The AND at 8154494 leaves 0x100, matching
+the seventh probe of the iPad table. The type bitmap changes from 0 to 4
+before the first CLIDR read. Cache slot ABEB98C is still invalid here.
+
+The two sibling cache projections share the DTS capacities of 128 KiB
+L1D, 192 KiB L1I and 16 MiB L2. The CPU6 row independently supplies
+the L2 size. Both choose split L1, unified L2, 128-byte lines, 8/12
+L1D/L1I ways and zero policy bits. Each CSSELR write takes effect at
+its ISB. Selectors 0, 2, 1 read L1D, L2, L1I respectively. Cache
+capacity alone leaves the page color count undetermined, since XNU uses
+`L2 bytes / L2 ways / 16384`. RETAB authenticates the destination and
+retains the signed X30. The continuation uses the 16-way branch and an
+asymmetric DFR0 test vector to check the order of both SIMD lanes. XNU
+publishes subtype 2 and transfers the inherited sleep token 0x50535553
+to the previous-token field. Physical MIDR stepping, cache register
+contents and debug resource counts remain unobserved.
+
+The monotonic counter path restores the two 64-bit snapshots at
+BootCpuData + 0x240 and + 0x248. The `cpu-return` branch sets both
+software PMCR inputs to zero. The original KPC query reads its
+compiler-initialized data and returns zero. The authenticated return
+restores SP 7E7F00. This path models register contents, with no elapsed
+hardware counter increments.
+
+The first processor set takes its cluster identifier (1) and type (2)
+from the published boot cluster. The existing node lock and thread's
+preemption depth are used in the serialized single-CPU transaction.
+Five global queue heads link to themselves. The master processor
+AB4C028 has CPU identifier 6 and points to pset0 at AB52400.
+`sched_update_pset_load_average` observes zero available CPUs before
+membership publication and takes its early return. The three running
+timers receive callbacks 80377AC, 804BC08 and 8126DD0, each with the
+master processor argument and the unset deadline.
+
+### From processor_init to the memory layout entry
+
+The earlier CPU6 caller carried opaque X20 and X21. The independent
+`caller-x20` and `caller-x21` inputs execute their last address definitions
+at 814F86C and 814F75C–814F760 (three instructions). Their results resolve
+the two tagged slots of the active processor_init frame at SP+0x20 and
+SP+0x18. The live registers still contain the processor and pset pointers
+until the original epilogue restores 7AD5000 and AB28000. The DAIF input
+is the previous software AP projection 0x3C0, read separately from each
+`thread/ap/mapped` endpoint. The pset low/high IDs are both 6, count is 1,
+and its four membership masks are 0x40. The head, tail and array slot 6
+all contain AB4C028. The thread's preemption count returns to zero.
+
+The command line contains `cpumask=64`. The original scalar parser and
+SecureDT services find neither a `maxmem` override nor a `hw.memsize`
+property under `/defaults`. The caller passes X0=0 (uncapped) and
+X1=79D89E8, the same BootArgs pointer held by PE_state. The 24 MHz RTC
+produces a six-second acknowledgement timeout of 144000000 ticks.
+
+The typed adaptation of `arm_vm_handoff.c:memory_prefix` uses the current
+stack, signed return, saved origins and the existing `call_translate`.
+The software BootArgs supply 0x20001234 bytes, 0x20000000 after rounding
+the end down to a 16 KiB boundary, and 0x28000000 in the separate actual-size
+field. The second of two software rows translates root PA 0x3000048000
+to VA 0xFFFFFE0040048000. These values describe the software memory map.
+The saved layout entry at SP 7E7E40 has 426252 known RAM bytes and 88
+bytes with symbolic origins.
+
+The 12 stages on the 16-way path total 4642 original instructions and
+1233 ordered accesses. The sibling 8-way run and two isolated address
+definitions bring the full comparison to 4732 instructions and 1255
+accesses. Resume the layout step from `arm-init/vm-entry/step-target.json.gz`
+and `arm-init/vm-entry/C-v1/step-C.json.gz`. The earlier independent
+Mach-O layout implementation is in `arm_vm_layout.c`.
+
 ## First registration and the guarded entry
 
 `sptm_register_cpu_entry.c` implements the actual first registration call

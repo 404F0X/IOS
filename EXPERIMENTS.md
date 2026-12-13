@@ -1885,3 +1885,23 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 - 251–568连续68286词/32187访存，Compatibility清槽后ID0仍占用，55属性及262具名组，compact count/first-free=263。569–806连续12982词/7520访存，238把锁、180处计数器共223次更新。
 - 807–810连续11159词/6443访存，workload组ID52，512+64个哈希桶自链，主SMR worker=AB48100。收尾31词/22访存将phase=3，游标AC73E48，双端各自恢复排序前SP、X19–X29，C端恢复符号来源，返回814FAB4。
 - 假设：同一arm_init从814FAB4进入timer_call_init@807AB04，cpumask=64不命中其参数，沿807AE78回到807ABCC；以真实24MHz状态和返回814FAB8为判据，若依赖其他输入或访问分歧则保留首次边界。
+- timer_call_init@807AB04经807AE78返回814FAB8，405词/148访存匹配，24MHz下past-deadline=240，长定时器队列已初始化，扫描预算9600/960 ticks。
+- 假设：继承timer-call返回现场，cpu_init可初始化CPU6本地定时器队列，第一次缺值在8153034的MIDR_EL1。双端须同址同指令请求输入，若更早出现分歧则保留现场。
+- cpu_init首段27词/14访存匹配，CPU6类型0x0100000C、本地队列AB4C740已初始化。原指令与C均在8153034请求MIDR_EL1，两份暂停帧各自保留。
+- 假设：按m1n1及Linux的T8132 Donan P型号投影MIDR，并用Linux的P0亲和号，固件按低16位查找应命中iPad表第6行，置位4后首次缺值为CLIDR_EL1。若行号、类型、位图或暂停地址有异则排除此投影。
+- Donan P 投影下两端87词/20访存，XNU写CPUID=0x610D0530，0x10100经低16位得到0x100，第7次读取命中CPU6，cluster_type=2，bitmap=4，停81544FC。
+- 假设：由T8132 DTS给定的L1D/L1I/L2容量固定，令L2分别16路与8路，按公开cpuid.c对16KiB页着色应分别得64和128。双端预期按CSSELR 0→2→1读取并认证返回，首次未提供的输入是8153064的DFR0；任一处不同则检查首处分歧。
+- 两组do_cacheid各87词/22访存，CSSELR=0→2→1，返回8153064且X30保留签名。L2容量均16MiB，16路/8路投影分别得到64/128色，数据不足以选定真机色数。
+- 假设：在16路软件分支提供可区分两条SIMD通道的DFR0测试输入，cpu_init应发布4/6对调试资源，CPU6 subtype=2、running=1，迁移原睡眠令牌并把BootCpuData交给mt_cpu_up。两端的指令终点、内存或来源不同即排除。
+- cpu_init余段41词/17访存到81679AC，DFR0测试向量写4/6，subtype=2，running=1，原0x50535553移至last并清当前令牌。
+- 假设：mt_cpu_up先恢复本CPU的两份计数器快照，首次缺值为PMCR1。提供显式软件初值后，真实KPC冷状态应查询得0，再按两次读改写返回814FABC。用顺序、查询值及恢复栈作为判据。
+- 两份PMC快照恢复后7词/4访存于81679C8请求PMCR1。软件PMCR0/1初值0分支54词/8访存，kpc_get_running=0，mt_cpu_up返回814FABC，SP恢复7E7F00。
+- 假设：processor_bootstrap按固件boot_cluster=1和master_cpu=6选择启动处理器集合，发布五个队列并进入8043138；此时可用CPU交集应为0，直接返回后初始化3个运行定时器，直到读取DAIF。若锁、拓扑或交集不同则检查第一处差异。
+- processor_bootstrap 206词/157访存到8043138，cluster 1/type 2、CPU6、pset与5队列一致。调度首次可用位图交集为0，直接返回；119词/107访存后3个定时器已发布，两端停8038A50的DAIF读取。
+- 假设：814F75C/760和814F86C给出调用者X21/X20的最后定义，分别代入两端当前processor_init栈上对应的有类型保存槽。软件DAIF=0x3C0时，CPU6应作为首个成员发布，返回814FAC0后由原栈恢复两个地址，若来源或列表/位图不符则停止在首处分歧。
+- X20/X21最后定义分别执行1/2词，双端得到7AD5000及AB28000。processor_init当前帧仍在SP+20与SP+18保留两份完整来源标签。
+- 假设：CPU6组合树只给cpumask=64，复用启动参数解析和SecureDT查找后，maxmem与hw.memsize均缺省，24MHz应给出144000000 ticks，arm_vm_init应收到0和当前PE_state.bootArgs。按原指令比较参数、分支及地址，遇到不同路径保留现场。
+- 两端各复用ap/mapped已存软件DAIF=0x3C0，processor_init尾段119词/66访存返回814FAC0，四份成员位图为0x40，首尾与processor_array[6]均指向master，原栈恢复X20和X21。
+- 假设：沿同一个arm_vm_init调用帧，BootArgs给出的0x20001234按16KiB对齐成0x20000000，0x28000000实际容量字段单列；已有两行物理映射应在第2行完成根地址转换，交接8150028。若字段缺失或解析不符，保留当前输入。
+- maxmem/hw.memsize均缺省，3379词/618访存到814FEDC，X0=0，X1=79D89E8，超时144000000 ticks。arm_vm_init前缀111词/52访存到8150028，软件BootArgs按16KiB对齐得0x20000000，第2行映射根PA 0x3000048000到VA FFFFFE0040048000，已知RAM 426252B，符号88B。
+- 下一个实验：将vm-entry双端各自的SP、X23、已发布的全局区和有类型栈衔接arm_vm_layout。预期按当前KC头和命令发现段及节，首个缺失的fileset来源或实际全局写入偏差作为边界。

@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import struct
 
+import pmap_bootstrap_arm_cache as cache
+import pmap_bootstrap_arm_cpu as arm_cpu
+import pmap_bootstrap_arm_cpu_tail as cpu_tail
+import pmap_bootstrap_arm_processor as processor
+import pmap_bootstrap_arm_processor_publish as publish
 import pmap_bootstrap_timebase_check as clock
 from pmap_bootstrap_cpu_selection_check import B, compressed, cpu, group, load, memory, phys, pte, save
 
@@ -13,6 +18,13 @@ INDEX, RECORD = B + 0x7A78DB0, B + 0xAC10000
 SAMPLE = 0x100000  # research/xnu_trace/check.py, first explicit software timestamp
 LABEL = b"kernel_startup_bootstrap"
 REGISTERS = {
+    **arm_cpu.REGISTERS,
+    **cpu_tail.READS,
+    **processor.REGISTERS,
+    **publish.REGISTERS,
+    B + 0x8038A4C: (0xD538D096, "tpidr_el1"),
+    B + 0x8038A50: (0xD53B4228, "daif"),
+    **cache.REGISTERS,
     TPIDR: (0xD538D089, "tpidr_el1"),
     B + 0x872CE20: (0xD538D089, "tpidr_el1"),
     B + 0x8730A04: (0xD538D088, "tpidr_el1"),
@@ -71,12 +83,18 @@ def inputs(parent, own, cold, continuation):
 def sysread(c, pc, word, events):
     expected, name = REGISTERS[pc]
     assert word == expected
-    if name == "tpidr_el1":
-        value = c["architecture"][name]
-    else:
+    bank = c["architecture"]
+    if name == "cntvctss_el0":
         used = any(e["pc"] == COUNTER and e["known"] for e in events)
         value = None if used else c.get("sample")
+    elif name == "ccsidr_el1":
+        assert events[-1]["kind"] == 33 and events[-1]["pc"] == pc - 4
+        value = bank.get(name, {}).get(str(bank["csselr_el1"]))
+    else:
+        value = bank.get(name)
     event = dict(kind=8, pc=pc, operand=word, known=value is not None)
+    if name == "ccsidr_el1":
+        event["selector"] = bank["csselr_el1"]
     if value is not None:
         event["value"] = value
     events.append(event)

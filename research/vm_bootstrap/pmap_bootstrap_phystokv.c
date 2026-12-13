@@ -348,7 +348,7 @@ static U cpu_action(Context *h, unsigned kind, U pc, U word) {
         input = reg(h, 0, pc);
     if (kind == 27)
         input = reg(h, 2, pc);
-    if (kind == 29)
+    if (kind == 29 || kind == 32)
         input = reg(h, word & 31, pc);
     if (!h->bus || !h->bus->action ||
         !h->bus->action(h->bus->opaque, kind, pc, input, &value))
@@ -1194,6 +1194,15 @@ static void startup_lock_add(Context *h, U pc, U address, unsigned dest, U value
 
 #include "pmap_bootstrap_startup_locks.inc"
 #include "pmap_bootstrap_startup_lock_tail.inc"
+#include "pmap_bootstrap_arm_timer.inc"
+#include "pmap_bootstrap_arm_cpu.inc"
+#include "pmap_bootstrap_arm_cache.inc"
+#include "pmap_bootstrap_arm_cpu_tail.inc"
+#include "pmap_bootstrap_arm_processor.inc"
+#include "pmap_bootstrap_arm_processor_publish.inc"
+#include "pmap_bootstrap_arm_running_timers.inc"
+#include "pmap_bootstrap_arm_maxmem.inc"
+#include "pmap_bootstrap_arm_vm_entry.inc"
 
 /* The fourth startup record requests /defaults and a named property.
  * Both calls run on this stack via vm_pmap_bootstrap_dt_service. */
@@ -1369,10 +1378,43 @@ static void startup_kprintf_config(Context *h) {
     h->result->returned = 1;
 }
 
+/* arm_init_sptm.c: the two live arguments at the call to arm_vm_init. */
+static void arm_vm_call(Context *h) {
+    cpu_action(h, 34, K(814fb4c), UINT64_C(0xd500419f));
+    set(h, 1, K(79d89e8));
+    set(h, 0, reg(h, 19, K(814fb58)));
+    set(h, 30, K(814fb60));
+    h->result->stop = K(814fedc);
+}
+
 typedef void (*StartupHandler)(Context *);
 
 static StartupHandler startup_handler(U entry) {
     switch (entry) {
+    case K(807ab04): return arm_timer_call_init;
+    case K(8152fbc): return arm_cpu_init;
+    case K(8153034): return arm_cpu_id;
+    case K(8154464): return arm_cache_init;
+    case K(81544fc): return arm_cache_geometry;
+    case K(8153064): return arm_cpu_after_cache;
+    case K(81679ac): return arm_cpu_tail;
+    case K(81679c8): return arm_cpu_tail_modes;
+    case K(81679e0): return arm_cpu_tail_enable;
+    case K(8038514): return arm_processor_bootstrap;
+    case K(8043138): return arm_first_load_average;
+    case K(8038900): return arm_running_timers;
+    case K(8038a50): return arm_processor_daif;
+    case K(8038a54): return arm_processor_publish;
+    case K(814fac0): return arm_maxmem;
+    case K(814faf8): return arm_maxmem_after_default;
+    case K(814fb14): return arm_maxmem_finish;
+    case K(8701ae0): return arm_maxmem_default;
+    case K(8701b20): return arm_maxmem_default_lookup;
+    case K(8701b50): return arm_maxmem_default_property;
+    case K(8701b7c): return arm_maxmem_default_iokit;
+    case K(8701b94): return arm_maxmem_default_copied;
+    case K(814fb4c): return arm_vm_call;
+    case K(814fedc): return arm_vm_entry;
     case K(8730cf4): return advance_startup_record;
     case K(8730d00): return finish_startup_dispatch;
     case K(8730e98): return startup_tunable;
@@ -1425,8 +1467,25 @@ static void execute(Context *h, U entry, int follow_tunables, StartupHandler han
             handler(h);
             return;
         }
+        if (entry == K(814fab4) || entry == K(814fab8) || entry == K(814fabc)) {
+            const U targets[] = {K(807ab04), K(8152fbc), K(8038514)};
+            set(h, 30, entry + 4);
+            h->result->stop = targets[(entry - K(814fab4)) / 4];
+            return;
+        }
         if (entry == K(7fc5a44)) {
             set_current_thread(h);
+            return;
+        }
+        /* Last definitions retained in the arm_init caller's registers. */
+        if (entry == K(814f75c)) {
+            set(h, 21, K(ab28000));
+            h->result->stop = K(814f764);
+            return;
+        }
+        if (entry == K(814f86c)) {
+            set(h, 20, K(7ad5000));
+            h->result->stop = K(814f870);
             return;
         }
         if (entry == K(814f96c)) {
@@ -1512,9 +1571,11 @@ static int run_reference(
     if (!input || (!handler && entry != K(8726c8c) && entry != K(7fc0c20) && entry != K(814cc1c) &&
                    entry != K(8726880) && entry != K(814ed38) &&
                    entry != K(814f984) && entry != K(814f9a4) && entry != K(814f9fc) &&
+                   entry != K(814f75c) && entry != K(814f86c) &&
                    entry != K(814f96c) && entry != K(814fa50) &&
                    entry != K(814fa7c) && entry != K(841b9ac) && entry != K(7fc5a44) &&
-                   entry != K(814fab0) && entry != K(8730c20) &&
+                   entry != K(814fab0) && entry != K(814fab4) && entry != K(814fab8) &&
+                   entry != K(814fabc) && entry != K(8730c20) &&
                    entry != K(8730c94) && entry != K(8730cc4) &&
                    entry != K(8730de8) && entry != K(8730e0c))) {
         result->status = 4;
