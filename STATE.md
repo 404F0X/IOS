@@ -42,6 +42,7 @@
 - 活跃layout88A78→88D1C的新workspace/metadata实现通过两局部case5153词及完整软件RAM17990词，生成256KiB metadata/19个descriptor页kind/16个metadata页kind，4094DCZVA、349572B全RAM及knownCPU匹配；证据sptm_boot_layout_workspace_relocated.md。
 - 同layout recipient首BL88D1C→87334→88D20接通，新1396词/总19386词、264730访问/365956B全RAM通过，PA30086A4000、85PAuth/4094DCZVA；是函数ABI，actualmain=false；初版统计标签已离线纠正，证据sptm_layout_first_allocation.md及Q/sptm-layout-first-allocation/report-v2/checks.json。
 - 同recipient续88D20→88F14通过新增29682词/总49068词、295686访问/607228B全RAM/647PAuth；自产root30086A8000/second30086AC000/pool2十页、254空闲节点/10记录，外层帧活跃；证据sptm_boot_layout_inventory_relocated.md及Q/sptm-layout-inventory/C-v1/checks.json。
+- table reserve/commit显式base/profile8三scope3290新词通过，真分配两页并发布leaf/refcount后严格停88208 DMB；leaf/writer三scope342词通过，writer先87820写PTE再停87824 DSB；全RAM/PAC/knownCPU一致，证据sptm_boot_tables_relocated.md、sptm_page_permissions_relocated.md及各Q/C-v1/checks.json。
 - 显式同cold原m1n1 masked域连续CTRR→post新增62词（9261原词仅续接）通过：2074访问/321PAC/16vendor/320494B全RAM及source/alias相同，十二寄存器写后真RETAB返回；实际top=RAMend导致AVAILABLE零页884C4→94A84，firstAvail已提交、库存仍20；证据sptm_main_ctrr_cold_source.md。
 - linked DT init→CTRR→post→layout同recipient8576词通过phase5→7→15→63，下一88A78缺59250/8；旧workspace producer已实现但尚未接该caller；证据sptm_dt_initialize.md及composed/checks.json。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
