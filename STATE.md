@@ -71,7 +71,7 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- AP CPU6/pmap_data5988词已过，仍8727330缺IO表；file-computed/unpublished DT的BootKC入口4472词自产F0=FFFFFE003BF48000，constructor ABI/GEXIT2776词到真实KC映射。XNU入口/source VBAR/双SP/首fixup4681词及后继12325000词原/C已过，停A8C8458；750DC..75D50仍ABI间隙，native AP未接。750DC caller128词过三次注册后停75120，X28缺outer73670自产A53F8。证据sptm_xnu_startup.md与Q/sptm-boot-entry-targets/。
+- AP CPU6/pmap_data5988词已过，仍8727330缺IO表；file-computed/unpublished DT的BootKC入口4472词自产F0=FFFFFE003BF48000，constructor ABI/GEXIT2776词到真实KC映射。XNU入口/source VBAR/双SP/首fixup4681词及后继20825000词原/C已过，停A8C83D8；750DC..75D50仍ABI间隙，native AP未接。750DC caller128词过三次注册后停75120，X28缺outer73670自产A53F8。证据sptm_xnu_startup.md与Q/sptm-boot-entry-targets/。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
