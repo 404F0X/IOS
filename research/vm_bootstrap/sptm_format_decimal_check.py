@@ -1,4 +1,4 @@
-"""Actual NVMe788A4 formatter recipient ->788A8, without caller/prefix replay."""
+"""Actual6CEF0 decimal recipient and explicit software string-format ABIs."""
 from __future__ import annotations
 
 import argparse
@@ -6,6 +6,7 @@ import copy
 import ctypes as C
 from pathlib import Path
 import re
+import traceback
 
 import sptm_nvme_initialize_check as previous
 from sptm_loader_backing import LoaderBacking
@@ -17,7 +18,8 @@ PARENT = previous.OUT
 START, END = 0x6CEF0, 0x788A8
 RANGES = ((0x6CEF0, 0x6CF14), (0x6CED4, 0x6CEF0),
           (0x6C1A4, 0x6C6D4), (0x6C840, 0x6CED4),
-          (0x6BB30, 0x6BB54), (0x6BCD0, 0x6BD04), (0x6DC28, 0x6DC30))
+          (0x6BB30, 0x6BB54), (0x6BCD0, 0x6BD04), (0x6DC28, 0x6DC30),
+          (0x6C100, 0x6C160), (0x6DC9C, 0x6DCA4))
 # Each range below is an admitted original basic block, not a captured trace.
 BLOCKS = ((0x6CED4, 0x6CF14), (0x6C1A4, 0x6C29C), (0x6C2B8, 0x6C2D4),
           (0x6C2F4, 0x6C358), (0x6C36C, 0x6C394), (0x6C534, 0x6C540),
@@ -25,7 +27,9 @@ BLOCKS = ((0x6CED4, 0x6CF14), (0x6C1A4, 0x6C29C), (0x6C2B8, 0x6C2D4),
           (0x6CA30, 0x6CA58), (0x6CA70, 0x6CAC4), (0x6CBB0, 0x6CCA8),
           (0x6CCC4, 0x6CCD8),
           (0x6CD4C, 0x6CD94), (0x6CD94, 0x6CDD8), (0x6CE1C, 0x6CE2C),
-          (0x6CEA0, 0x6CEB4), (0x6CEB4, 0x6CED4))
+          (0x6CEA0, 0x6CEB4), (0x6CEB4, 0x6CED4),
+          (0x6C540, 0x6C590), (0x6C5F8, 0x6C624), (0x6CE64, 0x6CE74),
+          (0x6C100, 0x6C160), (0x6DC9C, 0x6DCA4))
 
 
 def instruction_rows(case, ranges=BLOCKS):
@@ -84,6 +88,21 @@ def emit(case):
 
     def code(ins):
         op, args = ins.mnemonic, ins.operands
+        vector = {
+            0x6C110: "load_vector(h,2,reg(h,3));set(h,3,reg(h,3)+16);",
+            0x6C11C: "load_vector(h,1,reg(h,3));",
+            0x6C120: "vector_or(h,1);",
+            0x6C130: "set(h,1,reg(h,1)+16);load_q0(h,reg(h,1));",
+            0x6C134: "vector_min(h);",
+            0x6C138: "set(h,2,(uint32_t)vector_low(h,1));",
+            0x6C140: "h->q1[0]=h->q1[1]=0;h->q1_known=1;",
+            0x6C144: "vector_cmhi(h);",
+            0x6C148: "vector_or(h,2);",
+            0x6C14C: "vector_min(h);",
+            0x6C150: "set(h,2,(uint32_t)vector_low(h,1));",
+        }
+        if ins.address in vector:
+            return vector[ins.address]
         if op in ("nop", "bti"):
             return ""
         if op in ("adr", "adrp"):
@@ -268,16 +287,167 @@ def audit(case, original_parent, C_parent, target, own):
         Q1_Q31_unchanged=True, SIMD_exported=False, original_prefix_words_reexecuted=0)
 
 
+STRING_FORMATS = {"offset": 0x7D90, "mask": 0x7D9E, "value": 0x7DAA}
+STRING_OUT = stacks.init.cpu.Q / "sptm-boot-region-transition-live/prepare-ctrr/string-format"
+
+
+def string_input(case, saved, own, parent, name):
+    """Only the format pointer and one own va_list word are software inputs."""
+    from sptm_entry_tables_check import walk
+
+    branch = copy.deepcopy(saved)
+    state = branch["final_state"] if own else branch["frame"]
+    base = io.f.base(case)
+    assert (branch["result"]["stop"] if own else branch["stop"]) == base + START
+    assert state["x"][1:4] == [32, 0, 32] and state["x"][30] == base + END
+    state["x"][4] = base + STRING_FORMATS[name]
+    if own:
+        state["known_mask"] |= 1 << 4
+    reader = stacks.init.cpu.backing(case, branch)
+    try:
+        root = branch["software_cpu_bank_after"]["ttbr1_el1"]
+        va = state["x"][5]
+        pa, path = walk(reader, root, va)
+        assert pa is not None and pa & 0x3FFF <= 0x3FF8
+        before = reader.read(pa, 8)
+        prefix = base + 0x7CE9
+        prefix_pa, prefix_path = walk(reader, root, prefix)
+        assert reader.read(prefix_pa, 13) == b"cache-status\0"
+        reader.write(pa, prefix.to_bytes(8, "little"))
+        branch["overlays"] = reader.state()["overlays"]
+    finally:
+        reader.close()
+    branch.update(actual_main=False, native_boot_admission=False,
+        software_format_input=True, function_ABI=dict(parent=str(parent),
+            entry=base + START, return_pc=base + END,
+            format=base + STRING_FORMATS[name], prefix=prefix,
+            prefix_bytes="cache-status", prefix_physical=prefix_pa,
+            prefix_path=prefix_path, declared_registers=[4],
+            va_list_input=dict(virtual=va, physical=pa, path=path,
+                before=before.hex(), after=prefix.to_bytes(8, "little").hex()),
+            scope="explicit software formatter ABI; own SP/buffer/keys/roots/caller LR",
+            runtime_DT_or_device_inputs=False, old_guest_prefix_words_executed=0))
+    return branch
+
+
+def string_carry(saved, data):
+    data = carry(saved, data)
+    data.update(actual_main=False, native_boot_admission=False,
+        software_format_input=True, function_ABI=copy.deepcopy(saved["function_ABI"]))
+    return data
+
+
+def string_audit(case, original_input, C_input, target, own, name):
+    from sptm_entry_tables_check import walk
+
+    expected = ("cache-status-reg-" + name).encode() + b"\0"
+    base = io.f.base(case)
+    result = own["result"]
+    assert result["status"] == 0 and result["returned"] and result["stop"] == base + END
+    assert result["value"] == len(expected) - 1
+    for saved, initial in ((target, original_input), (own, C_input)):
+        output = saved["final_state"] if "final_state" in saved else saved["frame"]
+        entry = initial["final_state"] if "final_state" in initial else initial["frame"]
+        assert output["sp"] == entry["sp"]
+        reader = stacks.init.cpu.backing(case, saved)
+        try:
+            pa, _ = walk(reader, saved["software_cpu_bank_after"]["ttbr1_el1"], entry["x"][0])
+            assert reader.read(pa, len(expected)) == expected
+        finally:
+            reader.close()
+        assert saved["post_guard"] == initial["post_guard"]
+    assert target["frame"]["q"][96:] == original_input["frame"]["q"][96:]
+    return dict(string=expected[:-1].decode(), length=len(expected)-1,
+        format="%s-reg-" + name, prefix="cache-status", capacity=32,
+        software_format_input=True, actual_main=False, native_boot_admission=False,
+        runtime_DT_or_device_inputs=False, original_prefix_words_reexecuted=0,
+        Q3_Q31_unchanged=True, SIMD_exported=False,
+        original_SIMD_consumed="real strlen6C100 Q0/Q1/Q2 and mask tables")
+
+
+def run_strings(parent=PARENT, out=STRING_OUT, targets_only=False):
+    parent, out = Path(parent), Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    case = copy.deepcopy(load(parent / "input.json.gz"))
+    for span in RANGES:
+        if list(span) not in case["helper_ranges"]:
+            case["helper_ranges"].append(list(span))
+    case["context_scope"] = "explicit software6CEF0 string register-name formatter ABI"
+    save(out / "source.json", bind(case))
+    save(out / "experiment.json", dict(parent=str(parent), actual_main=False,
+        hypothesis="original%s branch formats the three register names from fixed raw cache-status",
+        expected="own ordered accesses/fullRAM/knownCPU/PAC match with actual SIMD strlen",
+        reject="host formatting, copied target bytes/registers, device input or old decimal replay",
+        selected_input="X4 format pointer plus one8-byte own va_list software word",
+        old_guest_prefix_words_executed=0))
+    actors = {False: load(parent / "target.json.gz"), True: load(parent / "C-v1/C.json.gz")}
+    reports = []
+    for name in STRING_FORMATS:
+        folder, co = out / name, out / name / "C-v1"
+        co.mkdir(parents=True, exist_ok=True)
+        ip = folder / "input.json.gz"
+        if not ip.exists():
+            compressed(ip, case)
+        assert load(ip) == case
+        for own in (False, True):
+            directory = co if own else folder / "original"
+            directory.mkdir(exist_ok=True)
+            path = directory / "input-state.json.gz"
+            if not path.exists():
+                compressed(path, string_input(case, actors[own], own, parent, name))
+        cp, tp = co / "C.json.gz", folder / "target.json.gz"
+        if not targets_only and not cp.exists():
+            saved = load(co / "input-state.json.gz")
+            data = string_carry(saved, reference(case, saved, co))
+            if data["errors"] or data["result"]["status"] or not data["result"]["returned"]:
+                index = len(list(co.glob("failed-C-*.json.gz"))) + 1
+                compressed(co / ("failed-C-%03d.json.gz" % index), data)
+                raise AssertionError((name, data["errors"], data["result"]))
+            compressed(cp, data)
+        if not tp.exists():
+            saved = load(folder / "original/input-state.json.gz")
+            compressed(tp, string_carry(saved, io.original(case, saved, START, END)))
+        if targets_only:
+            continue
+        target, own = load(tp), load(cp)
+        report = stacks.init.cpu.compare_state(target, own)
+        report.update(status="PASS", **string_audit(case,
+            load(folder / "original/input-state.json.gz"), load(co / "input-state.json.gz"),
+            target, own, name))
+        save(co / "checks.json", report)
+        save(folder / "checks.json", report)
+        reports.append(report)
+        print(name, report["instructions"], report["accesses"], report["architecture_events"],
+            report["string"], report["stop"], flush=True)
+    if not targets_only:
+        summary = dict(status="PASS_SPTM_STRING_REGISTER_FORMAT_ABI", reports=reports,
+            original_words=sum(row["instructions"] for row in reports),
+            accesses=sum(row["accesses"] for row in reports),
+            actual_main=False, software_format_input=True, old_decimal_cases_reexecuted=0)
+        save(out / "checks.json", summary)
+        return summary
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--parent", type=Path, default=PARENT)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--targets-only", action="store_true")
     parser.add_argument("--emit", action="store_true", help="emit fixed original-PC C from only the declared basic blocks")
+    parser.add_argument("--strings", action="store_true", help="run only new explicit software%%s register-name inputs")
     args = parser.parse_args()
     case = copy.deepcopy(load(args.parent / "input.json.gz"))
     if args.emit:
         emit(case)
+        return
+    if args.strings:
+        out = args.output or STRING_OUT
+        try:
+            run_strings(args.parent, out, args.targets_only)
+        except Exception:
+            out.mkdir(parents=True, exist_ok=True)
+            save(out / "failure.json", dict(traceback=traceback.format_exc(), saved_targets_preserved=True))
+            raise
         return
     out = args.output or args.parent / "format"
     co = out / "C-v1"

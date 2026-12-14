@@ -1,4 +1,4 @@
-/* Finite actual6CEF0 signed-decimal formatter, preserving source word PCs. */
+/* Finite actual6CEF0 decimal/string formatter, preserving source word PCs. */
 #include "sptm_format_decimal.h"
 #include "sptm_main_bootargs.h"
 #include <setjmp.h>
@@ -9,8 +9,8 @@ typedef struct {
     const mapper_bus *bus;
     sptm_boot_allocate_state s;
     sptm_io_ranges_result *r;
-    U base,pc,ret,q0[2];
-    unsigned q0_known,slots;
+    U base,pc,ret,q0[2],q1[2],q2[2];
+    unsigned q0_known,q1_known,q2_known,slots;
     struct { U address; unsigned known; } saved[64];
     jmp_buf fault;
 } Context;
@@ -76,6 +76,37 @@ static void store_q0(Context*h,U address) {
     if(!h->q0_known)halt(h,5,h->pc,33,16);
     write_word(h,address,8,h->q0[0]);write_word(h,address+8,8,h->q0[1]);
 }
+static U *vector(Context*h,unsigned n) {
+    unsigned known=n==0?h->q0_known:n==1?h->q1_known:h->q2_known;
+    if(!known)halt(h,5,h->pc,33+n,16);
+    return n==0?h->q0:n==1?h->q1:h->q2;
+}
+static void load_vector(Context*h,unsigned n,U address) {
+    U a=read_word(h,address,8),b=read_word(h,address+8,8);
+    U *q=n==1?h->q1:h->q2;q[0]=a;q[1]=b;
+    if(n==1)h->q1_known=1;else h->q2_known=1;
+}
+static U vector_low(Context*h,unsigned n) { return vector(h,n)[0]; }
+static void vector_or(Context*h,unsigned source) {
+    U *a=vector(h,0),*b=vector(h,source);a[0]|=b[0];a[1]|=b[1];
+}
+static void vector_min(Context*h) {
+    U *q=vector(h,0);unsigned minimum=255;
+    for(unsigned i=0;i<16;i++){
+        unsigned byte=(unsigned)(q[i/8]>>((i%8)*8))&255;
+        if(byte<minimum)minimum=byte;
+    }
+    h->q1[0]=minimum;h->q1[1]=0;h->q1_known=1;
+}
+static void vector_cmhi(Context*h) {
+    U *a=vector(h,0),*b=vector(h,1),out[2]={0};
+    for(unsigned i=0;i<16;i++){
+        unsigned shift=(i%8)*8;
+        if(((a[i/8]>>shift)&255)>((b[i/8]>>shift)&255))
+            out[i/8]|=UINT64_C(255)<<shift;
+    }
+    a[0]=out[0];a[1]=out[1];
+}
 static void flags(Context*h,U value){h->s.nzcv=value;h->s.nzcv_known=1;}
 static U sub_flags(Context*h,U a,U b,unsigned bits) {
     U mask=bits==32?UINT64_C(0xffffffff):UINT64_MAX;a&=mask;b&=mask;
@@ -135,6 +166,30 @@ static void execute(Context*h) {
         U next=h->pc+4;
         switch(h->pc-h->base){
 /* BEGIN FIXED ORIGINAL WORDS */
+        case 0x6c100: /* D503237F pacibsp  */ set(h,30,action(h,17,UINT64_C(0xd503237f),reg(h,30),reg(h,31))); break;
+        case 0x6c104: /* 927CEC01 and x1, x0, #0xfffffffffffffff0 */ set(h,1,reg(h,0)&UINT64_C(0xfffffffffffffff0)); break;
+        case 0x6c108: /* 3DC00020 ldr q0, [x1] */ load_q0(h,reg(h,1)); break;
+        case 0x6c10c: /* 10FFF9A3 adr x3, #0x6c040 */ set(h,3,S(6c040)); break;
+        case 0x6c110: /* 3CC10462 ldr q2, [x3], #0x10 */ load_vector(h,2,reg(h,3));set(h,3,reg(h,3)+16); break;
+        case 0x6c114: /* 92400C02 and x2, x0, #0xf */ set(h,2,reg(h,0)&UINT64_C(0xf)); break;
+        case 0x6c118: /* CB020063 sub x3, x3, x2 */ set(h,3,reg(h,3)-reg(h,2)); break;
+        case 0x6c11c: /* 3DC00061 ldr q1, [x3] */ load_vector(h,1,reg(h,3)); break;
+        case 0x6c120: /* 4EA11C00 orr v0.16b, v0.16b, v1.16b */ vector_or(h,1); break;
+        case 0x6c124: /* 14000004 b #0x6c134 */ next=S(6c134); break;
+        case 0x6c128: /* D503201F nop  */  break;
+        case 0x6c12c: /* D503201F nop  */  break;
+        case 0x6c130: /* 3CC10C20 ldr q0, [x1, #0x10]! */ set(h,1,reg(h,1)+16);load_q0(h,reg(h,1)); break;
+        case 0x6c134: /* 6E31A801 uminv b1, v0.16b */ vector_min(h); break;
+        case 0x6c138: /* 1E260022 fmov w2, s1 */ set(h,2,(uint32_t)vector_low(h,1)); break;
+        case 0x6c13c: /* 35FFFFA2 cbnz w2, #0x6c130 */ if((uint32_t)reg(h,2)!=0)next=S(6c130); break;
+        case 0x6c140: /* 6E211C21 eor v1.16b, v1.16b, v1.16b */ h->q1[0]=h->q1[1]=0;h->q1_known=1; break;
+        case 0x6c144: /* 6E213400 cmhi v0.16b, v0.16b, v1.16b */ vector_cmhi(h); break;
+        case 0x6c148: /* 4EA21C00 orr v0.16b, v0.16b, v2.16b */ vector_or(h,2); break;
+        case 0x6c14c: /* 6E31A801 uminv b1, v0.16b */ vector_min(h); break;
+        case 0x6c150: /* 1E260022 fmov w2, s1 */ set(h,2,(uint32_t)vector_low(h,1)); break;
+        case 0x6c154: /* CB000020 sub x0, x1, x0 */ set(h,0,reg(h,1)-reg(h,0)); break;
+        case 0x6c158: /* 8B020000 add x0, x0, x2 */ set(h,0,reg(h,0)+reg(h,2)); break;
+        case 0x6c15c: /* D65F0FFF retab  */ next=action(h,18,UINT64_C(0xd65f0fff),reg(h,30),reg(h,31)); break;
         case 0x6c1a4: /* D503237F pacibsp  */ set(h,30,action(h,17,UINT64_C(0xd503237f),reg(h,30),reg(h,31))); break;
         case 0x6c1a8: /* D102C3FF sub sp, sp, #0xb0 */ set(h,31,reg(h,31)-UINT64_C(0xb0)); break;
         case 0x6c1ac: /* A9056FFC stp x28, x27, [sp, #0x50] */ spill(h,reg(h,31)+80,28,27); break;
@@ -242,6 +297,37 @@ static void execute(Context*h) {
         case 0x6c534: /* 940000E8 bl #0x6c8d4 */ set(h,30,next);next=S(6c8d4); break;
         case 0x6c538: /* 3707EC80 tbnz w0, #0, #0x6c2c8 */ if(((uint32_t)reg(h,0)&BIT(0)))next=S(6c2c8); break;
         case 0x6c53c: /* 14000051 b #0x6c680 */ next=S(6c680); break;
+        case 0x6c540: /* D503249F bti j */  break;
+        case 0x6c544: /* 721E051F tst w8, #0xc */ logical(h,(uint32_t)reg(h,8)&UINT64_C(0xc),32); break;
+        case 0x6c548: /* 540009C1 b.ne #0x6c680 */ if(cond(h,1))next=S(6c680); break;
+        case 0x6c54c: /* 794027E9 ldrh w9, [sp, #0x12] */ set(h,9,(uint32_t)(read_word(h,reg(h,31)+18,2))); break;
+        case 0x6c550: /* 35000989 cbnz w9, #0x6c680 */ if((uint32_t)reg(h,9)!=0)next=S(6c680); break;
+        case 0x6c554: /* 94000244 bl #0x6ce64 */ set(h,30,next);next=S(6ce64); break;
+        case 0x6c558: /* F9400134 ldr x20, [x9] */ set(h,20,read_word(h,reg(h,9),8)); break;
+        case 0x6c55c: /* B5000114 cbnz x20, #0x6c57c */ if(reg(h,20)!=0)next=S(6c57c); break;
+        case 0x6c560: /* AA1B03F4 mov x20, x27 */ move(h,20,27); break;
+        case 0x6c564: /* 370000C8 tbnz w8, #0, #0x6c57c */ if(((uint32_t)reg(h,8)&BIT(0)))next=S(6c57c); break;
+        case 0x6c568: /* 32000108 orr w8, w8, #1 */ set(h,8,(uint32_t)((uint32_t)reg(h,8)|UINT64_C(0x1))); break;
+        case 0x6c56c: /* 390043E8 strb w8, [sp, #0x10] */ write_word(h,reg(h,31)+16,1,(uint32_t)reg(h,8)); break;
+        case 0x6c570: /* 528000C9 mov w9, #6 */ set(h,9,(uint32_t)(UINT64_C(0x6))); break;
+        case 0x6c574: /* B9001BE9 str w9, [sp, #0x18] */ write_word(h,reg(h,31)+24,4,(uint32_t)reg(h,9)); break;
+        case 0x6c578: /* AA1B03F4 mov x20, x27 */ move(h,20,27); break;
+        case 0x6c57c: /* 370002E8 tbnz w8, #0, #0x6c5d8 */ if(((uint32_t)reg(h,8)&BIT(0)))next=S(6c5d8); break;
+        case 0x6c580: /* AA1403E0 mov x0, x20 */ move(h,0,20); break;
+        case 0x6c584: /* 940005C6 bl #0x6dc9c */ set(h,30,next);next=S(6dc9c); break;
+        case 0x6c588: /* AA0003E5 mov x5, x0 */ move(h,5,0); break;
+        case 0x6c58c: /* 1400001B b #0x6c5f8 */ next=S(6c5f8); break;
+        case 0x6c5f8: /* 8B050288 add x8, x20, x5 */ set(h,8,reg(h,20)+reg(h,5)); break;
+        case 0x6c5fc: /* EB08029F cmp x20, x8 */ (void)sub_flags(h,reg(h,20),reg(h,8),64); break;
+        case 0x6c600: /* 54000668 b.hi #0x6c6cc */ if(cond(h,8))next=S(6c6cc); break;
+        case 0x6c604: /* 910083E0 add x0, sp, #0x20 */ set(h,0,reg(h,31)+UINT64_C(0x20)); break;
+        case 0x6c608: /* 910043E1 add x1, sp, #0x10 */ set(h,1,reg(h,31)+UINT64_C(0x10)); break;
+        case 0x6c60c: /* D2800002 mov x2, #0 */ set(h,2,UINT64_C(0x0)); break;
+        case 0x6c610: /* D2800003 mov x3, #0 */ set(h,3,UINT64_C(0x0)); break;
+        case 0x6c614: /* AA1403E4 mov x4, x20 */ move(h,4,20); break;
+        case 0x6c618: /* 94000166 bl #0x6cbb0 */ set(h,30,next);next=S(6cbb0); break;
+        case 0x6c61c: /* 3707E560 tbnz w0, #0, #0x6c2c8 */ if(((uint32_t)reg(h,0)&BIT(0)))next=S(6c2c8); break;
+        case 0x6c620: /* 14000018 b #0x6c680 */ next=S(6c680); break;
         case 0x6c654: /* 394083E8 ldrb w8, [sp, #0x20] */ set(h,8,(uint32_t)(read_word(h,reg(h,31)+32,1))); break;
         case 0x6c658: /* 350001A8 cbnz w8, #0x6c68c */ if((uint32_t)reg(h,8)!=0)next=S(6c68c); break;
         case 0x6c65c: /* A94323E9 ldp x9, x8, [sp, #0x30] */ pair_load(h,reg(h,31)+48,9,8); break;
@@ -509,6 +595,10 @@ static void execute(Context*h) {
         case 0x6ce20: /* 91002109 add x9, x8, #8 */ set(h,9,reg(h,8)+UINT64_C(0x8)); break;
         case 0x6ce24: /* F90023E9 str x9, [sp, #0x40] */ write_word(h,reg(h,31)+64,8,reg(h,9)); break;
         case 0x6ce28: /* D65F03C0 ret  */ next=reg(h,30); break;
+        case 0x6ce64: /* F94023E9 ldr x9, [sp, #0x40] */ set(h,9,read_word(h,reg(h,31)+64,8)); break;
+        case 0x6ce68: /* 9100212A add x10, x9, #8 */ set(h,10,reg(h,9)+UINT64_C(0x8)); break;
+        case 0x6ce6c: /* F90023EA str x10, [sp, #0x40] */ write_word(h,reg(h,31)+64,8,reg(h,10)); break;
+        case 0x6ce70: /* D65F03C0 ret  */ next=reg(h,30); break;
         case 0x6cea0: /* F940068A ldr x10, [x20, #8] */ set(h,10,read_word(h,reg(h,20)+8,8)); break;
         case 0x6cea4: /* 8B090149 add x9, x10, x9 */ set(h,9,reg(h,10)+reg(h,9)); break;
         case 0x6cea8: /* 8B080140 add x0, x10, x8 */ set(h,0,reg(h,10)+reg(h,8)); break;
@@ -538,6 +628,8 @@ static void execute(Context*h) {
         case 0x6cf08: /* B6F00050 tbz x16, #0x3e, #0x6cf10 */ if(!(reg(h,16)&BIT(62)))next=S(6cf10); break;
         case 0x6cf0c: /* D4388E20 brk #0xc471 */ halt(h,3,h->pc,UINT64_C(0xd4388e20),0); break;
         case 0x6cf10: /* 17FFFFF1 b #0x6ced4 */ next=S(6ced4); break;
+        case 0x6dc9c: /* D503245F bti c */  break;
+        case 0x6dca0: /* 17FFF918 b #0x6c100 */ next=S(6c100); break;
 /* END FIXED ORIGINAL WORDS */
         default:halt(h,4,h->pc,h->pc,0);
         }

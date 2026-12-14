@@ -65,11 +65,40 @@ mutable bytes. This isolated call branches off before the main layout
 continuation. See `Q/sptm-boot-region-transition-live/lock-regs-tree`
 and its `lookup` subdirectory.
 
-The extended setup API covers 268 instruction sites. The register parser,
-AMCC child parser and formatting wrapper cover 127, 99 and 15 additional
-sites. The latter three have static word and compile checks. Executing
-the success path requires runtime configuration and the remaining copy
-and formatting services. The initialized flag remains unpublished here.
+The same early recipients also support two isolated parser experiments.
+Each actor computes the AMCC address from its own serialized tree and
+checks that address against its own earlier lookup. The parser arguments
+are declared explicitly. The main caller still needs runtime configuration.
+
+| Static input | Original instructions | Accesses | Architecture events | Observed result |
+|---|---:|---:|---:|---|
+| amcc-ctrr-a | 548 | 189 | 17 | Missing page-size-shift |
+| amcc-ctrr-b | 786 | 272 | 27 | Missing page-size-shift |
+| amcc-ctrr-c | 1,024 | 355 | 37 | Missing page-size-shift |
+| amcc-ctrr-d | 1,262 | 438 | 47 | Missing page-size-shift |
+| cache-status-reg-offset on amcc | 969 | 334 | 25 | Required property diagnostic |
+| enable-reg-offset on amcc-ctrr-a | 959 | 336 | 26 | Optional property absent, normal return |
+
+The six comparisons include all ordered accesses, translations, known
+registers, SP, flags, architecture events and mutable memory. Record
+writes total zero. The two name lookups include the formatter's real
+wrapper, string scan and output buffer. The formatter retains private
+SIMD state. The comparison covers its memory effects and GPR outputs.
+The first lookup and these six calls collectively exercise 50 of 268
+setup sites, 57 of 127 register parser sites, 36 of 99 child parser
+sites and all 15 wrapper sites. These counts use unique instruction
+addresses within each function. Full configuration publication remains
+pending. Evidence is under `lock-regs-children` and `lock-regs-properties`.
+
+The main branch continues independently through the first layout and
+page tables. Its 47 table segments include one re-executed segment of
+172,344 instructions. Ordered input checks allow reuse of the other
+5,903,175 instructions. The independent C side reproduces 2,577,598
+memory accesses, 149,518 architecture events and 13,287 distinct mapped
+pages. After relocation, the second initialization consumes the expanded
+20,564-byte software ADT. CPU 0 lookup returns with the original 572
+bytes still at offset 1,864 on both sides. See `lock-regs-tables`,
+`lock-regs-context`, `lock-regs-relocate` and `lock-regs-io/cpu`.
 
 Evidence is in `Q/sptm-boot-region-transition-live`, its `retype` and
 `retype/tlb` children. The checkers preserve both actors' complete input
