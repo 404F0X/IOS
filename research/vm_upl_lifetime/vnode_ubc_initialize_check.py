@@ -44,7 +44,7 @@ class Result(C.Structure):
 
 
 def build(out):
-    sources = ['vnode_ubc_initialize', 'object_lock', 'object_unlock', 'abort_finish',
+    sources = ['vnode_ubc_initialize', 'vnode_reference', 'object_lock', 'object_unlock', 'abort_finish',
                'abort_range', 'error_completion', '../vm_bootstrap/object_initialize',
                'mount_initialize', 'vnode_mount_associate', 'page_release', 'delayed_queue', 'delayed_work']
     library = out / 'ubc.so'

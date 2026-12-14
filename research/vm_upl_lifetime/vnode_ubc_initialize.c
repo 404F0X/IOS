@@ -3,6 +3,7 @@
 #include "object_lock.h"
 #include "object_unlock.h"
 #include "vnode_mount_associate.h"
+#include "vnode_reference.h"
 #include "../vm_bootstrap/object_initialize.h"
 #include <setjmp.h>
 #include <string.h>
@@ -290,6 +291,69 @@ static void mount_vreg(Host *h, const U x[31], U sp){
         .defined_argument_mask=15,.arguments={name,length,hash,0}
     };
     boundary(h,K(8189944));
+}
+
+static void mark_file_cache(Host *h, U object){
+    if(!object)return;
+    h->state->object=object;
+    lock_object(h,K(80e9f58),K(80bd2ec));
+    if(read_at(h,K(80bd2f4),K(7a67c70),1)){
+        U flags=read_at(h,K(80bd2fc),object+0xac,4);
+        if(!(flags&0x02000000)){
+            write_at(h,K(80bd308),object+0xac,4,flags|0x02000000);
+            U pages=read_at(h,K(80bd30c),object+0x2c,4);
+            U total=read_at(h,K(80bd314),K(aba0c00),4);
+            write_at(h,K(80bd34c),K(aba0c00),4,total+pages);
+        }
+    }
+    unlock_object(h,K(81a4814));
+}
+
+static void apply_creation_policy(Host *h, U vp){
+    vfs_vnode_reference_result context;
+    vfs_vnode_reference(h->bus,K(8090af4),0,K(81a4760),1,NULL,NULL,&context);
+    h->result->reads+=context.reads;
+    h->result->writes+=context.writes;
+    h->result->actions+=context.actions;
+    if(context.status || !context.returned){
+        h->result->pending=context.pending;
+        stop(h,context.status ? context.status : 4,context.stop,context.missing,context.width);
+    }
+    U process=read_at(h,K(81a4760),context.value+0x18,8);
+    if(!process)boundary(h,K(81a49fc));
+    U rapid=read_at(h,K(81a4768),process+0x45a,1)&0x40;
+    if(!rapid){
+        U thread=0;
+        const mapper_bus *bus=h->bus;
+        if(!bus->action || !bus->action(bus->opaque,MAPPER_MRS,K(81a4770),UINT64_C(0xd538d088),&thread))
+            stop(h,3,K(81a4770),UINT64_C(0xd538d088),0);
+        h->result->actions++;
+        rapid=read_at(h,K(81a4774),thread+0x669,1)&0xc;
+    }
+    if(rapid){
+        U flags=read_at(h,K(81a4780),vp+0x54,4);
+        write_at(h,K(81a4788),vp+0x54,4,flags|0x10);
+    }
+    U mode=read_at(h,K(81a4790),K(7a67c70),1);
+    if(mode==1)boundary(h,K(81a47a4));
+    if(mode!=2 || read_at(h,K(81a47d8),vp+0x70,2)!=1)return;
+    U ubc=read_at(h,K(81a47e8),vp+0x78,8);
+    mark_file_cache(h,ubc ? read_at(h,K(81a4800),ubc+8,8) : 0);
+}
+
+int vnode_ubc_complete_reference(const mapper_bus *bus, const U x[31],
+    U caller_pc, unsigned profile, vnode_ubc_state *state, U *value, vnode_ubc_result *result){
+    if(!result)return 4;
+    memset(result,0,sizeof(*result));
+    Host h={.bus=bus,.state=state,.result=result};
+    if(setjmp(h.escape))return (int)result->status;
+    if(!x || !state || !value)boundary(&h,K(8090af4));
+    if(profile!=7)stop(&h,3,K(8090af4),profile,0);
+    apply_creation_policy(&h,x[21]);
+    if((uint32_t)x[19])boundary(&h,K(81a4818));
+    *value=0;
+    result->stop=caller_pc;
+    return 0;
 }
 
 int vnode_ubc_initialize_reference(const mapper_bus *bus, U entry,

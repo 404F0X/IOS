@@ -18,6 +18,8 @@ typedef struct {
  * describes that block, independently of vnode_initialize's later result.
  * 81A9158 follows an ordinary existing vnode through v_data publication
  * at 81A3F9C. Success here has stop=81A3FA0 and returned=0.
+ * A70949C consumes the errno and SP+A0 vnode slot, tags and links the
+ * vnode to X28, then stops at A709694 with value=vnode, returned=0.
  * Profile7 is the inherited inactive-PAuth software
  * CPU ABI, not native authentication or allocation success.
  */

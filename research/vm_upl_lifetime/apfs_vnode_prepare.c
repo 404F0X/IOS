@@ -171,8 +171,23 @@ static void publish_vnode(H *h){
  h->r->stop=K(81a3fa0);
 }
 
+/* vnode_initialize returns an errno, with the vnode in the stack slot. */
+static void link_resource_vnode(H *h){
+    if((uint32_t)h->x[0])stop(h,4,K(a7094a0),K(a7094a0),0);
+    wr(h,K(a709674),h->sp+0x30,8,h->x[26]);
+    U vnode=rd(h,K(a709678),h->sp+0xa0,8);
+    wr(h,K(a70967c),h->sp+0xa0,8,0);
+    wr(h,K(a709680),h->x[22],8,0);
+    wr(h,K(81d1cc4),vnode+0x72,2,25);
+    wr(h,K(a709690),h->x[28]+0x20,8,vnode);
+    h->r->node=h->x[28];
+    h->r->value=vnode;
+    h->r->stop=K(a709694);
+}
+
 static void run(H*h,U entry){
  U*s=h->x;
+ if(entry==K(a70949c)){link_resource_vnode(h);return;}
  if(entry==K(81a9158)){publish_vnode(h);return;}
  if(entry==K(a70938c)){select_resource_name(h);return;}
  if(entry==K(a709414)){resource_params(h);return;}

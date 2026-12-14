@@ -102,8 +102,8 @@ strict、architecture事件、设备访问和pending ABI一起比较；callee-sa
 独立格式化器用例见 [apfs_resource_name.md](apfs_resource_name.md)。
 
 原生前驱仍缺 scratch、key 分配、`A79E7B8` 的 zone `AE14D28`、查询上下文、
-B-tree 元数据及 `vnode_create_empty` 的产物。后续还有 `vnode_initialize` 返回与
-`A709690` 写回 fsnode+20。
+B-tree 元数据及 `vnode_create_empty` 的产物。下文给出从显式空 vnode 到
+`A709690` 写回 fsnode+20 的执行结果。
 
 ## 从 VREG 到 UBC 和命名 VM 对象
 
@@ -165,3 +165,25 @@ flags 0。对应 `vfs_subr.c:7122–7163`。证据在
 比较失败也记录同值写回。目标与 C 的有序访问、架构事件、私有栈外内存和
 停点一致。证据在 `vfs-crc-table` 和 `vfs-string-cache` 下各侧的输入与输出。
 后续 vnode 创建流程从 `vnode-publication` 接续，保留首次查找的单个引用。
+
+### XNU 返回与 APFS 双向关联
+
+`vnode_ubc_complete_check.py` 在 `8090AF4` 引入既有的 thread_ro 软件输入，
+把其线程指针指向同侧的 VFS 调用线程。进程与线程的快速老化标志是显式输入。
+普通、进程置位、线程置位三条路径分别执行 202、201、205 条原指令，比较
+35、36、37 次有序访问。后两条都置 vnode 标志 0x10，进程已置位时跳过
+线程标志读取。三条路径均恢复 SP 并以 X0=0 返回 `A70949C`。
+
+镜像中 `secluded_for_filecache` 初值为 2。VREG 从本侧 vnode→UBC→control
+取得之前创建的 VM 对象，持锁将 +AC 从 0xC0080 改为 0x20C0080。
+新增对象驻留页数为 0，累计值写回 0。参照 `bsd/vfs/vfs_subr.c:7176–7233`
+及 `osfmk/vm/memory_object.c:1707–1738`。
+
+`apfs_vnode_link_check.py` 从普通返回现场接续。此前选名入口只保留了格式化
+所需寄存器，因此按 `A709084` 的 X4→X22 约定显式提供外层槽，初值来自本侧
+空 vnode。X26、X28 取自同侧参数阶段。fsnode+20 的初始八字节由构造器
+`A708E50/54` 的两次跨字段写入组成。返回后读取 SP+A0，清空该槽及外层槽，
+由 `81D1CC4` 写入标签 25（`bsd/sys/vnode.h:118` 的 VT_APFS），最后
+`A709690` 写 fsnode+20。vnode+E0 与 fsnode+20 已互指。共 12 条原指令、
+6 次可见访问，停在 `A709694`。后继分支还需要 APFS 元数据查询结果和标志。
+证据位于 `vnode-ubc-complete`、`apfs-vnode-link`。

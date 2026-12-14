@@ -22,4 +22,9 @@ typedef struct {
 int vnode_ubc_initialize_reference(const mapper_bus *, mapper_word entry,
     const mapper_word registers[31], mapper_word sp, unsigned profile,
     vnode_ubc_state *, vnode_ubc_result *);
+/* From vfs_context_current on the named VREG path. caller_pc is the
+ * saved vnode_initialize LR. On success value receives the APFS return. */
+int vnode_ubc_complete_reference(const mapper_bus *, const mapper_word registers[31],
+    mapper_word caller_pc, unsigned profile, vnode_ubc_state *, mapper_word *value,
+    vnode_ubc_result *);
 #endif
