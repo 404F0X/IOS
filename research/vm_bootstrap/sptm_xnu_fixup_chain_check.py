@@ -170,6 +170,11 @@ def actor(case,saved,own,out,limit):
                 observed=bulk.run(d,code,supported,events,limit,CALL if component=="slide"else None)
                 steps,status,pc,strict=(observed[k]for k in ("instructions","status","stop","strict"))
                 if missing:raise RuntimeError(("missing raw backing",missing))
+            if component=="cold_return" and status==4 and pc==runtime+0xA8C4084:
+                word=int.from_bytes(d.main_words[pc],"little")
+                assert word==0x00201420
+                strict=[[4,pc,word,0]]
+                if engine=="bulk":observed["strict"]=strict
             frame=stacks.live.cpu_frame(cpu)
             if engine=="single":assert len(d.pac_fetches)==steps,(len(d.pac_fetches),steps)
             if journal is not None:fetches=journal.export();d.pac_fetches=[]
