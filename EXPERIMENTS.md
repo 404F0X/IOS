@@ -1923,3 +1923,4 @@ AP复制20词/6访存、镜像续跑441词/134访存通过，两个actor均读�
 下个实验：保留debug/images终帧，连续执行pmap_bootstrap首部，复用原lck_grp_init_flags和compact-ID producer，预期自产kernel_pmap根/锁/属性字段并停首个未支持调用。以原序访问、全RAM、PAC/来源标签及首次边界判定。
 新pmap首部通过280原词、139有序访存、11PAuth、458928B全RAM含80B符号；各自原栈SP7E7E40→7E7DD0，停8141BE0调用前。kernel_pmap AB81820、根VAFFFFFE0040048000/PA3000048000、属性79D85B0、组ID263，compact263→264。原Args+68保持0，ASID数/bitmap字节0。源为匹配公开算法+目标21G93原词，同保留CPU6现场，无祖先重跑。
 下一AP实验应从同Bus8141BE0进入pmap_data_bootstrap814CA24，消费当前内存大小、SecureDT和libsptm IO/range producer，首个真实缺失输入保留。SPTM下一独立主线为74FA0 BL6B884，source当前缺ABORT/ENTER stored bank与GENTER入口，原实现hv_sprr.c:1439/1638及1361可复用。
+已私有推送源码edd6fa7。新增恢复包20261214-sptm-sprr-debug-and-ap-pmap.tar.gz保留51文件、5720000B原始/2812149B压缩，MANIFEST固定源码commit和source journals/父stack/AP尾段依赖，保存当前新scope输入/原target/独立C/投影/检查，打包未运行guest/C。
