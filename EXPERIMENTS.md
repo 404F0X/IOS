@@ -2153,3 +2153,4 @@ CTRR setup新scope904原词/309访问/33actions通过，2695576B全RAM/knownCPU/
 新树第一次返回的序列化试验通过，两侧由3304B生成20564B，10个CPU，lock-regs仍位于1864，guest 0。证据Q/sptm-boot-region-transition-live/prepare-ctrr/lock-regs-serializer/checks.json。已将--lock-regs-root贯穿SGX/ANS入口，选择对应树、layout、tables、context和relocate现场。下一经真实重定位及第二次DT解析后检查原六节点、CPU0和SGX输入是否由同一分支继承，任一旧树来源或状态差异排除。
 新树表分支原码到89094，库存539780词/475534访问，随后47段中46段凭1672445次有序读复用5903175词，第3号提交段因旧日志中BootArgs地址不同执行172344词。原码共2577598次表访问，参考C独立运行中。
 C库存输出已独立落盘，先用现有compare_inventory核对，再由原码自身89094继续区域合并、排序与序列化。预期区域展开后每页与输入描述符一一对应，BootArgs和AVAILABLE相邻，任意重复、丢失或翻译差异即排除。
+新分支inventory原/C已过539780词、475534次访问、858918B。原码并行完成regions-sort/phase/ordering共5498词，展开16375页、11区，首区7137页，止于893A4。表C比较仍在进行，随后经sptm_io_source_sgx_check.py --lock-regs-root ../../sptm-boot-region-transition-live继续本侧CPU和I/O。
