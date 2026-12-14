@@ -101,8 +101,11 @@ for those ranges.
 
 After construction, `75e00` supplies **X2=a5018**, while X1=`58258` supplies
 the separate iBoot arguments; `75e0c` calls `60e50`. The latter preserves X2
-through the implemented prefix and reaches raw custom word **`00201420` at
-`60eb0`**. Its full-frame/bank/MMU transition is still unprovided. XNU's
+through the implemented prefix and reaches **GEXIT, raw word `00201400`, at
+`60eb0`**. The fixed m1n1 patcher defines GEXIT at line313 and dispatches it
+to `hv_gxf_gexit`; `00201420` at6b8ac is the distinct GENTER instruction.
+The full-frame/bank/MMU exit transition is tracked by the current typed
+continuation. XNU's
 incoming X2 is saved to X27 at `a8c406c`; after its own unresolved boot operation
 at `a8c4084`, the suffix moves X27 to arm_init X1. The known XNU chain then is
 X1→X21 (`814f6a8`)→0x188-byte copy to `79d8e68`→SPTMArgs `7ad54b0`

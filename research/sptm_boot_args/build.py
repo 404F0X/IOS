@@ -43,7 +43,7 @@ spans = (
     (0x751a0, 0x751d8, 'both real 58220 byte writers'),
     (0x75df8, 0x75e14, 'actual X2 object argument and transition call'),
     (0x75e14, 0x7615c, 'complete local SPTMArgs constructor'),
-    (0x60e50, 0x60eb0, 'actual transition prefix; stop before 00201420'),
+    (0x60e50, 0x60eb0, 'actual transition prefix; stop before GEXIT 00201400'),
 )
 for lo, hi, purpose in spans:
     va = B + lo; end = B + hi; off = 0

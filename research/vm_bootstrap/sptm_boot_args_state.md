@@ -80,6 +80,21 @@ has `actual_main=false`. The checker is
 `sptm_physical_record_va_check.py --binary`. The passed linear scopes were
 not rerun.
 
+## Constructor return and world exit
+
+The retained return address is75D54. Its caller prepares the world-exit
+path through60E50. The target word at60EB0 is **GEXIT `00201400`**;
+the already supported GENTER at6B8AC is the different word `00201420`.
+The pinned m1n1 patcher defines both separately at lines312/313 and
+dispatches GEXIT to the original `hv_gxf_gexit` body.
+
+That body requires the SPTM context and reads its saved ELR/SPSR/ASPSR.
+When ASPSR is unguarded it switches to the XNU context before returning
+the physical PSTATE and updating PAC controls. A world-frame result
+must carry PC, SP and PSTATE together; treating it as a PC-only branch
+would discard real architectural changes. Native AP handoff remains
+a separate dependency from this software function-ABI continuation.
+
 ## Evidence and replay inputs
 
 Results retain the original execution and independent C execution, each
