@@ -1924,3 +1924,11 @@ AP复制20词/6访存、镜像续跑441词/134访存通过，两个actor均读�
 新pmap首部通过280原词、139有序访存、11PAuth、458928B全RAM含80B符号；各自原栈SP7E7E40→7E7DD0，停8141BE0调用前。kernel_pmap AB81820、根VAFFFFFE0040048000/PA3000048000、属性79D85B0、组ID263，compact263→264。原Args+68保持0，ASID数/bitmap字节0。源为匹配公开算法+目标21G93原词，同保留CPU6现场，无祖先重跑。
 下一AP实验应从同Bus8141BE0进入pmap_data_bootstrap814CA24，消费当前内存大小、SecureDT和libsptm IO/range producer，首个真实缺失输入保留。SPTM下一独立主线为74FA0 BL6B884，source当前缺ABORT/ENTER stored bank与GENTER入口，原实现hv_sprr.c:1439/1638及1361可复用。
 已私有推送源码edd6fa7。新增恢复包20261214-sptm-sprr-debug-and-ap-pmap.tar.gz保留51文件、5720000B原始/2812149B压缩，MANIFEST固定源码commit和source journals/父stack/AP尾段依赖，保存当前新scope输入/原target/独立C/投影/检查，打包未运行guest/C。
+本轮假设：从CPU6 pmap-entry同Bus保留帧进入pmap_data_bootstrap，可消费已有SecureDT做真实PV overrides，再以首个缺失IO/RAM/架构输入为边界；不得把旧独立fixture库存导入。按新增原词/全RAM/有序访问/knownCPU/PAuth判断。
+本轮SPTM假设：保留main74F94与当前MMU/keys，原GXF配置依次写CONFIG=1、ABORT=base+72844、ENTER=base+6B838后到GENTER6B8AC。strict应在6B888首MSR停；固定m1n1原VREG_STORED显式同handle扩展应接通两存储寄存器，原GENTER仍保留pending。source从各自原journal恢复，零旧guest重跑、零完成状态赋值；如寄存器/根/全RAM不同则排除。
+新GXF准备段strict5词/source14词通过：各自独立原VREG_STORED写ENTER=base+6B838、ABORT=base+72844，CONFIG=1，2130714B RAM/当前根/keys/knownCPU一致，停6B8AC。两源寄存器独立扩展21case通过，零新source CPU分配。
+新AP pmap_data段5988原词/921访存/25PAuth通过，629 PTD与3B00对象大小、默认PV10240/1024/1024自产，停8727330缺7AD64D0/8B。离线定位证明CPU6前驱跳过完整libsptm_init，IO globals未写；Args+138/+140及当前SPTM59130/59138均0，真实IOproducer在main后89ED8的8A004，保留当前strict。
+新GENTER实验：提取原hv_gxf_genter/world-switch/switch_tables，使用每actor自己的同handle bank，先确认same mmu_el20且cur[]空，实际执行新诱导的5个source维护helper，不重放祖先guest；只投影原source输出PC/SP/PSTATE，并接6B838..880原guarded入口。预期保留roots/keys/全RAM并真RET74FA4，原GL2 remap来自固定proxy源码。若source切换MMU/未知table/回调或完整状态不同，保留首次缺口。
+原source GENTER+guarded live续段20原词、10架构事件、5实际同CPU source维护helper、2130714B全RAM通过真RET74FA4。新SPTMCode仅投影原模型PC/SP/PSTATE，actual source world变SPTM，cur[]空且same mmu_el20；GL2→SCXTNUM_EL1来自原REMAP，PERM2020A52A302AFAE6/CONFIGFF，SP真实恢复，full PSTATE匹配。
+新GXF/setup及guarded C将setjmp移到execute独立帧，保证strict longjmp后的可变context在C11下定义；三个C-v2完整JSON与已存C-v1全等，原target指令零重跑。新原GENTER source扩展34case、原generic控制扩展16case通过。
+下一counter段已有559原词对应结构化C覆盖，先按真正75318 vendor边界运行，再接同handle AGTCNTRDIR和实际source寄存器前驱；CTRR/CTXR不能拿冷source初值冒充当前物理main写后bank。

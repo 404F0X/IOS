@@ -137,7 +137,61 @@ int adapter_masked_call(void *p,const char *name,u64 value,bool read,event_cb ca
 '''
 
 
-def emit_c(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR, *, masked_ranges=False):
+def gxf_stored_cases(source_dir: Path = SOURCE_DIR):
+    """The two original VREG_STORED cases, separate from generic shadow[]."""
+    text = (Path(source_dir) / FILES["src/hv/hv_sprr.c"]).read_text(encoding="utf-8")
+    start = text.index("        VREG_STORED(HV_VREG_GXF_ENTER_EL1,")
+    last = text.index("        VREG_STORED(HV_VREG_GXF_ABORT_EL1,", start)
+    end = text.index("\n", last) + 1
+    body = text[start:end]
+    rows = [dict(name=m[1], field=m[2], source_line=text.count("\n", 0, start+m.start())+1)
+            for m in re.finditer(r"VREG_STORED\(HV_VREG_(\w+),\s*(\w+)\);", body)]
+    assert [(r["name"], r["field"]) for r in rows] == [
+        ("GXF_ENTER_EL1", "gxf_enter"), ("GXF_ABORT_EL1", "gxf_abort")]
+    return body, rows, text.count("\n", 0, start)+1
+
+
+def _gxf_stored_exports(body, rows, line):
+    mapping = "\n".join(
+        f'    if(!strcmp(name,"{r["name"]}")) {{*reg=HV_VREG_{r["name"]};'
+        f'*offset=offsetof(struct hv_sprr_cpu,{r["field"]});return 1;}}' for r in rows)
+    return '''
+#line 1 "source_adapter_gxf_stored.c"
+static void adapter_guest_gxf_stored(struct hv_sprr_cpu *cpu,u32 vreg,bool is_read,u64 wval,u64 *out) {
+    u64 rval=0;switch(vreg) {
+''' + f'#line {line} "src/hv/hv_sprr.c"\n' + body + '''
+    default:unavailable("unexposed-source-gxf-stored-vreg");
+    } if(is_read) *out=rval;
+}
+#line 1 "source_adapter_gxf_stored_exports.c"
+int adapter_gxf_stored_info(const char *name,unsigned *reg,u64 *offset) {
+''' + mapping + '''
+    return 0;
+}
+void adapter_gxf_stored_layout(void *p,u64 *out) {
+    struct hv_sprr_cpu *cpu=&((struct adapter_state *)p)->cpus[0];
+    out[0]=sizeof(struct adapter_state);out[1]=sizeof(struct hv_sprr_cpu);
+    out[2]=offsetof(struct hv_sprr_cpu,gxf_enter);out[3]=offsetof(struct hv_sprr_cpu,gxf_abort);
+    out[4]=(uintptr_t)cpu;
+    out[5]=cpu->mmu==&cpu->mmu_el20 || cpu->mmu==&cpu->mmu_el10;
+    out[6]=HV_VREG_MAX;out[7]=sizeof(u64);
+}
+void adapter_gxf_stored_snapshot(void *p,u64 *out) {
+    struct hv_sprr_cpu *cpu=&((struct adapter_state *)p)->cpus[0];
+    out[0]=cpu->gxf_enter;out[1]=cpu->gxf_abort;
+}
+int adapter_gxf_stored_call(void *p,const char *name,u64 value,bool read,event_cb callback,u64 *result) {
+    active=p;runtime_event=callback;
+    if(setjmp(stop_at_dependency)) {runtime_event=NULL;return 1;}
+    unsigned reg=~0U;u64 offset=0;
+    if(!adapter_gxf_stored_info(name,&reg,&offset)) unavailable("unexposed-source-gxf-stored-vreg");
+    adapter_guest_gxf_stored(hv_sprr_this(),reg,read,value,result);
+    runtime_event=NULL;return 0;
+}
+'''
+
+
+def emit_c(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR, *, masked_ranges=False, gxf_stored=False):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     sources = {name: (Path(source_dir) / local).read_text(encoding="utf-8") for name, local in FILES.items()}
@@ -243,6 +297,12 @@ static void adapter_guest_key(struct hv_sprr_cpu *cpu,u32 vreg,bool is_read,u64 
         receipt.append(dict(path=c, first_line=line, kind="original-masked-cases",
                             name="VREG_MASKED/ALIAS range registers", cases=rows, source_pin=PIN))
         pieces.append(_masked_exports(body, rows, line))
+    if gxf_stored:
+        take(c, "macro", "VREG_STORED")
+        body, rows, line = gxf_stored_cases(source_dir)
+        receipt.append(dict(path=c, first_line=line, kind="original-gxf-stored-cases",
+                            name="VREG_STORED GXF ENTER/ABORT", cases=rows, source_pin=PIN))
+        pieces.append(_gxf_stored_exports(body, rows, line))
     pieces.append(_exports())
     generated = out / "source_adapter.c"
     generated.write_text("\n".join(pieces), encoding="utf-8")
@@ -251,9 +311,9 @@ static void adapter_guest_key(struct hv_sprr_cpu *cpu,u32 vreg,bool is_read,u64 
     return generated
 
 
-def build(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR, *, masked_ranges=False):
+def build(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR, *, masked_ranges=False, gxf_stored=False):
     out = Path(out)
-    source = emit_c(out, source_dir, masked_ranges=masked_ranges)
+    source = emit_c(out, source_dir, masked_ranges=masked_ranges, gxf_stored=gxf_stored)
     library = out / "source_adapter.so"
     cmd = ["cc", "-shared", "-fPIC", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
            "-Wno-unused-function", "-o", str(library), str(source)]
@@ -261,6 +321,31 @@ def build(out: Path = OUTPUT, source_dir: Path = SOURCE_DIR, *, masked_ranges=Fa
     (out / "build.json").write_text(json.dumps(dict(command=cmd, returncode=result.returncode,
         stdout=result.stdout, stderr=result.stderr), indent=2), encoding="utf-8")
     result.check_returncode()
+    return library
+
+
+def build_gxf_stored(out: Path):
+    """Offline optional build using the already archived pinned auxiliaries."""
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    generator = out / "sptm_entry_sprr_source.py"
+    raw = Path(__file__).read_bytes()
+    if not generator.exists():
+        generator.write_bytes(raw)
+    if generator.read_bytes() != raw:
+        raise RuntimeError("changed adapter generator requires a new GXF output directory")
+    for name in EXTRA:
+        archived = OUTPUT / "source" / name.replace("/", "_")
+        dest = out / "source" / name.replace("/", "_")
+        data = archived.read_bytes()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if not dest.exists():
+            dest.write_bytes(data)
+        if dest.read_bytes() != data:
+            raise RuntimeError("pinned auxiliary source differs: " + name)
+    library = out / "source_adapter.so"
+    if not library.exists():
+        library = build(out, gxf_stored=True)
     return library
 
 
@@ -337,6 +422,8 @@ class SourceSPRR:
         self.extended = bool(extended)
         self._masked_library = None
         self._masked_path = None
+        self._gxf_stored_library = None
+        self._gxf_stored_path = None
         self.terminal = None
         if software_cold:
             self.lib.adapter_cold(self.handle)
@@ -428,6 +515,69 @@ class SourceSPRR:
         return dict(register=register,vreg=reg.value,shadow_vreg=shadow.value,handle=self.handle,
                     shadow_address=layout[5]+shadow.value*8,source_pin=PIN,library=self._masked_path)
 
+    def enable_gxf_stored(self, out: Path):
+        """Attach original ENTER/ABORT stored cases to this existing CPU.
+
+        This allocates no Source CPU or RuntimeArchInputs bank and does not
+        initialize, prepare, copy or switch the existing CPU. Default state()
+        remains unchanged; gxf_stored_state() exposes the two separate fields.
+        """
+        if not self.handle or not self.software_cold or self.terminal:
+            raise RuntimeError("GXF stored cases require an existing nonterminal software-cold Source handle")
+        library = build_gxf_stored(Path(out))
+        lib = C.CDLL(str(library))
+        lib.adapter_gxf_stored_info.argtypes = [C.c_char_p, C.POINTER(C.c_uint), C.POINTER(C.c_uint64)]
+        lib.adapter_gxf_stored_info.restype = C.c_int
+        lib.adapter_gxf_stored_layout.argtypes = [C.c_void_p, C.POINTER(C.c_uint64)]
+        lib.adapter_gxf_stored_snapshot.argtypes = [C.c_void_p, C.POINTER(C.c_uint64)]
+        lib.adapter_gxf_stored_call.argtypes = [C.c_void_p, C.c_char_p, C.c_uint64, C.c_bool,
+                                              CALLBACK, C.POINTER(C.c_uint64)]
+        lib.adapter_gxf_stored_call.restype = C.c_int
+        lib.adapter_get.argtypes = [C.c_void_p, C.c_uint]
+        lib.adapter_get.restype = C.c_uint64
+        layout = (C.c_uint64 * 8)()
+        lib.adapter_gxf_stored_layout(self.handle, layout)
+        if layout[4] != self.handle or not layout[5] or layout[7] != 8 or layout[2] == layout[3]:
+            raise RuntimeError("existing Source CPU layout differs from pinned GXF stored adapter")
+        indices = [0, 1, 2] + [100+j*100+i for j in range(2) for i in range(len(MMU_FIELDS))]
+        indices += [400+i for i in range(len(SHADOW_FIELDS))]
+        indices += [500+j*16+i for j in range(3) for i in range(len(EXC_FIELDS))]
+        if any(self.lib.adapter_get(self.handle, i) != lib.adapter_get(self.handle, i) for i in indices):
+            raise RuntimeError("existing Source storage differs from pinned GXF stored adapter ABI")
+        self._gxf_stored_library = lib
+        self._gxf_stored_path = str(library)
+        return dict(completed=True, source_pin=PIN, handle=self.handle, library=str(library), layout=list(layout),
+                    fields={"GXF_ENTER_EL1": dict(field="gxf_enter", offset=layout[2]),
+                            "GXF_ABORT_EL1": dict(field="gxf_abort", offset=layout[3])},
+                    original_state_retained=True, new_cpu_allocated=False, new_host_bank_allocated=False)
+
+    def _gxf_stored_info(self, register: str):
+        fields = {"GXF_ENTER_EL1": "gxf_enter", "GXF_ABORT_EL1": "gxf_abort"}
+        if register not in fields:
+            raise ValueError("unexposed original GXF stored register: " + register)
+        reg, offset = C.c_uint(), C.c_uint64()
+        if not self._gxf_stored_library.adapter_gxf_stored_info(
+                register.encode(), C.byref(reg), C.byref(offset)):
+            raise ValueError("unexposed original GXF stored register: " + register)
+        return dict(register=register, field=fields[register], vreg=reg.value,
+                    field_offset=offset.value, source_pin=PIN)
+
+    def gxf_stored_state(self):
+        if not self.software_cold:
+            return dict(completed=False, pending=dict(kind="context", name="UNKNOWN_NATIVE_CPU_CONTEXT"),
+                        source_pin=PIN, native_context="unknown")
+        if not self.handle:
+            raise RuntimeError("closed Source CPU")
+        if self._gxf_stored_library is None:
+            return dict(completed=False, pending=dict(kind="adapter", name="SOURCE_GXF_STORED_CASES_NOT_ENABLED"),
+                        source_pin=PIN, native_context="unknown")
+        values = (C.c_uint64 * 2)()
+        self._gxf_stored_library.adapter_gxf_stored_snapshot(self.handle, values)
+        return dict(completed=True, pending=None, source_pin=PIN,
+                    values=dict(GXF_ENTER_EL1=values[0], GXF_ABORT_EL1=values[1]),
+                    storage="original hv_sprr_cpu.gxf_enter/gxf_abort; separate from shadow[]",
+                    native_context="unknown", GENTER_executed=False)
+
     def range_state(self, runtime: RuntimeArchInputs | None = None, *, include_aliases=False, include_el12=False):
         """Explicit readback through original handlers; state() stays unchanged."""
         if self._masked_library is None:
@@ -454,6 +604,9 @@ class SourceSPRR:
         if self.terminal:
             return dict(completed=False, pending=dict(kind="continuation", name="SOURCE_CONTINUATION_REQUIRED", original=self.terminal),
                         state=self.state(), events=[])
+        if operation == "guest_gxf_stored" and runtime is None:
+            return dict(completed=False, pending=dict(kind="context", name="EXISTING_RUNTIME_ARCH_INPUTS_REQUIRED"),
+                        state=self.state(), events=[])
         runtime = runtime if runtime is not None else RuntimeArchInputs()
         start = len(runtime.events)
         commands = {"prepare": 1, "activate": 2, "deactivate": 3, "sysreg": 4, "guest_vbar": 5, "guest_shadow": 6, "guest_key": 7}
@@ -462,6 +615,11 @@ class SourceSPRR:
                 return dict(completed=False,pending=dict(kind="adapter",name="SOURCE_MASKED_CASES_NOT_ENABLED"),
                             state=self.state(),events=[])
             info = self.masked_info(register)
+        elif operation == "guest_gxf_stored":
+            if self._gxf_stored_library is None:
+                return dict(completed=False, pending=dict(kind="adapter", name="SOURCE_GXF_STORED_CASES_NOT_ENABLED"),
+                            state=self.state(), events=[])
+            info = self._gxf_stored_info(register)
         else:
             command = commands[operation]
 
@@ -483,6 +641,9 @@ class SourceSPRR:
         if operation == "guest_masked":
             status = self._masked_library.adapter_masked_call(self.handle,register.encode(),value,
                                                               bool(is_read),callback,C.byref(result))
+        elif operation == "guest_gxf_stored":
+            status = self._gxf_stored_library.adapter_gxf_stored_call(
+                self.handle, register.encode(), value, bool(is_read), callback, C.byref(result))
         else:
             status = self.lib.adapter_call(self.handle, command, register.encode(), value, spsr,
                                            bool(is_read), bool(locked), callback, C.byref(result))
@@ -492,6 +653,8 @@ class SourceSPRR:
                     state=self.state(), events=runtime.events[start:])
         if operation == "guest_masked":
             data["range_access"] = dict(info,is_read=bool(is_read),operand=value)
+        elif operation == "guest_gxf_stored":
+            data["gxf_stored_access"] = dict(info, is_read=bool(is_read), operand=value)
         return data
 
 

@@ -71,10 +71,10 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 CPU6树/startup810、timer/cpu/processor/maxmem及同栈VM/KC/保护/BootKC已过（fbc45f6与20261214-xnu-cpu6-macho-protection-bootkc.tar.gz）；尾47词原停81510E8 debug_header=0（52534b6保留pre-LDR）。当前SPTM表186E9000/count3，Args+60片段ABI三词/1写；各actor独立翻译投影+原memcpy20词/6访存后，AP扫描441词/134访存到8141ACC，同SP7E7E40。新pmap首部280词/139访存/11PAuth到8141BE0，458928B RAM含80B符号匹配；kernel_pmap AB81820/root VA40048000/PA3000048000/组ID263，compact263→264，Args+68/ASID数均0。证据pmap_bootstrap_{arm_debug,pmap_entry}.md及Q原layout/debug与cpu-selection/pmap-entry；下一pmap_data_bootstrap814CA24。native映射和完整guarded Args仍待。
+- 21G93 CPU6/startup810与同栈VM/KC/保护/BootKC、debug投影/原复制、pmap首部均过（edd6fa7/65eb7f7）。新pmap_data同Bus5988词/921访问/25PAuth/459232B RAM含80B符号通过，629 PTD与3B00大小自产，PV默认10240/1024/1024，停8727330缺7AD64D0/8B。512MiB→32768页/PV-head40000；SP7E7D60。前驱只copy/pe/parse/master，未完整libsptm_init，IOglobals非冷BSS遗漏；当前Args+138/+140和SPTM59130/59138均0，真实IOproducer是后续89ED8内8A004。证据pmap_bootstrap_pmap_data.md及Q/cpu-selection/pmap-data；不导入旧fixture。native映射/完整guarded Args待。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM原树缺/cpus停73174；J717AP软件分支继承65页/十CPU栈117546词、phase37F真返74F90。现同main实际BL6B7AC SPRR收尾：strict5词停6B7BC首vendor；固定m1n1每actor自己journal56调用/零guest重跑重建bank后，source36词/12架构动作/2130714B全RAM通过真RET74F94。TLBI/DSB/ISB在各自原CPU执行，roots/keys/knownCPU不换。证据sptm_post_layout_sprr.md及Q/sptm-entry-slot-cpu/j717ap-cpus/reservation/permissions/serial-cpu/cpu-init/stacks/all-stacks/post-layout-sprr；下一74FA0 BL6B884 GXF。native BootArgs尾424B/运行态ADT/vendor硬件/完整启动待。
+- SPTM J717AP软件分支phase37F/十CPU栈→SPRR36词/12action真返74F94已过。新GXF配置strict5词停6B888，source14词/4action自产CONFIG1/ENTER6B838/ABORT72844；原m1n1 GENTER+guarded入口20原词/5新维护helper真RET74FA4，2130714B全RAM/knownCPU/全PSTATE/roots/keys一致。只投影source PC/SP/PSTATE，cur空/same mmu_el20，native GXF硬件强制未知。原VREG_STORED21case、GENTER34case、generic控制16case通过；证据sptm_{gxf_setup,guarded_entry}.md与Q原stacks/all-stacks/post-layout-sprr/source/gxf-setup/source/guarded-entry。下一75300/768B4 counter/CTRR/CTXR，后接89ED8 IO producer；完整BootArgs/运行态ADT/硬件/跨域事件待。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。
