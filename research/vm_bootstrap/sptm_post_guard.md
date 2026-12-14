@@ -75,3 +75,27 @@ The two new main words finish at 75354 before MSR TPIDR_EL2. The original and
 C checkpoints agree on three architecture attempts, zero data accesses and
 2,130,714 mutable bytes. See `post-guard/source/nxs-continuation/C-v1/checks.json`.
 Arm ARM M.d sections B2.6.9 and D8.17.8 are preserved in `Q/sptm-nxs-reference`.
+
+## From TPIDR to CPU.started
+
+`sptm_post_guard_controls_check.py` reads the nXS checkpoint. At 75354
+the original MSR publishes X0 to the retained thread-pointer store and to
+the pinned TPIDR_EL1 remap. The GXF status handler selects the guarded path.
+Three TPIDR_GL2 reads use SCXTNUM_EL1 written at 6B838. The MRS at 753A0
+retires with XZR as destination. The first checkpoint ends before the
+ACC_CTRR_C_CTL_EL2 read at 75634 after 105 words, 18 accesses and 9 attempts.
+
+`--source-controls` resumes there using the existing m1n1 software CPU.
+Its six ACC controls originate in `src/hv/hv_sprr.c`'s `sprr_init_cpu`.
+The twelve address reads use the earlier main's masked range writes.
+The shared register implementation supplies both actors. Original
+instructions and the C implementation independently consume the results.
+Each actor keeps its original host pointers in the capture. Comparisons
+use offsets within its own allocation for the aliased slots.
+
+The next 149 words execute 19 accesses and 46 actions, including 12 CTXR
+control writes and two further nXS completions. AUTIBSP restores the return
+address. GXF_ENTER becomes S+603F8, VBAR_GL1 becomes S+64000 and GXF_CONFIG
+becomes 0x2D. The byte store at 74FB4 publishes CPU.started=1. Both actors
+agree on 2,130,714 mutable bytes and finish before 74FB8.
+Outputs live in `Q/sptm-entry-slot-cpu/post-guard-controls/{before-controls,source}`.

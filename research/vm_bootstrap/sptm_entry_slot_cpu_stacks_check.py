@@ -197,7 +197,7 @@ def build(out):
     return run
 
 
-def reference(case, saved, start, end, run):
+def reference(case, saved, start, end, run, *, result_type=Result):
     d = restore(case, saved, start)
     base = f.base(case)
     rows, paths, events, errors = [], [], [], []
@@ -231,7 +231,7 @@ def reference(case, saved, start, end, run):
 
     bus = live.data_bus(d, rows, paths, errors, action)
     entry = live.regions.state_from(saved["final_state"], serial.State)
-    result, final = Result(), serial.State()
+    result, final = result_type(), serial.State()
     status = run(
         C.byref(bus), base, base + start, C.byref(entry), base + end, C.byref(result), C.byref(final)
     )

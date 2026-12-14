@@ -161,7 +161,10 @@ class NXSBarrier:
 
     WORD, OFFSET = 0xD503363F, 0x7534C
 
-    def __init__(self, owner, predecessor, *, enabled=False, admission=None):
+    def __init__(self, owner, predecessor, *, enabled=False, admission=None, site=OFFSET):
+        if site not in (self.OFFSET, 0x768E4, 0x76934):
+            raise ValueError("unbound nXS site")
+        self.site = site
         self.owner, self.predecessor = owner, predecessor
         self.enabled, self.admission = bool(enabled), copy.deepcopy(admission)
         self.receipts = []
@@ -170,7 +173,7 @@ class NXSBarrier:
         from sptm_entry_slot_cpu_stacks_check import f
 
         d = self.owner
-        if (kind, pc, operand) != (11, f.base(d.c) + self.OFFSET, self.WORD):
+        if (kind, pc, operand) != (11, f.base(d.c) + self.site, self.WORD):
             return "outside the single admitted original DSB NSHnXS site"
         if not self.enabled:
             return "explicit software nXS completion is disabled"
@@ -194,7 +197,7 @@ class NXSBarrier:
         prior = [e for e in self.predecessor["architecture_events"]
                  if e["pc"] == pc - 4]
         if (len(prior) != 1 or prior[0].get("kind") != 14
-                or not prior[0].get("known")
+                or prior[0].get("word") != 0xD508871F or not prior[0].get("known")
                 or prior[0].get("execution") != "actual retained-CPU standard instruction"):
             return "own immediately preceding native TLBI completion journal missing"
         return None

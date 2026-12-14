@@ -2446,7 +2446,9 @@ int vm_sptm_post_guard_state_at_reference(
 
 static void execute_resume(H *h, unsigned input_present, U saved_known_mask) {
     if (setjmp(h->fault)) return;
-    if (!input_present || h->pc != h->base + 0x7534c)
+    U offset = h->pc - h->base;
+    if (!input_present || (offset != 0x7534c && offset != 0x75354 &&
+                           offset != 0x75508 && offset != 0x75634))
         halt(h, 4, h->pc, h->pc, 0);
     U sp = reg(h, 31);
     static const unsigned registers[4] = {20, 19, 29, 30};

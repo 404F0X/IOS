@@ -95,22 +95,29 @@ def saved_known(parent, own):
         saved_values_supplied=False, saved_values_source="own current Bus stack at real LDP")
 
 
-def actor(case, parent, saved, out, own, enabled, admission):
-    d = stacks.restore(case, saved, START)
+def actor(case, parent, saved, out, own, enabled, admission, *, segment=None):
+    start = START if segment is None else segment.start
+    d = stacks.restore(case, saved, start)
     cpu, base = d.cpu, stacks.f.base(case)
     rows, paths, events, errors, retired = [], [], [], [], []
     provider = None
     strict = []
     try:
-        provider = reconstruct(case, parent, saved, own, d, out)
-        backend = NXSBarrier(d, saved, enabled=enabled, admission=admission)
-        mask, tags = saved_known(parent, own)
-        save(out / "resume-saved-slot-tags.json", tags)
+        if segment is None:
+            provider = reconstruct(case, parent, saved, own, d, out)
+            backend = NXSBarrier(d, saved, enabled=enabled, admission=admission)
+            mask, tags = saved_known(parent, own)
+            save(out / "resume-saved-slot-tags.json", tags)
 
-        def control(kind, pc, operand):
-            if pc == base + START:
-                return backend.call(kind, pc, operand)
-            return old.control(d, provider, kind, pc, operand)
+            def control(kind, pc, operand):
+                if pc == base + START:
+                    return backend.call(kind, pc, operand)
+                return old.control(d, provider, kind, pc, operand)
+        else:
+            provider = segment.restore(case, saved, own, d, out, events)
+            mask = saved["saved_slot_known_mask"]
+            assert not mask & ~SAVED_BITS
+            control = segment.control
 
         if own:
             @Action
@@ -134,7 +141,7 @@ def actor(case, parent, saved, out, own, enabled, admission):
             bus = stacks.live.data_bus(d, rows, paths, errors, action)
             initial = stacks.live.regions.state_from(saved["final_state"], stacks.serial.State)
             result, final = old.prior.prefix.old.Result(), stacks.serial.State()
-            status = function(C.byref(bus), base, base + START, C.byref(initial), mask,
+            status = function(C.byref(bus), base, base + start, C.byref(initial), mask,
                               base + END, C.byref(result), C.byref(final))
             strict = [[status, result.stop, result.missing, result.width]] if status else []
             dump = stacks.f.main.image.vr.pl.serial
@@ -144,6 +151,9 @@ def actor(case, parent, saved, out, own, enabled, admission):
         else:
             stacks.live.track_memory(d, rows, paths)
             while (pc := cpu.reg_read(stacks.A.UC_ARM64_REG_PC)) != base + END:
+                if pc == base + 0x947D4:
+                    strict = [[4, pc, pc, 0]]
+                    break
                 assert len(retired) < 1200 and pc in d.main_words, hex(pc)
                 op, _ = d.main_decoded[pc]
                 if op in ("msr", "mrs", "tlbi", "dsb", "isb"):
@@ -174,7 +184,8 @@ def actor(case, parent, saved, out, own, enabled, admission):
         data = stacks.snapshot(d, saved, rows, paths, events, flags)
         data["architecture"]["PSTATE"] = pstate
         assert data["architecture"]["source_protection"] == provider.protection
-        data.update(**specific, strict=strict, post_guard=source_state, nxs=backend.state(),
+        extra = dict(nxs=backend.state()) if segment is None else segment.snapshot()
+        data.update(**specific, **extra, strict=strict, post_guard=source_state,
                     saved_slot_known_mask=mask, actual_main=True, native_boot_admission=False,
                     old_guest_prefix_words_executed=0, continuation_complete=not bool(strict))
         return data

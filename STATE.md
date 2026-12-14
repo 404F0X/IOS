@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM J717AP软件分支phase37F/十CPU栈→SPRR36词→GXF配置14词→原m1n1 GENTER+guarded入口20词真RET74FA4。post-guard strict8/source20词及nXS续行2词/2130714B全RAM通过，恢复本main的12次历史范围写和38项读回，停75354写TPIDR_EL2。kind23分配ABI1764词/2205访问通过，pool100→101。证据sptm_{guarded_entry,post_guard,cpu_page_kind23}.md。下一接控制读、CPU.started和89ED8，完整BootArgs/运行态ADT/硬件/跨域事件待。
+- SPTM J717AP软件分支phase37F/十CPU栈→SPRR→GXF→guarded→75354。105词到75634，原sprr_init_cpu软件ACC控制及本main十二范围写再149词到CPU.started=1。新74FB8→89ED8→8A004同main 38002词/46702访问/392动作/2474858B RAM一致，21分配、10个不同VA、pool100→121。证据sptm_{post_guard,io_inventory}.md及Q/sptm-entry-slot-cpu/{post-guard-controls/source,io-inventory}/C-v1/checks.json。下一接/defaults；完整BootArgs/运行态ADT/原机硬件/跨域事件待。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

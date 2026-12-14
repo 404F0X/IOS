@@ -51,8 +51,9 @@ int vm_sptm_post_guard_state_at_reference(
     const sptm_post_guard_state *input, mapper_word boundary,
     sptm_post_guard_result *result, sptm_post_guard_state *output);
 
-/* Resume ONLY the saved pre-instruction7534C frame, without executing the
- * original entry/prologue again. saved_known_mask describes the four real
+/* Resume before nXS (7534C), TPIDR publication (75354), or the first
+ * per-core/cluster control read (75508/75634). These entries share the
+ * live prologue frame. saved_known_mask describes the four real
  * 75308/7530C save slots using architectural register bits20,19,29,30.
  * The caller derives bits20/19/29 from its own original74FA4 input mask;
  * bit30 describes the LR actually produced by BL74FA8/PACIBSP75300 (known

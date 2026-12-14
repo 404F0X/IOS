@@ -1938,3 +1938,6 @@ AP复制20词/6访存、镜像续跑441词/134访存通过，两个actor均读�
 当前nXS假设：原Arm DSB NSHnXS在既定singlePE/NormalRAM/无DMA/无异步观察者/零未完成事务域有可显式完成的ISA语义；固定m1n1没有DSB nXS降级，不能说原映射。先取Arm primary完成条件，再以新resume边界7534C续跑，保留原word不改固件、不重跑20词父段。
 7534C nXS新scope各自续行2词/0访存/3动作，756块2130714B同步RAM、known CPU/全PSTATE/roots/keys一致，另在各自CPU执行一次普通DSB NSH helper。停75354写TPIDR_EL2，旧20词重跑0。
 接75354时沿用本CPU的TPIDR存储、固定m1n1原GXF_STATUS及SCXTNUM读，预期读到当前SPTM上下文及本CPU槽，再到首个ACC控制读取。缺历史或控制初值来源则保留严格现场。另由各自sprr_init_cpu初始化和12次历史范围写继续，比较两端六组范围、真实AUTIBSP、向量和CPU.started写入，任何读值或主线状态分歧即排除此组合。
+75354→75634严格105词/18访问/9动作，TPIDR_EL2与SCXTNUM均指向本CPU槽，首次ACC控制读取前停止。原sprr_init_cpu在184..206明确初始化ACC，EL1独立槽；按此软件模型续149词/19访问/46动作到74FB8，包含6控制+12范围读取、12次CTXR写、两次新nXS、AUTIBSP、GXF向量及CPU.started=1。两端2130714B可变RAM一致，控制器共享同一份m1n1代码。比较器按实例内相对slot偏移消除进程地址差异，仅离线比对已存原/C。
+下一实验由74FB8同main的X20/X21实际读入BootArgs及DT，预计89ED8分配十对kind1/23及一页kind1，发布10行后到8A004；若状态、真实权限写、页数或返回地址失配则排除。原树缺/defaults预期走诊断，独立软件输入投影固件defaults后预期解析2112B/88行到分配、复制和待排序。
+74FB8→89ED8→8A004由同main读取X0=3000000000/X1=10000000/X2=FFFFFE00186DC228，38002原词/46702访问/392动作/2474858B全可变RAM一致，21分配、10个不同VA、pool100→121。首轮附加检查错误地预期21次通用写，实际11次kind1在87908写且87918加引用，10次kind23在87820写；离线核对这两条路径通过，原/C零重跑。
