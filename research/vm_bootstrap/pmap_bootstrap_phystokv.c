@@ -1210,6 +1210,8 @@ static void startup_lock_add(Context *h, U pc, U address, unsigned dest, U value
 #include "pmap_bootstrap_arm_protection.inc"
 #include "pmap_bootstrap_arm_bootkc.inc"
 #include "pmap_bootstrap_arm_vm_tail.inc"
+#include "pmap_bootstrap_arm_debug.inc"
+#include "pmap_bootstrap_pmap_entry.inc"
 
 /* The fourth startup record requests /defaults and a named property.
  * Both calls run on this stack via vm_pmap_bootstrap_dt_service. */
@@ -1434,6 +1436,9 @@ static StartupHandler startup_handler(U entry) {
     case K(8150e38): return arm_bootkc_lookup;
     case K(8150e94): return arm_bootkc_result;
     case K(8150f60): return arm_vm_tail;
+    case K(7fc0a50): return arm_debug_copy;
+    case K(81510e0): return arm_debug_images;
+    case K(8141acc): return pmap_bootstrap_entry;
     case K(8730cf4): return advance_startup_record;
     case K(8730d00): return finish_startup_dispatch;
     case K(8730e98): return startup_tunable;

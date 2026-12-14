@@ -131,3 +131,29 @@ monitor transitions and native BootArgs remain separate dependencies. Existing
 algorithm references are `sptm_startup_memory/loader_regions.c` and
 `sptm_boot_args/continuation.c`; this component replaces their old external
 query service with actual SPTM query execution on the new caller Bus.
+
+## Current physical-main data and publication fragment
+
+The current physical-main branch has already produced a different live table,
+at VA FFFFFE00186E9000 / PA30086E9000, with image count 3. Its SPTM, BootKC and
+TXM pointers are FFFFFE0018688000, FFFFFE0038688000 and FFFFFE0028688000.
+The optional debug entry is zero. Their 29 real writes come from the same
+890A8..89384 block in `sptm-entry-slot-tables/regions/phase/target.json.gz`
+and the independent C phase result. The header initializer remains the
+original file61000 DEBG/version2 bytes.
+
+`sptm_debug_publication.c` and its checker execute the three actual
+75E6C..75E78 instructions on each actor's own current physical RAM and
+page tables. This explicit constructor-fragment ABI supplies X9 from the
+static Args address encoded by the real preceding ADR75E40. The actual
+STR75E74 publishes the debug pointer to Args+60 at VA FFFFFE0018729078 /
+PA3008729078. Three original instructions, one ordered 8B store and
+2130722 mutable RAM bytes match the independent C state.
+
+These results are at
+`sptm-entry-slot-cpu/j717ap-cpus/reservation/permissions/serial-cpu/cpu-init/stacks/all-stacks/debug-publish`.
+The fragment forks the saved main at 74F90; `actual_main=false` records its
+scope. The continuous main proceeds independently through SPRR to 74F94.
+The guarded constructor entry and complete Args production still need their
+continuous predecessors. The AP consumer must receive a readable projection
+of this current table and its image headers before dereferencing the link.

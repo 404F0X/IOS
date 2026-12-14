@@ -71,10 +71,10 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 两树629PTD/线程/kvtophys及请求14/19到GENTER前；CPU6树cpumask=64/RTC24MHz，startup排序后810回调，arm-init经timer/cpu/processor/maxmem进VM，15段4732词/1255访存见29f4e2c。同栈布局/KC修正/保护/BootKC四段20281词/5381访存、454632B适用RAM匹配；SP7E7E40，TrustCache PA3000180000→VA40180000，AuxKC头0，五范围/7页。源fbc45f6、恢复包20261214-xnu-cpu6-macho-protection-bootkc.tar.gz/37文件1921979B；推送fd25d60。尾段47词/20访存在81510E8读VA10/8B共同停止，AP载体79D8E68+60=0。证据arm_vm_{layout,offsets}.md及Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection/arm-init/layout；下一接当前SPTM debug_header producer和Args+60复制，真机寄存器/登记返回/原生映射/88IO待。
+- 21G93 CPU6树/startup810、timer/cpu/processor/maxmem及同栈VM/KC/保护/BootKC已过（fbc45f6与20261214-xnu-cpu6-macho-protection-bootkc.tar.gz）；尾47词原停81510E8 debug_header=0（52534b6保留pre-LDR）。当前SPTM表186E9000/count3，Args+60片段ABI三词/1写；各actor独立翻译投影+原memcpy20词/6访存后，AP扫描441词/134访存到8141ACC，同SP7E7E40。新pmap首部280词/139访存/11PAuth到8141BE0，458928B RAM含80B符号匹配；kernel_pmap AB81820/root VA40048000/PA3000048000/组ID263，compact263→264，Args+68/ASID数均0。证据pmap_bootstrap_{arm_debug,pmap_entry}.md及Q原layout/debug与cpu-selection/pmap-entry；下一pmap_data_bootstrap814CA24。native映射和完整guarded Args仍待。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM 原树缺/cpus停73174。J717AP软件分支CPU0三资源及request19 handler已过，896B8后初始化72词，继承原栈分配65页和十组CPU栈117546词，单核RAM域TPIDR_EL2单列投影，phase37F，RETAB返回main 74F90。接Q/sptm-entry-slot-cpu/j717ap-cpus/reservation/permissions/serial-cpu/cpu-init/stacks/all-stacks/{target.json.gz,C-v1/C.json.gz}，输入在上级stacks/input.json.gz，见sptm_entry_slot_cpu.md。下一接主流程，原生BootArgs尾424B、运行态ADT、766C0 vendor、硬件及完整启动待补。
+- SPTM原树缺/cpus停73174；J717AP软件分支继承65页/十CPU栈117546词、phase37F真返74F90。现同main实际BL6B7AC SPRR收尾：strict5词停6B7BC首vendor；固定m1n1每actor自己journal56调用/零guest重跑重建bank后，source36词/12架构动作/2130714B全RAM通过真RET74F94。TLBI/DSB/ISB在各自原CPU执行，roots/keys/knownCPU不换。证据sptm_post_layout_sprr.md及Q/sptm-entry-slot-cpu/j717ap-cpus/reservation/permissions/serial-cpu/cpu-init/stacks/all-stacks/post-layout-sprr；下一74FA0 BL6B884 GXF。native BootArgs尾424B/运行态ADT/vendor硬件/完整启动待。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

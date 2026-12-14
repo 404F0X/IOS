@@ -1915,3 +1915,11 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 本轮四段新增20281词/5381访存均接同一个CPU6调用栈，下一从8150F60衔接普通VM尾段与pmap调用。
 假设：当前SPTMArgs载体的debug_header字段为0，普通VM尾段应先发布拓扑指针/内存统计，再在81510E8读VA10/8B停下；原C和机器码应保留同一栈、signed LR和全RAM。若实际输入已提供有效debug_header则排除此缺口，继续原SPTM/TXM头扫描。
 同栈VM尾段47词/20访存匹配，在81510E8读VA10/8B，当前AP Args载体79D8E68的+60值0；原C同SP/有类型RAM/架构一致，continuation_complete=false。下一接当前物理SPTM主线的debug_header生产和Args+60复制，旧SPTM debug_header组件的FFFFFFF027000000域按独立ABI保留。
+新定位：当前main已实际生产debug表VA FFFFFE00186E9000/PA30086E9000，count3，三头18688000/38688000/28688000。其Args+60发布在75E74，静态Args由75E40 ADR给出base+A5018；主线74F90下一先做6B7AC SPRR收尾。
+并行实验：主线SPRR收尾恢复每actor自己的m1n1 source调用journal；另在当前物理RAM上以明确构造片段ABI执行75E6C三词、独立写Args+60，再由原AP8B memcpy和read-only投影连接现有VA函数模型。两者都保留主线真实暂停处，不能把片段ABI写成完整constructor或guarded return；新指针不使用旧FFFFFFF027域。
+当前SPRR新实验完成：strict5词于6B7BC/D51EF100停止；各自原journal由source调用恢复56次且无guest重跑，source36词/12架构动作真返回74F94，2130714B RAM及roots/keys/knownCPU一致。维护指令由保留CPU执行，provider只供固定m1n1 vendor语义。
+当前debug发布片段ABI三词、1次8B写与2130722B RAM通过，Args静态地址由原ADR75E40解码；actual_main=false，保存main74F90，不冒充guarded constructor已连续执行。
+AP复制20词/6访存、镜像续跑441词/134访存通过，两个actor均读自己的SPTM物理表及原始Mach-O header；同SP7E7E40、458628B RAM含80B符号，实际pmap入口8141ACC/X0FFFFFE0042000000。源publication字节经显式read-only VA投影，native映射尚待。
+下个实验：保留debug/images终帧，连续执行pmap_bootstrap首部，复用原lck_grp_init_flags和compact-ID producer，预期自产kernel_pmap根/锁/属性字段并停首个未支持调用。以原序访问、全RAM、PAC/来源标签及首次边界判定。
+新pmap首部通过280原词、139有序访存、11PAuth、458928B全RAM含80B符号；各自原栈SP7E7E40→7E7DD0，停8141BE0调用前。kernel_pmap AB81820、根VAFFFFFE0040048000/PA3000048000、属性79D85B0、组ID263，compact263→264。原Args+68保持0，ASID数/bitmap字节0。源为匹配公开算法+目标21G93原词，同保留CPU6现场，无祖先重跑。
+下一AP实验应从同Bus8141BE0进入pmap_data_bootstrap814CA24，消费当前内存大小、SecureDT和libsptm IO/range producer，首个真实缺失输入保留。SPTM下一独立主线为74FA0 BL6B884，source当前缺ABORT/ENTER stored bank与GENTER入口，原实现hv_sprr.c:1439/1638及1361可复用。

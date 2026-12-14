@@ -141,3 +141,11 @@ The next dependency is the current SPTM producer of the debug header and
 the Args+60 publication/copy into this AP carrier. The older independent
 `sptm_debug_header` component uses S=FFFFFFF027000000 and an explicit
 software ABI; its pointer is not an address in the current SPTM domain.
+
+The saved continuation now consumes the current physical producer through
+an explicit per-actor data projection and actual 8B memcpy. It executes
+441 further image/rounding words to pmap_bootstrap@8141ACC with
+X0=FFFFFE0042000000 and the same SP. The complete producer, projection,
+image ranges and independent comparison are in
+`pmap_bootstrap_arm_debug.md`; native mappings and the continuous guarded
+constructor remain separate dependencies.
