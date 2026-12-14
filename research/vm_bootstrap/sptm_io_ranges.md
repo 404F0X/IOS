@@ -454,3 +454,28 @@ instructions and 2,250 accesses match at the real 8E56C BLRAA, with
 callback is pending on this source branch. Results are at
 `io-source-owner/nvme/checks.json`; the completed callback described
 above belongs to the retained explicit-template branch.
+
+### Source NVMe input gap and later owners
+
+`sptm_io_source_nvme_initialize_check.py` reaches the real missing-ANS
+path on that source tree. Its 8,989-instruction, 1,759-access prefix
+ends at 787BC. The six-instruction diagnostic then writes its argument
+and makes the actual 787D0 BL94A84. The format is
+`%s: Could not find /arm-io/ans`, with `read_edt_properties` as the
+argument. Both actors agree on 2,529,853 mutable bytes and the known
+CPU/source-bank state. The retained gap is under
+`io-source-owner/nvme/initialize`.
+
+The explicit-template branch has the ANS node and completes NVMe.
+`sptm_nvme_dispatch_check.py` continues that callback's 8E570 return
+through the owner tail in 64 instructions, 25 accesses and nine events.
+This owner's actual BL is at 8A404, so its authenticated return is
+8A408. The new shared owner-dispatch API accepts the actual caller
+return explicitly; the original SART wrapper retains 8A3F8.
+
+The next 7,484 instructions and 1,160 accesses query the existing
+tree and select `uat`: descriptor S+5B6F0, runtime index seven,
+count one and stride 0xB8. They stop at the real 8A484 BL8E4C0 with
+owner ID three and LR=8A488. That branch keeps its isolated-template
+provenance. Results are at
+`io-owner/next-owner/nvme/dispatch` and its `next-owner` child.

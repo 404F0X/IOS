@@ -5,7 +5,7 @@
 typedef mapper_word U;
 typedef struct {
     const mapper_bus *bus;
-    U base, pc, saved_known, child_known, child_return, child_sp;
+    U base, pc, saved_known, child_known, child_return, child_sp, caller_return;
     sptm_boot_allocate_state *s;
     sptm_io_ranges_result *r;
     jmp_buf fault;
@@ -98,7 +98,7 @@ static void execute(Context *h) {
         case 0x8e5f8:set(h,31,reg(h,31)+0x60);break;
         case 0x8e5fc:{
             U target=action(h,18,UINT64_C(0xd65f0fff),reg(h,30),reg(h,31));
-            if(target!=S(8a3f8))halt(h,4,target,target,0);
+            if(target!=h->caller_return)halt(h,4,target,target,0);
             h->r->value=reg(h,0);h->r->stop=target;h->r->returned=1;return;
         }
         case 0x8e650:case 0x8ee18:
@@ -153,14 +153,21 @@ static void execute(Context *h) {
         h->pc=next;
     }
 }
-int vm_sptm_sart_dispatch_reference(const mapper_bus *bus,U base,
-    const sptm_boot_allocate_state *input,U saved_known_mask,
+int vm_sptm_io_owner_dispatch_reference(const mapper_bus *bus,U base,
+    const sptm_boot_allocate_state *input,U caller_return,U saved_known_mask,
     sptm_io_ranges_result *result,sptm_boot_allocate_state *out) {
     if(!result||!out)return 4;
     memset(result,0,sizeof(*result));
     if(input)*out=*input;else memset(out,0,sizeof(*out));
     if(!bus||!input){result->status=4;result->stop=result->missing=base+UINT64_C(0x8e570);return 4;}
     Context context={.bus=bus,.base=base,.pc=base+UINT64_C(0x8e570),
-        .saved_known=saved_known_mask,.s=out,.r=result};
+        .saved_known=saved_known_mask,.caller_return=caller_return,.s=out,.r=result};
     execute(&context);return(int)result->status;
+}
+
+int vm_sptm_sart_dispatch_reference(const mapper_bus *bus,U base,
+    const sptm_boot_allocate_state *input,U saved_known_mask,
+    sptm_io_ranges_result *result,sptm_boot_allocate_state *out) {
+    return vm_sptm_io_owner_dispatch_reference(bus,base,input,
+        base+UINT64_C(0x8a3f8),saved_known_mask,result,out);
 }

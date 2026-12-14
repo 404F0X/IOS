@@ -21,4 +21,12 @@
 int vm_sptm_sart_dispatch_reference(const mapper_bus *, mapper_word base,
     const sptm_boot_allocate_state *, mapper_word saved_known_mask,
     sptm_io_ranges_result *, sptm_boot_allocate_state *out);
+
+/* Same live owner tail for another real caller. caller_return must come
+ * from this actor's actual BL8E4C0, and saved_known_mask from that owner's
+ * PACIBSP entry. The authenticated RETAB must equal caller_return. */
+int vm_sptm_io_owner_dispatch_reference(const mapper_bus *, mapper_word base,
+    const sptm_boot_allocate_state *, mapper_word caller_return,
+    mapper_word saved_known_mask, sptm_io_ranges_result *,
+    sptm_boot_allocate_state *out);
 #endif

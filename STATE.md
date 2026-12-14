@@ -71,10 +71,10 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 CPU6/startup810与同栈VM/KC/保护/BootKC、debug投影/原复制、pmap首部均过（edd6fa7/65eb7f7）。pmap_data同Bus5988词/921访问/25PAuth/459232B RAM含80B符号通过，629 PTD与3B00大小自产，PV默认10240/1024/1024，停8727330缺7AD64D0/8B。512MiB→32768页/PV-head40000；SP7E7D60。前驱只copy/pe/parse/master，未完整libsptm_init，Args+138/+140仍0。SPTM的/defaults投影分支已产出59130/59138，待真实交接给AP。证据pmap_bootstrap_pmap_data.md及Q/cpu-selection/pmap-data。
+- 21G93 CPU6/startup810及pmap_data5988词已过，停8727330缺7AD64D0/8B，Args+138/+140仍0。实际SPTM writer760C0/760CC发布S+59130指针和59138的32位行数；新source表VA3E1E8000→PA3009264000/88行24B。AP8726938/6944原值发布，无VA换算/建映射；下一I/O返回74FC4→main75D50→75E14构造器，再处理760F0 timer/60EB0交接。证据pmap_bootstrap_pmap_data.md、sptm_shared_export_relocated.c及research/sptm_boot_args/README.md。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM新source copy/DT1226→layout75496→tables新712124+逐读5903175词/13287页→CPU栈115712/phase37F→guarded38348→I/O213727词/88行77摘要269页→SART5884+3510词→NVMe入口1872词到8E56C均通过，RAM2529845B。独立模板NVMe完整软件callback已RET8E570/status0，8页队列与1页ring完成，MMIO0。下一新source callback依赖/实际AP交接；运行态ADT/硬件/完整SIMD仍待；证据sptm_io_ranges.md与Q/sptm-entry-slot-cpu/。
+- 新source经页表/CPU/guarded/I/O/SART至NVMe入口通过，callback缺ANS路径8995词/1760访问停94A84；固定模板ANS1836B正在896A8明确输入分支重建后继。独立模板NVMe已完整callback/owner返回8A408，再7484词到owner3 UAT调用8E4C0，下一UAT初始化。实际AP构造器/交接、运行态ADT/硬件/完整SIMD待；证据sptm_io_ranges.md和Q/sptm-entry-slot-cpu/。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

@@ -1998,3 +1998,12 @@ NVMe ring软件尾段1824原词/2238访问/18动作通过，真实单页87334分
 新source同树SART8A3F8→下一NVMe owner又1872原词/2250访问通过，停真实8E56C BLRAA，RAM2529845B。保留每侧实际树/CPU/页表/栈/source bank，actual_main/inherited_ADT=true、explicit_defaults=false且无isolated_template；这条source的callback尚待执行，独立模板callback完整返回结果保留单列。
 恢复打包固定本轮已提交source SART/NVMe入口、NVMe队列发布与ring回调尾段的全部输入/原target/独立C/入口tags/失败记录；依赖此前source-guarded-and-inherited-io及nvme-format-and-eight-queue-pages包，只序列化文件，不重执行guest/C。
 源4dd25bf恢复包20261214-sptm-source-sart-and-nvme-init-return.tar.gz保存113文件/4419893B原文/2206592B压缩，含新source SART版本/六段尾部/下一NVMe入口，以及模板NVMe queue-publish C-v1/C-v2和完整ring返回；依赖source-guarded-and-inherited-io与nvme-format-and-eight-queue-pages包，无guest/C运行。
+继续两条互不混用的链：新source NVMe8E56C callback按自身树运行，先找真实首个缺少节点/属性和诊断边界；独立模板NVMe已RET8E570后继续owner分派与下一描述符选择。首次新input各执行一次，所有target保留，历史通过scope不重跑。
+NVMe owner与SART调用点不同：本次8A404 BL8E4C0应真实返回8A408，旧SART为8A3F4→8A3F8。新增显式caller_return的owner-dispatch API，保留旧固定SART API；各组件自己的PAC入口捕获saved-known，拒绝借用前一owner标签。
+新ANS输入假设：同版J717AP模板/arm-io/ans含其子节点共1836B，现source树缺该节点。将在已有896A8第二DT前输入adapter增加明确可选ANS子树，与SART同属arm-io尾部；保留此前全前驱和原有节点位置，由每侧原producer独立序列化并限制原DeviceTree容量311296B。仅新输入的896A8以后CPU/guarded/IO/SART/NVMe执行，原树分支保留。
+Claude一次方案咨询建议核对容量、旧节点位置及各侧producer来源，并把缺carveout fallback保留为显式分析域。采用现有896A8输入边界与原节点保留契约：输入差异在该点首次引入，不回写更早内存；不采纳重新扫描所有前缀读集/指针的额外审计。native运行态ADT仍缺，由实际callee决定后续分支。
+AP交接静态定位已明确：SPTM760BC读取S+59130，760C0第二拍写Args+138；760C8读取S+59138，760CC写Args+140。Args为S+A5018，此处X8=Args+58。source I/O原范围表是VAFFFFFE003E1E8000→PA3009264000，共88行2112B，每行24B(PA/长度/wimg/signature)，不是后继77映射摘要或269页数。
+AP872692C/6938原值发布Args+138到K+7AD64D0，872693C/6944发布32位行数到7AD64D8，不换算VA也不建立映射。下一因果主线需I/O真返回74FC4→main→75D50 BL75E14构造器；当前76024导出后缀checker人为ABI入点仅保留原标签。后继边界760F0 CNTVCTSS_EL0和60EB0/raw00201420交接；静态证据见sptm_shared_export_relocated.c与research/sptm_boot_args/README.md。
+新source缺ANS路径原/C匹配：初始化8989词/1759访问到787BC，再新增6词/1写入经787D0 BL94A84停诊断。fmt='%s: Could not find /arm-io/ans'，参数read_edt_properties，最终RAM2529853B/known7FF80301；独立保留strict-prefix、诊断两侧现场及template-provenance.json。
+独立模板NVMe dispatcher64词/25访问/9动作通过到真实8A408；下一7484词/1160访问/256动作通过到8A484 BL8E4C0，owner3 UAT、descriptor S+5B6F0/runtime7/count1/strideB8，LR8A488。NVMe历史tags由next-owner自己的8E4C0入口C-only C-v2捕获，旧target/C-v1均保留。
+下一UAT由本次真实owner调用继续登记/单页分配/发布及callback，遇首个真实未实现callee或硬件输入停；source ANS分支正运行其受新树影响的CPU/guarded/IO段，均分目录保留。

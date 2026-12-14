@@ -8,7 +8,7 @@ import struct
 
 import sptm_sart_dispatch_check as dispatch
 from sptm_entry_tables_check import walk
-from vnode_reference_check import Bus, U, compressed, load, save
+from vnode_reference_check import Action, Bus, U, compressed, load, save
 
 io, stacks, owner = dispatch.io, dispatch.stacks, dispatch.owner
 START, END = 0x8A3F8, 0x8E56C
@@ -42,7 +42,19 @@ def reference(case, saved, co, bank):
     state = C.POINTER(stacks.serial.State)
     fn.argtypes = [C.POINTER(Bus), U, state, C.POINTER(dispatch.prior.parse.Result), state]
     def call(bus, base, entry, initial, boundary, result, final):
-        return fn(bus, base, initial, result, final)
+        upstream = C.cast(bus, C.POINTER(Bus)).contents
+        @Action
+        def action(opaque, kind, pc, operand, value):
+            if kind == 17 and pc == base + 0x8E4C0:
+                live = C.cast(final, state).contents
+                assert live.x[30] == base + 0x8A408 and live.sp == value[0]
+                save(co / "owner-call-entry-tags.json", dict(entry=hex(pc),
+                     known_mask=live.known_mask, LR_producer=hex(base + 0x8A404),
+                     capture="own C live input at actual NVMe owner PACIBSP callback",
+                     original_state_imported=False, saved_values_imported=False))
+            return upstream.action(opaque, kind, pc, operand, value)
+        child_bus = Bus(upstream.opaque, upstream.read, upstream.physical, upstream.write, action)
+        return fn(C.byref(child_bus), base, initial, result, final)
     return stacks.reference(case, saved, START, END, call,
                             result_type=dispatch.prior.parse.Result,
                             register_read=bank.read, pointer_action=io.pointer_action)
@@ -52,8 +64,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--parent", type=Path, default=dispatch.OUT)
     parser.add_argument("--output", type=Path, default=OUT)
+    parser.add_argument("--reference-name", default="C-v1")
     args = parser.parse_args()
-    out, co = args.output, args.output / "C-v1"
+    out, co = args.output, args.output / args.reference_name
     co.mkdir(parents=True, exist_ok=True)
     if (co / "checks.json").exists():
         print("saved NVMe next-owner PASS")
