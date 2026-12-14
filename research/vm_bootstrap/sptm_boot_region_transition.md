@@ -72,3 +72,38 @@ prepared and compiled, with zero guest execution. Its real caller must first
 finish UAT/GPU and execute the I/O epilogue8AC2C/8AC3C/8AC44. That epilogue
 restores outer X20/X28; the current I/O X28=10000000 was produced at89F14
 from mem_size. Replacing those registers would skip the original producer.
+
+## Exact AMCC runtime configuration required after the static node
+
+The remaining788B4 body next queries the amcc child at78920. Its first
+mandatory missing runtime input is aperture-count. The fixed original
+DeviceTree contains none of the following runtime keys.
+
+| amcc property | Query BL | Length | Constraint / destination |
+| --- | --- | --- | --- |
+| aperture-count |78958 |4B at78968 |at most16; A51B8 |
+| aperture-size |789B0 |4B at789C0 |nonzero if count nonzero; A51BC |
+| plane-count |78A10 |4B at78A20 |at most16; A51C0 |
+| plane-stride |78A68 |4B when present at78A78 |missing publishes0; A51C4 |
+| aperture-phys-addr |78B20 |count*8B at78B3C |u64 array copied by6DC30 to A51C8, capacity80h |
+
+If plane-count exceeds1, stride must be nonzero and its product with the
+count must fit u32 and aperture-size. Missing required scalar fields reach
+78C14 BL94A44; wrong scalar lengths reach78BFC, count limits78C38, zero
+aperture size78C84, bad stride78ADC/78CE0, missing/wrong address array
+78CA0/78CC4. These later body words have been statically located and have
+not been added to the bounded32-word implementation.
+
+The actual78B74 call to78CE4 reads required4B cache-status-reg-offset,
+-mask and -value through78D64/78DC0/78E20, publishing A5248/A524C/A5250.
+Calls78B88/78B9C/78BB0/78BC4 to78EE0 handle amcc-ctrr-a/b/c/d; each
+requires a4B page-size-shift and lower-limit/upper-limit/lock register
+offsets and masks, plus lock value. Optional enable and write-disable
+offsets require their mask/value when present. The four records occupy
+A5254/A5294/A52D4/A5314, stride40h. Only78BC8 publishes initialized bit0
+at A5358 after all these original consumers succeed.
+
+Pinned m1n1 `proxyclient/m1n1/hv/amcc.py:17` reads this same ADT
+configuration before constructing VirtualAMCC; `adt.py:266` declares
+the address-array format. Both are consumers. The runtime publisher and
+its actual configuration are the next missing producer.
