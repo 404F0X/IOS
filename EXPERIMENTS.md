@@ -2007,3 +2007,5 @@ AP872692C/6938原值发布Args+138到K+7AD64D0，872693C/6944发布32位行数�
 新source缺ANS路径原/C匹配：初始化8989词/1759访问到787BC，再新增6词/1写入经787D0 BL94A84停诊断。fmt='%s: Could not find /arm-io/ans'，参数read_edt_properties，最终RAM2529853B/known7FF80301；独立保留strict-prefix、诊断两侧现场及template-provenance.json。
 独立模板NVMe dispatcher64词/25访问/9动作通过到真实8A408；下一7484词/1160访问/256动作通过到8A484 BL8E4C0，owner3 UAT、descriptor S+5B6F0/runtime7/count1/strideB8，LR8A488。NVMe历史tags由next-owner自己的8E4C0入口C-only C-v2捕获，旧target/C-v1均保留。
 下一UAT由本次真实owner调用继续登记/单页分配/发布及callback，遇首个真实未实现callee或硬件输入停；source ANS分支正运行其受新树影响的CPU/guarded/IO段，均分目录保留。
+UAT新模板scope两段通过：owner/单页分配/发布1868词/2250访问/23动作，真实callback认证到7139C；初始化58294词/9668访问/1606动作，发布S+593D8=FFFFFE003E218000。模板/arm-io/sgx缺gfx-shared-region-base，实际属性返回FFFFFFFF，722A0 BL94A44诊断，LR722A4。完整knownCPU/全RAM/PAuth一致，保留isolated_template/actual_main=false，无MMIO伪造。
+下一离线追踪gfx-shared-region-base及相邻属性在现有m1n1/Asahi源码的真正producer/allocator，明确运行态物理区来源后再接UAT；不按其它世代Mac常量填M4。

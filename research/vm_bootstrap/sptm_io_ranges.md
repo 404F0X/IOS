@@ -479,3 +479,18 @@ count one and stride 0xB8. They stop at the real 8A484 BL8E4C0 with
 owner ID three and LR=8A488. That branch keeps its isolated-template
 provenance. Results are at
 `io-owner/next-owner/nvme/dispatch` and its `next-owner` child.
+
+`sptm_uat_initialize_check.py` continues that pending owner call.
+The owner prologue, one-page allocation and publication match across
+1,868 instructions, 2,250 accesses and 23 events. Its own signed
+callback authenticates to S+7139C and publishes the UAT record pointer
+at S+593D8. Another 58,294 instructions, 9,668 accesses and 1,606 events
+match through the actual 722A0 BL94A44 diagnostic call.
+
+The fixed template lacks `/arm-io/sgx:gfx-shared-region-base`.
+The property service returns `0xFFFFFFFF`, selecting that diagnostic.
+The record is `FFFFFE003E218000`, while LR at the pending call is
+S+722A4. The two results, source inputs and stop frames are under
+`nvme/dispatch/next-owner/uat/{owner,initialize}`. This path retains
+its explicit-template provenance. Its next input is the missing
+runtime GPU region and the producer that owns it.
