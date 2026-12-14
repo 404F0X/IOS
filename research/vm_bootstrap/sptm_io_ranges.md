@@ -295,3 +295,16 @@ S+8EFC8 with flags 2, restores the owner context to 8 and returns X0=5.
 The 64 original instructions, 25 accesses and nine architecture events
 match, including PACIZA and XPACI on each actor's own CPU. The next
 caller operation selects the descriptor at S+5B670.
+
+### Next owner: NVMe
+
+`sptm_io_next_owner_check.py` continues from 8A3F8 and resolves that
+descriptor's name to `NVMe`. Its count is one, stride is 0x7C0 and
+runtime index is six. The existing owner implementation now accepts
+the actual 8E4C0 entry, so this descriptor follows its own prologue and
+kind-0x0A allocation. It publishes owner ID two at
+`FFFFFE003E1F0000` and stops at the real 8E56C BLRAA with its signed
+callback still in X8. The 1,872 original instructions, 2,250 accesses
+and 23 architecture events match. The callback target is S+78338.
+These results inherit the explicit SART template branch, before any
+NVMe hardware operation.

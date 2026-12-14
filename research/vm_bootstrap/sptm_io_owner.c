@@ -184,7 +184,9 @@ int vm_sptm_io_owner_reference(const mapper_bus *bus, U base, U entry,
         return 4;
     }
     *out = *input;
-    if (entry != base + UINT64_C(0x8a3e0) && entry != base + UINT64_C(0x8e520)) {
+    if (entry != base + UINT64_C(0x8a3e0) &&
+        entry != base + UINT64_C(0x8e4c0) &&
+        entry != base + UINT64_C(0x8e520)) {
         result->status = 4;
         result->stop = result->missing = entry;
         return 4;

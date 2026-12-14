@@ -1974,3 +1974,5 @@ SART runtime-dispatch真实64词/25访问/9动作通过，8E570→8A3F8，owner�
 新source-cpu后继runner已参数化regions/context/relocate及CPU资源writer/allocator/初始化/十CPU栈的parent选择，准备一次运行受新DT属性影响的路径；既有默认scope及已通过输入不重跑。
 新source首次DT后73698→88A78完整layout七段通过75496新词/257778访问，已知CPU/全RAM/PAuth及source bank一致；前1226词直接保留未重跑。新文件sptm_io_source_layout_check.py输出原context/producer给下一tables，后者开始基于新parent继续。
 源c0a2ed5恢复包20261214-sptm-source-layout-and-sart-dispatch.tar.gz保存115文件/5901218B原文/1038896B压缩，保留新source布局七段、独立C恢复后继以及SART dispatcher完整返回；依赖source-properties-map-return包。打包无guest/C运行。
+NVMe下一owner连续1872词/2250访问/23动作通过：S+5B670/name S+7126 count1 stride7C0 runtime index6，owner2，kind0A自产PA并发布VAFFFFFE003E1F0000，停真实8E56C BLRAA前，X8签名及X17=A51F保留。共享io_owner只新增已实现8E4C0入口gate，正常body复用；下一callback S+78338。
+当前仍按同一目标推进：新source库存/页表及CPU连通消除输入跨阶段拼接，另一线沿真实owner链恢复NVMe初始化；不展开新组件或重跑已通过旧输入。

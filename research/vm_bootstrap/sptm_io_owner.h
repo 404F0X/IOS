@@ -7,6 +7,8 @@
  *   8A3E0 -> BL8A3F4 ->8E4C0 -> BL8E548 ->8D674 -> BL8D6C8 ->87334.
  * Entry8E520 resumes the exact first MRS frame, including its existing signed
  * LR, private SP, descriptor/owner pointers and caller known mask.
+ * Entry8E4C0 accepts the actual BL-produced caller state before the prologue
+ * for subsequent descriptors. It consumes the supplied owner ID and table.
  * Boundary8E520 or87334 is checked before the instruction, status0. Zero
  * boundary means87334. No allocator return or missing input is supplied.
  * Other branches stop at their actual target with status4.
