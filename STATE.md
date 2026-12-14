@@ -71,10 +71,10 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 CPU6/startup810与同栈VM/KC/保护/BootKC、debug投影/原复制、pmap首部均过（edd6fa7/65eb7f7）。新pmap_data同Bus5988词/921访问/25PAuth/459232B RAM含80B符号通过，629 PTD与3B00大小自产，PV默认10240/1024/1024，停8727330缺7AD64D0/8B。512MiB→32768页/PV-head40000；SP7E7D60。前驱只copy/pe/parse/master，未完整libsptm_init，IOglobals非冷BSS遗漏；当前Args+138/+140和SPTM59130/59138均0，真实IOproducer是后续89ED8内8A004。证据pmap_bootstrap_pmap_data.md及Q/cpu-selection/pmap-data；不导入旧fixture。native映射/完整guarded Args待。
+- 21G93 CPU6/startup810与同栈VM/KC/保护/BootKC、debug投影/原复制、pmap首部均过（edd6fa7/65eb7f7）。pmap_data同Bus5988词/921访问/25PAuth/459232B RAM含80B符号通过，629 PTD与3B00大小自产，PV默认10240/1024/1024，停8727330缺7AD64D0/8B。512MiB→32768页/PV-head40000；SP7E7D60。前驱只copy/pe/parse/master，未完整libsptm_init，Args+138/+140仍0。SPTM的/defaults投影分支已产出59130/59138，待真实交接给AP。证据pmap_bootstrap_pmap_data.md及Q/cpu-selection/pmap-data。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM J717AP软件分支phase37F/十CPU栈→SPRR→GXF→guarded→75354。105词到75634，原sprr_init_cpu软件ACC控制及本main十二范围写再149词到CPU.started=1。新74FB8→89ED8→8A004同main 38002词/46702访问/392动作/2474858B RAM一致，21分配、10个不同VA、pool100→121。证据sptm_{post_guard,io_inventory}.md及Q/sptm-entry-slot-cpu/{post-guard-controls/source,io-inventory}/C-v1/checks.json。下一接/defaults；完整BootArgs/运行态ADT/原机硬件/跨域事件待。
+- SPTM J717AP软件分支phase37F/十CPU栈→SPRR→GXF→guarded→CPU.started=1→21页inventory见1911fb9。8A004原树缺/defaults进入94A84；显式加入固件/defaults后52115词到8A234，发布88条24B I/O记录，527次比较、175交换，保全整行。证据Q/sptm-entry-slot-cpu/io-ranges/*/C-v1/checks.json。下一接记录映射；完整BootArgs/运行态ADT/原机硬件/跨域事件待。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

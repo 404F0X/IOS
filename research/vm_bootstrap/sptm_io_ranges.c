@@ -135,3 +135,5 @@ int vm_sptm_io_ranges_at_reference(const mapper_bus*b,U base,U entry,const U x[3
 int vm_sptm_io_ranges_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,sptm_io_ranges_result*r){
  return vm_sptm_io_ranges_at_reference(b,UINT64_C(0xfffffff027000000),entry,x,sp,ret,profile,invoke,opaque,r);
 }
+
+#include "sptm_io_ranges_state.inc"

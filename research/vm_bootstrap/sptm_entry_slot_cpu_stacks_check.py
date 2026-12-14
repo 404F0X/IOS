@@ -197,7 +197,7 @@ def build(out):
     return run
 
 
-def reference(case, saved, start, end, run, *, result_type=Result):
+def reference(case, saved, start, end, run, *, result_type=Result, pointer_action=None):
     d = restore(case, saved, start)
     base = f.base(case)
     rows, paths, events, errors = [], [], [], []
@@ -219,6 +219,11 @@ def reference(case, saved, start, end, run, *, result_type=Result):
                 if pc != base + ATOMIC:
                     d.cpu.emu_start(pc, 0, count=1)
                     assert d.cpu.reg_read(A.UC_ARM64_REG_PC) == pc + 4
+                return 1
+            if kind in (21, 23) and pointer_action is not None:
+                event = pointer_action(d, pc, kind, operand, value[0])
+                events.append(event)
+                value[0] = event["value"]
                 return 1
             modifier = value[0]
             result = dt.pauth_step(d, kind, pc, operand, modifier)

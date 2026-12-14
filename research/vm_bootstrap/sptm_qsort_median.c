@@ -23,8 +23,17 @@ static void dependency(H*h,U pc,U target){h->r->pending=(service_table_call){.pc
 
 static void compare_rows(H*h,U pc){
  U*x=h->s.x;set(h,17,0xe4fe);U target=action(h,SPTM_QSORT_BLRAA,pc,UINT64_C(0xd73f0ad1),x[22],x[17]);set(h,30,pc+4);
- if(target!=S(88750)&&!vm_sptm_qsort_raw_comparator_matches(h->callback,target))dependency(h,pc,target);
- unsigned offset=target==S(88750)?16:0;h->r->comparisons++;set(h,8,get(h,target+4,x[1]+offset,4));set(h,9,get(h,target+8,x[0]+offset,4));cmp(h,x[9],x[8],32);set(h,10,!carry(h));cmp(h,x[8],x[9],32);set(h,0,carry(h)?(uint32_t)x[10]:UINT32_MAX);
+ if(target!=S(88750)&&target!=S(86660)&&!vm_sptm_qsort_raw_comparator_matches(h->callback,target))dependency(h,pc,target);
+ h->r->comparisons++;
+ if(target==S(86660)){
+  /* Keep this leaf local so the existing standalone median library has
+   * no new link dependency. Same ordered loads/flags as actual86660. */
+  loadpair(h,S(86664),x[1],8,10);set(h,9,get(h,S(86668),x[0],8));set(h,10,x[10]+x[8]);cmp(h,x[10],x[9],64);
+  if(!carry(h)||(h->s.nzcv&4))set(h,0,1);
+  else{set(h,10,get(h,S(86678),x[0]+8,8));set(h,9,x[10]+x[9]);cmp(h,x[9],x[8],64);set(h,0,(!carry(h)||(h->s.nzcv&4))?UINT32_MAX:0);}
+ }else{
+  unsigned offset=target==S(88750)?16:0;set(h,8,get(h,target+4,x[1]+offset,4));set(h,9,get(h,target+8,x[0]+offset,4));cmp(h,x[9],x[8],32);set(h,10,!carry(h));cmp(h,x[8],x[9],32);set(h,0,carry(h)?(uint32_t)x[10]:UINT32_MAX);
+ }
 }
 /* Real leaf6DBFC reads A's lower/upper fields through the caller's saved
  * pointer, then returns its CMP flags for the caller's CCMP. */

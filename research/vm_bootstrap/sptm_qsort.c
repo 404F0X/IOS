@@ -25,7 +25,7 @@ static void dependency(H*h,U pc,U target,unsigned mask){h->r->pending=(service_t
 static void trap(H*h,U pc){stop(h,4,pc,pc,0);}
 static void authenticate_return(H*h,U pc,U ret){U next=action(h,18,pc,UINT64_C(0xd65f0fff),h->s.x[30],h->s.sp);if(next!=ret)stop(h,4,next,next,0);}
 
-/* The actual88750 unsigned-page comparator, reached only after BLRAA has
+/* An actual finite comparator, reached only after BLRAA has
  * authenticated this recipient's signed code pointer. Plain RET changes no LR. */
 static void compare_rows(H*h){
  U*x=h->s.x;U pc=S(6d838);set(h,17,0xe4fe);
@@ -39,10 +39,19 @@ static void compare_rows(H*h){
 /* The authenticated finite comparator target executes against this same
  * recipient's Bus. No callee service or callback output installation. */
 int vm_sptm_qsort_comparator_state_at_reference(const mapper_bus*b,U base,U target,const sptm_qsort_raw_comparator*callback,sptm_qsort_state*s,sptm_qsort_result*r){
- if(target!=base+0x88750&&!vm_sptm_qsort_raw_comparator_matches(callback,target))return 4;
+ if(target!=base+0x88750&&target!=base+0x86660&&!vm_sptm_qsort_raw_comparator_matches(callback,target))return 4;
  H storage={.b=b,.r=r,.base=base};H*h=&storage;h->s=*s;
  if(!setjmp(h->fault)){
-  U*x=h->s.x;unsigned offset=target==base+0x88750?16:0;h->r->comparisons++;set(h,8,get(h,target+4,x[1]+offset,4));set(h,9,get(h,target+8,x[0]+offset,4));cmp(h,x[9],x[8],32);set(h,10,!carry(h));cmp(h,x[8],x[9],32);set(h,0,carry(h)?(uint32_t)x[10]:UINT32_MAX);
+  U*x=h->s.x;h->r->comparisons++;
+  if(target==base+0x86660){
+   /* Actual86660: disjoint half-open ranges order by start; overlaps
+    * compare equal. LDP has two ordered64-bit Bus reads at one PC. */
+   loadpair(h,S(86664),x[1],8,10);set(h,9,get(h,S(86668),x[0],8));set(h,10,x[10]+x[8]);cmp(h,x[10],x[9],64);
+   if(!carry(h)||(h->s.nzcv&4))set(h,0,1);
+   else{set(h,10,get(h,S(86678),x[0]+8,8));set(h,9,x[10]+x[9]);cmp(h,x[9],x[8],64);set(h,0,(!carry(h)||(h->s.nzcv&4))?UINT32_MAX:0);}
+  }else{
+   unsigned offset=target==base+0x88750?16:0;set(h,8,get(h,target+4,x[1]+offset,4));set(h,9,get(h,target+8,x[0]+offset,4));cmp(h,x[9],x[8],32);set(h,10,!carry(h));cmp(h,x[8],x[9],32);set(h,0,carry(h)?(uint32_t)x[10]:UINT32_MAX);
+  }
  }
  *s=h->s;return(int)r->status;
 }

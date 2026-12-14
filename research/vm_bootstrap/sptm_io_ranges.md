@@ -100,6 +100,38 @@ accesses pass in `checks.json` and `C2/checks.json`:
 Comparisons cover complete ordered public accesses, all declared non-private RAM,
 strict status/PC/address/width, pending call/return PCs and defined arguments,
 pending X0, and architecture event sequence. Private caller/helper stack is
-excluded from public replay/RAM comparison. All existing passed original scopes
-remain unexecuted. Full allocator return, sorting and the remaining89ED8 body
-are downstream dependencies; the full native handoff is upstream.
+excluded from public replay/RAM comparison.
+
+## Live J717AP continuation (21G101)
+
+`sptm_io_live_check.py` continues the two independent 8A004 snapshots from
+`sptm_io_inventory_check.py`. Each uses its own stack, page tables, allocator,
+software register banks and authentication keys. The retained analysis ADT
+contains no `/defaults`. It reaches the diagnostic call at 8AE00 after
+1,525 instructions and 426 accesses. The callee at 94A84 is pending.
+
+For the second path, `sptm_io_defaults_input.py` appends the 3,344-byte
+`/defaults` subtree from the J717AP firmware template and increments the
+root child count at 8A004. It clears the template's length marker on copied
+properties and uses the existing loader reservation. The tree grows from
+12,420 to 15,764 bytes. This branch inherits the single-PE software controls
+and has no observed runtime ADT or native handoff to XNU.
+
+| Original execution | Words | Ordered accesses | Architecture events | Produced state |
+|---|---:|---:|---:|---|
+| 8A004 → 87334 | 9,412 | 1,614 | 190 | 88 rows, allocator arguments 2, 1, 2 |
+| 87334 → 8A0F8 | 1,764 | 2,205 | 16 | One kind-2 page at PA `3009264000` |
+| 8A0F8 → 6D014 | 8,814 | 1,884 | 191 | 2,112 bytes at VA `FFFFFE003E1E8000` |
+| 6D014 → 8A234 | 32,125 | 11,902 | 647 | 527 calls to 86660 and 175 swaps |
+
+The copy re-reads the property and publishes the pointer at S+59130 and
+the count at S+59138. The signed callback comes from the executed 8A224.
+The sorted multiset matches every 24-byte firmware row including attributes
+and signature. Adjacent out-of-order pairs fall from 27 to zero. Comparisons
+cover ordered accesses and translations, mutable RAM, architecture events,
+known GPRs, SP and NZCV. The C string helper leaves some volatile registers
+unknown. These stages do not compare SIMD state.
+
+Snapshots are under `sptm-entry-slot-cpu/io-ranges/<stage>`. The corrected
+`copy/C-v2` reports the observed count in the C result as well as RAM. Its
+continuation state matches the earlier input to `sort/C-v1` byte for byte.

@@ -22,6 +22,10 @@ static inline int vm_sptm_qsort_raw_comparator_matches(const sptm_qsort_raw_comp
  for(unsigned i=0;i<8;i++)if(c->words[i]!=shape[i])return 0;
  return 1;
 }
+/* Built-in88750 compares row+16 u32 pages descending. Built-in86660 reads
+ * u64 start/length at row+0/+8, orders disjoint ranges ascending, and returns
+ * zero for overlaps. Both are finite plain-RET leaves on this same Bus;
+ * a signed pointer must first pass the caller's existing action23 BLRAA. */
 int vm_sptm_qsort_comparator_state_at_reference(const mapper_bus*,mapper_word,
  mapper_word,const sptm_qsort_raw_comparator*,sptm_qsort_state*,sptm_qsort_result*);
 int vm_sptm_qsort_with_comparator_state_at_reference(const mapper_bus*,mapper_word,

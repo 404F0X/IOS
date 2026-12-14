@@ -1,6 +1,7 @@
 #ifndef VM_SPTM_IO_RANGES_H
 #define VM_SPTM_IO_RANGES_H
 #include "macho_query.h"
+#include "sptm_boot_allocate.h"
 typedef struct {
  service_table_call pending;
  mapper_word value,stop,missing,width,reads,writes,actions;
@@ -17,4 +18,17 @@ int vm_sptm_io_ranges_at_reference(const mapper_bus*,mapper_word image_base,
 int vm_sptm_io_ranges_reference(const mapper_bus*,mapper_word entry,
  const mapper_word registers[31],mapper_word sp,mapper_word return_pc,
  unsigned profile,service_table_invoke_fn,void*,sptm_io_ranges_result*);
+/* Live profile8 continuation at8A004 or8A0F8. The original DT traversal,
+ * property lookup and private frames execute on this Bus; strcmp reuses
+ * the real debug-header helper. All nested PACIBSP/RETAB use actions17/18.
+ * PACIA8A224 uses existing action21 (operand=X16,initial*out=X17).
+ * Allocation87334, qsort6D014 and diagnostics remain real pending calls.
+ * Volatile GPRs0..17/NZCV after opaque strcmp are unknown except returned
+ * X0 and action-observed signed LR. Callee-save knownness is retained.
+ * No vector state is exported. Status5 identifies an unknown consumed
+ * register (31=SP,32=NZCV); failed nested accesses preserve their live frame.
+ */
+int vm_sptm_io_ranges_state_at_reference(const mapper_bus*,mapper_word base,
+ mapper_word entry,const sptm_boot_allocate_state *input,
+ sptm_io_ranges_result*,sptm_boot_allocate_state *out);
 #endif
