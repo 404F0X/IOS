@@ -23,4 +23,12 @@
 int vm_sptm_cpu_page_allocate(const mapper_bus *, mapper_word base,
     const sptm_boot_allocate_state *input, sptm_boot_allocate_result *result,
     sptm_boot_allocate_state *out);
+/* Actual NVMe queue request: (kind=0x0A,pages=8,pool=2).
+ * Executes the allocator's repeated8753C metadata/clear/permission loop.
+ * All eight pages must complete their actual maintenance and return.
+ * Partial failure exports the deepest current frame. No SIMD bank output.
+ */
+int vm_sptm_nvme_queue_pages_allocate(const mapper_bus *, mapper_word base,
+    const sptm_boot_allocate_state *input, sptm_boot_allocate_result *result,
+    sptm_boot_allocate_state *out);
 #endif

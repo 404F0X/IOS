@@ -1,4 +1,4 @@
-/* Normal one-page CPU allocation, using the existing live-state algorithms. */
+/* Normal CPU-page allocation and NVMe's real eight-page queue request. */
 #include "sptm_cpu_page_allocate.h"
 #include "sptm_boot_restrict.h"
 #include "sptm_permissions_tlb.h"
@@ -9,6 +9,7 @@ typedef mapper_word U;
 typedef struct {
     const mapper_bus *bus;
     U base, caller_return, caller_known;
+    unsigned nvme_eight_pages;
     sptm_boot_allocate_state initial, state;
     sptm_boot_allocate_result *result;
     jmp_buf fault;
@@ -153,16 +154,135 @@ static void permit_page(Context *h) {
     authenticated_return(h, S(87854), S(8767c));
 }
 
+static U read_sized(Context *h, U pc, U address, unsigned width) {
+    U value = 0;
+    if (!h->bus->read || !h->bus->read(h->bus->opaque, pc, address, width, &value))
+        halt(h, 1, pc, address, width);
+    h->result->reads++;
+    return width < 8 ? value & ((UINT64_C(1) << (width * 8)) - 1) : value;
+}
+static void write_sized(Context *h, U pc, U address, unsigned width, U value) {
+    if (width < 8) value &= (UINT64_C(1) << (width * 8)) - 1;
+    if (!h->bus->write || !h->bus->write(h->bus->opaque, pc, address, width, value))
+        halt(h, 2, pc, address, width);
+    h->result->writes++;
+}
+static void subtract_flags(Context *h, U a, U b) {
+    U v = a - b;
+    h->state.nzcv = ((v >> 63) << 3) | (!v ? 4 : 0) | (a >= b ? 2 : 0) |
+        (((a ^ b) & (a ^ v)) >> 63);
+    h->state.nzcv_known = 1;
+}
+static void pending_translation(Context *h, U call_pc) {
+    set(h, 30, call_pc + 4);
+    h->result->pending = (service_table_call){.pc = call_pc, .target = S(8d558),
+        .return_pc = call_pc + 4, .arguments = {reg(h, call_pc, 0)},
+        .defined_argument_mask = 1};
+    halt(h, 4, S(8d558), S(8d558), 0);
+}
+static void translate_next(Context *h, unsigned permit) {
+    /* Same region walker, with the two real inline instruction locations. */
+    U start = permit ? S(875dc) : S(87560);
+    U fallback = permit ? S(87670) : S(875a8);
+    U linear = permit ? S(876a0) : S(87684);
+    if (!(reg(h, start - 4, 8) & 0x100)) {
+        set(h, 8, read_word(h, linear, S(5bb40)));
+        set(h, 9, read_word(h, linear + 8, S(59220)));
+        set(h, 8, reg(h, linear + 12, 0) - reg(h, linear + 12, 8));
+        set(h, 0, reg(h, linear + 16, 8) + reg(h, linear + 16, 9));
+        return;
+    }
+    set(h, 8, read_sized(h, start, reg(h, start, 28) + 0xa58, 4));
+    if (!reg(h, start + 4, 8)) pending_translation(h, fallback);
+    set(h, 9, S(a5a68));
+    U probe = permit ? S(875fc) : S(87580);
+    for (;;) {
+        set(h, 11, read_word(h, probe, reg(h, probe, 9) - 8));
+        U a = reg(h, probe + 4, 0), b = reg(h, probe + 4, 11);
+        set(h, 10, a - b);
+        subtract_flags(h, a, b);
+        if (a >= b) {
+            set(h, 12, read_sized(h, probe + 12, reg(h, probe + 12, 9) + 8, 4));
+            set(h, 11, reg(h, probe + 16, 11) + (reg(h, probe + 16, 12) << 14));
+            a = reg(h, probe + 20, 11); b = reg(h, probe + 20, 0);
+            subtract_flags(h, a, b);
+            if (a > b) {
+                set(h, 8, read_word(h, probe + 28, reg(h, probe + 28, 9)));
+                set(h, 0, reg(h, probe + 32, 10) + reg(h, probe + 32, 8));
+                return;
+            }
+        }
+        set(h, 9, reg(h, probe - 12, 9) + 0x18);
+        a = reg(h, probe - 8, 8);
+        set(h, 8, a - 1);
+        subtract_flags(h, a, 1);
+        if (!reg(h, probe - 4, 8)) pending_translation(h, fallback);
+    }
+}
+static void zero_next(Context *h) {
+    U p = reg(h, S(875ac), 0), sp = reg(h, S(875b4), 31);
+    set(h, 1, 0x4000); set(h, 2, UINT64_MAX); set(h, 30, S(875b8));
+    subtract_flags(h, reg(h, S(6dcc0), 1), reg(h, S(6dcc0), 2));
+    set(h, 16, S(875b8) ^ (S(875b8) << 1));
+    if (reg(h, S(6dccc), 16) & (UINT64_C(1) << 62))
+        halt(h, 3, S(6dcd0), UINT64_C(0xd4388e20), 0);
+    U signed_lr = action(h, 17, S(6b9e0), UINT64_C(0xd503237f), S(875b8), sp);
+    set(h, 30, signed_lr); set(h, 2, 0x4000); set(h, 1, 0); set(h, 3, p);
+    for (unsigned j = 0; j < 4; j++) write_sized(h, S(6bac0), p + j * 8, 8, 0);
+    for (unsigned j = 0; j < 4; j++) write_sized(h, S(6bac4), p + 32 + j * 8, 8, 0);
+    U q = (p + 64) & ~UINT64_C(63), limit = q + 64;
+    U remaining = p + 0x4000 - limit;
+    set(h, 3, q); set(h, 4, limit); set(h, 2, remaining);
+    subtract_flags(h, p + 0x4000, limit);
+    while (remaining) {
+        for (unsigned j = 0; j < 4; j++) write_sized(h, S(6bae0), q + j * 8, 8, 0);
+        for (unsigned j = 0; j < 4; j++) write_sized(h, S(6bae4), q + 32 + j * 8, 8, 0);
+        q += 64;
+        U old = remaining; remaining -= 64;
+        set(h, 3, q); set(h, 2, remaining); subtract_flags(h, old, 64);
+        if (old <= 64) break;
+    }
+    q += remaining; set(h, 3, q);
+    for (unsigned j = 0; j < 4; j++) write_sized(h, S(6baf8), q + j * 8, 8, 0);
+    for (unsigned j = 0; j < 4; j++) write_sized(h, S(6bafc), q + 32 + j * 8, 8, 0);
+    authenticated_return(h, S(6bb00), S(875b8));
+}
+static void next_page(Context *h) {
+    set(h, 8, read_word(h, S(8753c), reg(h, S(8753c), 27) + 0x4e0));
+    set(h, 8, reg(h, S(87540), 8) + (reg(h, S(87540), 21) << 4));
+    U metadata = reg(h, S(87544), 8) + 2;
+    write_sized(h, S(87544), metadata, 1, reg(h, S(87544), 19));
+    h->result->last_metadata = metadata;
+    set(h, 8, read_word(h, S(8754c), S(5bb40)));
+    set(h, 24, reg(h, S(87550), 21) << 14);
+    set(h, 0, reg(h, S(87554), 8) + reg(h, S(87554), 24));
+    set(h, 8, read_word(h, S(87558), reg(h, S(87558), 22)));
+    translate_next(h, 0);
+    h->result->virtual_address = reg(h, S(875ac), 0);
+    zero_next(h);
+    set(h, 8, read_word(h, S(875b8), reg(h, S(875b8), 22)));
+    if (!(reg(h, S(875bc), 8) & 0x100)) return;
+    set(h, 20, read_sized(h, S(875c0), reg(h, S(875c0), 25), 1));
+    set(h, 8, read_word(h, S(875c8), S(5bb40)));
+    set(h, 0, reg(h, S(875cc), 8) + reg(h, S(875cc), 24));
+    set(h, 8, read_word(h, S(875d0), reg(h, S(875d0), 22)));
+    if (reg(h, S(875d4), 26) & 1) halt(h, 4, S(87624), S(87624), 0);
+    translate_next(h, 1);
+    set(h, 1, reg(h, S(87674), 20));
+    set(h, 30, S(8767c));
+    permit_page(h);
+}
+
 static void allocation_tail(Context *h) {
     /* Both actual helper returns reach87530 (8767C is a B87530). */
-    set(h, 21, (uint32_t)(reg(h, S(87530), 21) + 1));
-    U a = (uint32_t)reg(h, S(87534), 21);
-    U b = (uint32_t)reg(h, S(87534), 23);
-    U v = (uint32_t)(a - b);
-    h->state.nzcv = (v >> 31 ? 8 : 0) | (!v ? 4 : 0) | (a >= b ? 2 : 0) |
-        ((((a ^ b) & (a ^ v)) >> 31) & 1);
-    h->state.nzcv_known = 1;
-    if (a < b) halt(h, 4, S(87538), S(87538), 0);
+    for (;;) {
+        set(h, 21, reg(h, S(87530), 21) + 1);
+        U a = reg(h, S(87534), 21), b = reg(h, S(87534), 23);
+        subtract_flags(h, a, b);
+        if (a == b) break;
+        if (!h->nvme_eight_pages) halt(h, 4, S(87538), S(87538), 0);
+        next_page(h);
+    }
     set(h, 9, read_word(h, S(876dc), reg(h, S(876dc), 31) + 0x18));
     set(h, 8, read_word(h, S(876e4), S(5bb40)));
     set(h, 0, reg(h, S(876e8), 8) + (reg(h, S(876e8), 9) << 14));
@@ -196,7 +316,9 @@ static void execute(Context *h) {
     /* Kinds 0x0a and 0x23 have clear bits in the 87504..87510 mask.
      * Both use the byte at 5BB57 + kind * 0x38 via 87678 -> 877A8. */
     if ((kind != 1 && kind != 2 && kind != 0x0a && kind != 0x22 && kind != 0x23) ||
-        (uint32_t)h->initial.x[1] != 1 || (uint32_t)h->initial.x[2] != 2)
+        (uint32_t)h->initial.x[1] != (h->nvme_eight_pages ? 8U : 1U) ||
+        (h->nvme_eight_pages && kind != 0x0a) ||
+        (uint32_t)h->initial.x[2] != 2)
         halt(h, 4, S(87334), S(87334), 0);
     vm_sptm_boot_allocate_state_at_reference(h->bus, h->base, S(87334),
         h->initial.x, h->initial.sp, h->caller_return, 8, 0, 0,
@@ -233,6 +355,25 @@ int vm_sptm_cpu_page_allocate(const mapper_bus *bus, U base,
     Context context = {.bus = bus, .base = base, .caller_return = input->x[30],
         .caller_known = input->known_mask, .initial = *input, .state = *input,
         .result = result};
+    execute(&context);
+    *out = context.state;
+    return (int)result->status;
+}
+
+int vm_sptm_nvme_queue_pages_allocate(const mapper_bus *bus, U base,
+    const sptm_boot_allocate_state *input, sptm_boot_allocate_result *result,
+    sptm_boot_allocate_state *out) {
+    if (!result || !out) return 4;
+    memset(result, 0, sizeof(*result));
+    if (!input || !bus) {
+        if (input) *out = *input; else memset(out, 0, sizeof(*out));
+        result->status = 4;
+        result->stop = result->missing = base + UINT64_C(0x87334);
+        return 4;
+    }
+    Context context = {.bus = bus, .base = base, .caller_return = input->x[30],
+        .caller_known = input->known_mask, .initial = *input, .state = *input,
+        .result = result, .nvme_eight_pages = 1};
     execute(&context);
     *out = context.state;
     return (int)result->status;

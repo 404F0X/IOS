@@ -363,3 +363,14 @@ eight pages, and the real 8D6C8 BL reaches 87334 with arguments
 and ten events match. The new 8D674 entry reuses the existing owner
 implementation. Its own PACIBSP callback captures the caller's saved
 known bits for the later authenticated return.
+
+`sptm_nvme_queue_pages_check.py` completes that actual request through
+the new `vm_sptm_nvme_queue_pages_allocate` entry. The original
+8753C metadata/clear/permission loop runs for all eight pages before
+the real allocator RETAB at 87708 returns to 8D6CC. The pool counter
+increases once by eight, each metadata kind is 0x0A and every page
+resolves through its own actor's TTBR1 to the contiguous physical
+allocation at `3009270000`. All eight pages contain zero at this point.
+The 13,706 instructions and 17,423 accesses match, including eight
+actual translation-maintenance issues. Results are at
+`nvme/resume/queue-pages/C-v1/checks.json`.

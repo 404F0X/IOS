@@ -1985,3 +1985,4 @@ NVMe多页假设：788A8返回后正常queue_entries64路径实际请求87334(0A
 单页allocator的新source first-page/all-stacks实际编译并通过，新增NVMe8页专用路径仍等待真实格式化/queue调用前驱，不把编译通过当作8页执行通过。
 新guarded SPRR36/GXF14/guard20/postguard20/nXS2已过。thread-pointer原105词/18访问真实首控制缺口75634（ACC_CTRR_C_CTL_EL2，initializers=false），driver误预期75508；修driver接受既有CONTROL两处实际停点，后段从各自真实stop续行并启用固定sprr_init_cpu来源，仅跑保留target的C及新后继，旧5段不重跑。
 NVMe formatter从实际6CEF0 parent到788A8通过801词/272访问/16动作，输出region-id-55 NUL与return12，保留78874包装帧，pending全0。resume真实653词/264访问/10动作通过，原模板无region-id-55按正常分支初始化64项queue，8D6C8 BL87334参数(A,8,2)/LR8D6CC，historical known7FF80701由自身C的8D674 PAC回调保留；当前8页allocator正从这个parent对照。
+真实NVMe queue8页allocator13706词/17423访问首次原/C通过，PA3009270000，counter一次+8、八个kindA metadata、逐页16KiB全零、八次TLBI及own TTBR1八页PA身份一致，真实RET8D6CC。只增加明确(A,8,2)API，旧单页路径由本轮新source CPU栈实际覆盖；未运行无变化旧case。下一8D674余帧标owner/返回78654，需读取自身saved-known tags。
