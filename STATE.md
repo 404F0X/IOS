@@ -66,7 +66,7 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- 早期恢复包来源继承Git8a20f8b:STATE.md；file-entry-vm-pmap-and-uat-modes源22c05c9/190文件/1690745B，依赖caller-gexit-and-entry-gap；xnu-cold-entry-first-signed-fixup源fd78a54/177文件/1310739B，依赖file-entry。新xnu-fixup-chain-through-3325000源5679d95/191文件/33964873B，依赖cold-entry包，含325000+全量前6块3000000词原/C及caller、inventory、性能证据。recovery-data/的MANIFEST保留源commit/依赖。
+- 早期恢复包来源继承Git8a20f8b:STATE.md；file-entry-vm-pmap-and-uat-modes源22c05c9/190文件/1690745B；cold-entry-first-signed-fixup源fd78a54/177文件/1310739B；fixup-chain-through3325000源5679d95/191文件/33964873B；新chunks007..024三包源6652287，压缩24986009/32279915/40342985B，依赖顺接保存12325000新词及caller/inventory/性能/source准备。recovery-data/MANIFEST保留源commit/完整依赖。
 
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
