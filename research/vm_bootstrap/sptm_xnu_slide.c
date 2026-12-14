@@ -10,7 +10,8 @@ typedef struct {
     const mapper_bus *bus;
     sptm_boot_allocate_state s;
     sptm_io_ranges_result *r;
-    U base,pc;
+    U base,pc,steps,step_limit,saved_known;
+    unsigned bounded,saved_known_supplied;
     jmp_buf stop;
 } Context;
 #define K(off) (h->base+UINT64_C(0x##off))
@@ -52,6 +53,16 @@ static void spill(Context *h,U offset,unsigned a,unsigned b) {
     write_word(h,address,h->s.x[a]);
     write_word(h,address+8,h->s.x[b]);
 }
+static void restore(Context *h,U offset,unsigned a,unsigned b) {
+    /* A continuation's current mask cannot reconstruct the caller's tags.
+     * Slot values always come from this actor's own original stack. */
+    if(!h->saved_known_supplied)halt(h,5,33,0);
+    U address=reg(h,31)+offset;
+    U first=read_word(h,address,8),second=read_word(h,address+8,8);
+    h->s.x[a]=first;h->s.x[b]=second;
+    U mask=BIT(a)|BIT(b);
+    h->s.known_mask=(h->s.known_mask&~mask)|(h->saved_known&mask);
+}
 static void compare32(Context *h,U first,U second) {
     uint32_t a=(uint32_t)first,b=(uint32_t)second,v=a-b;
     h->s.nzcv=((U)(v>>31)<<3)|(!v?4:0)|(a>=b?2:0)|
@@ -91,9 +102,22 @@ static void sign_pointer(Context *h,unsigned kind,U word) {
         halt(h,3,word,0);
     set(h,17,pointer);
 }
+static void pending_call(Context *h,U target) {
+    U return_pc=h->pc+4;
+    h->r->pending=(service_table_call){.pc=h->pc,.target=target,
+        .return_pc=return_pc,.defined_argument_mask=h->s.known_mask&255};
+    memcpy(h->r->pending.arguments,h->s.x,sizeof(h->r->pending.arguments));
+    set(h,30,return_pc);
+    /* The BL itself retires before the unsupported callee is entered. */
+    h->steps++;h->pc=target;
+    halt(h,4,target,0);
+}
 static void execute(Context *h) {
     if(setjmp(h->stop))return;
     for(;;) {
+        if(h->bounded&&h->steps>=h->step_limit)halt(h,6,0,0);
+        /* Preserve the original API's first-store slice exactly. */
+        if(!h->bounded&&h->pc==K(a8c849c))halt(h,4,h->pc,0);
         U next=h->pc+4;
         switch(h->pc-h->base) {
         case 0xa8c8010: { /* D503237F PACIBSP */
@@ -397,8 +421,9 @@ static void execute(Context *h) {
         case 0xa8c8490: /* DAC10E11 PACDB x17, x16 */ sign_pointer(h,32,UINT64_C(0xdac10e11));break;
         case 0xa8c8494: /* AA1103E8 MOV x8, x17 */ set(h,8,reg(h,17));break;
         case 0xa8c8498: /* F9000088 STR x8, [x4] */ write_word(h,reg(h,4),reg(h,8));break;
-        /* Empty segments/pages reach this loop before the first chain.
-         * A8C849C remains absent: the first STR at A8C8498 is the slice end. */
+        /* Bounded continuations follow the remaining chains on the same
+         * Bus. The original entry above still stops before this LDRH. */
+        case 0xa8c849c: /* 79400C49 LDRH w9, [x2, #6] */ set(h,9,read_word(h,reg(h,2)+6,2));break;
         case 0xa8c84a0: /* 71002D3F CMP w9, #0xb */ (void)subtract(h,(uint32_t)reg(h,9),0xb,32);break;
         case 0xa8c84a4: /* 54000160 B.EQ #0xa8c84d0 */ if(equal(h))next=K(a8c84d0);break;
         case 0xa8c84a8: /* 7100213F CMP w9, #8 */ (void)subtract(h,(uint32_t)reg(h,9),8,32);break;
@@ -434,9 +459,75 @@ static void execute(Context *h) {
         case 0xa8c8520: /* EB09017F CMP x11, x9 */ (void)subtract(h,reg(h,11),reg(h,9),64);break;
         case 0xa8c8524: /* 54000042 B.HS #0xa8c852c */ if(condition(h,"hs"))next=K(a8c852c);break;
         case 0xa8c8528: /* 34FFF288 CBZ w8, #0xa8c8378 */ if(!(uint32_t)reg(h,8))next=K(a8c8378);break;
+        case 0xa8c852c: /* B0FE9068 ADRP x8, #0x7ad5000 */ set(h,8,K(7ad5000));break;
+        case 0xa8c8530: /* F9020100 STR x0, [x8, #0x400] */ write_word(h,reg(h,8)+0x400,reg(h,0));break;
+        case 0xa8c8534: /* B0FE9068 ADRP x8, #0x7ad5000 */ set(h,8,K(7ad5000));break;
+        case 0xa8c8538: /* F9021113 STR x19, [x8, #0x420] */ write_word(h,reg(h,8)+0x420,reg(h,19));break;
+        case 0xa8c853c: /* B9401008 LDR w8, [x0, #0x10] */ set(h,8,read_word(h,reg(h,0)+0x10,4));break;
+        case 0xa8c8540: /* 34000248 CBZ w8, #0xa8c8588 */ if(!(uint32_t)reg(h,8))next=K(a8c8588);break;
+        case 0xa8c8544: /* 9297FBE9 MOV x9, #-0xbfe0 */ set(h,9,UINT64_C(0xffffffffffff4020));break;
+        case 0xa8c8548: /* F2A0E009 MOVK x9, #0x700, lsl #16 */
+            set(h,9,(reg(h,9)&~UINT64_C(0xffff0000))|UINT64_C(0x07000000));break;
+        case 0xa8c854c: /* F2DFC009 MOVK x9, #0xfe00, lsl #32 */
+            set(h,9,(reg(h,9)&~UINT64_C(0xffff00000000))|UINT64_C(0xfe0000000000));break;
+        case 0xa8c8550: /* 8B09026A ADD x10, x19, x9 */ set(h,10,reg(h,19)+reg(h,9));break;
+        case 0xa8c8554: /* 92800009 MOV x9, #-1 */ set(h,9,UINT64_MAX);break;
+        case 0xa8c8558: /* 14000005 B #0xa8c856c */ next=K(a8c856c);break;
+        case 0xa8c855c: /* B940054B LDR w11, [x10, #4] */ set(h,11,read_word(h,reg(h,10)+4,4));break;
+        case 0xa8c8560: /* 8B0B014A ADD x10, x10, x11 */ set(h,10,reg(h,10)+reg(h,11));break;
+        case 0xa8c8564: /* 71000508 SUBS w8, w8, #1 */ set(h,8,subtract(h,reg(h,8),1,32));break;
+        case 0xa8c8568: /* 54000120 B.EQ #0xa8c858c */ if(equal(h))next=K(a8c858c);break;
+        case 0xa8c856c: /* B940014B LDR w11, [x10] */ set(h,11,read_word(h,reg(h,10),4));break;
+        case 0xa8c8570: /* 7100657F CMP w11, #0x19 */ (void)subtract(h,reg(h,11),0x19,32);break;
+        case 0xa8c8574: /* 54FFFF41 B.NE #0xa8c855c */ if(!equal(h))next=K(a8c855c);break;
+        case 0xa8c8578: /* F9400D4B LDR x11, [x10, #0x18] */ set(h,11,read_word(h,reg(h,10)+0x18,8));break;
+        case 0xa8c857c: /* EB09017F CMP x11, x9 */ (void)subtract(h,reg(h,11),reg(h,9),64);break;
+        case 0xa8c8580: /* 9A893169 CSEL x9, x11, x9, lo */ set(h,9,condition(h,"lo")?reg(h,11):reg(h,9));break;
+        case 0xa8c8584: /* 17FFFFF6 B #0xa8c855c */ next=K(a8c855c);break;
+        case 0xa8c8588: /* 92800009 MOV x9, #-1 */ set(h,9,UINT64_MAX);break;
+        case 0xa8c858c: /* 8B130128 ADD x8, x9, x19 */ set(h,8,reg(h,9)+reg(h,19));break;
+        case 0xa8c8590: /* B0FE9069 ADRP x9, #0x7ad5000 */ set(h,9,K(7ad5000));break;
+        case 0xa8c8594: /* F9022128 STR x8, [x9, #0x440] */ write_word(h,reg(h,9)+0x440,reg(h,8));break;
+        case 0xa8c8598: { /* A9007FFF STP xzr, xzr, [sp] */
+            U address=reg(h,31);write_word(h,address,0);write_word(h,address+8,0);break;
+        }
+        case 0xa8c859c: /* 90FE8883 ADRP x3, #0x79d8000 */ set(h,3,K(79d8000));break;
+        case 0xa8c85a0: /* 91258063 ADD x3, x3, #0x960 */ set(h,3,reg(h,3)+0x960);break;
+        case 0xa8c85a4: /* 90FE8884 ADRP x4, #0x79d8000 */ set(h,4,K(79d8000));break;
+        case 0xa8c85a8: /* 9125A084 ADD x4, x4, #0x968 */ set(h,4,reg(h,4)+0x968);break;
+        case 0xa8c85ac: /* 90FE8885 ADRP x5, #0x79d8000 */ set(h,5,K(79d8000));break;
+        case 0xa8c85b0: /* 9125C0A5 ADD x5, x5, #0x970 */ set(h,5,reg(h,5)+0x970);break;
+        case 0xa8c85b4: /* 90FE8886 ADRP x6, #0x79d8000 */ set(h,6,K(79d8000));break;
+        case 0xa8c85b8: /* 9125E0C6 ADD x6, x6, #0x978 */ set(h,6,reg(h,6)+0x978);break;
+        case 0xa8c85bc: /* AA1303E1 MOV x1, x19 */ set(h,1,reg(h,19));break;
+        case 0xa8c85c0: /* 52800002 MOV w2, #0 */ set(h,2,0);break;
+        case 0xa8c85c4: /* D2800007 MOV x7, #0 */ set(h,7,0);break;
+        case 0xa8c85c8: /* 940000AE BL #0xa8c8880 */ pending_call(h,K(a8c8880));break;
+        case 0xa8c85cc: /* B0FE9068 ADRP x8, #0x7ad5000 */ set(h,8,K(7ad5000));break;
+        case 0xa8c85d0: /* F9024113 STR x19, [x8, #0x480] */ write_word(h,reg(h,8)+0x480,reg(h,19));break;
+        case 0xa8c85d4: /* F9401FE8 LDR x8, [sp, #0x38] */ set(h,8,read_word(h,reg(h,31)+0x38,8));break;
+        case 0xa8c85d8: /* B0001429 ADRP x9, #0xab4d000 */ set(h,9,K(ab4d000));break;
+        case 0xa8c85dc: /* 91000129 ADD x9, x9, #0 */ set(h,9,reg(h,9));break;
+        case 0xa8c85e0: /* F9400129 LDR x9, [x9] */ set(h,9,read_word(h,reg(h,9),8));break;
+        case 0xa8c85e4: /* EB08013F CMP x9, x8 */ (void)subtract(h,reg(h,9),reg(h,8),64);break;
+        case 0xa8c85e8: /* 54000121 B.NE #0xa8c860c */ if(!equal(h))next=K(a8c860c);break;
+        case 0xa8c85ec: /* A9497BFD LDP x29, x30, [sp, #0x90] */ restore(h,0x90,29,30);break;
+        case 0xa8c85f0: /* A9484FF4 LDP x20, x19, [sp, #0x80] */ restore(h,0x80,20,19);break;
+        case 0xa8c85f4: /* A94757F6 LDP x22, x21, [sp, #0x70] */ restore(h,0x70,22,21);break;
+        case 0xa8c85f8: /* A9465FF8 LDP x24, x23, [sp, #0x60] */ restore(h,0x60,24,23);break;
+        case 0xa8c85fc: /* A94567FA LDP x26, x25, [sp, #0x50] */ restore(h,0x50,26,25);break;
+        case 0xa8c8600: /* A9446FFC LDP x28, x27, [sp, #0x40] */ restore(h,0x40,28,27);break;
+        case 0xa8c8604: /* 910283FF ADD sp, sp, #0xa0 */ set(h,31,reg(h,31)+0xa0);break;
+        case 0xa8c8608: { /* D65F0FFF RETAB */
+            U lr=reg(h,30),target=reg(h,31);h->r->actions++;
+            if(!h->bus->action||!h->bus->action(h->bus->opaque,18,h->pc,lr,&target))
+                halt(h,3,UINT64_C(0xd65f0fff),0);
+            h->steps++;h->pc=target;h->r->returned=1;halt(h,0,0,0);break;
+        }
+        case 0xa8c860c: /* 975BFF18 BL #0x7fc826c */ pending_call(h,K(7fc826c));break;
         default:halt(h,4,h->pc,0);
         }
-        h->pc=next;
+        h->steps++;h->pc=next;
     }
 }
 int vm_sptm_xnu_slide_reference(const mapper_bus *bus,U base,U entry,
@@ -447,4 +538,29 @@ int vm_sptm_xnu_slide_reference(const mapper_bus *bus,U base,U entry,
     Context h={.bus=bus,.s=*input,.r=result,.base=base,.pc=entry};
     execute(&h);*out=h.s;result->value=h.s.x[0];
     return (int)result->status;
+}
+static int bounded_reference(const mapper_bus *bus,U base,U entry,
+    const sptm_boot_allocate_state *input,U limit,unsigned have_saved,U saved_known,
+    sptm_io_ranges_result *result,sptm_boot_allocate_state *out,U *steps) {
+    if(!bus||!input||!result||!out||!steps)return 1;
+    memset(result,0,sizeof(*result));*steps=0;
+    Context h={.bus=bus,.s=*input,.r=result,.base=base,.pc=entry,
+        .bounded=1,.step_limit=limit,.saved_known=saved_known,
+        .saved_known_supplied=have_saved};
+    /* Starting at the real prologue also provides its own caller tags. */
+    if(entry==base+UINT64_C(0xa8c8010)) {
+        h.saved_known=input->known_mask;h.saved_known_supplied=1;
+    }
+    execute(&h);*out=h.s;*steps=h.steps;result->value=h.s.x[0];
+    return (int)result->status;
+}
+int vm_sptm_xnu_slide_bounded_reference(const mapper_bus *bus,U base,U entry,
+    const sptm_boot_allocate_state *input,U limit,sptm_io_ranges_result *result,
+    sptm_boot_allocate_state *out,U *steps) {
+    return bounded_reference(bus,base,entry,input,limit,0,0,result,out,steps);
+}
+int vm_sptm_xnu_slide_bounded_with_saved_known_reference(const mapper_bus *bus,
+    U base,U entry,const sptm_boot_allocate_state *input,U limit,U saved_known,
+    sptm_io_ranges_result *result,sptm_boot_allocate_state *out,U *steps) {
+    return bounded_reference(bus,base,entry,input,limit,1,saved_known,result,out,steps);
 }

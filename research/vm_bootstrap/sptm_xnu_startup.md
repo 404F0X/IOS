@@ -6,7 +6,10 @@ for the bound members. The actual produced GEXIT target is
 `FFFFFE000A8C4000` and KC file offset`38C0000`.
 
 `sptm_xnu_entry.c/.h` implement the entry and cold stack producers;
-`sptm_xnu_slide.c/.h` implement the native slide function's initial blocks.
+`sptm_xnu_slide.c/.h` implement the native slide function and its bounded
+remaining-chain continuation. `sptm_xnu_collection.c/.h` implement its live
+collection-adjust callee. `sptm_xnu_cold_return.c/.h` implement the four actual
+MOVKs after the slide return, up to the unretired GENTER request.
 The checkers continue each actor's actual saved PC, own mappings, mutable
 RAM, signed stack, known-register tags and software CPU keys.
 
@@ -44,6 +47,38 @@ the next chain read and remaining fixups pending.
 The first signed pointer changes from`FFFFFE0039DA8E98` to
 `3191FE0039DA8E98` under modifier`FFFFFE0039048000`. The actual STR writes
 VA`FFFFFE0039048000`, backed by this actor's PA`3005334000`.
+
+## Remaining chain and saved-state execution
+
+The first-store successor has passed25000,100000,100000 and100000 new-word
+checkpoints, in that order, with each original/C actor consuming its own
+previous RAM, CPU, keys and source state. The fourth endpoint is
+`FFFFFE003BF4C4C4`. The subsequent`remaining-chain/full/chunk-*` scopes advance
+in500000-word budgets; their own`checks.json` records each completed scope.
+The full run stops at the actual callee, return or strict missing dependency.
+
+`sptm_xnu_fixup_chain_check.py` supports the slide, collection and cold-return
+components. Bounded status6 records an instruction budget at the actual PC;
+it is a continuation checkpoint. The original fixed slice still stops849C.
+The slide epilogue restores known tags from its own original C prologue input;
+values are read from its own live saved stack. Collection nested-frame tags
+and cold-return MOVK halfword tags survive checkpoints in their own contexts.
+
+Fixed-file inventory finds516710 slots in368 chains, all format8:451016
+authenticated pointers (IA448778,DA2238) and65694 unauthenticated pointers.
+The inventory executes zero CPU instructions. The live chain still executes
+every original word and performs every corresponding C load/store/action.
+
+The bulk runner observes actual PAC input/output and retains the complete
+ordered fetch stream as gzip16-bit dictionary IDs. The cache stores bound
+instruction bytes and their own PTE walks; writes overlapping cached code or
+PTE slots invalidate it. Data values continue to come from each actor's Bus.
+An instance-local indexed writer reconstructs complete row-start page groups,
+preserving the old canonical overlays and unknown-backing errors. It passed
+5341 full canonical write comparisons and the next100000 live-word checkpoint.
+
+The collection and cold-return C implementations are compiled and raw-word
+bound. Their live execution follows the full fixup chain's actual return.
 
 ## Source and backend behavior
 

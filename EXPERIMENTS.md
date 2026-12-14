@@ -2080,3 +2080,19 @@ Unicorn原始实现已读：官方2.1.4/qemu/target/arm/unicorn_aarch64.c:383..3
 
 恢复包20261214-xnu-cold-entry-first-signed-fixup.tar.gz固定源fd78a54，177文件/5601549B原文/1310739B压缩，依赖file-entry-vm-pmap-and-uat-modes；保存XNU入口/source重建/VBAR/双SP/重定位扫描/首signed fixup原/C、初次失败与PSTATE/TB独立探针，补存native VM paused父现场vm-early-submap-runtime。打包不执行guest/C。
 下一沿两侧A8C849C保存态接真实后继读取/chain推进，先以明确checkpoint限制单次记录规模，再恢复其余fixups与原函数返回；保留SPTM实际main GPU/loader及constructor ABI间隙，native VM物理库存前驱不补值。
+
+本轮前一goal turn为progress：fd78a54实现真实KC冷入口/首signed fixup并以de2f7be推送177文件恢复包。下一从各侧A8C849C继续，旧4681词不重跑；新增C bounded接口逐退休计数，预算用尽在实际PC/status6保存，真实BL退1词并pending真实callee。原入口849C默认slice保留。
+并行独立推进750DC caller，目标缩小constructor ABI间隙；离线解析固定KC fixup数量/key分布用于安排真实执行块，原始/独立C均沿各自RAM/keys/来源。完整fixup后预期到85C8 BL adjust，若数据/架构依赖缺失则保留精确strict现场。
+
+bounded链首块原/C已通过：从首fixup后再25000退休/2796访问/340签名，checkpoint6停VAFFFFFE003BF4C458，已知mask7FFBFFFF。原target产出3.88秒、C3.78秒，未重跑旧4681词。结果first-store/remaining-chain/chunk-001。
+固定文件离线inventory：516710 slots/368 chains，全部format8，auth451016=IA448778+DA2238，未认证65694，最大链2048，目标链路径约2485万词。完整slots.jsonl.gz保留fileoffset/raw/runtime slot/rebased/modifier，第一条与已执行9C0000/8011000001720E98吻合；一个ADFBFFC槽跨16KiB页。证据Q/xnu-fixup-inventory/，CPU执行0。
+性能新实验：对真正下一checkpoint使用bulk CPU执行（每条原词仍执行），以代码hook观察PAC前后；独立C继续逐语义迭代并比较完整有序数据访问与状态。代码fetch改为静态raw/PTE字典+完整16bit word-id有序流，缓存若遇code/PTE写立即失效。完整原词fetch保留，抑制重复路径JSON，判定以新scope原/C实际结果为准，不复跑25000已过块。
+SPTM caller独立续段原/C128词/30访问/16架构事件，三次8ED24注册真返回，75120 LDSETL X8,X8,[X28]因继承X28=10000000无映射严格停status1/8B。外层main真实producer73670 ADR X28,A53F8（raw5CEC1810）；当前函数ABI缺该outer frame，75120不能补值通过。证据Q/sptm-boot-entry-targets/new-source-abi/positive/caller/。
+
+新bulk+lossless journal实际100000退休/11122访问原/C通过，checkpoint6停FFFFFE003BF4C49C；原fetch100000/C实际签名fetch1385，无跳过guest，无PTE/code失效写。原/独立C产出6.32/5.49秒，状态文件187632/186634B。证据remaining-chain/bulk/chunk-001；逐词完整序列在本侧16bit gzip流/字典。
+下一性能定位只profile下一100000新退休（parent=bulk/chunk-001），保留实际新target/C；不重跑已过块。根据真实调用耗时再决定数据翻译缓存或并行，避免无依据优化。
+
+profile下一100000新词已通过（12109访问，停FFFFFE003BF4C400）；真实热点是LoaderBacking.write全表扫描/排序：10382次19.209秒（含profile开销）。接入只对本Reader生效的bisect+完整row-start页组重写，保持原有全overlays/overlay_starts/state序列化与未知backing错误。下一只从该新现场执行indexed100000新词，对照原/C有序访问、RAM、CPU、架构、keys和source，不复跑旧块。
+C返回栈标签来自本侧原A8C8010输入的known_mask（C-v1/input-state），只传递恢复X19..30的已知性，所有guest值继续从本侧RAM/CPU产生。collection377词C模型已就绪，待真实fixup BL8880后进入。
+indexed新100000词/11790访问原/C通过，精确checkpoint6到FFFFFE003BF4C4C4；未重跑旧225000。实例级writer独立5341次全canonical差分通过（未知gap/大row前后缀/异常/原state保留），本次实际CPU+独立C同时验证factory接入。下一从该自产checkpoint分段500000退休继续完整fixup（最多60块），到真实BL调整callee或新增strict依赖停止，保存每段双方输入/输出。
+全量剩余链前5块各500000新词已过，合计2500000词；加先前四新块325000词，后继累计2825000，停FFFFFE003BF4C4F0/status6。完整run继续同一进程57900，不因观察输出而重启。返回后的collection377词及cold-return四MOVK代码已编译/raw绑定，等待本连续链实际到达。
