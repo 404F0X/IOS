@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM新source五属性copy/DT1226词、layout75496词通过，tables新执行712124词+逐读证明5903175词到89094，34798reserve/20commit/13287页；regions/TTBR/relocation→DT982词/CPUlookup4890词及资源映射/初始化通过，十CPU栈末115712词/142272访问到74F90，phase37F/RAM2135186B。独立模板SART已返回8A3F8，NVMe1872+185272词到6CEF0(format region-id-%d,55)。下一新guarded/IO，以及NVMe格式化/8页queue；运行态ADT/硬件/AP交接待；证据sptm_io_ranges.md和Q/sptm-entry-slot-cpu/。
+- SPTM新source copy/DT1226词、layout75496词，tables新712124词+逐读5903175词到89094/13287页；regions/TTBR/relocation/CPU资源均过，十CPU栈115712词/142272访问到74F90，phase37F/RAM2135186B；新guarded前五段已过。独立模板SART返回8A3F8、NVMe1872+185272词已过，format801词生成region-id-55/return12，resume653词按实际缺属性分支到87334(A,8,2)。下一新guarded controls/IO及NVMe8页queue；运行态ADT/硬件/AP交接待；证据sptm_io_ranges.md和Q/sptm-entry-slot-cpu/。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

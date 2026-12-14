@@ -1983,3 +1983,5 @@ NVMe多页假设：788A8返回后正常queue_entries64路径实际请求87334(0A
 新source tables连续到89094通过，本次实际执行712124词（inventory539780+commit segment3 172344），旧journal完整逐读证明5903175词；inventory475534访问，reserve/commit2577598访问，34798reserve/20commit/13287映射页，最终1039198B RAM，epoch20/20。新source后继regions→context→relocate→第二DT/CPU0查找和资源映射已通过，区域排序11区，CPUlookup4890词/1080访问，第二DT982词/330访问。
 新source连续root/relocation→DT/CPU资源→初始化→十CPU栈已完成。第一栈页1834词/2234访问；其余64分配115712词/142272访问/1185架构动作，十CPU行、phase37F、2135186B RAM/knownCPU/roots/keys均一致，实际停74F90。已交新guarded runner消费该parent，再接继承同树的IO，不新增投影。
 单页allocator的新source first-page/all-stacks实际编译并通过，新增NVMe8页专用路径仍等待真实格式化/queue调用前驱，不把编译通过当作8页执行通过。
+新guarded SPRR36/GXF14/guard20/postguard20/nXS2已过。thread-pointer原105词/18访问真实首控制缺口75634（ACC_CTRR_C_CTL_EL2，initializers=false），driver误预期75508；修driver接受既有CONTROL两处实际停点，后段从各自真实stop续行并启用固定sprr_init_cpu来源，仅跑保留target的C及新后继，旧5段不重跑。
+NVMe formatter从实际6CEF0 parent到788A8通过801词/272访问/16动作，输出region-id-55 NUL与return12，保留78874包装帧，pending全0。resume真实653词/264访问/10动作通过，原模板无region-id-55按正常分支初始化64项queue，8D6C8 BL87334参数(A,8,2)/LR8D6CC，historical known7FF80701由自身C的8D674 PAC回调保留；当前8页allocator正从这个parent对照。

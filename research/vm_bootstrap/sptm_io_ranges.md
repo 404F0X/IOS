@@ -348,3 +348,18 @@ The record remains `FFFFFE003E1F0000`. The comparison includes the
 vector zero stores through their RAM accesses, and does not export
 the complete SIMD bank. Results are at
 `io-owner/next-owner/nvme/C-v1/checks.json`.
+
+`sptm_format_decimal_check.py` completes this actual formatting call.
+It produces `region-id-55\0` with return value 12 and returns at 788A8
+while keeping the 78874 wrapper frame. The 801 instructions, 272 accesses
+and 16 architecture events match. Other formatter branches retain their
+actual unsupported PC.
+
+`sptm_nvme_resume_check.py` then returns from the wrapper and queries
+that key. The template has no `region-id-55` property, so the normal
+branch initializes the queue state for 64 entries. It calls 8D674 with
+eight pages, and the real 8D6C8 BL reaches 87334 with arguments
+(kind=10, pages=8, pool=2), LR=8D6CC. These 653 instructions, 264 accesses
+and ten events match. The new 8D674 entry reuses the existing owner
+implementation. Its own PACIBSP callback captures the caller's saved
+known bits for the later authenticated return.

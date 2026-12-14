@@ -9,6 +9,8 @@
  * LR, private SP, descriptor/owner pointers and caller known mask.
  * Entry8E4C0 accepts the actual BL-produced caller state before the prologue
  * for subsequent descriptors. It consumes the supplied owner ID and table.
+ * Entry8D674 accepts the actual allocation-setup BL frame and forwards its
+ * live page-count argument to87334 without executing that allocator.
  * Boundary8E520 or87334 is checked before the instruction, status0. Zero
  * boundary means87334. No allocator return or missing input is supplied.
  * Other branches stop at their actual target with status4.
