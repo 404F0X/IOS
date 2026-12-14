@@ -168,12 +168,16 @@ def branch(case, out, info, original, *, source_root=None, predecessor_root=None
     if original:
         producer_path = copy_root / "analysis-tree-original.json"
         predecessor_path = parent / "target.json.gz"
-        producer = load(producer_path)["producer"]
+        first_publication = load(producer_path)
+        producer = first_publication["producer"]
         publication_actor, actor = "original", "original"
     else:
         producer_path = copy_root / "C-v1/reference.json.gz"
         predecessor_path = parent / "C-v1/C.json.gz"
-        producer = load(producer_path)["prepublication"]["producer"]
+        source = load(producer_path)
+        producer = source["prepublication"]["producer"]
+        first_publication = source["continuation"]["continuation"]["copy_source"]
+        assert first_publication["producer"] == producer
         publication_actor, actor = "independent", "C"
     saved = load(predecessor_path)
     writes = []
@@ -188,7 +192,7 @@ def branch(case, out, info, original, *, source_root=None, predecessor_root=None
     finally:
         reader.close()
     ((address, emitted),) = writes
-    old_size = load(copy_root / "C-v1/checks.json")["analysis_ADT_bytes"]
+    old_size = first_publication["adt_bytes"]
     arm_delta = info.get("arm_io_child_delta", 1)
     prepared = bytes.fromhex(case["publication"]["tree_raw"])
     tail = prepared[info["raw_tree_bytes_before"]:]

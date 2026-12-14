@@ -137,6 +137,23 @@ def run(root, template, *, source_root=None, predecessor_root=None, include_ans=
 
     own = checkpoint(co / "C.json.gz", reference)
     summary = lookup_checks(lookup_case, template, target, own)
+    lock = "/device-tree/chosen/lock-regs"
+    receipt = load(branch / "boot-tree-input.json")
+    if lock in receipt["prior_node_offsets"]:
+        spans = {}
+        raw = template.read_bytes()
+        project_template(raw, node_spans=spans)
+        start, end = spans[lock]
+        offset = receipt["prior_node_offsets"][lock]
+        for state in (target, own):
+            reader = cpu.backing(lookup_case, state)
+            try:
+                data = reader.read(receipt["address"] + offset, end - start)
+                assert data == raw[start:end], "lock-regs changed before CPU lookup returned"
+            finally:
+                reader.close()
+        summary["inherited_lock_regs"] = dict(offset=offset, bytes=end - start,
+                                              source_span=[start, end])
     save(co / "checks.json", summary)
     save(lookup / "checks.json", summary)
     combined = dict(status="PASS_IO_BOOT_TREE_CPU", branch=branch_summary,
