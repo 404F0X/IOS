@@ -1,5 +1,12 @@
 # SPTM's real XNU bootstrap-argument producer
 
+Current source-state execution: [typed constructor and physical resolver](../vm_bootstrap/sptm_boot_args_state.md).
+The constructor now executes its real RETAB to75D54 on each actor's retained
+source-published ANS/NVMe state, under an explicit function ABI and declared
+counter input. Continuous main remains at the earlier missing-SGX-node UAT
+diagnostic on that source tree. The historical R71/template scopes below retain
+their own inputs and later missing-property boundary.
+
 The source object is **SPTM `fffffff0270a5018`**, built by the complete local
 function **`75e14..7615c` (210 instructions)**. Its `sk_bootstrapped` byte is
 copied from **`58220`** by `76028/7602c`; it is not a caller-supplied Boolean.

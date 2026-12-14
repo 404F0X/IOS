@@ -2025,3 +2025,9 @@ UAT新模板scope两段通过：owner/单页分配/发布1868词/2250访问/23�
 75D50实际BL75E14函数ABI已恢复完整构造器主体210绑定词，新增执行2715词/595访问/83架构动作，到760F0 timer前原/C匹配。Args+138真实写FFFFFE003E1E8000，+140真实写88，三段内联转换均命中本侧库存。实际main caller仍停UAT；该scope只声明ABI入口，不提升为连续main。
 计时器采用显式外部架构输入接口完成函数尾声：保留760F0父现场，新增MRS Bus.action；缺provider保留严格停点。一次正向ABI声明counter=0123456789ABCDEF，原/C均在绑定MRS读取同一声明值，真实写Args+180并恢复各自栈/签名到75D54；不当作native时间或AP handoff。
 额外离线查清：当前source原88行I/O表中不存在WIMG低8位2或16，无法借这些现有普通MMIO记录当作UAT shared/gpu区域的mode1/2正向输入。后续需要真正运行态区域及其对应mapping生产，保留未知，不构造假属性或任意映射。
+下一实验：8D558 的 phase bit11 路径应通过原6CF54与签名8D520 comparator完成同一summary库存的二分解析；优先复用共享实现，只新增该分支ABI，真实phase/sort前驱未到则保留显式输入边界。判定为原/C访问、knownCPU、RAM、PAC及真实返回或诊断一致，不重跑已通过线性case。
+下一实验：从各自构造器尾声的真实75D54返回现场继续caller短段，不搬用旧LAB或覆盖寄存器；预期在原world/context producer缺口严格停，已有GENTER source语义直接复用，判定新词及first dependency，不宣称actual main/AP闭环。
+构造器尾声完成：显式函数ABI counter=0x0123456789ABCDEF由原760F0/MRS D53BE0C9的provider提供，新7词/9访问/2事件真实76108 RETAB→75D54；Args+180写入，padding/其余Args原样保留，callee已知mask21F80000从本侧入口标签恢复。缺provider严格760F0/status3/零RAM访问/CPU不变。证据Q/sptm-boot-args-state/new-source-abi/tail/，此前body2715词/595访问不重跑。
+构造器返回后小段允许在既有显式函数ABI/软件域上复用原source GENTER并消费真实回调frame；每侧同handle/source journal，缺vendor/source-MMU/shadow严格停，不补native完成、不移植key/root/frame。若原source正常完成才继续原603F8至首个缺失context/ISA。
+phase bit11函数ABI完成：8D558→原6CF54→认证8D520 comparator正向274词/67访问/7次BLRAA，PA281020123→VAFFFFFE004A060123真RET保留123；负向224词/51访问/6次比较→8D658诊断94A84。各侧自身77摘要及原顺序保留，只声明phase37F→B7F的8B ABI输入，actual_main=false，真实phase producer待接。证据Q/sptm-physical-record-va/binary-abi/，严格链接通过，线性原case不重跑。
+共享bsearch通过additive callback API复用sptm_sart_map.c原块，独立6D00C真实RETAB结束，实际BLRAA先认证再分派；原SART/构造器/线性默认链接依赖保留，API编译证据Q/sptm-bsearch-state/api/build.json。

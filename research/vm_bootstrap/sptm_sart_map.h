@@ -32,4 +32,31 @@ int vm_sptm_sart_map_reference(const mapper_bus *, mapper_word base,
     const sptm_boot_allocate_state *, sptm_io_ranges_result *,
     sptm_boot_allocate_state *);
 
+/* Independent actual6CF54 bsearch, using this actor's live X0=key,
+ * X1=array,X2=count,X3=row bytes,X4=signed comparator and known X30=caller
+ * return. Uses the same search instructions and stack as the mapper above.
+ * At6D00C its authenticated RETAB ends this invocation when depth reaches0;
+ * signed LR, restored SP/callee saves, NZCV and all access/action counts are
+ * exported. The default accepts the existing86660 comparator only.
+ * Link dependencies remain sptm_sart_map.c+sptm_qsort.c.
+ */
+int vm_sptm_bsearch_state_reference(const mapper_bus *, mapper_word base,
+    const sptm_boot_allocate_state *, sptm_io_ranges_result *,
+    sptm_boot_allocate_state *out);
+
+typedef int (*sptm_bsearch_comparator_fn)(const mapper_bus *, mapper_word base,
+    const sptm_boot_allocate_state *, sptm_io_ranges_result *,
+    sptm_boot_allocate_state *out);
+/* Additive caller-owned leaf dispatch: the actual6CFB8 action23 must first
+ * authenticate X20 with X17=E4FE. Only an exact comparator_entry match may
+ * invoke comparator_fn on the same Bus/live state. The leaf must really
+ * return to its input X30, with returned1 and the same SP; failures retain
+ * its deepest state,pending and counts.86660 keeps its original built-in
+ * implementation. No optional comparator object is required at link time.
+ */
+int vm_sptm_bsearch_with_comparator_state_reference(const mapper_bus *,
+    mapper_word base,const sptm_boot_allocate_state *,mapper_word comparator_entry,
+    sptm_bsearch_comparator_fn comparator_fn,sptm_io_ranges_result *,
+    sptm_boot_allocate_state *out);
+
 #endif

@@ -15,6 +15,8 @@ typedef struct {
     sptm_io_ranges_result *r;
     Frame frames[2];
     unsigned depth;
+    U comparator_entry;
+    sptm_bsearch_comparator_fn comparator_fn;
     jmp_buf fault;
 } H;
 #define S(x) (h->base + UINT64_C(0x##x))
@@ -115,8 +117,24 @@ static void pending(H *h,U target,unsigned mask,unsigned call) {
 static void comparator(H *h,U target) {
     /* BLRAA has already authenticated this actor's original signed pointer. */
     if(target!=S(86660)){
+        if(h->comparator_fn&&target==h->comparator_entry){
+            U expected=reg(h,30),sp=reg(h,31);
+            sptm_boot_allocate_state state;
+            sptm_io_ranges_result result={0};
+            int status=h->comparator_fn(h->bus,h->base,h->s,&result,&state);
+            *h->s=state;
+            h->r->reads+=result.reads;h->r->writes+=result.writes;h->r->actions+=result.actions;
+            if(status||result.status){
+                h->r->pending=result.pending;
+                halt(h,result.status?result.status:(unsigned)status,
+                    result.stop,result.missing,result.width);
+            }
+            if(!result.returned||result.stop!=expected||!h->s->sp_known||h->s->sp!=sp)
+                halt(h,4,result.stop,result.stop,0);
+            return;
+        }
         h->r->pending=(service_table_call){.pc=h->pc,.target=target,
-            .return_pc=h->pc+4,.defined_argument_mask=3};
+            .return_pc=h->pc+4,.defined_argument_mask=h->s->known_mask&3};
         memcpy(h->r->pending.arguments,h->s->x,sizeof(h->r->pending.arguments));
         halt(h,4,target,target,0);
     }
@@ -358,7 +376,10 @@ static void execute(H *h) {
         case 0x6d004: /* A9415FF8 ldp x24,x23,[sp,#10] */ load_pair(h,reg(h,31)+0x10,24,23,1);break;
         case 0x6d008: /* A8C567FA ldp x26,x25,[sp],#50 */
             load_pair(h,reg(h,31),26,25,1);sp_set(h,reg(h,31)+0x50);break;
-        case 0x6d00c: /* D65F0FFF retab */ next=retab(h);break;
+        case 0x6d00c: /* D65F0FFF retab */
+            next=retab(h);
+            if(!h->depth){h->r->value=h->s->x[0];h->r->stop=next;h->r->returned=1;return;}
+            break;
         default:halt(h,4,h->pc,h->pc,0);
         }
         h->pc=next;
@@ -376,4 +397,24 @@ int vm_sptm_sart_map_reference(const mapper_bus *bus,U base,
     H h={.bus=bus,.base=base,.pc=base+UINT64_C(0x8d8f8),.s=out,.r=result};
     execute(&h);
     return(int)result->status;
+}
+
+int vm_sptm_bsearch_with_comparator_state_reference(const mapper_bus *bus,U base,
+    const sptm_boot_allocate_state *input,U comparator_entry,
+    sptm_bsearch_comparator_fn comparator_fn,sptm_io_ranges_result *result,
+    sptm_boot_allocate_state *out) {
+    if(!result||!out)return 4;
+    memset(result,0,sizeof(*result));
+    if(!input){memset(out,0,sizeof(*out));result->status=4;
+        result->stop=result->missing=base+UINT64_C(0x6cf54);return 4;}
+    *out=*input;
+    H h={.bus=bus,.base=base,.pc=base+UINT64_C(0x6cf54),.s=out,.r=result,
+        .comparator_entry=comparator_entry,.comparator_fn=comparator_fn};
+    execute(&h);return(int)result->status;
+}
+
+int vm_sptm_bsearch_state_reference(const mapper_bus *bus,U base,
+    const sptm_boot_allocate_state *input,sptm_io_ranges_result *result,
+    sptm_boot_allocate_state *out) {
+    return vm_sptm_bsearch_with_comparator_state_reference(bus,base,input,0,NULL,result,out);
 }
