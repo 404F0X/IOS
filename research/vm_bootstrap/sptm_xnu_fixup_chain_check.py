@@ -86,6 +86,7 @@ def actor(case,saved,own,out,limit):
                 source=str(source),entry=runtime+prior.START,source_actor="own C prologue input")
     code=entry.KCWords(case,d,runtime)
     rows,paths,events,errors=[],[],[],[]
+    materialization_extensions=[]
     try:
         supported=component_words(d,case,runtime,code,out,component)
         if engine=="bulk":journal=traces.install(d,code,out)
@@ -130,10 +131,21 @@ def actor(case,saved,own,out,limit):
             missing=[]
             def materialize(u,kind,physical,n,value,_):
                 if kind==f.uc.UC_MEM_READ:
-                    try:u.mem_write(physical,d.main_reader.read(physical,n))
+                    try:
+                        raw=d.main_reader.read(physical,n)
+                        if physical>>12!=(physical+n-1)>>12:
+                            added=[]
+                            for page in range(physical&~0xFFF,((physical+n-1)&~0xFFF)+1,4096):
+                                if not any(lo<=page and page+4095<=hi for lo,hi,_ in u.mem_regions()):
+                                    u.mem_map(page,4096);d.main_physical_pages.add(page);added.append(page)
+                            if added:materialization_extensions.append(dict(
+                                pc=u.reg_read(A.UC_ARM64_REG_PC),physical=physical,width=n,pages=added))
+                        u.mem_write(physical,raw)
                     except BaseException as exc:
                         missing.append(dict(pc=u.reg_read(A.UC_ARM64_REG_PC),
-                            physical=physical,width=n,error=repr(exc)))
+                            physical=physical,width=n,error=repr(exc),
+                            before_read=stacks.live.cpu_frame(u),
+                            before_PSTATE=u.reg_read(A.UC_ARM64_REG_PSTATE)))
                         u.emu_stop()
             def missing_page(u,kind,physical,n,value,_):
                 u.mem_map(physical&~0xFFF,4096);return True
@@ -167,7 +179,18 @@ def actor(case,saved,own,out,limit):
                     status=0;pc=cpu.reg_read(A.UC_ARM64_REG_PC);strict=[];break
             if engine=="bulk":
                 import sptm_xnu_bulk as bulk
-                observed=bulk.run(d,code,supported,events,limit,CALL if component=="slide"else None)
+                try:
+                    observed=bulk.run(d,code,supported,events,limit,CALL if component=="slide"else None)
+                except BaseException as exc:
+                    fetch_failure=journal.export()if journal is not None else None
+                    if journal is not None:d.pac_fetches=[]
+                    failed=stacks.snapshot(d,saved,rows,paths,events,
+                        cpu.reg_read(A.UC_ARM64_REG_NZCV)>>28)
+                    failed.update(frame=stacks.live.cpu_frame(cpu),missing_backing=missing,
+                        failure=repr(exc),fetches=fetch_failure,valid_checkpoint=False,
+                        xnu_runtime_base=runtime,source_PC_selected=False)
+                    compressed(out/"execution-failure.json.gz",failed)
+                    raise RuntimeError(("saved raw execution failure",str(out),missing,repr(exc)))from exc
                 steps,status,pc,strict=(observed[k]for k in ("instructions","status","stop","strict"))
                 if missing:raise RuntimeError(("missing raw backing",missing))
             if component=="cold_return" and status==4 and pc==runtime+0xA8C4084:
@@ -186,7 +209,8 @@ def actor(case,saved,own,out,limit):
         prior.carry(saved,data)
         if caller_tags is not None:data["xnu_slide_caller_tags"]=caller_tags
         data.update(backend_refresh=refresh,xnu_runtime_base=runtime,step_limit=limit,
-            checkpoint_is_function_return=False)
+            checkpoint_is_function_return=False,
+            backend_materialization_extensions=materialization_extensions)
         if mode.get("indexed_writes"):
             data["indexed_write_receipt"]=copy.deepcopy(d.main_reader._xnu_indexed_receipt)
         return data

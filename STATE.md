@@ -71,10 +71,10 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- AP CPU6/pmap_data5988词已过，仍8727330缺IO表；file-computed/unpublished DT的BootKC入口4472词自产F0=FFFFFE003BF48000，constructor ABI/GEXIT2776词到真实KC映射。XNU入口/source VBAR/双SP/首fixup4681词及后继20825000词原/C已过，停A8C83D8；750DC..75D50仍ABI间隙，native AP未接。750DC caller128词过三次注册后停75120，X28缺outer73670自产A53F8。证据sptm_xnu_startup.md与Q/sptm-boot-entry-targets/。
+- AP CPU6/pmap_data5988词已过，仍8727330缺IO表；file-unpublished BootKC入口4472词及constructor ABI/GEXIT2776词到KC。XNU4681+24852427词原/C通过，全部516710 fixups/451016签名实际完成并BL到A8C8880；backend4KiB物化fault已用本侧pre-read capture恢复473952新词并修复，原前缀重跑0。750DC..75D50/native AP仍待，caller128词后75120缺outer73670自产X28=A53F8。证据sptm_xnu_startup.md与Q/sptm-boot-entry-targets/。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 新source ANS树完整NVMe38921词RET8A408/status0，再5391词/3182访问经UAT到720E4→94A84，缺/arm-io/sgx；模板另缺运行态gfx区域。构造器与PA→VA线性/二分及GEXIT已在函数ABI通过；750D8入口producer已接file参数。下一继续当前XNU原fixup链，接实际main的GPU区域/loader late publication与750DC..75D50；native ADT/AP/硬件/完整SIMD待接。证据sptm_{io_ranges,boot_args_state,uat_runtime_inputs,xnu_startup}.md。
+- 新source ANS树完整NVMe38921词RET8A408/status0，再5391词经UAT到720E4→94A84，缺/arm-io/sgx及运行态gfx区域。构造器/PA→VA/GEXIT已函数ABI通过；750D8入口producer已接file参数。下一接当前XNU真实collection、slide返回与FIXUPS_COMPLETE source GENTER/SPTM前缀；真实main GPU/loader late publication与750DC..75D50、native ADT/AP/硬件/完整SIMD待接。证据sptm_{io_ranges,boot_args_state,uat_runtime_inputs,xnu_startup}.md。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。
