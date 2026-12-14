@@ -2120,3 +2120,5 @@ SPTM分派原/C62新词/17访问/5架构事件到8EBD0严格通过；GXF_STATUS�
 
 权限拒绝后继原/C20新词/9栈写通过，实际BL8EC1C→94A64，LR8EC20、pending参数X0=23h、完整frame/RAM均保留；旧62词不重跑。累计本轮SPTM133退休（32+19+62+20）。
 权限初始化原producer静态已定位：8EDA8/A9000941 STP X1,X2,[X10]，X10=选表+domain*180h+W0*18h；750F8原调用8ED24以domain0/W0=0/X1=8EFC8/W2=2发布594F0/594F8（随后group1/2 mask4/8）。现成caller128词独立scope已跑过注册，但当前constructor/GEXIT/XNU同Bus尚未接750DC..75D50，故实际mask仍0。下一接该原登记producer与真实父帧，不能从独立scope移植mask/RAM。handler16词只raw绑定/编译，尚未执行。
+
+恢复包20261214-xnu-genter-and-guarded-request-state.tar.gz固定源f5a0a4f，652文件/90622567B原文/82153744B压缩，依赖final-fixup-chain-and-signed-return。包含cold MOVK/source GENTER/完整SPTM133词原/C、source重建修复/四寄存器reader准备、未接收权限拒绝现场、保存失败空scope及迁盘完整性receipt；代码与包均未执行旧guest/C。
