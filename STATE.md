@@ -66,7 +66,7 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- physical-slot-tables-frame、SPRR/debug/AP pmap及GXF/guarded/controls/21页inventory各批见Git0fa807a:STATE.md。20261214-sptm-j717ap-io-sart.tar.gz（源cb567d8）及20261214-sptm-sart-source-properties-map-return.tar.gz（源b5f47d6，161文件/3048958B原文/1694355B压缩）保留I/O/SART链、早期DT属性和CPU分支，依赖关系在MANIFEST。
+- physical-slot-tables-frame、SPRR/debug/AP pmap及GXF/guarded/controls/21页inventory各批见Git0fa807a:STATE.md。后续恢复包j717ap-io-sart（cb567d8）、sart-source-properties-map-return（b5f47d6）、source-layout-and-sart-dispatch（c0a2ed5，115文件/5901218B原文/1038896B压缩）均在recovery-data/，MANIFEST保留源码commit和依赖。
 
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。

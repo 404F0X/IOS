@@ -1973,3 +1973,4 @@ map C-v2复用保留原target通过757词/193访问，五次原签名比较、ow
 SART runtime-dispatch真实64词/25访问/9动作通过，8E570→8A3F8，owner函数表登记handler8EFC8 flags2，context+418=8，真实X0=5。新局部PACIZA/XPACI适配分别用自己CPU和绑定word，保留模板分支。下一描述符5B670将再调8E4C0。
 新source-cpu后继runner已参数化regions/context/relocate及CPU资源writer/allocator/初始化/十CPU栈的parent选择，准备一次运行受新DT属性影响的路径；既有默认scope及已通过输入不重跑。
 新source首次DT后73698→88A78完整layout七段通过75496新词/257778访问，已知CPU/全RAM/PAuth及source bank一致；前1226词直接保留未重跑。新文件sptm_io_source_layout_check.py输出原context/producer给下一tables，后者开始基于新parent继续。
+源c0a2ed5恢复包20261214-sptm-source-layout-and-sart-dispatch.tar.gz保存115文件/5901218B原文/1038896B压缩，保留新source布局七段、独立C恢复后继以及SART dispatcher完整返回；依赖source-properties-map-return包。打包无guest/C运行。
