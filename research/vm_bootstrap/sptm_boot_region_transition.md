@@ -17,20 +17,41 @@ metadata or register values are supplied.
 |729F8 ->884C8/strcmp |779 |193 |47 |87B68 pending |
 |87B68 ->877A8/87100 |469 |129 |5 |8783C BL86C4C |
 |86C4C dispatcher |75 |24 |5 |RETAB to87840 |
+|87840 return/next-page loop |102 |25 |3 |87D20 BL877A8 |
+|Remaining pages and returns |9077 |2557 |221 |72A4C BL788B4 |
 
 The descriptor produces PA3004EC0000,23 pages, expected kind2 and new kind3.
 The second stage changes the first matching page's metadata and PTE and
 executes the original DSB. The third stage reads the real root metadata,
 selects VAALE1IS/D50883E9 and issues it on the retained software CPU before
-the true return. These stages cover1323 original instructions with full
-RAM, known CPU, ordered VA/PA accesses and architecture events matched.
-Only the first of23 pages has reached this boundary; the remaining loop
-and outer returns follow next. Native multi-PE/DMA completion is unknown.
+the true return. These stages cover10502 original instructions,2928 ordered accesses and281
+architecture actions, with all2695576 mutable bytes and known CPU/source
+state matched. The full23-page scan changes19 kind2 pages to kind3 and
+preserves one kind8 root page and three kind9 page-table pages. The original
+87C58 comparison skips those four pages. All19 selected pages execute their
+actual permission update, DSB, VAALE1IS and writer RETAB. The retype RETAB
+then actually returns to72A1C; the helper reaches72A4C BL788B4 and retains
+that pending CTRR callee. Native multi-PE/DMA completion is unknown.
 
 Evidence is in `Q/sptm-boot-region-transition-live`, its `retype` and
 `retype/tlb` children. The checkers preserve both actors' complete input
-and output. Read-only guarded source projections are carried per actor;
-the helpers execute no guarded register writer.
+and output. The later `retype/tlb/finish/complete` child preserves the
+remaining-page execution and every nested service return. Read-only guarded
+source projections are carried per actor; the executed helpers perform no
+guarded register writer.
+
+The additive `sptm_boot_region_writer_return_reference` executes the
+same six original87840..87854 instructions and reports only its own
+authenticated87D24 return. The outer loop consumes the complete returned
+state from this service. Per-call saved-register tags come from that
+writer's actual input mask. The original retype/helper frame masks remain
+those from each actor's saved prologue inputs.
+
+`RegionReads` binds the new guarded/control MRS words to the retained
+software banks. The fixed m1n1 header resolves D538B188 and D538B1A8 to
+CTRR_C_CTL_EL1 and CTRR_D_CTL_EL1, respectively. The helper reads the
+previously produced zero C/D controls and its own GXF/TPIDR values before
+calling788B4. This path supplies no hardware register value or completion.
 
 `sptm_main_io_return.c` separately implements the49 bound words74FC4
 through75084, with required-DT and PA-to-VA service interfaces. It is

@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 新static-SGX分支已从原固件补1264B/26属性，经各自产ADT和真实main CPU/SART/NVMe到UAT5370词/1076访问/178actions通过，722A0缺gfx-shared-region-base（静态节点已找到）；runtime GPU regions仍缺。独立729F8区域helper与同Bus重分类/TLBI累计1323词通过，SPTM-ro首1/23页kind2→3，VAALE1IS后真实返回87840，待逐页完成。真实GPU/CL4/TXM交接及750DC登记→75D50仍待；证据sptm_uat_runtime_inputs.md、sptm_boot_region_transition.md。
+- 新static-SGX分支补原固件1264B/26属性，经本侧ADT/真实main CPU/SART/NVMe到UAT5370词/1076访问/178actions通过，722A0缺gfx-shared-region-base；runtime GPU regions仍缺。独立729F8区域helper同Bus累计10502词/2928访问/281actions通过：23页扫描、19个kind2→3、保留kind8根表1/页表kind9三页，19次权限/TLBI/真writer返回，retype RETAB→72A1C后停72A4C→788B4 CTRR setup。真实GPU/CL4/TXM交接及750DC登记→75D50仍待；证据sptm_uat_runtime_inputs.md、sptm_boot_region_transition.md。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。
