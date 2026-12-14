@@ -46,13 +46,26 @@ static void locks(H*h,U mp){
  if(attr>>31){U v=get(h,K(8198b28),K(ab41b24),4);put(h,K(8198b28),K(ab41b24),4,v+1);if((uint32_t)(v+0xf0000001)<0xf0000002){U a[8]={K(ab41b24)};(void)call(h,K(8198b54),K(8738138),1,a);halt(h,4,K(8198b58),K(8198b58),0);}}
  unframe29(h,K(8198b44),0x10);
 }
-static void shared_lock(H*h,U lock){
- h->sp-=0x20;pairput(h,K(802dcc4),h->sp+0x10,h->x[29],K(81a2124));h->x[29]=h->sp+0x10;
+static void shared_lock(H*h,U lock,U ret){
+ h->sp-=0x20;pairput(h,K(802dcc4),h->sp+0x10,h->x[29],ret);h->x[29]=h->sp+0x10;
  U mode=get(h,K(802dcd0),lock+0xa,2),thread=mrs(h,K(802dcd4),UINT64_C(0xd538d089));
  if(mode&0x40){U v=get(h,K(802dd00),thread+0x204,4);put(h,K(802dd08),thread+0x204,4,v+1);}
  else if(!get(h,K(802dcdc),thread+0x1a8,4)){pairput(h,K(802dcf0),h->sp,K(704e6c9),0x578);U a[8]={K(704e6d3)};(void)call(h,K(802dcfc),K(872d078),1,a);halt(h,4,K(802dd00),K(802dd00),0);}
  for(;;){U v=get(h,K(802dd0c),lock+8,4);if(v&0xd0000){h->x[29]=get(h,K(802dd44),h->sp+0x10,8);(void)get(h,K(802dd44),h->sp+0x18,8);h->sp+=0x20;U a[8]={lock,0};(void)call(h,K(802dd50),K(802dd54),3,a);return;}if(cas(h,K(802dd24),lock+8,4,v,(uint32_t)(v+1))==v)break;}
  h->x[29]=get(h,K(802dd30),h->sp+0x10,8);(void)get(h,K(802dd30),h->sp+0x18,8);h->sp+=0x20;
+}
+int vfs_shared_lock_reference(const mapper_bus *b,U lock,U sp,U fp,U ret,
+ unsigned profile,vfs_mount_initialize_result *r){
+ if(!r)return 4;
+ memset(r,0,sizeof(*r));
+ H h={.b=b,.r=r,.sp=sp,.profile=profile};
+ h.x[29]=fp;
+ if(!setjmp(h.escape)){
+  if(profile!=7)halt(&h,3,K(802dcbc),profile,0);
+  shared_lock(&h,lock,ret);
+  r->returned=1;r->stop=ret;r->sp=h.sp;
+ }
+ return (int)r->status;
 }
 static void busy(H*h,U mp){
  U saved[8]={h->x[24],h->x[23],h->x[22],h->x[21],h->x[20],h->x[19],h->x[29],K(81a2280)};h->sp-=0x40;
@@ -63,7 +76,7 @@ static void busy(H*h,U mp){
   U flags=get(h,old?K(81a2154):K(81a20fc),mp+0x7c,4);
   if(flags&2){U t=get(h,K(81a21b0),thread+0x4a0,4),v=cas(h,K(81a21bc),mp+0x20,4,t,0);if(v!=t)unlock(h,K(81a21e8),mp+0x18,thread,v,K(81a21ec));}
   else{token=get(h,K(81a2104),thread+0x4a0,4);old=cas(h,K(81a2110),mp+0x20,4,token,0);if(old!=token)unlock(h,K(81a2168),mp+0x18,thread,old,K(81a216c));
-   shared_lock(h,mp+0x960);flags=get(h,K(81a2124),mp+0x7c,2);if(flags&0x102){U a[8]={mp+0x960};(void)call(h,K(81a2134),K(802e72c),1,a);halt(h,4,K(81a2138),K(81a2138),0);}
+   shared_lock(h,mp+0x960,K(81a2124));flags=get(h,K(81a2124),mp+0x7c,2);if(flags&0x102){U a[8]={mp+0x960};(void)call(h,K(81a2134),K(802e72c),1,a);halt(h,4,K(81a2138),K(81a2138),0);}
   }
  }
  for(unsigned i=0;i<8;i+=2){(void)get(h,K(81a21cc)+(3-i/2)*4,h->sp+i*8,8);(void)get(h,K(81a21cc)+(3-i/2)*4,h->sp+i*8+8,8);}h->x[29]=saved[6];h->sp+=0x40;

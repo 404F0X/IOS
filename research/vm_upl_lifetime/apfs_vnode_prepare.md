@@ -146,3 +146,22 @@ B-tree 元数据及 `vnode_create_empty` 的产物。后续还有 `vnode_initial
 末尾 `81A472C` 调用 `vfs_addname`，参数为本侧名称指针、长度 27、hash 0、
 flags 0。对应 `vfs_subr.c:7122–7163`。证据在
 `Q/sptm-boot-region-transition-live/vnode-mount-handoff`。
+
+### VFS 字符串表与名称写回
+
+`vfs_crc_table_check.py` 从 `818D464` 执行 64 轮 SIMD 初始化。两侧各自把
+256 项写入交给 `vfs_string_cache_check.py`。另用逐位多项式计算核对表和名称哈希。
+源码对应 XNU 10063.141.1 的 `bsd/vfs/vfs_cache.c:2990–3044,3393–3486`。
+
+启动记录 `AC72158/AC72160` 绑定锁初始化函数与描述符。`818D598` 发布
+2,048 个桶并初始化 1,024 把互斥锁。表、记录、字符串的原生分配分别在
+`8026C88`、`8189CAC`、`8026C78` 缺少运行时输入。每侧保留各自首缺现场，
+单独提供 16,384、32、28 字节的分配后存储，再执行填充和链接。
+
+挂载队列交来的 `笔记.txt/..namedfork/rsrc` 按 27 字节计算得 `0xf44c60e4`。
+首插落在桶 228，写入终止符，设置长度 28 与引用 1。`81A4730` 把返回的
+指针写到 vnode 的 `v_name`。从写回后的内存独立再查同名，返回原指针，
+引用为 2，占用桶仍为 1，锁及线程计数恢复。命中时序列化 CPU 的 CASL
+比较失败也记录同值写回。目标与 C 的有序访问、架构事件、私有栈外内存和
+停点一致。证据在 `vfs-crc-table` 和 `vfs-string-cache` 下各侧的输入与输出。
+后续 vnode 创建流程从 `vnode-publication` 接续，保留首次查找的单个引用。

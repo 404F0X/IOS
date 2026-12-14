@@ -18,4 +18,7 @@ typedef struct {
 int vfs_mount_initialize_reference(const mapper_bus*,const mapper_word x[31],
  mapper_word sp,mapper_word caller_return,mapper_word boundary_pc,
  unsigned profile,service_table_invoke_fn,void*,vfs_mount_initialize_result*);
+/* The same 802DCBC shared lock used by the mount and string table. */
+int vfs_shared_lock_reference(const mapper_bus*,mapper_word lock,mapper_word sp,
+ mapper_word fp,mapper_word return_pc,unsigned profile,vfs_mount_initialize_result*);
 #endif
