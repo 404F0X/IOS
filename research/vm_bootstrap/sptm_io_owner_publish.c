@@ -10,6 +10,8 @@ typedef mapper_word U;
 typedef struct {
     const mapper_bus *bus;
     U base, pc, boundary;
+    U saved_known;
+    unsigned caller_return;
     sptm_boot_allocate_state *state;
     sptm_entry_slot_cpu_map_result *result;
     jmp_buf fault;
@@ -55,6 +57,10 @@ static void load_pair(H *h, U address, unsigned first, unsigned second) {
     U a = read_value(h, address, 8), b = read_value(h, address + 8, 8);
     set(h, first, a);
     set(h, second, b);
+    if (h->caller_return) {
+        U mask = (UINT64_C(1) << first) | (UINT64_C(1) << second);
+        h->state->known_mask = (h->state->known_mask & ~mask) | (h->saved_known & mask);
+    }
 }
 static U subtract(H *h, U a, U b) {
     U value = a - b;
@@ -85,7 +91,7 @@ static unsigned implemented(U offset) {
 static void execute(H *h) {
     if (setjmp(h->fault)) return;
     if (!implemented(h->pc - h->base)) halt(h, 4, h->pc, h->pc, 0);
-    if (!implemented(h->boundary - h->base))
+    if (!h->caller_return && !implemented(h->boundary - h->base))
         halt(h, 4, h->pc, h->boundary, 0);
     for (;;) {
         if (h->pc == h->boundary || h->pc == S(8e56c)) {
@@ -188,7 +194,8 @@ static void execute(H *h) {
                 !h->bus->action(h->bus->opaque, 18, h->pc, operand, &value))
                 halt(h, 3, h->pc, UINT64_C(0xd65f0fff), 0);
             next = value;
-            if (next != S(8e54c)) halt(h, 4, next, next, 0);
+            if (next != (h->caller_return ? h->boundary : S(8e54c)))
+                halt(h, 4, next, next, 0);
             break;
         }
         case 0x8d7c8: /* F945A108 ldr x8, [x8, #b40] */
@@ -240,6 +247,24 @@ int vm_sptm_io_owner_publish_reference(const mapper_bus *bus, U base, U entry,
     H h = {.bus = bus, .base = base, .pc = entry,
            .boundary = boundary ? boundary : base + UINT64_C(0x8e56c),
            .state = out, .result = result};
+    execute(&h);
+    return (int)result->status;
+}
+
+int vm_sptm_io_owner_pages_return_reference(const mapper_bus *bus, U base,
+    const sptm_boot_allocate_state *input, U caller_return, U saved_known_mask,
+    sptm_entry_slot_cpu_map_result *result, sptm_boot_allocate_state *out) {
+    if (!result || !out) return 4;
+    memset(result, 0, sizeof(*result));
+    if (input) *out = *input; else memset(out, 0, sizeof(*out));
+    if (!input || !bus) {
+        result->status = 4;
+        result->stop = result->missing = base + UINT64_C(0x8d6cc);
+        return 4;
+    }
+    H h = {.bus = bus, .base = base, .pc = base + UINT64_C(0x8d6cc),
+           .boundary = caller_return, .saved_known = saved_known_mask,
+           .caller_return = 1, .state = out, .result = result};
     execute(&h);
     return (int)result->status;
 }

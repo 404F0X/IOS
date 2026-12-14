@@ -398,3 +398,39 @@ allocation at `3009270000`. All eight pages contain zero at this point.
 The 13,706 instructions and 17,423 accesses match, including eight
 actual translation-maintenance issues. Results are at
 `nvme/resume/queue-pages/C-v1/checks.json`.
+
+`sptm_nvme_queue_publish_check.py` returns all eight pages through the
+actual 8D674 frame. It restores the saved-register known bits from that
+actor's own call entry, marks the pages with owner ID two and returns
+to 78654. The following VA-to-PA query and two existing mapping lookups
+publish the queue's physical and virtual pointers. The 1,874 original
+instructions, 497 accesses and 31 architecture events match through
+the next real 87334 request: kind 10, one page, pool two. That new
+8D674 frame will return to 78710. Results are at
+`nvme/queue-publish/C-v1/checks.json`.
+
+### SART on the inherited source tree
+
+`sptm_io_source_sart_check.py` consumes the new
+`io-source-ranges/records` checkpoint. Its five owner/lookup/version
+stages execute 5,884 instructions and 3,454 accesses to 7A684. The
+existing tree contains the SART node published at 896A8, and its
+version three is written to the new owner record. These stages keep
+the root and arm-io address properties published before the first
+DT initialization.
+
+`sptm_io_source_sart_finish_check.py` then feeds each actor's own
+checkpoint into the six existing SART implementations. Reg parsing,
+bus-address translation, mapping request, existing-range mapping,
+callback return and dispatcher return execute another 3,510 original
+instructions and 962 accesses, ending at 8A3F8. The original and C
+paths agree on 2,513,442 mutable bytes, known CPU state, ordered
+accesses, authentication events and the source-register bank.
+
+These source results have `actual_main=true`, `inherited_ADT=true`
+and `explicit_defaults_input_at_8A004=false`. No full-template
+replacement is made at the callback. The retained original template
+branch and its downstream NVMe results remain separately identified.
+The source results are at `io-source-owner/sart/checks.json`.
+Complete SIMD-register comparison and native runtime ADT acquisition
+remain pending.
