@@ -2077,3 +2077,6 @@ Unicorn原始实现已读：官方2.1.4/qemu/target/arm/unicorn_aarch64.c:383..3
 同一XNU重定位函数A8C8098续跑原/C通过：4564新词/672访问，实际沿空segment分支到A8C851C（VAFFFFFE003BF4C51C），首fixup写尚未发生。新增目标/C保留在slide-prefix-v2/fixup-scan；原whole-scan初次进程exit1已结束。下一只从两侧自产851C继续真实跳空段后继，保留849C为本slice精确边界，4564词不重跑。
 
 首fixup续段原/C通过：从各侧自产A8C851C再66词/10读1写，真实A8C8454 PACIA1716/action21并在8498回写首signed pointer，精确slice终点A8C849C=VAFFFFFE003BF4C49C；2679674B RAM、known-mask7FFBFFFF、架构/CPU/有序访问一致。fixup-scan两段合计4630新词/683访问，加XNU入口/sourceVBAR/双SP/首块51词，本轮该真实后继累计4681。其余链和函数RET待下一scope。
+
+恢复包20261214-xnu-cold-entry-first-signed-fixup.tar.gz固定源fd78a54，177文件/5601549B原文/1310739B压缩，依赖file-entry-vm-pmap-and-uat-modes；保存XNU入口/source重建/VBAR/双SP/重定位扫描/首signed fixup原/C、初次失败与PSTATE/TB独立探针，补存native VM paused父现场vm-early-submap-runtime。打包不执行guest/C。
+下一沿两侧A8C849C保存态接真实后继读取/chain推进，先以明确checkpoint限制单次记录规模，再恢复其余fixups与原函数返回；保留SPTM实际main GPU/loader及constructor ABI间隙，native VM物理库存前驱不补值。
