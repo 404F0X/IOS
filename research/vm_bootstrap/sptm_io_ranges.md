@@ -446,3 +446,11 @@ branch and its downstream NVMe results remain separately identified.
 The source results are at `io-source-owner/sart/checks.json`.
 Complete SIMD-register comparison and native runtime ADT acquisition
 remain pending.
+
+`sptm_io_source_nvme_check.py` continues that exact source checkpoint
+through the next owner selection and allocation. Its 1,872 original
+instructions and 2,250 accesses match at the real 8E56C BLRAA, with
+2,529,845 mutable bytes and the inherited-tree flags retained. The NVMe
+callback is pending on this source branch. Results are at
+`io-source-owner/nvme/checks.json`; the completed callback described
+above belongs to the retained explicit-template branch.
