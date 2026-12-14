@@ -173,7 +173,8 @@ def continuation(args, parent):
     save(co / "descriptor.json", info)
     report.update(status="PASS_REAL_PENDING", component="uat", descriptor=info,
                   pending=result["pending"], missing_input=None, MMIO_accesses=0,
-                  isolated_template=True, actual_main=False,
+                  isolated_template="isolated_template" in target,
+                  actual_main=target.get("actual_main", False),
                   original_prefix_words_reexecuted=0, SIMD_comparison=False)
     save(co / "checks.json", report)
     print("next matched", report["instructions"], report["accesses"], info["name"],
@@ -186,6 +187,8 @@ def main():
     parser.add_argument("--tags", type=Path,
                         default=prior.OUT.parent.parent / "C-v2/owner-call-entry-tags.json")
     parser.add_argument("--output", type=Path, default=OUT)
+    parser.add_argument("--return-only", action="store_true",
+                        help="stop at the actual8A408 return, before further DT queries")
     args = parser.parse_args()
     out, co = args.output, args.output / "C-v1"
     co.mkdir(parents=True, exist_ok=True)
@@ -237,11 +240,13 @@ def main():
         report.update(status="PASS", component="NVMe", dispatcher=hex(base + 0x8EFC8),
                       publications=registrations, runtime_index=6, owner_context_after=8,
                       real_caller_return=hex(base + END), signed_return_preserved=True,
-                      isolated_template=True, actual_main=False, MMIO_accesses=0,
+                      isolated_template="isolated_template" in target,
+                      actual_main=target.get("actual_main", False), MMIO_accesses=0,
                       original_prefix_words_reexecuted=0, SIMD_comparison=False)
         save(co / "checks.json", report)
         print("matched", report["instructions"], report["accesses"], hex(result["stop"]), flush=True)
-    continuation(args, out)
+    if not args.return_only:
+        continuation(args, out)
 
 
 if __name__ == "__main__":

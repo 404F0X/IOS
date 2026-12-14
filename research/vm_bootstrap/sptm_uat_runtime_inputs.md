@@ -1,0 +1,41 @@
+# UAT runtime inputs in T8132 21G93/21G101
+
+The original callback at S+7139C consumes firmware-produced GPU regions.
+The retained template branch stops at 722A0 BL94A44 because
+`/arm-io/sgx:gfx-shared-region-base` is absent. Its property service
+returns `0xFFFFFFFF`; that status selects the diagnostic path.
+The target/C evidence is under
+`Q/sptm-entry-slot-cpu/io-owner/next-owner/nvme/dispatch/next-owner/uat`.
+
+The original words require the following eight-byte properties under
+`/arm-io/sgx`. Base values are physical addresses, sizes are bytes.
+The mapping request shifts the size right by 14 to obtain a page count.
+
+| Property prefix | Base / size call PC | Size requirement | Map call PC / mode |
+| --- | --- | --- | --- |
+| `gfx-shared-region-` | 71444 / 71494 | at least 0x4000 and 0x4000 aligned | 714D8 / 1 |
+| `gfx-shared-l2-region-` | 71500 / 71550 | exactly 0x4000 | 7158C / 1 |
+| `gpu-region-` | 715B4 / 71604 | at least 0x4000 and 0x4000 aligned | 71648 / 2 |
+| `gfx-handoff-` | 716F4 / 71744 | at least 0x4000 and 0x4000 aligned | 71788 / 2 |
+
+Each prefix has `base` and `size` properties. Instructions
+71650–716BC also translate the GPU physical region through the current
+mapping inventory. Later optional `gfx-data-base/size` and
+`gfx1-data-base/size` queries may return missing; a present region must
+have eight-byte properties and aligned storage.
+
+The local fixed m1n1 source is
+`P/sources/m1n1-1c6e5d8914628250709350418546f6bdc426f8cd`.
+Its `proxyclient/m1n1/hw/uat.py:284` consumes the context TTBR0/TTBR1
+pairs from `gpu-region-base` and the firmware TTBR1 from the shared
+region. `fw/agx/handoff.py:25` consumes the independent handoff region,
+while `trace/agx.py:388` reads the same ADT properties. These local
+sources contain consumers and no writer for the required ADT regions.
+
+The original `Heap.memalign` in `malloc.py:29` can allocate a declared
+analysis region. Its arena is supplied by `proxyutils.py:71`;
+`agx/object.py:208` distinguishes GPU virtual allocation from the
+physical allocation through `u.memalign`. A future source branch needs
+the arena producer, original page-table initialization and handoff
+contents in addition to the ADT properties. M4 native addresses and
+contents remain missing. The failed original and C states are retained.

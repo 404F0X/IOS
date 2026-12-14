@@ -21,4 +21,9 @@
 int vm_sptm_nvme_resume_reference(const mapper_bus *, mapper_word base,
     const sptm_boot_allocate_state *, mapper_word saved_known_mask,
     sptm_io_ranges_result *, sptm_boot_allocate_state *out);
+/* Normal no-carveout-node branch at785D0. Consumes the live NVMe frame;
+ * no formatter frame or synthetic return is created. */
+int vm_sptm_nvme_queue_request_reference(const mapper_bus *, mapper_word base,
+    const sptm_boot_allocate_state *, sptm_io_ranges_result *,
+    sptm_boot_allocate_state *out);
 #endif

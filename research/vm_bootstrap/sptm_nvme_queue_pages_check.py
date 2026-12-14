@@ -54,7 +54,7 @@ def main():
         assert frame["x"][:3] == [10, 8, 2] and frame["x"][30] == base + END
         assert (saved["result"]["stop"] if own else saved["stop"]) == base + START
         data = reference(case, saved, co) if own else io.original(case, saved, START, END)
-        data = io.carry(saved, data, True)
+        data = io.carry(saved, data, bool(saved.get("explicit_defaults_input_at_8A004", True)))
         if "isolated_template" in saved:
             data.update(actual_main=False, isolated_template=saved["isolated_template"],
                         isolated_lookup_only=True)

@@ -501,7 +501,7 @@ runtime GPU region and the producer that owns it.
 relocation checkpoint at 896A8. The explicit `include_ans` input adds
 the fixed J717AP ANS subtree (1,836 bytes, including its child) beside
 SART before the second DT initialization. Each actor's original writer
-serializes its own input. The two arm-io child-count changes and appended
+serializes its own input. The root and arm-io child-count changes and appended
 tail preserve the old node starts and entropy within the existing
 311,296-byte physical DT reservation.
 
@@ -521,3 +521,19 @@ entry, with 2,531,681 mutable bytes. The branch retains
 `explicit_defaults_input_at_8A004=false`. Inputs and all downstream
 checkpoints are under `io-source-ans`. The unchanged relocation prefix
 is reused; no later tree replacement supplies the ANS node.
+
+`sptm_nvme_source_complete_check.py` continues that actual callback
+and its owner return. The source initializer executes 20,957 original
+instructions and 4,501 accesses to 785D0. The source tree has no
+`chosen/carveout-memory-map`, so the original normal branch reaches
+queue initialization directly. Another 496 instructions and 216
+accesses make the real eight-page request at 87334.
+
+The existing allocator, publication, ring and dispatcher implementations
+then consume this branch's own inputs and saved tags. In total,
+38,921 original instructions and 24,900 accesses match from the callback
+entry through the actual owner RETAB to 8A408. The callback status is
+zero, the eight queue pages and one ring page are published, and no
+formatter or MMIO operation executes. Every stage retains the inherited
+source-tree provenance. The summary is
+`io-source-ans/owner/nvme/complete-checks.json`.

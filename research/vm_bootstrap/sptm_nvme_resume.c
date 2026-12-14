@@ -136,3 +136,13 @@ int vm_sptm_nvme_resume_reference(const mapper_bus*bus,U base,
     Context context={.bus=bus,.base=base,.pc=base+UINT64_C(0x788a8),
         .saved_known=saved_known_mask,.s=out,.r=result};execute(&context);return(int)result->status;
 }
+int vm_sptm_nvme_queue_request_reference(const mapper_bus*bus,U base,
+    const sptm_boot_allocate_state*input,sptm_io_ranges_result*result,
+    sptm_boot_allocate_state*out) {
+    if(!result||!out)return 4;
+    memset(result,0,sizeof(*result));
+    if(input)*out=*input;else memset(out,0,sizeof(*out));
+    if(!bus||!input){result->status=4;result->stop=result->missing=base+UINT64_C(0x785d0);return 4;}
+    Context context={.bus=bus,.base=base,.pc=base+UINT64_C(0x785d0),.s=out,.r=result};
+    execute(&context);return(int)result->status;
+}

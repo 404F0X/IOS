@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 新source旧树callback缺ANS8995词/1760访问停94A84；新增固定ANS1836B的896A8输入分支已从自身第二DT/CPU/guarded/I/O/SART接到NVMe8E56C，RAM2531681B，正在完整callback。独立模板NVMe已返回8A408；UAT1868+58294词到94A44缺gfx-shared-region-base，正查社区producer。实际AP构造器/交接、运行态ADT/硬件/完整SIMD待；证据sptm_io_ranges.md和Q/sptm-entry-slot-cpu/。
+- 新source加ANS的896A8输入→第二DT/CPU/guarded/I/O/SART已贯通；NVMe完整38921词/24900访问实际owner RET8A408/status0，无formatter/MMIO，原/C各自同树全RAM/knownCPU/PAuth/sourcebank一致。旧树缺ANS及模板UAT缺gfx-shared-region-base的诊断均保留。下一恢复UAT运行态GPU区域producer/构造器与AP映射交接；native ADT/硬件/完整SIMD待；证据sptm_io_ranges.md、sptm_uat_runtime_inputs.md与Q/sptm-entry-slot-cpu/。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。
