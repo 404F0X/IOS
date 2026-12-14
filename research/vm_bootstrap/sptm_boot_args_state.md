@@ -95,6 +95,35 @@ must carry PC, SP and PSTATE together; treating it as a PC-only branch
 would discard real architectural changes. Native AP handoff remains
 a separate dependency from this software function-ABI continuation.
 
+`sptm_boot_args_return.c/.h` now executes the retained caller and original
+source GEXIT on each actor's own handle. The comparison passes49 caller
+instructions plus five actual-CPU maintenance instructions, five memory
+accesses and13 architecture events. Maintenance executes DSB, TLBI, DSB,
+ISB and the PAC update's second ISB on the retained CPU.
+
+The actual software frame changes from SP `FFFFFE003E0A0000` to
+`FFFFFE001873FF30` and PSTATE `200003C4` to `600003C4`. The source context
+changes from SPTM to XNU. PC becomes zero because this function-ABI inventory
+still has zero at586F0; execution stops at that unbound entry with status4.
+The complete Args object, explicit counter, current CPU keys and roots match.
+The checker is `sptm_boot_args_return_check.py`.
+
+The XNU exit target has its own real producer at75088..750D8:
+
+1. Required DT helper72858 reads `BootKC-entry` (75094) and `BootKC-ro`
+   (750A8), each as the original 16-byte memory-map pair.
+2. The real872B0 helper translates the BootKC-ro PA through the current
+   phase/alias inventory; it can fall back to8D558.
+3. The required `BootKC-virt` pair is read at750C4. Instructions750CC/750D0
+   compute `translated(BootKC-ro.base) + BootKC-entry.base - BootKC-virt.base`.
+4. 750D8 stores that value to586F0. 60E70 loads it and60E74 writes ELR_GL1.
+
+This is distinct from the CL4 target produced at75030 into586E0. Both
+producers lie after the continuous main's current UAT boundary.
+The source loader also keeps computed entry/slide fields unpublished when
+its runtime-blob prefix is incomplete; see `sptm_loader_plan.md` and the
+existing separate late-publication implementation.
+
 ## Evidence and replay inputs
 
 Results retain the original execution and independent C execution, each
@@ -106,6 +135,10 @@ VA-to-PA accesses, known CPU tags and all mutable RAM.
 - `Q/sptm-physical-record-va/source-abi/{positive,negative}/`
 - `Q/sptm-physical-record-va/binary-abi/{positive,negative}/`
 - `Q/sptm-bsearch-state/api/build.json` records strict standalone linking.
+- `Q/sptm-boot-args-state/new-source-abi/tail/return/entry-target-binding.json`
+  binds the future BootKC target producer to its raw words without executing it.
+- `Q/sptm-boot-args-state/new-source-abi/tail/return/actual-source-maintenance/`
+  retains the passed caller/GEXIT frame and maintenance execution evidence.
 
 `Q` is the generated-results root recorded in STATE.md. These scopes consume
 the preserved source-published ANS/NVMe predecessor; they execute no old
