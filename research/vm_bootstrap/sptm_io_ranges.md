@@ -307,6 +307,15 @@ RAM is 2,497,014 bytes. Target SIMD registers may change through the
 real helper calls; the existing C API compares defined GPRs and all RAM
 without exporting a complete SIMD bank.
 
+`sptm_io_source_sart_check.py` now consumes those 77 records. The
+owner request, allocation, publication, authenticated callback and
+lookup run directly on the inherited tree. At 7A630 the lookup returns
+one and finds `sart-ans` at `FFFFFE001863CAAC`. The normal version
+path then writes 3 at record `FFFFFE003E1EC000` +0x114.
+These six stages match 5,884 instructions and 3,454 accesses, ending
+at 7A684 with 2,513,425 mutable bytes. There is no tree publication at
+8A004 or 7A604 on this branch. Results are in `io-source-owner`.
+
 ### Resolve the SART aperture
 
 The template continuation reaches the existing-mapping branch of 8D8F8.

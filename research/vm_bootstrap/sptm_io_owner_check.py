@@ -56,7 +56,7 @@ class GuardedReads:
                     shared_software_register_model=True, native_hardware_completion=False)
 
     def carry(self, data):
-        result = io.carry(self.saved, data, True)
+        result = io.carry(self.saved, data, self.saved["explicit_defaults_input_at_8A004"])
         prior = self.saved["post_guard"]
         result["post_guard"] = dict(prior, host_events=prior["host_events"] + self.host.events)
         return result
@@ -102,7 +102,8 @@ def check(case, parent, target, own, start, end):
     for key in ("post_guard", "guarded_slots", "control_slots"):
         assert target[key] == own[key]
     report.update(status="PASS", actual_main=True, shared_software_register_model=True,
-                  explicit_defaults_input_at_8A004=True, SIMD_comparison=False)
+                  explicit_defaults_input_at_8A004=own["explicit_defaults_input_at_8A004"],
+                  inherited_ADT=own["inherited_ADT"], SIMD_comparison=False)
 
     def access(offset, mode):
         row, = [(addr, int.from_bytes(bytes.fromhex(data), "little"))

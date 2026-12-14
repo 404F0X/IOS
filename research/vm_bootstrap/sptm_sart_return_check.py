@@ -57,7 +57,7 @@ def main():
             data = stacks.reference(case, saved, START, END, call, result_type=parse.Result)
         else:
             data = io.original(case, saved, START, END)
-        data = io.carry(saved, data, True)
+        data = io.carry(saved, data, saved["explicit_defaults_input_at_8A004"])
         if "isolated_template" in saved:
             data.update(actual_main=False, isolated_template=saved["isolated_template"],
                         isolated_lookup_only=True)

@@ -60,7 +60,7 @@ def main():
         else:
             data = io.original(case, saved, start, end)
             data.update(status=4, strict=[[4, data["stop"], data["stop"], 0]])
-        data = io.carry(saved, data, True)
+        data = io.carry(saved, data, saved["explicit_defaults_input_at_8A004"])
         if "isolated_template" in saved:
             data.update(actual_main=False, isolated_template=saved["isolated_template"],
                         isolated_lookup_only=True)

@@ -55,7 +55,7 @@ def main():
         pc = saved["result"]["stop"] if own else saved["stop"]
         assert pc == io.f.base(case) + START
         data = reference(case, saved, directory) if own else io.original(case, saved, START, END)
-        data = io.carry(saved, data, True)
+        data = io.carry(saved, data, saved["explicit_defaults_input_at_8A004"])
         if "isolated_template" in saved:
             data.update(actual_main=False, isolated_template=saved["isolated_template"],
                         isolated_lookup_only=True)
