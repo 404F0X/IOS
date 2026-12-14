@@ -6,7 +6,7 @@ typedef struct { U expected, sp, known, entry; } IOFrame;
 typedef struct {
     const mapper_bus *up;
     mapper_bus strings;
-    U base, pc;
+    U base, pc, entry;
     sptm_boot_allocate_state *s;
     sptm_io_ranges_result *r;
     IOFrame frames[96];
@@ -139,11 +139,263 @@ static void io_strings(IOH*h) {
     io_set(h,0,result.value);
 }
 
+/* 722F4 walks a flat, depth-first ADT. Each recursive call owns the real
+ * signed LR and saved registers in its 0x60-byte stack frame. The cursor
+ * argument is shared by the subtree, including unsuccessful children. */
+static void io_check_cursor(IOH *h, U pc, U cursor) {
+    io_sub(h, io_reg(h, 8), cursor, 64);
+    if (io_cond(h, 9))
+        io_sub(h, io_reg(h, 9), cursor, 64);
+    else
+        h->s->nzcv = 0;
+    if (io_cond(h, 3))
+        io_halt(h, 4, IO_S(7243c), IO_S(79418), 0);
+    h->pc = pc + 12;
+}
+
+static void io_find_arm_io(IOH *h) {
+    h->pc = IO_S(722f4);
+    io_pac(h);
+    U sp = io_reg(h, 31) - 0x60;
+    io_set(h, 31, sp);
+    for (unsigned i = 0; i < 6; i++) {
+        h->pc = IO_S(722f8) + i * 4;
+        unsigned first = i == 5 ? 29 : 28 - 2 * i;
+        io_pair_spill(h, sp + i * 16, first, i == 5 ? 30 : first - 1);
+    }
+    io_set(h, 29, sp + 0x50);
+    h->pc = IO_S(72314);
+    io_set(h, 25, io_read(h, io_reg(h, 1), 8));
+    io_set(h, 26, io_reg(h, 25) + 8);
+    h->pc = IO_S(7231c);
+    io_pair_load(h, io_reg(h, 0), 8, 9, 0);
+    io_set(h, 9, io_reg(h, 9) + io_reg(h, 8));
+    io_check_cursor(h, IO_S(72324), io_reg(h, 26));
+    io_set(h, 8, io_read(h, io_reg(h, 25), 4));
+    if (!io_reg(h, 8))
+        goto absent;
+    io_move(h, 20, 2, 64);
+    io_move(h, 21, 1, 64);
+    io_move(h, 19, 0, 64);
+    io_set(h, 27, 0);
+    h->pc = IO_S(72348);
+    io_write(h, io_reg(h, 1), 8, io_reg(h, 26));
+    io_set(h, 22, IO_S(9a4f));
+    io_set(h, 23, IO_S(e1e9));
+    do {
+        h->pc = IO_S(72370);
+        io_set(h, 24, io_read(h, io_reg(h, 21), 8));
+        h->pc = IO_S(72374);
+        io_pair_load(h, io_reg(h, 19), 8, 9, 0);
+        io_set(h, 9, io_reg(h, 9) + io_reg(h, 8));
+        io_check_cursor(h, IO_S(7237c), io_reg(h, 24));
+        U length = io_read(h, io_reg(h, 24) + 0x20, 4);
+        U rounded = (uint32_t)(length + 3) & UINT32_C(0xfffffffc);
+        io_set(h, 8, io_reg(h, 24) + 0x24 + rounded);
+        h->pc = IO_S(7239c);
+        io_write(h, io_reg(h, 21), 8, io_reg(h, 8));
+        io_move(h, 0, 24, 64);
+        io_move(h, 1, 22, 64);
+        h->pc = IO_S(723a8);
+        io_set(h, 30, IO_S(723ac));
+        io_strings(h);
+        if (!(uint32_t)io_reg(h, 0)) {
+            io_set(h, 0, io_reg(h, 24) + 0x24);
+            io_move(h, 1, 23, 64);
+            h->pc = IO_S(723b8);
+            io_set(h, 30, IO_S(723bc));
+            io_strings(h);
+            if (!(uint32_t)io_reg(h, 0)) {
+                h->pc = IO_S(723c0);
+                io_write(h, io_reg(h, 20), 8, io_reg(h, 25));
+                h->pc = IO_S(723c4);
+                io_set(h, 8, io_read(h, io_reg(h, 19), 8));
+                io_sub(h, io_reg(h, 8), io_reg(h, 26), 64);
+                if (io_cond(h, 8))
+                    io_halt(h, 4, IO_S(7243c), IO_S(79418), 0);
+                h->pc = IO_S(723d0);
+                io_set(h, 9, io_read(h, io_reg(h, 19) + 8, 8));
+                io_set(h, 8, io_reg(h, 9) + io_reg(h, 8));
+                io_sub(h, io_reg(h, 8), io_reg(h, 26), 64);
+                if (io_cond(h, 3))
+                    io_halt(h, 4, IO_S(7243c), IO_S(79418), 0);
+                io_set(h, 0, 1);
+                goto restore;
+            }
+        }
+        io_set(h, 27, (uint32_t)(io_reg(h, 27) + 1));
+        h->pc = IO_S(72364);
+        io_set(h, 8, io_read(h, io_reg(h, 25), 4));
+        io_sub(h, io_reg(h, 27), io_reg(h, 8), 32);
+    } while (io_cond(h, 3));
+
+    h->pc = IO_S(723e8);
+    io_set(h, 8, io_read(h, io_reg(h, 25) + 4, 4));
+    if (!io_reg(h, 8))
+        goto absent;
+    io_set(h, 22, 0);
+    do {
+        io_move(h, 0, 19, 64);
+        io_move(h, 1, 21, 64);
+        io_move(h, 2, 20, 64);
+        io_set(h, 30, IO_S(72404));
+        io_find_arm_io(h);
+        io_sub(h, io_reg(h, 0), 1, 32);
+        if (io_cond(h, 0))
+            goto restore;
+        io_set(h, 22, (uint32_t)(io_reg(h, 22) + 1));
+        h->pc = IO_S(72410);
+        io_set(h, 8, io_read(h, io_reg(h, 25) + 4, 4));
+        io_sub(h, io_reg(h, 22), io_reg(h, 8), 32);
+    } while (io_cond(h, 3));
+absent:
+    io_set(h, 0, UINT32_MAX);
+restore:
+    for (unsigned i = 0; i < 6; i++) {
+        h->pc = IO_S(72420) + i * 4;
+        unsigned first = i == 0 ? 29 : 18 + 2 * i;
+        io_pair_load(h, sp + 0x50 - i * 16, first, i == 0 ? 30 : first - 1, 1);
+    }
+    io_set(h, 31, sp + 0x60);
+    h->pc = IO_S(72438);
+    h->pc = io_ret(h);
+}
+
 /* IO_STATE_INSTRUCTION_ARMS */
 static void io_execute(IOH*h) {
     if(setjmp(h->escape))return;
     for(;;){U next=h->pc+4;
         switch(h->pc-h->base){
+        case 0x7a604:
+            io_set(h, 30, next);
+            io_find_arm_io(h);
+            next = h->pc;
+            break;
+        case 0x7a608:
+            io_sub(h, io_reg(h, 0), 1, 32);
+            break;
+        case 0x7a60c:
+            if (io_cond(h, 1))
+                io_halt(h, 4, IO_S(7a810), IO_S(7a810), 0);
+            break;
+        case 0x7a610:
+            io_write(h, io_reg(h, 31) + 0x38, 8, 0);
+            break;
+        case 0x7a614:
+            io_set(h, 20, IO_S(80da));
+            break;
+        case 0x7a618:
+            break;
+        case 0x7a61c:
+            io_set(h, 3, io_reg(h, 31) + 0x38);
+            break;
+        case 0x7a620:
+            io_move(h, 0, 19, 64);
+            break;
+        case 0x7a624:
+            io_set(h, 1, 0);
+            break;
+        case 0x7a628:
+            io_move(h, 2, 20, 64);
+            break;
+        case 0x7a62c:
+            io_set(h, 30, next);
+            next = IO_S(72440);
+            break;
+        case 0x7a630:
+            if (h->entry == IO_S(7a604)) {
+                h->r->stop = h->pc;
+                h->r->value = io_reg(h, 0);
+                return;
+            }
+            io_sub(h, io_reg(h, 0), 1, 32);
+            break;
+        case 0x7a634:
+            if (io_cond(h, 1))
+                next = IO_S(7a778);
+            break;
+        case 0x7a638:
+            io_write(h, io_reg(h, 31) + 0x28, 8, 0);
+            break;
+        case 0x7a63c:
+            io_write(h, io_reg(h, 31) + 0x24, 4, 0);
+            break;
+        case 0x7a640:
+            io_set(h, 20, io_read(h, io_reg(h, 31) + 0x38, 8));
+            break;
+        case 0x7a644:
+            io_pair_load(h, io_reg(h, 19), 4, 5, 0);
+            break;
+        case 0x7a648:
+            io_set(h, 1, IO_S(8123));
+            break;
+        case 0x7a64c:
+            break;
+        case 0x7a650:
+            io_set(h, 2, io_reg(h, 31) + 0x28);
+            break;
+        case 0x7a654:
+            io_set(h, 3, io_reg(h, 31) + 0x24);
+            break;
+        case 0x7a658:
+            io_move(h, 0, 20, 64);
+            break;
+        case 0x7a65c:
+            io_set(h, 30, next);
+            next = IO_S(726a0);
+            break;
+        case 0x7a660:
+            io_sub(h, io_reg(h, 0), 1, 32);
+            break;
+        case 0x7a664:
+            if (io_cond(h, 1))
+                next = IO_S(7a794);
+            break;
+        case 0x7a668:
+            io_set(h, 8, io_read(h, io_reg(h, 31) + 0x24, 4));
+            break;
+        case 0x7a66c:
+            io_sub(h, io_reg(h, 8), 4, 32);
+            break;
+        case 0x7a670:
+            if (io_cond(h, 1))
+                next = IO_S(7a7a0);
+            break;
+        case 0x7a674:
+            io_set(h, 8, io_read(h, io_reg(h, 31) + 0x28, 8));
+            break;
+        case 0x7a678:
+            io_set(h, 8, io_read(h, io_reg(h, 8), 4));
+            break;
+        case 0x7a67c:
+            io_set(h, 9, io_read(h, io_reg(h, 22) + 0xab0, 8));
+            break;
+        case 0x7a680:
+            io_write(h, io_reg(h, 9) + 0x114, 4, io_reg(h, 8));
+            break;
+        case 0x7a684:
+            h->r->stop = h->pc;
+            h->r->value = io_reg(h, 0);
+            return;
+        case 0x7a778:
+            io_set(h, 8, IO_S(80c1));
+            break;
+        case 0x7a77c:
+            break;
+        case 0x7a780:
+            io_pair_spill(h, io_reg(h, 31) + 8, 0, 20);
+            break;
+        case 0x7a784:
+            io_write(h, io_reg(h, 31), 8, io_reg(h, 8));
+            break;
+        case 0x7a788:
+            io_set(h, 0, IO_S(80ea));
+            break;
+        case 0x7a78c:
+            break;
+        case 0x7a790:
+            io_pending(h, IO_S(94a84), 1);
+            break;
         case 0x8a004: /* bf831af8 stur xzr, [x29, #-0x58] */
             io_write(h,(io_reg(h,29)+UINT64_C(0xffffffffffffffa8)),8,0);
             break;
@@ -1515,9 +1767,14 @@ int vm_sptm_io_ranges_state_at_reference(const mapper_bus*bus,U base,U entry,
     memset(result,0,sizeof(*result));
     if(!input||!bus){if(input)*out=*input;else memset(out,0,sizeof(*out));result->status=4;result->stop=result->missing=entry;return 4;}
     *out=*input;
-    IOH storage={.up=bus,.base=base,.pc=entry,.s=out,.r=result};IOH*h=&storage;
+    IOH storage={.up=bus,.base=base,.pc=entry,.entry=entry,.s=out,.r=result};IOH*h=&storage;
     h->strings=(mapper_bus){.opaque=h,.read=io_strings_read,.physical=io_strings_read,
         .write=io_strings_write,.action=io_strings_action};
-    if(entry!=base+0x8a004&&entry!=base+0x8a0f8){result->status=4;result->stop=result->missing=entry;return 4;}
+    if (entry != base + 0x8a004 && entry != base + 0x8a0f8 &&
+        entry != base + 0x7a604 && entry != base + 0x7a630) {
+        result->status = 4;
+        result->stop = result->missing = entry;
+        return 4;
+    }
     io_execute(h);return(int)result->status;
 }

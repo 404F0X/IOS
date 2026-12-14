@@ -18,7 +18,12 @@ int vm_sptm_io_ranges_at_reference(const mapper_bus*,mapper_word image_base,
 int vm_sptm_io_ranges_reference(const mapper_bus*,mapper_word entry,
  const mapper_word registers[31],mapper_word sp,mapper_word return_pc,
  unsigned profile,service_table_invoke_fn,void*,sptm_io_ranges_result*);
-/* Live profile8 continuation at8A004 or8A0F8. The original DT traversal,
+/* Live profile8 continuation at8A004,8A0F8 or the SART lookup at7A604.
+ * The latter visits arm-io via722F4, then returns the 72440 lookup result
+ * for arm-io/sart-ans at7A630, before the caller's comparison.
+ * Resume at7A630 to issue the missing-node diagnostic or to read the
+ * sart-version property and publish it before the next lookup at7A684.
+ * The original DT traversal,
  * property lookup and private frames execute on this Bus; strcmp reuses
  * the real debug-header helper. All nested PACIBSP/RETAB use actions17/18.
  * PACIA8A224 uses existing action21 (operand=X16,initial*out=X17).

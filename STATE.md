@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM J717AP软件分支phase37F/十CPU栈→SPRR→GXF→guarded→CPU.started=1→21页inventory见1911fb9。8A004原树缺/defaults进入94A84，显式模板分支产出88行、527次比较、175交换（25a0270）。8A234→8A3E0再161374词/50749访问/2572事件，70普通+7 SKIO，11跳过，269页逐项走表一致。证据Q/sptm-entry-slot-cpu/{io-ranges,io-records}。下一接首个描述符；完整BootArgs/运行态ADT/原机硬件/跨域事件待。
+- SPTM J717AP软件分支phase37F/十CPU栈→SPRR→GXF→guarded→CPU.started→21页inventory见1911fb9。8A004原树缺/defaults；显式模板子树分支查询88行、269页走表、首个SART注册到缺sart-ans诊断，共218614词/71612访问/3775事件。单独7A604完整模板75758+113词→7A684，sart-version=3。证据sptm_io_ranges.md及Q/sptm-entry-slot-cpu/io-owner/sart。下一步在早期树生产端补齐子树、接入后续解析；运行态ADT、原机硬件和AP交接待。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

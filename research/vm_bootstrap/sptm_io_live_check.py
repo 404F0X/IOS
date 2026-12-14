@@ -53,7 +53,7 @@ def auth_event(d, pc, kind, operand, modifier):
     return event
 
 
-def original(case, saved, start, end):
+def original(case, saved, start, end, *, register_read=None):
     if start == ALLOC:
         return stacks.original(case, saved, start, end)
     d = stacks.restore(case, saved, start)
@@ -65,6 +65,10 @@ def original(case, saved, start, end):
             assert pc in d.main_words and len(d.pac_fetches) < 250000, hex(pc - base)
             assert pc - base not in (DIAG, 0x79418, 0x8D558, 0x8A3E0), hex(pc - base)
             op, args = d.main_decoded[pc]
+            if op == "mrs" and register_read is not None:
+                word = int.from_bytes(d.main_words[pc], "little")
+                events.append(register_read(d, pc, word))
+                continue
             if op in AUTH:
                 first = 30 if op in ("pacibsp", "retab") else int(args.split(",")[0][1:])
                 operand = cpu.reg_read(f.rid(first))
@@ -74,7 +78,7 @@ def original(case, saved, start, end):
                 events.append(auth_event(d, pc, AUTH[op], operand, modifier))
         frame = stacks.live.cpu_frame(cpu)
         data = stacks.snapshot(d, saved, rows, paths, events, frame["nzcv"])
-        status = 4 if start in (QUERY, COPY) else 0
+        status = 4 if start in (QUERY, COPY) or end == DIAG else 0
         data.update(frame=frame, status=status, instructions=len(d.pac_fetches), stop=pc,
                     strict=[[4, pc, pc, 0]] if status else [])
         return data

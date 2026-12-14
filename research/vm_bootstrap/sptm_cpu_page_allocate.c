@@ -193,10 +193,9 @@ static void execute(Context *h) {
     for (unsigned i = 0; i < 3; i++) (void)reg(h, S(87334), i);
     (void)reg(h, S(87334), 30);
     U kind = (uint32_t)h->initial.x[0];
-    /* Kind0x23 follows the actual descriptor-selected permission path:
-     * bit35 of87504..87510's mask is zero, so87678 calls877A8 using
-     * the byte read at5BB57+0x23*0x38. No kind-specific initializer runs. */
-    if ((kind != 1 && kind != 2 && kind != 0x22 && kind != 0x23) ||
+    /* Kinds 0x0a and 0x23 have clear bits in the 87504..87510 mask.
+     * Both use the byte at 5BB57 + kind * 0x38 via 87678 -> 877A8. */
+    if ((kind != 1 && kind != 2 && kind != 0x0a && kind != 0x22 && kind != 0x23) ||
         (uint32_t)h->initial.x[1] != 1 || (uint32_t)h->initial.x[2] != 2)
         halt(h, 4, S(87334), S(87334), 0);
     vm_sptm_boot_allocate_state_at_reference(h->bus, h->base, S(87334),

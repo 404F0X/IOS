@@ -161,3 +161,49 @@ ordered accesses, 2,572 events and 2,495,886 bytes of mutable RAM. There
 are 70 commit barrier pairs in the single-PE RAM model. After all 87
 adjacent checks, the next instruction is the first descriptor setup at
 8A3E0. See `sptm-entry-slot-cpu/io-records/C-v1/checks.json`.
+
+### First registered device (SART)
+
+`sptm_io_owner_check.py` takes the first descriptor from S+5B5D0. Its two
+size fields encode one 312-byte record. The guarded CPU reads use the
+saved GXF status and the SCXTNUM_EL1 host slot populated at 6B838 through
+the pinned m1n1 TPIDR_GL2 remap. Both actors share those register semantics.
+Each reads its own retained bank and supplies its own pointers and keys.
+
+| Stage | Words | Accesses | Result |
+|---|---:|---:|---|
+| 8A3E0 → 87334 | 63 | 26 | Store owner field 2, request (10, 1, 2) |
+| 87334 → 8D6CC | 1,764 | 2,205 | Allocate one kind-10 page at PA `3009268000` |
+| 8D6CC → 8E56C | 47 | 20 | Publish VA `FFFFFE003E1EC000` in slot 1 |
+| 8E56C → 7A604 | 95 | 43 | Register entry zero, retrieve it and publish S+58AB0 |
+| 7A604 → 7A630 | 3,147 | 961 | Find `arm-io`, then return W0 = 0xFFFFFFFF for `arm-io/sart-ans` |
+
+The firmware's BLRAA selects 7A5A8 using the descriptor value loaded at
+8E564. The first entry carries owner ID 1 and a pointer to the string
+`SART`. The registration routine increases the slot's record count from
+zero to one. The callback then retrieves that exact record and clears its
+fields at +0x132 and +0x110. The recursive device-tree walk retains the
+cursor shared by sibling subtrees and restores each signed stack frame.
+The corresponding data is in `sptm-entry-slot-cpu/io-owner/<stage>`.
+
+### Why the SART lookup stops
+
+The reduced analysis tree contains `arm-io` and lacks its `sart-ans` child.
+The actual caller takes nine further instructions, stores the error arguments
+and calls the diagnostic at 94A84. That is the current end of the continuous
+software path. From the explicit 8A004 defaults projection through this call,
+the 11 matched stages account for 218,614 original instructions, 71,612
+ordered accesses and 3,775 architecture events.
+
+`sptm_io_sart_check.py` also starts two isolated copies at 7A604 with the
+full 299,284-byte J717AP firmware template. The adapter clears 86 property
+length markers. Each copy uses the original wrapper and the existing
+311,296-byte reservation. The lookup returns the address of the serialized
+`arm-io/sart-ans` node after 75,758 instructions. A further 113 instructions
+read its four-byte `sart-version` and store 3 at record offset +0x114.
+Both comparisons cover 15,610 ordered accesses and 2,570 architecture
+events in total. The isolated copies end at 7A684. Their input replaces the
+earlier tree contents, so the checkpoints are marked `isolated_lookup_only`.
+The live device's boot-time tree and hardware state remain outstanding.
+
+The three results are in `io-owner/sart/{missing,template,version}/C-v1/checks.json`.

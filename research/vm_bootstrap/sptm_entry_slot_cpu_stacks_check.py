@@ -90,7 +90,7 @@ def snapshot(d, saved, rows, paths, events, flags):
     return result
 
 
-def original(case, saved, start, end):
+def original(case, saved, start, end, *, register_read=None):
     d = restore(case, saved, start)
     cpu, base = d.cpu, f.base(case)
     rows, paths, events = [], [], []
@@ -107,6 +107,10 @@ def original(case, saved, start, end):
     while (pc := cpu.reg_read(A.UC_ARM64_REG_PC)) != base + end:
         assert len(d.pac_fetches) < 250000 and pc in d.main_words, hex(pc - base)
         op, args = d.main_decoded[pc]
+        if op == "mrs" and register_read is not None:
+            word = int.from_bytes(d.main_words[pc], "little")
+            events.append(register_read(d, pc, word))
+            continue
         if pc == base + STORE:
             # The EL1 software CPU handles this EL2 register as an explicit
             # storage projection. Its instruction fetch is checked separately.
@@ -197,7 +201,8 @@ def build(out):
     return run
 
 
-def reference(case, saved, start, end, run, *, result_type=Result, pointer_action=None):
+def reference(case, saved, start, end, run, *, result_type=Result, pointer_action=None,
+              register_read=None):
     d = restore(case, saved, start)
     base = f.base(case)
     rows, paths, events, errors = [], [], [], []
@@ -205,6 +210,11 @@ def reference(case, saved, start, end, run, *, result_type=Result, pointer_actio
     @Action
     def action(_, kind, pc, operand, value):
         try:
+            if kind == 12 and register_read is not None:
+                event = register_read(d, pc, operand)
+                events.append(event)
+                value[0] = event["value"]
+                return 1
             if kind == 13:
                 events.append(store_pointer(d, pc, operand))
                 return 1
