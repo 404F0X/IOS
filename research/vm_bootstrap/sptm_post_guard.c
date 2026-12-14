@@ -2443,3 +2443,34 @@ int vm_sptm_post_guard_state_at_reference(
     if (output) *output = h.state;
     return (int)result->status;
 }
+
+static void execute_resume(H *h, unsigned input_present, U saved_known_mask) {
+    if (setjmp(h->fault)) return;
+    if (!input_present || h->pc != h->base + 0x7534c)
+        halt(h, 4, h->pc, h->pc, 0);
+    U sp = reg(h, 31);
+    static const unsigned registers[4] = {20, 19, 29, 30};
+    for (unsigned i = 0; i < 4; ++i) {
+        h->saved[i].address = sp + 0x30 + i * 8;
+        h->saved[i].known = (unsigned)(saved_known_mask >> registers[i] & 1);
+        h->saved[i].present = 1;
+    }
+    run(h);
+}
+
+int vm_sptm_post_guard_resume_state_at_reference(
+    const mapper_bus *bus, U image_base, U entry,
+    const sptm_post_guard_state *input, U saved_known_mask, U boundary,
+    sptm_post_guard_result *result, sptm_post_guard_state *output) {
+    if (!result) return 4;
+    H h = {.bus = bus, .result = result, .base = image_base,
+           .pc = entry, .boundary = boundary};
+    if (input) h.state = *input;
+    memset(result, 0, sizeof(*result));
+    for (unsigned n = 0; n < 31; ++n)
+        h.produced[n] = h.state.known_mask >> n & 1 ? UINT64_MAX : 0;
+    execute_resume(&h, input != NULL, saved_known_mask);
+    result->value = h.state.x[0];
+    if (output) *output = h.state;
+    return (int)result->status;
+}

@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM J717AP软件分支phase37F/十CPU栈→SPRR36词/12action真返74F94已过。新GXF配置strict5词停6B888，source14词/4action自产CONFIG1/ENTER6B838/ABORT72844；原m1n1 GENTER+guarded入口20原词/5新维护helper真RET74FA4，2130714B全RAM/knownCPU/全PSTATE/roots/keys一致。只投影source PC/SP/PSTATE，cur空/same mmu_el20，native GXF硬件强制未知。原VREG_STORED21case、GENTER34case、generic控制16case通过；证据sptm_{gxf_setup,guarded_entry}.md与Q原stacks/all-stacks/post-layout-sprr/source/gxf-setup/source/guarded-entry。下一75300/768B4 counter/CTRR/CTXR，后接89ED8 IO producer；完整BootArgs/运行态ADT/硬件/跨域事件待。
+- SPTM J717AP软件分支phase37F/十CPU栈→SPRR36词→GXF配置14词→原m1n1 GENTER+guarded入口20词真RET74FA4。post-guard strict8/source20词及nXS续行2词/2130714B全RAM通过，恢复本main的12次历史范围写和38项读回，停75354写TPIDR_EL2。kind23分配ABI1764词/2205访问通过，pool100→101。证据sptm_{guarded_entry,post_guard,cpu_page_kind23}.md。下一接控制读、CPU.started和89ED8，完整BootArgs/运行态ADT/硬件/跨域事件待。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

@@ -51,4 +51,19 @@ int vm_sptm_post_guard_state_at_reference(
     const sptm_post_guard_state *input, mapper_word boundary,
     sptm_post_guard_result *result, sptm_post_guard_state *output);
 
+/* Resume ONLY the saved pre-instruction7534C frame, without executing the
+ * original entry/prologue again. saved_known_mask describes the four real
+ * 75308/7530C save slots using architectural register bits20,19,29,30.
+ * The caller derives bits20/19/29 from its own original74FA4 input mask;
+ * bit30 describes the LR actually produced by BL74FA8/PACIBSP75300 (known
+ * when that prefix completed). No saved value is supplied by this API:
+ * LDP75768/7576C still read the caller's current Bus stack at their real PCs.
+ * boundary/action/status/counting semantics match the original API above.
+ */
+int vm_sptm_post_guard_resume_state_at_reference(
+    const mapper_bus *bus, mapper_word image_base, mapper_word entry,
+    const sptm_post_guard_state *input, mapper_word saved_known_mask,
+    mapper_word boundary, sptm_post_guard_result *result,
+    sptm_post_guard_state *output);
+
 #endif

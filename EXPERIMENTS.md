@@ -1932,3 +1932,9 @@ AP复制20词/6访存、镜像续跑441词/134访存通过，两个actor均读�
 原source GENTER+guarded live续段20原词、10架构事件、5实际同CPU source维护helper、2130714B全RAM通过真RET74FA4。新SPTMCode仅投影原模型PC/SP/PSTATE，actual source world变SPTM，cur[]空且same mmu_el20；GL2→SCXTNUM_EL1来自原REMAP，PERM2020A52A302AFAE6/CONFIGFF，SP真实恢复，full PSTATE匹配。
 新GXF/setup及guarded C将setjmp移到execute独立帧，保证strict longjmp后的可变context在C11下定义；三个C-v2完整JSON与已存C-v1全等，原target指令零重跑。新原GENTER source扩展34case、原generic控制扩展16case通过。
 下一counter段已有559原词对应结构化C覆盖，先按真正75318 vendor边界运行，再接同handle AGTCNTRDIR和实际source寄存器前驱；CTRR/CTXR不能拿冷source初值冒充当前物理main写后bank。
+新postguard strict8词/4访问停75318；source20词/5访问到7534C（D503363F DSB NSHnXS），Unicorn明确UC_ERR_EXCEPTION，2130714B RAM/全PSTATE/keys/knownCPU一致。AGTCNTRDIR_EL1/EL12各自产3，实际TTBR0=30086AC000与自产prospective root相同，无TTBR写。
+修正跨scope vendor bank缺口：物理slot-copy/layout自己的architecture_events原12次766C0..76718 masked write/readback在recipient提取时丢失，现postguard按每actor自己的journal重放并比较38范围/EL12/ACC别名，architecture.source_protection带原producer/readback/去handle snapshot继续保留；没有cold CTRR替代、没有旧guest重跑。
+新kind23明确allocator ABI通过1764原词/2205有序访问/16动作/2147098B全RAM，位mask bit35=0、descriptor byte4进入原877A8通路，pool100→101、metadata23、PA3009210000真RET S+89F84；actual_main=false，真实89ED8 caller仍待。
+当前nXS假设：原Arm DSB NSHnXS在既定singlePE/NormalRAM/无DMA/无异步观察者/零未完成事务域有可显式完成的ISA语义；固定m1n1没有DSB nXS降级，不能说原映射。先取Arm primary完成条件，再以新resume边界7534C续跑，保留原word不改固件、不重跑20词父段。
+7534C nXS新scope各自续行2词/0访存/3动作，756块2130714B同步RAM、known CPU/全PSTATE/roots/keys一致，另在各自CPU执行一次普通DSB NSH helper。停75354写TPIDR_EL2，旧20词重跑0。
+接75354时沿用本CPU的TPIDR存储、固定m1n1原GXF_STATUS及SCXTNUM读，预期读到当前SPTM上下文及本CPU槽，再到首个ACC控制读取。缺历史或控制初值来源则保留严格现场。另由各自sprr_init_cpu初始化和12次历史范围写继续，比较两端六组范围、真实AUTIBSP、向量和CPU.started写入，任何读值或主线状态分歧即排除此组合。
