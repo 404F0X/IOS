@@ -1968,3 +1968,4 @@ map C-v1在6CFB8认证停，驱动白名单只覆盖qsort X8/X22编码，遗漏�
 source-tree新publication五项属性两端通过1226新词/628访问/92024B RAM，tree2732B，真实phase3与自然指针到73698。896A8追加sart/cpus/defaults的独立分支5705词/1385访问通过，node地址由新序列化结果计算。新source完整layout尚待接通。
 map C-v2复用保留原target通过757词/193访问，五次原签名比较、owner1及own TTBR1三页PA485C50000对应，VAFFFFFE004A348000。SART callback结尾再20词/13访问/1RETAB通过，record+118/128/130自产、版本3函数表S+FBD8、status0真实回8E570。此链继承7A604显式完整模板输入。
 下一假设：新source首次DT的父地址属性可自然传递至73698之后layout。复用新DT每侧自身CPU/栈/内存，按header/entropy/workspace/range/image/armio/CTRR/layout顺序运行到88A78，输入移动的node只经真实lookup；若已知CPU/有序访问/全RAM或源码地址绑定分歧则保留第一分歧。
+源b5f47d6已提交。恢复包20261214-sptm-sart-source-properties-map-return.tar.gz保存161文件/3048958B原文/1694355B压缩，含source五属性、earlier subtree CPU和SART解析/翻译/既有映射/回调返回两端，保留两个已修驱动失败scope，依赖此前j717ap-io-sart及gxf-guarded包。打包无guest/C执行。
