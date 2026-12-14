@@ -66,7 +66,7 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- 20261213-physical-slot-tables-frame.tar.gz保留318文件/21925831B原文/4117231B压缩，源58474ca、推送d3a4f63，依赖physical-slot-layout-and-pmap-features（aecd783）及main-commit-pmap-asid（826dd5a）。最新源码edd6fa7已推送；20261214-sptm-sprr-debug-and-ap-pmap.tar.gz保留51文件/5720000B原文/2812149B压缩，含SPRR strict/source、Args+60发布、AP debug复制/镜像和pmap-entry原输入/双端现场/检查；MANIFEST列原source-journal及boot-stack依赖，打包零guest重跑。
+- physical-slot-tables-frame和SPRR/debug/AP pmap批次见Git1911fb9:STATE.md。20261214-sptm-gxf-guarded-pmap-data.tar.gz（源1911fb9）保存516文件/13563440B原文/3843155B压缩，含GXF/guarded/nXS/controls、21页inventory、kind23、AP pmap-data、Arm原文，依赖见MANIFEST。
 
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
