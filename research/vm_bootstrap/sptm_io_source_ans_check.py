@@ -20,10 +20,10 @@ OUT = ROOT / "io-source-ans"
 STACKS = "lookup/reservation/permissions/serial-cpu/cpu-init/stacks/all-stacks"
 
 
-def stages(out):
+def stages(out,*,include_sgx=False):
     cpu, guarded, ranges, owner = (out / name for name in ("cpu", "guarded", "ranges", "owner"))
     yield "cpu", "sptm_io_source_cpu_check.py", [
-        "--output", cpu, "--include-ans"], cpu / STACKS / "C-v1/checks.json"
+        "--output", cpu, "--include-ans",*(["--include-sgx"]if include_sgx else[])], cpu / STACKS / "C-v1/checks.json"
     yield "guarded", "sptm_io_source_guarded_check.py", [
         "--parent", cpu / STACKS, "--output", guarded], guarded / "checks.json"
     yield "ranges", "sptm_io_source_ranges_check.py", [
@@ -42,23 +42,26 @@ def stages(out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUT)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--include-sgx", action="store_true")
     parser.add_argument("--through", choices=("cpu", "guarded", "ranges",
         "sart-version", "sart-finish", "nvme-entry"), default="nvme-entry")
     args = parser.parse_args()
-    out = args.output
+    out = args.output or (OUT.with_name("io-source-ans-sgx")if args.include_sgx else OUT)
     out.mkdir(parents=True, exist_ok=True)
     save(out / "experiment.json", dict(
         hypothesis="ANS from fixed J717AP input survives own second DT, CPU, guarded and owner startup",
         expected="old nodes preserved and each actor retains own complete RAM and known CPU",
         reject="new input at callback, copied final state, unmatched source bank or unknown consumed input",
         source_tree=str(ROOT / "io-source-tree"), prefix=str(ROOT / "io-source-relocate"),
-        publication_boundary="896A8", include_ans=True,
+        publication_boundary="896A8", include_ans=True,include_sgx=args.include_sgx,
         native_runtime_ADT_available=False, original_prefix_words_reexecuted=0))
     reports = []
-    for name, script, arguments, check in stages(out):
+    for name, script, arguments, check in stages(out,include_sgx=args.include_sgx):
         command = [sys.executable, "-B", str(HERE / script), *map(str, arguments)]
         try:
+            if name=="cpu" and check.exists():
+                assert load(out/"cpu/tree-input.json").get("include_sgx",False)==args.include_sgx
             if not check.exists():
                 with (out / (name + ".log")).open("w") as log:
                     process = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
@@ -76,7 +79,7 @@ def main():
                 traceback=traceback.format_exc(), saved_targets_preserved=True))
             raise
     save(out / "checks.json", dict(status="PASS_SPTM_IO_SOURCE_ANS",
-        through=args.through, reports=reports, include_ans=True,
+        through=args.through, reports=reports, include_ans=True,include_sgx=args.include_sgx,
         publication_boundary="896A8", DT_publications_after_second_init=0,
         original_prefix_words_reexecuted=0, native_boot_admission=False))
 

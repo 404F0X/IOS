@@ -1,0 +1,72 @@
+"""Run the new fixed-SGX input branch through real CPU/ANS/UAT consumers.
+
+Only the896A8 declared input adds the original firmware SGX subtree. Every
+later actor executes from its own new parent. No runtime GPU region is added.
+"""
+from __future__ import annotations
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+import traceback
+
+HERE=Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE.parent/"vm_upl_lifetime"))
+from vnode_reference_check import load,save
+
+Q=HERE.parents[3]
+DEFAULT=Q/"sptm-io-source-ans-sgx"
+
+def stages(out):
+    nvme=out/"owner/nvme"
+    yield "owners","sptm_io_source_ans_check.py",[
+        "--output",out,"--include-sgx"],out/"checks.json"
+    yield "nvme","sptm_nvme_source_complete_check.py",[
+        "--parent",nvme],nvme/"complete-checks.json"
+    yield "uat","sptm_source_post_nvme_check.py",[
+        "--parent",nvme/"dispatch"],nvme/"dispatch/next-owner/checks.json"
+
+def run(out,through):
+    out=Path(out);out.mkdir(parents=True,exist_ok=True)
+    reports=[]
+    for name,script,arguments,check in stages(out):
+        command=[sys.executable,"-u","-B",str(HERE/script),*map(str,arguments)]
+        try:
+            if not check.exists():
+                with(out/(name+"-chain.log")).open("w")as log:
+                    p=subprocess.run(command,stdout=log,stderr=subprocess.STDOUT)
+                if p.returncode:
+                    print((out/(name+"-chain.log")).read_text(),flush=True)
+                    raise subprocess.CalledProcessError(p.returncode,command)
+            report=load(check)
+            assert report["status"].startswith("PASS"),report
+            if name=="owners":
+                assert report["include_sgx"]and report["through"]=="nvme-entry"
+                assert load(out/"cpu/tree-input.json")["include_sgx"]
+            if name=="uat":
+                assert report["actual_main"]and report["inherited_ADT"]
+                assert report["missing_node"]is None
+                assert report["missing_property"]=="gfx-shared-region-base"
+            reports.append(dict(stage=name,check=str(check),status=report["status"]))
+            print(name,report["status"],flush=True)
+            if name==through:break
+        except BaseException:
+            save(out/"sgx-chain-failure.json",dict(stage=name,command=command,
+                traceback=traceback.format_exc(),saved_targets_preserved=True))
+            raise
+    result=dict(status="PASS_SPTM_STATIC_SGX_SOURCE_CHAIN",through=through,reports=reports,
+        raw_input="original J717AP SGX subtree",publication_boundary="896A8",
+        runtime_GPU_regions_supplied=False,DT_publications_after_second_init=0,
+        original_unchanged_prefix_reexecuted=0,native_boot_admission=False)
+    save(out/"sgx-chain-checks.json",result)
+    return result
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--output",type=Path,default=DEFAULT)
+    p.add_argument("--through",choices=("owners","nvme","uat"),default="uat")
+    a=p.parse_args()
+    r=run(a.output,a.through)
+    print(r["status"],r["through"],flush=True)
+
+if __name__=="__main__":main()

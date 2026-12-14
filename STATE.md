@@ -71,10 +71,10 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- AP CPU6/pmap_data5988词已过，仍8727330缺IO表；file-unpublished BootKC4472词及constructor/GEXIT2776词接KC，XNU24972906词/516710 fixups/451016签名闭合，source GENTER1+维护5。SPTM再133词(32+19+62+20)经state5/event2后因594F8 mask0真实拒绝到94A64 pending；原writer8EDA8由750F8登记mask2，当前同Bus缺750DC..75D50连接。证据sptm_xnu_startup.md、Q/sptm-fixups-{complete,save,dispatch}-live/checks.json。
+- AP CPU6/pmap_data5988词已过，仍8727330缺IO表；XNU24972906词/source GENTER1+维护5/SPTM133词已闭合，594F8 mask0真实拒绝94A64。X28=10000000由I/O89F14自产mem_size，需8AC2C/8AC3C/8AC44恢复outer-frame回74FC4；新增74FC4..75084的49词C仅绑定/编译。750F8→8ED24原登记mask2仍待该真实main连接；证据sptm_xnu_startup.md、sptm_main_io_return.h。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 新source ANS树完整NVMe38921词RET8A408/status0，再5391词经UAT到720E4→94A84，缺/arm-io/sgx及运行态gfx区域。750D8入口producer接file参数、constructor/PA→VA/GEXIT函数ABI已过；下一恢复750DC登记→75D50同Bus前驱，使真实FIXUPS_COMPLETE权限由原writer产生，再进入认证/handler。真实main GPU/loader late/native ADT/AP/硬件仍待。证据sptm_{io_ranges,boot_args_state,uat_runtime_inputs,xnu_startup}.md。
+- 新static-SGX分支已从原固件补1264B/26属性，经各自产ADT和真实main CPU/SART/NVMe到UAT5370词/1076访问/178actions通过，722A0缺gfx-shared-region-base（静态节点已找到）；runtime GPU regions仍缺。独立729F8区域helper与同Bus重分类/TLBI累计1323词通过，SPTM-ro首1/23页kind2→3，VAALE1IS后真实返回87840，待逐页完成。真实GPU/CL4/TXM交接及750DC登记→75D50仍待；证据sptm_uat_runtime_inputs.md、sptm_boot_region_transition.md。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

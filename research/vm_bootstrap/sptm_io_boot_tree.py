@@ -1,4 +1,4 @@
-"""896A8 input adapter: append SART and optional ANS before CPU/defaults.
+"""896A8 input adapter: append SART and optional ANS/SGX before CPU/defaults.
 
 prepare mutates only case.publication. branch reconstructs one actor's own
 retained RAM and producer, checks that actor's existing serializer, then
@@ -24,6 +24,7 @@ SART = ARM + "/sart-ans"
 CPUS = ROOT + "/cpus"
 DEFAULTS = ROOT + "/defaults"
 ANS = ARM + "/ans"
+SGX = ARM + "/sgx"
 
 
 def _parse(raw):
@@ -33,24 +34,56 @@ def _parse(raw):
     return nodes, spans
 
 
-def prepare(case, template, *, include_ans=False):
+def prepare(case, template, *, include_ans=False, include_sgx=False):
     """Append source subtrees before /cpus exists; retain original topology ABI."""
     template = Path(template)
     original = bytes.fromhex(case["publication"]["tree_raw"])
     old_nodes, old_spans = _parse(original)
     if ROOT not in old_nodes or ARM not in old_nodes or old_spans[ARM][1] != len(original):
         raise ValueError("expected an analysis root ending in arm-io")
-    if any(path in old_nodes for path in (SART, CPUS, DEFAULTS, ANS)):
+    excluded = (SART, CPUS, DEFAULTS, ANS) + ((SGX,) if include_sgx else ())
+    if any(path in old_nodes for path in excluded):
         raise ValueError("prepare requires the pre-cpus/pre-defaults input tree")
     spans = {}
-    projected, changes, nodes = project_template(template.read_bytes(), node_spans=spans)
+    template_raw = template.read_bytes()
+    projected, changes, nodes = project_template(template_raw, node_spans=spans)
     sart_lo, sart_hi = spans[SART]
     defaults_lo, defaults_hi = spans[DEFAULTS]
     sart = projected[sart_lo:sart_hi]
     defaults = projected[defaults_lo:defaults_hi]
-    arm_delta = 2 if include_ans else 1
     arm_paths = [SART, ANS] if include_ans else [SART]
     ans = projected[slice(*spans[ANS])] if include_ans else b""
+    sgx = b""
+    if include_sgx:
+        arm_paths.append(SGX)
+        sgx_lo, sgx_hi = spans[SGX]
+        sgx = projected[sgx_lo:sgx_hi]
+        if (len(sgx) != 1264 or struct.unpack_from("<II", sgx) != (26, 0)
+                or sgx != template_raw[sgx_lo:sgx_hi]
+                or nodes[SGX]["compatible"] != b"gpu,t8132\0"):
+            raise ValueError("expected the fixed J717AP 1264-byte static sgx subtree")
+        runtime_names = {prefix + suffix for prefix in (
+            "gfx-shared-region-", "gfx-shared-l2-region-", "gpu-region-",
+            "gfx-handoff-", "gfx-data-", "gfx1-data-") for suffix in ("base", "size")}
+        if runtime_names.intersection(nodes[SGX]):
+            raise ValueError("expected firmware static SGX without runtime region properties")
+        properties = {}
+        offset = sgx_lo + 8
+        for _ in range(26):
+            key = template_raw[offset:offset + 32].split(b"\0", 1)[0].decode()
+            length = struct.unpack_from("<I", template_raw, offset + 32)[0]
+            size = length & 0x7FFFFFFF
+            value = template_raw[offset + 36:offset + 36 + size]
+            assert value == nodes[SGX][key]
+            properties[key] = dict(header_offset=offset, data_offset=offset + 36,
+                                   declared_length=length, bytes=size, data=value.hex())
+            offset = (offset + 36 + size + 3) & ~3
+        assert offset == sgx_hi
+        sgx_source = dict(source_file=str(template), source_span=[sgx_lo, sgx_hi],
+            source_path=SGX, bytes=len(sgx), property_count=26, child_count=0,
+            properties=properties, payload_copied_unchanged=True,
+            runtime_region_properties=[])
+    arm_delta = len(arm_paths)
     if len(sart) != 284 or int.from_bytes(nodes[SART]["sart-version"], "little") != 3:
         raise ValueError("expected the fixed J717AP 284-byte version3 sart-ans subtree")
     ranges = nodes[DEFAULTS]["pmap-io-ranges"]
@@ -66,6 +99,7 @@ def prepare(case, template, *, include_ans=False):
     struct.pack_into("<I", raw, arm_start + 4, arm_count + arm_delta)
     raw.extend(sart)
     raw.extend(ans)
+    raw.extend(sgx)
     own["publication"]["tree_raw"] = raw.hex()
     info = cpu_lookup.topology(own, template)
     raw = bytearray.fromhex(own["publication"]["tree_raw"])
@@ -78,6 +112,9 @@ def prepare(case, template, *, include_ans=False):
         assert new_nodes[ANS] == nodes[ANS]
         assert all(new_nodes[path] == props for path, props in nodes.items()
                    if path.startswith(ANS + "/"))
+    if include_sgx:
+        assert new_nodes[SGX] == nodes[SGX]
+        assert raw[slice(*new_spans[SGX])] == sgx
     assert all(new_nodes[name] == props and new_spans[name][0] == old_spans[name][0]
                for name, props in old_nodes.items())
     expected_prefix = bytearray(original)
@@ -89,6 +126,11 @@ def prepare(case, template, *, include_ans=False):
     if include_ans:
         own["publication"]["tree_origin"] = (
             "analysis tree plus original J717AP sart-ans, ans, cpus and defaults before second DT init")
+    if include_sgx:
+        own["publication"]["tree_origin"] = (
+            "analysis tree plus original J717AP " +
+            ("sart-ans, ans, sgx" if include_ans else "sart-ans, sgx") +
+            ", cpus and defaults before second DT init")
     info.update(branch="explicit SART/cpus/defaults input at 896A8 before second DT initialization",
         template=str(template), sart_path=SART, sart_span=[sart_lo, sart_hi], sart_bytes=len(sart),
         sart_version=3, defaults_path=DEFAULTS, defaults_span=[defaults_lo, defaults_hi],
@@ -108,6 +150,11 @@ def prepare(case, template, *, include_ans=False):
         input_only=True, guest_words_executed=0)
     if include_ans:
         info["branch"] = "explicit SART/ANS/cpus/defaults input at 896A8 before second DT initialization"
+    if include_sgx:
+        info.update(include_sgx=True, sgx_path=SGX, sgx_span=[sgx_lo, sgx_hi],
+                    sgx_bytes=len(sgx), static_sgx=sgx_source)
+        info["branch"] = ("explicit SART/" + ("ANS/" if include_ans else "") +
+                          "SGX/cpus/defaults input at 896A8 before second DT initialization")
     case["publication"] = own["publication"]
     return info
 
@@ -162,8 +209,9 @@ def branch(case, out, info, original, *, source_root=None, predecessor_root=None
     try:
         live = reader.read(address, old_size)
         before_nodes, before_spans = _parse(live)
+        excluded = (SART, CPUS, DEFAULTS, ANS) + ((SGX,) if info.get("include_sgx") else ())
         if before_spans[ARM][1] != old_size or any(
-                path in before_nodes for path in (SART, CPUS, DEFAULTS, ANS)):
+                path in before_nodes for path in excluded):
             raise ValueError("retained predecessor is not the pre-cpus arm-io-tail tree")
         arm_start = before_spans[ARM][0]
         root_count = struct.unpack_from("<I", live, 4)[0]
@@ -211,6 +259,9 @@ def branch(case, out, info, original, *, source_root=None, predecessor_root=None
             original_node_starts_preserved=True, prior_other_RAM_preserved=True,
             CPU_and_architecture_preserved=True, source_actor_RAM_only=True,
             guest_words_executed=0, native_boot_admission=False)
+        if info.get("include_sgx"):
+            receipt.update(include_sgx=True, sgx_bytes=info["sgx_bytes"],
+                           static_sgx=copy.deepcopy(info["static_sgx"]))
         result = copy.deepcopy(saved)
         result["overlays"] = reader.state()["overlays"]
         result["tree_input"] = dict(receipt, actor=publication_actor)
@@ -225,13 +276,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=OUT)
     parser.add_argument("--include-ans", action="store_true")
+    parser.add_argument("--include-sgx", action="store_true",
+                        help="append only the original static J717AP SGX node")
     parser.add_argument("--template", type=Path,
                         default=Path("../recovered-artifacts/firmware/DeviceTree.j717ap.im4p.payload"))
     args = parser.parse_args()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     case = load(cpu_lookup.SOURCE / "dt/input.json.gz")
-    info = prepare(case, args.template, include_ans=args.include_ans)
+    info = prepare(case, args.template, include_ans=args.include_ans, include_sgx=args.include_sgx)
     case["context_scope"] = info["branch"]
     compressed(out / "input.json.gz", case)
     save(out / "topology.json", info)

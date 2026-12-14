@@ -62,3 +62,28 @@ with their execution still pending actual compatible inputs.
 
 Evidence: `Q/sptm-uat-mapping/source-abi/checks.json` and
 `sptm_uat_mapping_check.py`. Existing SART and UAT cases were reused.
+
+## Fixed J717AP SGX input reaches the real property consumer
+
+The earlier source-tree branch stopped at720E4 because the input builder
+selected SART/ANS but omitted the static SGX node. The original payload
+`DeviceTree.j717ap.im4p.payload` contains SGX at[20F74,21464):1264 bytes,
+26 properties and no children. Its compatible is `gpu,t8132\0`; all
+properties and the raw subtree are retained unchanged by the new additive
+`include_sgx` input option. The detailed offsets and bytes are in
+`sptm-io-source-ans-sgx/cpu/tree-input.json`.
+
+This declaration occurs at896A8 before the second DT initialization.
+Each actor runs its own existing parser/build/publication and retains its
+own keys, page tables and stack. The complete new input branch passes CPU,
+guarded initialization, I/O ranges, SART, NVMe and the UAT owner. The UAT
+callback then executes5370 instructions,1076 ordered accesses and178
+architecture events; all2696840 mutable bytes and known CPU/source state
+match. It finds SGX and takes the actual722A0 BL94A44 because
+`gfx-shared-region-base` is missing. No runtime GPU region address or
+contents was added.
+
+Evidence: `Q/sptm-io-source-ans-sgx/sgx-chain-checks.json` and
+`owner/nvme/dispatch/next-owner/uat/initialize/C-v1/checks.json`.
+Run: `sptm_io_source_sgx_check.py --output <G-backed-new-scope>`.
+Closed stages resume from saved outputs; the old ANS-only scope is preserved.

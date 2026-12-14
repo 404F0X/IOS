@@ -2122,3 +2122,14 @@ SPTM分派原/C62新词/17访问/5架构事件到8EBD0严格通过；GXF_STATUS�
 权限初始化原producer静态已定位：8EDA8/A9000941 STP X1,X2,[X10]，X10=选表+domain*180h+W0*18h；750F8原调用8ED24以domain0/W0=0/X1=8EFC8/W2=2发布594F0/594F8（随后group1/2 mask4/8）。现成caller128词独立scope已跑过注册，但当前constructor/GEXIT/XNU同Bus尚未接750DC..75D50，故实际mask仍0。下一接该原登记producer与真实父帧，不能从独立scope移植mask/RAM。handler16词只raw绑定/编译，尚未执行。
 
 恢复包20261214-xnu-genter-and-guarded-request-state.tar.gz固定源f5a0a4f，652文件/90622567B原文/82153744B压缩，依赖final-fixup-chain-and-signed-return。包含cold MOVK/source GENTER/完整SPTM133词原/C、source重建修复/四寄存器reader准备、未接收权限拒绝现场、保存失败空scope及迁盘完整性receipt；代码与包均未执行旧guest/C。
+
+前一goal turn为progress：f5a0a4f实现SPTM保存/分派，133词原/C通过并定位权限producer缺失；a28d69e已私有推送652文件恢复包。下一验证750DC caller所需outer-frame的原producer与已有main现场，预期从同actor已有自然frame进入登记与75D50，若现有frame系独立ABI占位则保留边界并选真正main生产路径；不移植完成态。
+
+新证据更正X28来源：10000000为89F14原MOV X28,X1自产mem_size；89F34将X20置59000，当前I/O帧仍活跃。原89EE0/89EF0 spill outerX28=A53F8/X20=58000；需8AC2C/8AC3C/8AC44真实恢复返回main74FC4，而非改寄存器。
+真实UAT当前Q/sptm-entry-slot-cpu/io-source-ans/owner/nvme/dispatch/next-owner/uat/initialize/C-v1/checks.json已确认2712词缺/arm-io/sgx，源构建器只选SART/ANS漏选原IPSW静态sgx。固定DeviceTree.j717ap.payload原sgx[20F74,21464)1264B/26properties/0children存在；运行态8个GPU region base/size原固件确实缺。下一仅把原sgx节点在896A8输入branch追加（源parser/build和各侧writer），完整新后继至UAT，预期由缺node推进到缺gfx-shared-region-base。旧ANS分支不重跑，新物理输出在G。
+并行实现729F8/884C8区域重分类wrapper，复用同Bus6DC94/87B68服务，先用明确helperABI原/C新输入对照首次严格边界。真实CL4/TXM交接/event5/ERET均仍需前驱，不把75120..75D50当线性空洞。Claude本轮一次咨询认同producer前推必须保持新scope/实际主线边界，root优先补真实main漏选静态node。
+
+并行新增区域重分类wrapper实验：以各侧当前真实UAT库存作明确729F8 helperABI，只选PC，原词自产SPTM-ro/old2/new3参数，通过同Bus884C8/6DC94扫描实际40B描述符；87B68保留真正tail pending。预期phase准入后到实际retype地址，或保留原phase/name诊断。比对全orderedRAM/PAC/knownCPU，strcmp未声明SIMD输出保持opaque，wrapper不消费；native/main调用连接仍待。
+下一新增continuation：从已通过729F8/884C8各侧真实tail87B68，使用本侧SPTM-ro描述符自产PA=3004EC0000/pages23/old2/new3继续原重分类与权限函数；原/C同Bus、无新phase/metadata输入。预期自产metadata kind3并进入真实877A8/87100，止于下一真实barrier/service/缺口，旧779词不重跑。
+区域重分类后继469词/129访问/5actions、2695576B全RAM一致；首SPTM-ro页kind2→3和真实PTE store、DSB均执行，23页请求先停首8783C→86C4C。下一仅从该真实pending执行原TLB dispatcher，预期当前rootkind8选择实际VAALE1IS并RETAB到87840；缺metadata则精确保留，旧779+469词不重跑。
+新静态SGX输入连续链闭合：原firmware SGX1264B/26属性从896A8声明输入、两侧各自ADT writer/parser/build发布后，经CPU/guarded/ranges/SART/NVMe真实main到UAT。新UAT回调5370词/1076访问/178actions、2696840B全RAM一致，真正722A0→94A44，missing_node=None、缺gfx-shared-region-base；未增任何运行态GPU物理地址/内容。区域helper后继真实TLB75词/24访问/5actions对照通过：metadata framekind8选择D50883E9/VAALE1IS，issue1、RETAB真实回87840，累计helper1323词。另新增main74FC4..75084完整49词C/raw绑定/严格编译已过，0guest，等待真实I/O epilogue。
