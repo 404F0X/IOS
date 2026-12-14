@@ -2033,3 +2033,4 @@ phase bit11函数ABI完成：8D558→原6CF54→认证8D520 comparator正向274�
 共享bsearch通过additive callback API复用sptm_sart_map.c原块，独立6D00C真实RETAB结束，实际BLRAA先认证再分派；原SART/构造器/线性默认链接依赖保留，API编译证据Q/sptm-bsearch-state/api/build.json。
 新证据纠正旧60EB0标注：目标60EB0原bytes00142000=word00201400；6B8AC才是20142000=00201420。固定m1n1 proxyclient_m1n1_hv_sprr.py:312/313分别定义GENTER/GEXIT，353/354及src_hv_hv_sprr.c:1388,2002/2003确认60EB0实际GEXIT。旧summary/README曾混作GENTER，README已改；不放宽genter_abi以接收另一指令。
 返回段下一实验改为原hv_gxf_gexit同source handle，消费SPTM.exc ELR/SPSR/ASPSR；其非GUARDED分支实际切XNU world，需要different-MMU时保留原source依赖停，不移植根表/键值。
+恢复包20261214-sptm-args-and-physical-lookup.tar.gz固定源49e27e6，保存91文件/3032943B原始/1295147B压缩，依赖source-ans-nvme-owner-return；含实际source后NVMe→UAT诊断、完整构造器body/tail、线性/二分resolver原/C输入与现场、独立API链接receipt。主动排除正在进行的return scope及编译产物，打包不运行guest/C。
