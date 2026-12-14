@@ -36,7 +36,7 @@ native分配前scope单独保留，分配后component ABI没有宣称allocator�
 ## 接口与输入
 
 接口沿用 `apfs_vnode_prepare.h`，profile=7明确serialized LSE、PAuth inactive和
-opaque return ABI。`params`记录实际workspace地址，`prepared`保持0，尚未写VREG。
+opaque return ABI。`params`记录实际workspace地址，分配与元数据前驱的`prepared`为0。
 
 完整函数入口 `A709054`：X0=volume，X1=source vnode，X2=NUL文件名，
 X3=fsnode指针槽，X4=empty vnode输出槽，X5=objectid，X6/X7=原参数；
@@ -71,17 +71,36 @@ strict、architecture事件、设备访问和pending ABI一起比较；callee-sa
 已有检查通过且输入未变时直接使用保存结果。首次生成前缀receipt用`--targets-only`，
 生成新allocator续段用`--allocator-tail-only --targets-only`。
 
-## 尚未到达的真实依赖
+## 从扩展字段到 XNU 普通文件 vnode
 
-`A79E658` 在key分配之后调用 `A79E7B8`；后者还需要真实zone `AE14D28`、
-查询context和B-tree/磁盘metadata。该路径会先于name formatter及vnode参数完成执行。
-因此尚未执行 `A709410 → snprintf@8497994`、`A709458` 的VREG写者和
-`A709498 → vnode_initialize@81A9158`，vnode+E0发布也仍在其后。
+独立入口 `A70938C` 从元数据决策之后开始。此时 `A709190` 已将 X25 换成源 inode。
+读取 +148 的 16 位计数，按 +150 指向的四字节描述符顺序找类型 4。每个前置字段的
+长度分别向上取整至 8 字节，累加位置以 +158 指向的数据为基准。第一个类型 4
+长度小于等于 1、字段表为空或遍历未找到时，直接选用 KC 的 `NO-NAME`。
+五例共 150 条原指令、83 次有序访问，完整内存及调用参数一致。
 
-现有 `typed_heap/data_heap_init.c` 与 `ane_sender/initializer_format.c` 中的snprintf
-是特定host格式化逻辑，不能直接作为本目标的PC-aware snprintf原实现。
+下表按每个调用阶段列出动态原指令数。各侧从自己的上游记录取得内存及参数。
+进入格式化器时保留 X0–2、X19–30 和 SP，易失临时寄存器、SIMD 与标志显式置零。
+实际 `snprintf`、`_doprnt` 和 `putc` 返回到 `A709414`，长度按 UTF-8 字节计算，另写末尾 NUL。
 
-后续参数writer实际读的是 **AE14880**；它由APFS operation descriptor `7F6A2A8`
-的注册项发布，对应第4个vector，pageout仍为 `A74492C`。
-依据是已有 `Q/vfs-vnode-ops-initialize/output-slots.json` 与目标 `A709464` 原字。
-不能把另一个global `AE14DD8` 直接代入。
+| 名称 | 格式化 | 返回字节 | 参数写入与锁 | XNU 发布 |
+| --- | ---: | ---: | ---: | ---: |
+| `NO-NAME/..namedfork/rsrc` | 936 | 24 | 71 | 62 |
+| `笔记.txt/..namedfork/rsrc` | 1020 | 27 | 71 | 62 |
+
+参数写入复用各侧 `81D0458` 对 `AE14880` 的注册写入（descriptor `7F6A2A8`，
+零起算索引 4）和 fsnode 构造器对锁的 16 字节初始化。挂载点、线程由软件提供。
+`A709498` 以 flavor 0、size 0x58、参数区及输出槽调用 `vnode_initialize`。
+在该函数 ABI 补入显式空 vnode 后，XNU 取走并清空槽，持锁清除 `VL_DEAD`，
+解锁后在 `81A3F8C/94/9C` 依次写入 +D0 的 v_op、+70 的 VREG、+E0 的 v_data。
+两例各有 33 次参数阶段和 20 次发布阶段可见访问，比较排除被调用者的私有保存栈。
+参照 xnu-10063.141.1 `bsd/vfs/vfs_subr.c:6981,7318` 与 `bsd/sys/vnode.h:239`。
+
+按顺序运行 `apfs_name_select_check.py`、`apfs_name_handoff_check.py`、
+`apfs_vnode_publish_check.py`。原码及 C 结果在
+`Q/sptm-boot-region-transition-live/{apfs-name-select,apfs-name-handoff,apfs-vnode-publish}`。
+独立格式化器用例见 [apfs_resource_name.md](apfs_resource_name.md)。
+
+原生前驱仍缺 scratch、key 分配、`A79E7B8` 的 zone `AE14D28`、查询上下文、
+B-tree 元数据及 `vnode_create_empty` 的产物。发布阶段停在 `81A3FA0`，后续还有
+`vnode_initialize` 返回与 `A709690` 写回 fsnode+20。

@@ -44,8 +44,8 @@ static unsigned cached_inode(H*h,unsigned second,U volume,U vnode,U out){
  if(!node){U a[8]={K(799b3b2)};pending(h,second?K(a738794):K(a738700),K(872d078),second?K(a738798):K(a738704),1,a);}
  wr(h,second?K(a738764):K(a7386d0),out,8,node);return 1;
 }
-static void lock_source(H*h,U lock){
- upl_object_lock_result r;upl_object_lock_reference(h->b,K(802dc10),lock,K(a709254),h->profile&1,h->invoke,h->opaque,&r);
+static void lock_inode(H*h,U lock,U resume){
+ upl_object_lock_result r;upl_object_lock_reference(h->b,K(802dc10),lock,resume,h->profile&1,h->invoke,h->opaque,&r);
  h->r->reads+=r.reads;h->r->writes+=r.writes;h->r->actions+=r.actions;
  if(r.status||!r.returned){h->r->pending=r.pending;stop(h,r.status?r.status:4,r.stop,r.missing,r.width);}
 }
@@ -69,8 +69,113 @@ static void metadata(H*h,U volume,U objectid,U tree,U key,U filename,U out){
  pending(h,K(85ed574),K(8026c54),K(a79e6dc),15,a);
  (void)volume;(void)objectid;(void)tree;(void)key;
 }
+/* A70938C, after the metadata decision. The descriptor length includes
+ * the terminator. A short first name stops the scan even if more follow. */
+static void select_resource_name(H *h){
+ U inode=h->x[25],params=h->x[26],fp=h->x[29];
+ h->r->source_inode=inode;
+ h->r->params=params;
+ zero(h,K(a709390),params+0x80,32);
+ zero(h,K(a709394),params+0x60,32);
+ wr(h,K(a70939c),fp-0xac,4,0x8400);
+ U count=rd(h,K(a7093a0),inode+0x148,2);
+ U scratch=rd(h,K(a7093ac),h->sp+0x78,8);
+ U name=K(797234a);
+ if(count){
+  U descriptor=rd(h,K(a7093b8),inode+0x150,8);
+  uint32_t offset=0;
+  for(U index=0;index<count;index++,descriptor+=4){
+   if(rd(h,K(a7093c0),descriptor,1)==4){
+    if(rd(h,K(a7093e8),descriptor+2,2)>1)
+     name=rd(h,K(a70979c),inode+0x158,8)+offset;
+    break;
+   }
+   uint32_t size=(uint32_t)rd(h,K(a7093cc),descriptor+2,2);
+   offset+=(size+7)&~7u;
+  }
+ }
+ pair(h,K(a7093fc),h->sp,name,K(79716f9));
+ U args[8]={scratch,0x400,K(797235a)};
+ pending(h,K(a709410),K(8497994),K(a709414),7,args);
+}
+
+/* Continue with the formatter's actual byte count and preserved X24. */
+static void resource_params(H *h){
+ U params=h->x[26],fp=h->x[29],scratch=h->x[24],node=h->x[28];
+ h->r->params=params;
+ h->r->node=node;
+ wr(h,K(a709414),fp-0x98,8,scratch);
+ wr(h,K(a70941c),fp-0x90,4,0x400);
+ wr(h,K(a709420),fp-0x88,8,scratch);
+ wr(h,K(a709424),fp-0x80,4,h->x[0]);
+ zero(h,K(a70942c),h->sp+0xf8,16);
+ zero(h,K(a709430),params+0x18,16);
+ zero(h,K(a709434),params+0x28,16);
+ zero(h,K(a709438),params+0x38,16);
+ zero(h,K(a70943c),params+0x48,16);
+ U source=rd(h,K(a709440),h->sp+0x58,8);
+ U mount=rd(h,K(81d0fb4),source+0xd8,8);
+ wr(h,K(a709448),h->sp+0xf0,8,mount);
+ wr(h,K(a709458),h->sp+0xf8,4,1);
+ pair(h,K(a70945c),h->sp+0x100,K(799b43d),0);
+ U ops=rd(h,K(a709464),K(ae14880),8);
+ pair(h,K(a709468),h->sp+0x110,node,ops);
+ wr(h,K(a709470),h->sp+0x138,8,fp-0xb0);
+ wr(h,K(a709478),h->sp+0x140,4,6);
+ h->r->vtype=1;
+ h->r->prepared=1;
+ lock_inode(h,node+0xa0,K(a709488));
+ U args[8]={0,0x58,h->sp+0xf0,h->sp+0xa0};
+ pending(h,K(a709498),K(81a9158),K(a70949c),15,args);
+}
+
+/* vnode_initialize -> vnode_create_internal, existing vnode, ordinary
+ * VNCREATE_FLAVOR. Stop immediately after publishing v_data. */
+static void publish_vnode(H *h){
+ U *x=h->x,params=x[2],slot=x[3];
+ if(!rd(h,K(81a9168),slot,8))stop(h,4,K(81a9184),K(81a9184),0);
+ U vnode=rd(h,K(81a353c),slot,8);
+ if(vnode)wr(h,K(81a3544),slot,8,0);
+ if(!params||rd(h,K(81a3550),params+8,4)==8)
+  stop(h,4,K(81a35a8),K(81a35a8),0);
+ if((uint32_t)x[0]==0x5456&&(uint32_t)x[1]==0x88)
+  stop(h,4,K(81a3574),K(81a3574),0);
+ if((uint32_t)x[0]||(uint32_t)x[1]!=0x58)
+  stop(h,4,K(81a35a8),K(81a35a8),0);
+ if(!vnode)stop(h,4,K(81a3664),K(81a3664),0);
+
+ U thread=mrs(h,K(81a361c),UINT64_C(0xd538d097));
+ U owner=rd(h,K(81a3620),thread+0x4a0,4);
+ U old=rd(h,K(81a3628),vnode+8,8);
+ wr(h,K(81a3628),vnode+8,8,old?old:owner);
+ if(old)stop(h,4,K(81a49c8),K(81a49c8),0);
+ U flags=rd(h,K(81a3634),vnode+0x58,2);
+ wr(h,K(81a363c),vnode+0x58,2,flags&~UINT64_C(0x10));
+ owner=rd(h,K(81a3640),thread+0x4a0,4);
+ old=rd(h,K(81a3648),vnode+8,4);
+ wr(h,K(81a3648),vnode+8,4,old==owner?0:old);
+ if(old!=owner)stop(h,4,K(81a3654),K(81a3654),0);
+
+ (void)rd(h,K(81a3f80),params+0x18,8);
+ (void)rd(h,K(81a3f84),params+0x48,8);
+ U ops=rd(h,K(81a3f88),params+0x28,8);
+ wr(h,K(81a3f8c),vnode+0xd0,8,ops);
+ U type=rd(h,K(81a3f90),params+8,4);
+ wr(h,K(81a3f94),vnode+0x70,2,type);
+ U node=rd(h,K(81a3f98),params+0x20,8);
+ wr(h,K(81a3f9c),vnode+0xe0,8,node);
+ h->r->params=params;
+ h->r->node=node;
+ h->r->vtype=(uint16_t)type;
+ h->r->prepared=1;
+ h->r->stop=K(81a3fa0);
+}
+
 static void run(H*h,U entry){
  U*s=h->x;
+ if(entry==K(81a9158)){publish_vnode(h);return;}
+ if(entry==K(a70938c)){select_resource_name(h);return;}
+ if(entry==K(a709414)){resource_params(h);return;}
  if(entry==K(a709054)){
   h->sp-=0x210;s[29]=h->sp+0x200;
   s[21]=s[7];s[23]=s[6];s[19]=s[5];s[22]=s[4];s[27]=s[3];
@@ -109,7 +214,7 @@ static void run(H*h,U entry){
  wr(h,K(a709220),node+0xe0,8,0);zero(h,K(a709224),node+0xf8,16);
  if((uint32_t)s[21]){U owner=rd(h,K(a70922c),volume+0x2008,8),thread=mrs(h,K(815b5a4),UINT64_C(0xd538d080));
   if(owner!=thread){U a[8]={volume+0x1ff8};pending(h,K(a709244),K(802dcbc),K(a709248),1,a);}}
- wr(h,K(a70924c),sp+0x70,8,inode+0xa0);lock_source(h,inode+0xa0);
+ wr(h,K(a70924c),sp+0x70,8,inode+0xa0);lock_inode(h,inode+0xa0,K(a709254));
  bits=rd(h,K(a709254),inode+0x68,8)&0x23000;U current=rd(h,K(a709260),node+0x68,8);
  bits|=current;wr(h,K(a709268),node+0x68,8,bits);
  bits|=rd(h,K(a70926c),inode+0x68,8)&8;U mode=rd(h,K(a709278),inode+0x74,4);

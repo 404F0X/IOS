@@ -97,7 +97,7 @@ def original(c,words,decoded):
     stop=c['entry']
     for _ in range(500):
         pc=machine.reg_read(ar.UC_ARM64_REG_PC);stop=pc
-        if pc==c['registers'][30]:break
+        if pc==c.get('return_sentinel',c['registers'][30]):break
         if pc not in words:
             status=4;missing=pc;lr=machine.reg_read(ar.UC_ARM64_REG_LR)
             pending.append(dict(pc=original_callsite(trace,decoded,lr),target=pc,return_pc=lr,arguments=[machine.reg_read(r)for r in GPR[:8]]));break

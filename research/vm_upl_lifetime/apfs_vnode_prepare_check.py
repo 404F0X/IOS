@@ -98,8 +98,9 @@ def reference(lib,c):
   call=p.contents;calls.append(prior.vr.pl.serial(call));out.contents.status=4;out.contents.stop=call.target;out.contents.missing=call.target
   strict.append([4,call.target,call.target,0]);return 0
  bus=Bus(None,read,read,write,action);prefix=ctor.Result()
- lib.apfs_fsnode_initialize_reference(C.byref(bus),c['constructor_entry'],(U*31)(*c['constructor_registers']),c['constructor_sp'],7,invoke,None,C.byref(prefix))
- assert prefix.reached_boundary and not prefix.status
+ if c['entry'] in (ENTRY,POST):
+  lib.apfs_fsnode_initialize_reference(C.byref(bus),c['constructor_entry'],(U*31)(*c['constructor_registers']),c['constructor_sp'],7,invoke,None,C.byref(prefix))
+  assert prefix.reached_boundary and not prefix.status
  r=Result();lib.apfs_vnode_prepare_reference(C.byref(bus),c['entry'],(U*31)(*c['registers']),c['sp'],c['registers'][30],7,invoke,None,C.byref(r))
  if r.status and not strict:strict.append([r.status,r.stop,r.missing,r.width])
  return dict(status=r.status,stop=r.stop,result=prior.vr.pl.serial(r),constructor=prior.vr.pl.serial(prefix),accesses=accesses,strict=strict,architecture_events=events,Device=[],calls=calls,

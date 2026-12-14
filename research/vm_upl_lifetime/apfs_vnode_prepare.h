@@ -12,7 +12,13 @@ typedef struct {
 /* Target-bound source-inode / initialized-fsnode to vnode parameter producer.
  * The entry selects the actual target function or a documented interior ABI.
  * All runtime bytes belong to the caller's Bus; unknown callees retain their
- * precise call boundary. Profile7 is the inherited inactive-PAuth software
+ * precise call boundary. A70938C selects a resource name and stops at
+ * snprintf. A709414 consumes its result in X0 and preserved X24, then
+ * publishes the parameter block and takes the new fsnode lock. "prepared"
+ * describes that block, independently of vnode_initialize's later result.
+ * 81A9158 follows an ordinary existing vnode through v_data publication
+ * at 81A3F9C. Success here has stop=81A3FA0 and returned=0.
+ * Profile7 is the inherited inactive-PAuth software
  * CPU ABI, not native authentication or allocation success.
  */
 int apfs_vnode_prepare_reference(const mapper_bus*,mapper_word entry,
