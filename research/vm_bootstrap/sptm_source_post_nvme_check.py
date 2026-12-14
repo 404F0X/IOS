@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import sptm_nvme_dispatch_check as dispatch
+from sptm_io_source_ranges_check import inherited_input
 import sptm_uat_initialize_check as uat
 from vnode_reference_check import compressed, load, save
 
@@ -78,6 +79,10 @@ def stage(parent, out, *, callback):
               for mode, pc, address, _, raw in own["accesses"] if mode == "w"]
     if callback:
         pending = result["pending"]
+        first = inherited_input(case, target)
+        second = inherited_input(case, own)
+        assert first["static_subtrees"] == second["static_subtrees"]
+        report["static_subtrees"] = first["static_subtrees"]
         assert own["final_state"]["x"][30] == target["frame"]["x"][30] == pending["return_pc"]
         for n in range(8):
             if pending["defined_argument_mask"] >> n & 1:
@@ -133,6 +138,7 @@ def main():
         final = stage(out / "uat/owner", out / "uat/initialize", callback=True)
         save(out / "checks.json", dict(status="PASS_SOURCE_POST_NVME_REAL_PENDING",
              pending_scope=str(out / "uat/initialize"), pending=final["pending"],
+             static_subtrees=final.get("static_subtrees"),
              missing_node=final.get("missing_node"), missing_property=final.get("missing_property"),
              actual_main=True, inherited_ADT=True, explicit_defaults_input_at_8A004=False,
              isolated_template=False, DT_publications=0, MMIO_accesses=0,

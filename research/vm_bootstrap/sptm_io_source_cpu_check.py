@@ -19,6 +19,16 @@ def command(script, *arguments):
     subprocess.run([sys.executable, str(HERE / script), *map(str, arguments)], check=True)
 
 
+def after_stacks(root, stacks):
+    from sptm_io_source_ranges_check import actor_path, inherited_input
+
+    case = load(root / "input.json.gz")
+    original = inherited_input(case, load(actor_path(stacks, False)))
+    independent = inherited_input(case, load(actor_path(stacks, True)))
+    assert original == independent
+    save(root / "after-stacks-adt.json", original)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tables", type=Path, default=Q / "sptm-entry-slot-cpu/io-source-tables")
@@ -81,6 +91,8 @@ def main():
         return
     if not (initialized / "stacks/all-stacks/C-v1/checks.json").exists():
         command("sptm_entry_slot_cpu_stacks_check.py", "--parent", initialized)
+    if "inherited_lock_regs" in summary["lookup"] and not (args.output / "after-stacks-adt.json").exists():
+        after_stacks(args.output, initialized / "stacks/all-stacks")
 
 
 if __name__ == "__main__":

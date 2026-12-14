@@ -51,6 +51,15 @@ def run(out,through, *, source_root=None):
                 assert report["actual_main"]and report["inherited_ADT"]
                 assert report["missing_node"]is None
                 assert report["missing_property"]=="gfx-shared-region-base"
+                if source_root:
+                    inherited = load(out / "ranges/checks.json")["static_subtrees"]
+                    assert report["static_subtrees"] == inherited
+                    assert load(out / "cpu/after-stacks-adt.json")["static_subtrees"] == inherited
+                    cpu = load(out / "cpu/lookup/checks.json")["inherited_lock_regs"]
+                    lock = inherited["/device-tree/chosen/lock-regs"]
+                    assert lock == {key: cpu[key] for key in ("offset", "bytes")}
+                    assert inherited["/device-tree/arm-io/sgx"]["bytes"] == 1264
+                    save(out / "inherited-static-subtrees.json", inherited)
             reports.append(dict(stage=name,check=str(check),status=report["status"]))
             print(name,report["status"],flush=True)
             if name==through:break

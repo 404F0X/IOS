@@ -1,7 +1,7 @@
 """Continue the inherited source-tree I/O input from8A004 on each own CPU.
 
-The first DT publication supplied the five bus-address properties;896A8
-supplied SART/CPUs/defaults. This runner reads that already-published ADT.
+The first DT publication supplies bus attributes and optional lock-regs.
+The second adds the selected devices, CPU topology and defaults.
 It neither projects defaults nor replaces the tree or any parent RAM/state.
 Only query/allocate/copy/sort and optional record publication execute here.
 """
@@ -42,6 +42,23 @@ def input_at(folder, case):
     assert load(path) == case, "changed input requires a new output directory: " + str(folder)
 
 
+def static_subtrees(case, read, spans):
+    """Compare declared static subtrees with this actor's live serialized bytes."""
+    raw = bytes.fromhex(case["publication"]["tree_raw"])
+    end, _, source, _ = parse_runtime_tree(lambda off, n: raw[off:off + n], len(raw))
+    assert end == len(raw)
+    inherited = {}
+    for name in ("chosen/lock-regs", "arm-io/sart-ans", "arm-io/ans", "arm-io/sgx"):
+        path = "/device-tree/" + name
+        if path not in source:
+            continue
+        lo, hi = source[path]
+        start, stop = spans[path]
+        assert read(start, stop - start) == raw[lo:hi], path
+        inherited[path] = dict(offset=start, bytes=stop - start)
+    return inherited
+
+
 def inherited_input(case, saved):
     """Read this actor's wrapper and existing ADT using only its own root/RAM."""
     reader = io.stacks.init.cpu.backing(case, saved)
@@ -67,12 +84,16 @@ def inherited_input(case, saved):
         assert wrapper, "missing inherited DT wrapper"
         tree, extent = struct.unpack("<QQ", read(wrapper, 16))
         assert tree and extent, "empty inherited DT wrapper"
-        used, nodes, _, changes = parse_runtime_tree(lambda off, n: read(tree + off, n), extent)
+        def read_tree(off, n):
+            return read(tree + off, n)
+
+        used, nodes, spans, changes = parse_runtime_tree(read_tree, extent)
         assert not changes
         raw = nodes["/device-tree/defaults"]["pmap-io-ranges"]
         assert len(raw) == 88 * 24
         rows = list(struct.iter_unpack("<QQII", raw))
         return dict(wrapper_global=global_va, wrapper=wrapper, tree=tree,
+            static_subtrees=static_subtrees(case, read_tree, spans),
             extent=extent, used_bytes=used, pmap_io_ranges_bytes=len(raw),
             rows=[list(row) for row in rows], format="little-endian <QQII>",
             wrapper_global_paths=routes(global_va, 8), wrapper_paths=routes(wrapper, 16),
@@ -82,14 +103,15 @@ def inherited_input(case, saved):
         reader.close()
 
 
-def inherit(saved, data, parent, name):
+def inherit(saved, data, parent, name, receipt):
     for key in META:
         data[key] = copy.deepcopy(saved[key])
     data.update(actual_main=True, old_guest_prefix_words_executed=0,
         inherited_ADT=True, explicit_defaults_input_at_8A004=False,
         native_boot_admission=False, continuation_complete=not data["strict"],
         io_source_ranges_lineage=dict(parent=str(parent), scope=name,
-            tree_input="five source properties, then896A8 SART/CPUs/defaults",
+            tree_input="inherited second DT with CPU topology and defaults",
+            static_subtrees=receipt["static_subtrees"],
             defaults_projected_here=False, DT_publications=0,
             original_state_imported_into_C=False))
     return data
@@ -203,6 +225,7 @@ def run(parent=PARENT, out=OUT, *, through="sort", targets_only=False,
         save(out / ("inherited-input-C.json" if own else "inherited-input-original.json"), receipt)
     if not targets_only:
         assert receipts[False]["rows"] == receipts[True]["rows"]
+        assert receipts[False]["static_subtrees"] == receipts[True]["static_subtrees"]
     save(out / "experiment.json", dict(parent=str(parent),
         hypothesis="own8A004 CPUs consume inherited88-row defaults through live allocation and sort",
         expected="own CPU/PAC/source bank, ordered accesses and full RAM agree",
@@ -222,7 +245,7 @@ def run(parent=PARENT, out=OUT, *, through="sort", targets_only=False,
             if not tp.exists():
                 assert previous_original["stop"] == base + start
                 value = original(case, previous_original, start, end)
-                compressed(tp, inherit(previous_original, value, previous, name))
+                compressed(tp, inherit(previous_original, value, previous, name, receipts[False]))
                 executed_words += value["instructions"]
             target = load(tp)
             assert target["stop"] == base + end, (name, target["strict"])
@@ -232,7 +255,7 @@ def run(parent=PARENT, out=OUT, *, through="sort", targets_only=False,
                     saved = load(actor_path(previous, True, source_reference))
                     assert saved["result"]["stop"] == base + start
                     value = reference(case, saved, start, end, co)
-                    compressed(cp, inherit(saved, value, previous, name))
+                    compressed(cp, inherit(saved, value, previous, name, receipts[True]))
                 check_path = co / "checks.json"
                 if check_path.exists():
                     report = load(check_path)
@@ -262,6 +285,7 @@ def run(parent=PARENT, out=OUT, *, through="sort", targets_only=False,
         if name == through:
             break
     summary = dict(status="TARGETS_SAVED" if targets_only else "PASS_SPTM_IO_SOURCE_RANGES",
+        static_subtrees=receipts[False]["static_subtrees"],
         through=through, reports=reports, final_directory=str(previous), stop=hex(target["stop"]),
         original_words=sum(load(out / name / "target.json.gz")["instructions"]
             for name, _, _ in STAGES[:[row[0] for row in STAGES].index(through) + 1]),

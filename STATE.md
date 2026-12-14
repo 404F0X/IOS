@@ -70,7 +70,7 @@
 
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
-- 新lock-regs分支库存539780词，表2577598访问/149518事件/13287个不同物理页，区域11区16375页、首区7137页，安装与重定位通过。二次DT 982词与CPU0查询6243词通过，原六节点仍在1864。证据Q/sptm-boot-region-transition-live/lock-regs-{tables,context,relocate,io/cpu}。
+- 新lock-regs分支库存539780词，表2577598访问/149518事件/13287个不同物理页，区域11区16375页，安装及重定位通过。二次DT 982词、CPU0查询6243词、十核栈115712词通过。两侧在栈返回后仍有20564B设备树及88条I/O范围。证据Q/sptm-boot-region-transition-live/lock-regs-{tables,context,relocate,io/cpu}。
 - AP CPU6/pmap_data5988词已过，仍8727330缺IO表；XNU24972906词/source GENTER1+维护5/SPTM133词已闭合，594F8 mask0真实拒绝94A64。X28=10000000由I/O89F14自产mem_size，需8AC2C/8AC3C/8AC44恢复outer-frame回74FC4；新增74FC4..75084的49词C仅绑定/编译。750F8→8ED24原登记mask2仍待该真实main连接；证据sptm_xnu_startup.md、sptm_main_io_return.h。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
