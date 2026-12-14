@@ -292,6 +292,21 @@ becomes 0x37F. Its last checkpoint is
 with 2,135,186 mutable bytes. The next continuation consumes this exact
 74F90 checkpoint for SPRR/GXF and guarded setup.
 
+`sptm_io_source_guarded_check.py` now executes that continuation to
+8A004 with 38,348 instructions and 46,744 accesses. The first control
+initializer handoff follows its actual stop at 75634. The earlier
+five source-backed stages and saved thread-pointer target are reused.
+
+`sptm_io_source_ranges_check.py --through records` consumes the
+already-present defaults node with zero tree publications at 8A004.
+It matches 213,727 instructions and 68,366 accesses through 8A3E0.
+The inherited 88 rows produce 70 ordinary mappings covering 269 pages,
+seven SKIO summaries and eleven skipped rows, for 77 records total.
+Both actors retain their own roots, source bank and tree. Final mutable
+RAM is 2,497,014 bytes. Target SIMD registers may change through the
+real helper calls; the existing C API compares defined GPRs and all RAM
+without exporting a complete SIMD bank.
+
 ### Resolve the SART aperture
 
 The template continuation reaches the existing-mapping branch of 8D8F8.
