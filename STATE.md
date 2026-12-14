@@ -66,7 +66,7 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- 早期恢复包继承Git8a20f8b:STATE.md；XNU cold/fixup/GENTER诸包源与依赖继承Gita28d69e:STATE.md及MANIFEST。static-sgx-and-region-reclassification源83b8087（759文件/9186456B）接GENTER及source-IO链；region-page-loop-and-authenticated-returns源4979b5d（22文件/312906B）接static-sgx，保存真实剩余页/各层返回。恢复包/新scope均在G，经原Q/recovery-data路径junction访问。
+- 早期恢复包继承Git8a20f8b:STATE.md；XNU诸包继承Gita28d69e:STATE.md及MANIFEST。static-sgx-and-region-reclassification源83b8087（759文件/9186456B）接GENTER/source-IO；region-page-loop-and-authenticated-returns源4979b5d（22文件/312906B）接static-sgx；ctrr-setup-and-lock-regs-source源9cb5ac4（12文件/199155B）接page-loop，含904词及原固件未发布572B节点。恢复包/新scope均在G，经原Q/recovery-data junction访问；Git自动重打包已关。
 
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
