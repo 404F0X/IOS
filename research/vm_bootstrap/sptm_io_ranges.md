@@ -308,3 +308,17 @@ callback still in X8. The 1,872 original instructions, 2,250 accesses
 and 23 architecture events match. The callback target is S+78338.
 These results inherit the explicit SART template branch, before any
 NVMe hardware operation.
+
+`sptm_nvme_initialize_check.py` authenticates that callback and enters
+78338. It registers and retrieves its record through the new live
+8D7E0/8DD0C state entries, then publishes S+58978. The actual DT queries
+consume `/defaults/nvme-iboot-sptm-security`,
+`/arm-io/ans` properties and `chosen/carveout-memory-map`, including
+two 8E674 translations. The 185,272 original instructions, 30,460
+accesses and 4,393 architecture events match through the pending
+6CEF0 call. The formatter receives `region-id-%d`, the actual stack
+argument 55 and capacity 32. Its signed caller return is 788A8.
+The record remains `FFFFFE003E1F0000`. The comparison includes the
+vector zero stores through their RAM accesses, and does not export
+the complete SIMD bank. Results are at
+`io-owner/next-owner/nvme/C-v1/checks.json`.

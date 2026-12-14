@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM原guarded/21页inventory及缩减树缺项路径已确认；独立完整模板SART链经reg285C50000→翻译PA485C50000→三页VAFFFFFE004A348000→版本3函数表→dispatcher/context8，真返回8A3F8（187+16021+368+757+20+64词）。新source五属性的首次DT1226词/628访问，再75496词/257778访问到layout88A78均通过；另896A8先发sart/cpus/defaults分支5705词/1385访问通过。下一新source→tables→CPU，及NVMe descriptor5B670；运行态ADT/硬件/AP交接待；证据sptm_io_ranges.md和Q/sptm-entry-slot-cpu/。
+- SPTM原guarded/21页inventory及缩减树缺项路径已确认；独立完整模板SART完成翻译/三页映射/版本3表/dispatcher，真返回8A3F8。NVMe owner登记1872词后，callback78338登记/DT查询/两次转换185272词/30460访问通过，停6CEF0(format region-id-%d,vararg55)，record3E1F0000。新source五属性首次DT1226词，再layout75496词/257778访问到88A78均通过；CPU先发子树分支5705词通过。下一新source→tables→CPU及NVMe格式化；运行态ADT/硬件/AP交接待；证据sptm_io_ranges.md和Q/sptm-entry-slot-cpu/。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。

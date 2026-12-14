@@ -28,4 +28,13 @@ int vm_sptm_io_owner_first_reference(const mapper_bus *bus, mapper_word base,
     mapper_word entry, const sptm_boot_allocate_state *input, mapper_word boundary,
     sptm_entry_slot_cpu_map_result *result, sptm_boot_allocate_state *out);
 
+/* Live register/get entries 8D7E0 and 8DD0C on the current caller's Bus.
+ * The known input X30 is the real BL return boundary. PACIBSP/RETAB,
+ * stack spills, owner lookup and record bytes use the same code above.
+ * Each entry stops only after its own authenticated return reaches X30.
+ */
+int vm_sptm_io_owner_record_state_reference(const mapper_bus *bus, mapper_word base,
+    mapper_word entry, const sptm_boot_allocate_state *input,
+    sptm_entry_slot_cpu_map_result *result, sptm_boot_allocate_state *out);
+
 #endif

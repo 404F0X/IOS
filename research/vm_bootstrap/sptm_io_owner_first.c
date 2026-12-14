@@ -8,6 +8,7 @@ typedef struct { U address; unsigned known; } Spill;
 typedef struct {
     const mapper_bus *bus;
     U base, pc, boundary;
+    unsigned record_entry;
     sptm_boot_allocate_state *state;
     sptm_entry_slot_cpu_map_result *result;
     Spill spills[16];
@@ -214,7 +215,7 @@ static void execute(Context *h) {
         case 0x8d878: restore_pair(h, 0x20, 29, 30); break;
         case 0x8d87c: restore_pair(h, 0x10, 20, 19); break;
         case 0x8d880: set(h, 31, reg(h, 31) + 0x30); break;
-        case 0x8d884: next = retab(h, S(7a5d0)); break;
+        case 0x8d884: next = retab(h, h->record_entry ? h->boundary : S(7a5d0)); break;
         case 0x8d8a4: case 0x8dd80:
             set(h, 8, action(h, 12, UINT64_C(0xd53cd048), UINT64_C(0xd53cd048), 0));
             break;
@@ -241,7 +242,7 @@ static void execute(Context *h) {
         case 0x8dd70: set(h, 0, reg(h, 8) * reg(h, 10) + reg(h, 9)); break;
         case 0x8dd74: restore_pair(h, 0x50, 29, 30); break;
         case 0x8dd78: set(h, 31, reg(h, 31) + 0x60); break;
-        case 0x8dd7c: next = retab(h, S(7a5d4)); break;
+        case 0x8dd7c: next = retab(h, h->record_entry ? h->boundary : S(7a5d4)); break;
         case 0x8dd84: next = S(8dd28); break;
         default: halt(h, 4, h->pc, h->pc, 0);
         }
@@ -262,6 +263,32 @@ int vm_sptm_io_owner_first_reference(const mapper_bus *bus, U base, U entry,
     }
     Context context = {.bus = bus, .base = base, .pc = entry,
         .boundary = boundary ? boundary : base + UINT64_C(0x7a604),
+        .state = out, .result = result};
+    execute(&context);
+    return (int)result->status;
+}
+
+int vm_sptm_io_owner_record_state_reference(const mapper_bus *bus, U base, U entry,
+    const sptm_boot_allocate_state *input,
+    sptm_entry_slot_cpu_map_result *result, sptm_boot_allocate_state *out) {
+    if (!result || !out) return 4;
+    memset(result, 0, sizeof(*result));
+    if (input) *out = *input; else memset(out, 0, sizeof(*out));
+    if (!input || !bus ||
+        (entry != base + UINT64_C(0x8d7e0) && entry != base + UINT64_C(0x8dd0c))) {
+        result->status = 4;
+        result->stop = result->missing = entry;
+        return 4;
+    }
+    if (!(input->known_mask & BIT(30))) {
+        result->status = 5;
+        result->stop = entry;
+        result->missing = 30;
+        result->width = 8;
+        return 5;
+    }
+    Context context = {.bus = bus, .base = base, .pc = entry,
+        .boundary = input->x[30], .record_entry = 1,
         .state = out, .result = result};
     execute(&context);
     return (int)result->status;

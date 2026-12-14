@@ -1976,3 +1976,5 @@ SART runtime-dispatch真实64词/25访问/9动作通过，8E570→8A3F8，owner�
 源c0a2ed5恢复包20261214-sptm-source-layout-and-sart-dispatch.tar.gz保存115文件/5901218B原文/1038896B压缩，保留新source布局七段、独立C恢复后继以及SART dispatcher完整返回；依赖source-properties-map-return包。打包无guest/C运行。
 NVMe下一owner连续1872词/2250访问/23动作通过：S+5B670/name S+7126 count1 stride7C0 runtime index6，owner2，kind0A自产PA并发布VAFFFFFE003E1F0000，停真实8E56C BLRAA前，X8签名及X17=A51F保留。共享io_owner只新增已实现8E4C0入口gate，正常body复用；下一callback S+78338。
 当前仍按同一目标推进：新source库存/页表及CPU连通消除输入跨阶段拼接，另一线沿真实owner链恢复NVMe初始化；不展开新组件或重跑已通过旧输入。
+NVMe callback8E56C真实认证→78338，复用新live record8D7E0/8DD0C两入口完成登记与取回、S+58978发布，185272词/30460访问/4393动作通过。/defaults安全属性、/arm-io/ans queue-entries/reg和chosen/carveout-map真实读取及两次8E674转换；停788A4真实BL后的6CEF0，fmtS+78AD='region-id-%d'，va_list真实参数55，32B容量，LR788A8。两端RAM/knownCPU/PAuth一致，SIMD仅内存store观测。
+后继假设：真实6CEF0按capacity32读取格式串和vararg55，经目标6CED4/6C1A4及输出/十进制分支生成region-id-55并返回788A8，且NVMe返回后能读取对应carveout属性。C独立保存调用帧/flags/有序访问并保留首次未实现PC，若参数、栈或任一访问分歧则拒绝衔接。
