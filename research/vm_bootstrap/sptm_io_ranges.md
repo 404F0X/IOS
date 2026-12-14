@@ -207,3 +207,77 @@ earlier tree contents, so the checkpoints are marked `isolated_lookup_only`.
 The live device's boot-time tree and hardware state remain outstanding.
 
 The three results are in `io-owner/sart/{missing,template,version}/C-v1/checks.json`.
+
+### SART address translation
+
+`sptm_sart_parse_check.py` continues the template experiment from 7A684.
+It reads the 16-byte `reg` property through the shared 726A0 implementation
+and stores the 0xC000-byte aperture size at record +0x120. The requested
+address is `0x285C50000` in the device-tree bus address space.
+
+`sptm_sart_translate_check.py` executes 8E674 on each side. It uses the
+actual 72440 path lookup and 726A0 property lookup for the root address
+widths and the `arm-io/ranges` tuples. The first tuple maps bus base zero
+to physical base `0x200000000`, so the result is `0x485C50000`. The real
+RETAB returns at 7A6E0. This is a 16,021-instruction, 2,745-access comparison.
+The caller then finds no `exclusive-bounds`, writes the byte at S+589A8
+and requests 8D8F8 with that physical address, three pages and mode zero.
+
+The property API now exposes separate state entries for 72440 and 726A0.
+Both retain the current Bus, private stack, signed LR and exact return PC.
+The failed first `reg/C-v1` run passed an out-of-range caller boundary.
+The corrected driver uses the actual pending call and passes at `C-v2`.
+
+### Earlier publication of I/O nodes
+
+`sptm_io_boot_tree.py` constructs an additional input branch at 896A8,
+before the second DT initialization and the first CPU lookup. It appends
+the 284-byte firmware `sart-ans` subtree under the existing `arm-io`,
+then adds `cpus` and `defaults` at the root. Each actor's own serializer
+produces the tree, and its own RAM receives three deltas at offsets
+4, 1788 and 1888. The serialized tree grows from 1,888 to 16,048 bytes.
+
+`sptm_io_boot_cpu_check.py` executes the affected second initialization
+and CPU lookup on that branch. Both comparisons pass with 5,705
+instructions and 1,385 accesses. CPU0's record is S+9C030 and its three
+resource lengths correspond to 3, 17 and 4 pages. The results are under
+`sptm-entry-slot-cpu/io-boot-tree/{branch,dt,lookup}`.
+
+The reduced input still needs its parent address properties before the
+first query. Its root has `name`, and `arm-io` has `name` and `compatible`.
+SPTM's 8E674 needs the root address-cell widths and the arm-io ranges.
+Those properties move existing child nodes when serialized. The next
+publication point is 73670, before the first DT initialization has cached
+node addresses.
+
+`sptm_io_source_tree_check.py` now implements that earlier publication.
+It copies the five property payloads from the J717AP template into the
+existing publication edits. The original and C serializers produce the
+2,732-byte tree before the first 72924 lookup. Copy and DT initialization
+then match through 73698 with 1,226 instructions, 628 accesses and 92,024
+bytes of mutable RAM. The original physical prefix supplies the same
+natural source pointer. Results are in `io-source-tree/checks.json`.
+The layout and CPU continuations still need to consume this new tree.
+
+### Resolve the SART aperture
+
+The template continuation reaches the existing-mapping branch of 8D8F8.
+It finds the 0xC000-byte SRT3 range at physical `0x485C50000` and its
+kind-0x1A record. The real 6CF54 binary search executes five authenticated
+calls to the existing 86660 range comparator. It publishes owner ID 1
+and returns virtual address `FFFFFE004A348000` at 7A728. Each side's
+own TTBR1 walk resolves all three pages to the expected physical pages.
+The 757 original instructions and 193 accesses match at `sart/map/C-v2`.
+
+The initial C attempt stopped because the architecture adapter's opcode
+list omitted BLRAA X20,X17. The corrected list admits the bound D73F0A91
+word. The failed `C-v1` snapshot is retained alongside the passing result.
+
+`sptm_sart_return_check.py` completes the callback from 7A728. The
+actual stores publish that virtual address at record +0x118, choose the
+version-three operations table at S+FBD8 and clear the flags at +0x130.
+The real signed return at 7A774 reaches 8E570 with status zero and the
+original caller's stack. The 20 instructions, 13 accesses and one RETAB
+event match at `sart/return/C-v1/checks.json`. Saved-register known bits
+come from each actor's own callback-entry snapshot. The translated and
+mapped branch retains its explicit full-template input.

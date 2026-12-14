@@ -33,6 +33,14 @@ int vm_sptm_io_ranges_reference(const mapper_bus*,mapper_word entry,
  * No vector state is exported. Status5 identifies an unknown consumed
  * register (31=SP,32=NZCV); failed nested accesses preserve their live frame.
  */
+/* Execute property lookup726A0 on the live stack until its actual input
+ * X30 return PC. All arguments are consumed from input known bits. */
+int vm_sptm_io_property_state_reference(const mapper_bus *, mapper_word base,
+ const sptm_boot_allocate_state *input, sptm_io_ranges_result *,
+ sptm_boot_allocate_state *out);
+int vm_sptm_io_lookup_state_reference(const mapper_bus *, mapper_word base,
+ const sptm_boot_allocate_state *input, sptm_io_ranges_result *,
+ sptm_boot_allocate_state *out);
 int vm_sptm_io_ranges_state_at_reference(const mapper_bus*,mapper_word base,
  mapper_word entry,const sptm_boot_allocate_state *input,
  sptm_io_ranges_result*,sptm_boot_allocate_state *out);

@@ -117,10 +117,10 @@ def fixture(parent, out, name):
 def pointer_action(d, pc, kind, operand, modifier):
     word = int.from_bytes(d.main_words[pc], "little")
     if kind == 21:
-        assert pc == f.base(d.c) + 0x8A224 and word == 0xDAC10230
+        assert pc - f.base(d.c) in (0x8A224, 0x8D9A8, 0x8DA44) and word == 0xDAC10230
         first = 16
     else:
-        assert kind == 23 and word in (0xD73F0911, 0xD73F0AD1)
+        assert kind == 23 and word in (0xD73F0911, 0xD73F0AD1, 0xD73F0A91)
         first = (word >> 5) & 31
     d.cpu.reg_write(f.rid(first), operand)
     d.cpu.reg_write(f.rid(17), modifier)

@@ -1956,3 +1956,15 @@ AP复制20词/6访存、镜像续跑441词/134访存通过，两个actor均读�
 SART主线8E56C实际BLRAA→7A5A8，95词/43访问/10动作，经8D7E0与8DD0C写S+58AB0。722F4找到arm-io、72440查sart-ans返回FFFFFFFF，3147词/961访问/126事件；7A790→94A84再9词/3访问。自8A004投影到诊断共11段218614词/71612访问/3775事件。
 独立7A604输入：在原311296B保留区内使用完整J717AP模板299284B、清86处长度标记；两端都在75758词找到arm-io/sart-ans，113词后7A680写记录+114=3，合计15610访问/2570事件。证据Q/sptm-entry-slot-cpu/io-owner/sart/{missing,template,version}/C-v1/checks.json。下一步在更早树生产端保留所需子树，按实际前驱贯通，并复用已匹配的属性读取实现。
 cb567d8恢复包20261214-sptm-j717ap-io-sart.tar.gz保存96文件/6947098B原文/3420246B压缩，含86660比较器、query/allocate/copy/sort、269页映射、SART缺项与完整模板的两端快照，依赖前包20261214-sptm-gxf-guarded-pmap-data.tar.gz。
+下一验证7A684从SART version3现场读取reg并调用8E674：预期属性长度16、记录+120=0xC000、X1=0x285C50000/X2=0xC000。复用独立C的726A0，逐词原指令到真实8E674入口，若属性来源、堆栈、已知寄存器或访问顺序偏离即保留停止点。
+reg原指令59访问已到8E674。首个C驱动把callee入口错当成caller内指令boundary，API按约定立即拒绝，保留C-v1。改用boundary=0由真实pending call停机，C-v2只重跑C。
+已确认8A004树后的cpus和defaults仍被栈地址引用，原位插入sart会留下旧地址。新分支改在896A8第二DT初始化前：对同一各自producer/RAM只增armio子数、root子数与尾部sart284B/cpus/defaults，预计DT返回、CPU0对象及资源ranges一致，地址由新树自然算出。新分支只运行受输入变化影响的前驱段，旧现场保存。
+reg两端187词/59访问通过，源指针/16B属性/记录+120=C000及真实pending相同。285C50000是reg总线地址；模板armio.ranges映射0..3A0000000到PA200000000，下一8E674应将它转成485C50000，且真实RETAB回7A6E0。
+8E674地址转换两端16021词/2745访问通过，root #address-cells/#size-cells均2，armio ranges首行把reg285C50000转为PA485C50000，真实RETAB回7A6E0。下一7A6E0查exclusive-bounds应缺失，发布589A8=1并请求8D8F8(PA485C50000,3,0)，有差异保留现场。
+新映射查找8D8F8以真实PA485C50000、3页、模式0执行，应找到88行中的SRT3范围与77条kind1A记录，原6CF54经签名86660比较器找到精确范围，owner字节7→1，返回既有VA至7A728。逐项比较且分别walk3页物理身份；任何新增映射或未知寄存器应保留pending。
+根/armio父地址属性在旧analysis树不存在。8E674需要它们，故完整前驱选更早73670（首次DT前），在publication.edits中加入模板root #address/#size与armio #address/#size/ranges五项；物理入口/full438前缀输入相同可直接保留。新copy+DT预计自然指针、phase3、BootArgs同一producer，移动节点由首次查询解析；若指针覆盖、容量、两端有差异就保留现场。
+8D8F8原词757词/193访问已返回7A728，5次比较、owner字节写1，取回VAFFFFFE004A348000。后继验证7A728存record+118、以版本3选择FB88+2*28函数表存+128、清+130并由7A774真实RETAB回8E570。C恢复callee-save已知位将取自自身7A5A8入口的publish现场，仅传位标记。
+map C-v1在6CFB8认证停，驱动白名单只覆盖qsort X8/X22编码，遗漏本次实际BLRAA X20,X17的D73F0A91。加入固件已绑定编码后只生成C-v2，保留原target与失败现场。
+source-tree新publication五项属性两端通过1226新词/628访问/92024B RAM，tree2732B，真实phase3与自然指针到73698。896A8追加sart/cpus/defaults的独立分支5705词/1385访问通过，node地址由新序列化结果计算。新source完整layout尚待接通。
+map C-v2复用保留原target通过757词/193访问，五次原签名比较、owner1及own TTBR1三页PA485C50000对应，VAFFFFFE004A348000。SART callback结尾再20词/13访问/1RETAB通过，record+118/128/130自产、版本3函数表S+FBD8、status0真实回8E570。此链继承7A604显式完整模板输入。
+下一假设：新source首次DT的父地址属性可自然传递至73698之后layout。复用新DT每侧自身CPU/栈/内存，按header/entropy/workspace/range/image/armio/CTRR/layout顺序运行到88A78，输入移动的node只经真实lookup；若已知CPU/有序访问/全RAM或源码地址绑定分歧则保留第一分歧。

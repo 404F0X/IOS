@@ -6,7 +6,7 @@ typedef struct { U expected, sp, known, entry; } IOFrame;
 typedef struct {
     const mapper_bus *up;
     mapper_bus strings;
-    U base, pc, entry;
+    U base, pc, entry, boundary;
     sptm_boot_allocate_state *s;
     sptm_io_ranges_result *r;
     IOFrame frames[96];
@@ -265,6 +265,12 @@ restore:
 static void io_execute(IOH*h) {
     if(setjmp(h->escape))return;
     for(;;){U next=h->pc+4;
+        if (h->boundary && h->pc == h->boundary) {
+            h->r->stop = h->pc;
+            h->r->value = io_reg(h, 0);
+            h->r->returned = 1;
+            return;
+        }
         switch(h->pc-h->base){
         case 0x7a604:
             io_set(h, 30, next);
@@ -1777,4 +1783,44 @@ int vm_sptm_io_ranges_state_at_reference(const mapper_bus*bus,U base,U entry,
         return 4;
     }
     io_execute(h);return(int)result->status;
+}
+
+static int io_callee_reference(const mapper_bus *bus, U base, U entry,
+    const sptm_boot_allocate_state *input, sptm_io_ranges_result *result,
+    sptm_boot_allocate_state *out) {
+    if (!result || !out) return 4;
+    memset(result, 0, sizeof(*result));
+    if (input) *out = *input;
+    else memset(out, 0, sizeof(*out));
+    if (!bus || !input) {
+        result->status = 4;
+        result->stop = result->missing = entry;
+        return 4;
+    }
+    IOH storage = {.up = bus, .base = base, .pc = entry,
+                   .entry = entry, .s = out, .r = result};
+    IOH *h = &storage;
+    h->strings = (mapper_bus){.opaque = h, .read = io_strings_read,
+        .physical = io_strings_read, .write = io_strings_write, .action = io_strings_action};
+    if (!(input->known_mask & (UINT64_C(1) << 30))) {
+        result->status = 5;
+        result->stop = entry;
+        result->missing = 30;
+        return 5;
+    }
+    h->boundary = input->x[30];
+    io_execute(h);
+    return (int)result->status;
+}
+
+int vm_sptm_io_property_state_reference(const mapper_bus *bus, U base,
+    const sptm_boot_allocate_state *input, sptm_io_ranges_result *result,
+    sptm_boot_allocate_state *out) {
+    return io_callee_reference(bus, base, base + 0x726a0, input, result, out);
+}
+
+int vm_sptm_io_lookup_state_reference(const mapper_bus *bus, U base,
+    const sptm_boot_allocate_state *input, sptm_io_ranges_result *result,
+    sptm_boot_allocate_state *out) {
+    return io_callee_reference(bus, base, base + 0x72440, input, result, out);
 }

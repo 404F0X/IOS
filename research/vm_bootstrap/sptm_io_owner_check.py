@@ -39,10 +39,10 @@ class GuardedReads:
         pa, path = stacks.live.translate(d, pc)
         raw = d.main_reader.read(pa, 4)
         assert raw == d.main_words[pc] and int.from_bytes(raw, "little") == word
-        if offset in (0x8E520, 0x8D6A0, 0x8D804, 0x8DD1C) and word == 0xD53EF808:
+        if offset in (0x8E520, 0x8D6A0, 0x8D804, 0x8DD1C, 0x8DA90) and word == 0xD53EF808:
             name, value = "GXF_STATUS_EL1", self.status
             origin = "guarded_slots.GXF_STATUS_EL1"
-        elif offset in (0x8E528, 0x8D6A8, 0x8D80C, 0x8DD24) and word == 0xD53EFB28:
+        elif offset in (0x8E528, 0x8D6A8, 0x8D80C, 0x8DD24, 0x8DA98) and word == 0xD53EFB28:
             name, value = "TPIDR_GL2", self.host.event("mrs", "SCXTNUM_EL1", 0)
             origin = "6B838 -> post_guard.host_registers.SCXTNUM_EL1"
         else:

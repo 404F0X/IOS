@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM J717AP软件分支phase37F/十CPU栈→SPRR→GXF→guarded→CPU.started→21页inventory见1911fb9。8A004原树缺/defaults；显式模板子树分支查询88行、269页走表、首个SART注册到缺sart-ans诊断，共218614词/71612访问/3775事件。单独7A604完整模板75758+113词→7A684，sart-version=3。证据sptm_io_ranges.md及Q/sptm-entry-slot-cpu/io-owner/sart。下一步在早期树生产端补齐子树、接入后续解析；运行态ADT、原机硬件和AP交接待。
+- SPTM guarded/21页inventory及原缩减树缺项路径已确认；独立完整模板SART链现经reg285C50000→ranges翻译PA485C50000→三页既有映射VAFFFFFE004A348000→版本3函数表/RETAB8E570，187+16021+368+757+20词通过。新73670 source发布五项父地址属性后1226词/628访问到73698；另896A8先发sart/cpus/defaults分支5705词/1385访问通过。下一接新source→layout→CPU，运行态ADT/原机硬件/AP交接待；证据sptm_io_ranges.md及Q/sptm-entry-slot-cpu/{io-source-tree,io-boot-tree,io-owner/sart}。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。
