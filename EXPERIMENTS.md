@@ -2101,3 +2101,4 @@ indexed新100000词/11790访问原/C通过，精确checkpoint6到FFFFFE003BF4C4C
 新增三个恢复包固定源6652287：chunks007-012=113文件/32808375B原文/24986009B压缩（含GENTER source准备0新调用）；013-018=102文件/39910372B/32279915B；019-024=102文件/47991799B/40342985B。依赖依次through3325000→007-012→013-018→019-024，完整保存到后继12325000词，打包未运行guest/C。
 下一连续实验：完整fixup真实BL到A8C8880后，原/C各自继续collection函数并恢复本侧frame，再由85CC epilogue真实RETAB到A8C4074，四MOVK自产X16=15后停原00201420。预期source原GENTER处理本侧完整frame，生成实际SPTM入口或精确strict；完成才按own current_SP_banks进入实际SPTM603F8前缀到首SIMD或新缺口。旧cold_SP_banks仅历史XNU库存，不用于重写新SPTM SP1。
 GENTER消费者/source-after原MRS sidecar已编译准备，均0新guest；SPTM新65词bounded C已冻结。新编码事实D53EFB2A/28=TPIDR_GL2，按固定源REMAP读本侧SCXTNUM_EL1；C注释已更正。FIXUPS_COMPLETE槽15静态签名指向S+76248，实际dispatcher认证与handler尚待连续GENTER到达。full前41块+325000后继=20825000新词原/C过，当前FFFFFE003BF4C3D8。
+恢复包chunks025-030固定源735a6f7，115文件/56076399B原文/48184333B压缩，含source-after只读MRS准备；031-036同源102文件/63637954B/55821129B。依赖019-024→025-030→031-036，原/C后继累计18325000词完整落包；旧guest/C零新增运行。
