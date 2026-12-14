@@ -66,7 +66,7 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- 早期恢复包继承Git0fa807a/ce37f24:STATE.md。新source-tables-roots-and-cpu-stacks及nvme-format-and-eight-queue-pages两包固定f1b4ada；source-guarded-and-inherited-io包固定3302270，共保留新source根表/CPU/guarded/269页I/O及独立NVMe8页双侧，均在recovery-data/；MANIFEST保留源码commit和完整依赖。
+- 早期恢复包继承Git0fa807a/ce37f24:STATE.md。source-tables-roots-and-cpu-stacks及nvme-format-and-eight-queue-pages源f1b4ada；source-guarded-and-inherited-io源3302270；新source-sart-and-nvme-init-return包源4dd25bf，保存113文件/2206592B，含连续source SART/NVMe入口及模板NVMe完整callback；均在recovery-data/且MANIFEST有源commit/完整依赖。
 
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。

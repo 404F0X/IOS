@@ -1997,3 +1997,4 @@ NVMe ring软件尾段1824原词/2238访问/18动作通过，真实单页87334分
 第二次8D674调用的历史known tags由queue-publish自己的live PACIBSP读取；保留原target与C-v1，只新增C-v2以捕获入口标签，ring仅消费该来源及自身NVMe callback-entry known bits，未导入他侧寄存器或数据。下一保存新source SART和NVMe结果，无guest重复运行。
 新source同树SART8A3F8→下一NVMe owner又1872原词/2250访问通过，停真实8E56C BLRAA，RAM2529845B。保留每侧实际树/CPU/页表/栈/source bank，actual_main/inherited_ADT=true、explicit_defaults=false且无isolated_template；这条source的callback尚待执行，独立模板callback完整返回结果保留单列。
 恢复打包固定本轮已提交source SART/NVMe入口、NVMe队列发布与ring回调尾段的全部输入/原target/独立C/入口tags/失败记录；依赖此前source-guarded-and-inherited-io及nvme-format-and-eight-queue-pages包，只序列化文件，不重执行guest/C。
+源4dd25bf恢复包20261214-sptm-source-sart-and-nvme-init-return.tar.gz保存113文件/4419893B原文/2206592B压缩，含新source SART版本/六段尾部/下一NVMe入口，以及模板NVMe queue-publish C-v1/C-v2和完整ring返回；依赖source-guarded-and-inherited-io与nvme-format-and-eight-queue-pages包，无guest/C运行。
