@@ -16,7 +16,9 @@ typedef struct {
 
 /* Ordinary VREG path. Profile 7 is the serialized inactive-PAuth CPU ABI.
  * 81A3FA0 consumes X8, X21, X24. 84AED48, 84AED90 and 80EEF7C
- * consume the saved state and a separate caller-owned allocation. */
+ * consume the saved state and a separate caller-owned allocation.
+ * 81A4014 resumes the caller with the mount, slot, vnode, parameter
+ * and component-name carriers, up to the actual name-cache call. */
 int vnode_ubc_initialize_reference(const mapper_bus *, mapper_word entry,
     const mapper_word registers[31], mapper_word sp, unsigned profile,
     vnode_ubc_state *, vnode_ubc_result *);

@@ -129,3 +129,20 @@ B-tree 元数据及 `vnode_create_empty` 的产物。后续还有 `vnode_initial
 寄存器私有保存槽排除在外。证据在 `Q/sptm-boot-region-transition-live/vnode-ubc-initialize`。
 源码参照 xnu-10063.141.1 的 `bsd/kern/ubc_subr.c:1104`、
 `osfmk/vm/bsd_vm.c:874`、`osfmk/vm/vm_object.c:4168,5465`。
+
+## 挂载队列与名称交接
+
+`vnode_mount_handoff_check.py` 从中文名的格式化返回现场开始。沿用普通 VFS
+线程的 CPU 和锁所有者输入，首次获取 fsnode 锁之前声明。空 vnode 的空闲链
+标志按 `vfs_subr.c:327` 的 VLISTNONE 设置，其挂载、成员关系与 hold 计数初始为空。
+
+在两侧各自的内存中，`81A222C` 接收原始挂载存储，执行 353 条指令、116 次
+可见访问。`81A2254` 写入默认 I/O 标志，三个队列由构造器初始化。该组件
+停在标签分配前的 `81A2370`。从 `81A4014` 恢复的普通文件分支写回 vnode
+输出槽，实际调用 `insmntque`，再读取 componentname。续段共 138 条指令、
+45 次可见访问。队列首元素是此 vnode，尾指针指向它的 next，挂载计数和 hold
+计数各为 1。挂载锁已释放，线程抢占计数恢复。
+
+末尾 `81A472C` 调用 `vfs_addname`，参数为本侧名称指针、长度 27、hash 0、
+flags 0。对应 `vfs_subr.c:7122–7163`。证据在
+`Q/sptm-boot-region-transition-live/vnode-mount-handoff`。

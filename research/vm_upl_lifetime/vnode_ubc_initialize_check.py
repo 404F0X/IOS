@@ -45,7 +45,8 @@ class Result(C.Structure):
 
 def build(out):
     sources = ['vnode_ubc_initialize', 'object_lock', 'object_unlock', 'abort_finish',
-               'abort_range', 'error_completion', '../vm_bootstrap/object_initialize']
+               'abort_range', 'error_completion', '../vm_bootstrap/object_initialize',
+               'mount_initialize', 'vnode_mount_associate', 'page_release', 'delayed_queue', 'delayed_work']
     library = out / 'ubc.so'
     subprocess.run(['gcc', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-shared',
                     '-fPIC', *[str(HERE / (s + '.c')) for s in sources], '-o', str(library)], check=True)
@@ -165,6 +166,33 @@ def check(t, g, stage, size):
                 stop=hex(t['stop']), missing=hex(B+missing), ubc_returned=bool(g['result']['ubc_returned']))
 
 
+def run_stages(lib, words, decoded, data, name, cases, size, directory):
+    rows = []
+    state = State()
+    results = {}
+    for stage in STAGES:
+        folder = directory / stage[0]
+        folder.mkdir(exist_ok=True)
+        for actor, c in cases.items():
+            if results:
+                resume(c, results[actor], stage, data, actor)
+            input_path = folder / f'{actor}-input.json.gz'
+            if (folder / 'target.json.gz').exists():
+                assert load(input_path) == c, 'changed input requires a fresh output directory'
+            else:
+                compressed(input_path, c)
+        path = folder / 'target.json.gz'
+        if not path.exists():
+            compressed(path, prior.raw(cases['target'], words, decoded))
+        t = load(path)
+        g = reference(lib, cases['C'], state)
+        compressed(folder / 'C.json.gz', g)
+        results = {'target':t, 'C':g}
+        row = check(t, g, stage, size or 0)
+        rows.append(dict(case=name, **row))
+    return rows, cases, results, state
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--kernel', type=Path, default=select.KERNEL)
@@ -184,25 +212,9 @@ def main():
         directory = out / name
         directory.mkdir(exist_ok=True)
         cases = {actor:start(args.parent / parent, actor, size) for actor in ('target', 'C')}
-        state = State()
-        results = {}
-        for stage in STAGES:
-            folder = directory / stage[0]
-            folder.mkdir(exist_ok=True)
-            for actor, c in cases.items():
-                if results:
-                    resume(c, results[actor], stage, data, actor)
-                compressed(folder / f'{actor}-input.json.gz', c)
-            path = folder / 'target.json.gz'
-            if not path.exists():
-                compressed(path, prior.raw(cases['target'], words, decoded))
-            t = load(path)
-            g = reference(lib, cases['C'], state)
-            compressed(folder / 'C.json.gz', g)
-            results = {'target':t, 'C':g}
-            row = check(t, g, stage, size or 0)
-            rows.append(dict(case=name, **row))
-            print(name, row, flush=True)
+        stages, _, _, _ = run_stages(lib, words, decoded, data, name, cases, size, directory)
+        rows.extend(stages)
+        print(name, stages, flush=True)
     save(out / 'checks.json', dict(status='PASS_VNODE_UBC_NAMED_OBJECT', rows=rows,
                                     native_allocations=False, vnode_initialize_returned=False))
 

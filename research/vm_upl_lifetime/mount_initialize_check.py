@@ -13,12 +13,12 @@ STACK=0x9600000;SP=STACK+0x3e00
 class Result(C.Structure):
  _fields_=[('pending',Call)]+[(n,U)for n in'value stop missing width reads writes actions calls sp mount vfstable devname thread'.split()]+[('status',C.c_uint),('returned',C.c_uint),('reached_boundary',C.c_uint)]
 
-def declare_inputs(k,c):
+def declare_inputs(k,c,*,mount=MOUNT,stack=STACK):
  """Append virgin storage and explicit software vfstable function inputs."""
  def add(a,data):
   assert not any(max(a,b['address'])<min(a+len(data),b['address']+len(bytes.fromhex(b['data'])))for b in c['blocks']),hex(a)
   c['blocks'].append(dict(address=a,data=data.hex()))
- for a,n in[(MOUNT,0xa20),(VFSTABLE,0x48),(DEVNAME,0x100),(OPS,0x100),(STACK,0x4000)]:add(a,bytes(n))
+ for a,n in[(mount,0xa20),(VFSTABLE,0x48),(DEVNAME,0x100),(OPS,0x100),(stack,0x4000)]:add(a,bytes(n))
  for a,v,n in[(VFSTABLE,OPS,8),(VFSTABLE+0x20,0x200080,4)]:put(c,a,v,n)
  for a,data in[(VFSTABLE+8,b'apfs\0'),(DEVNAME,b'root_device\0')]:
   for j,v in enumerate(data):put(c,a+j,v,1)
@@ -27,7 +27,7 @@ def declare_inputs(k,c):
  for a,n in[(B+0x700ed90,32),(B+0x700dbf0,8),(B+0x700da10,8),(B+0x7a67044,4),
              (B+0xab41b24,0x18),(B+0xab86a88,16),(B+0x7fc6800,32)]:
   data,proof=section(k,a,n);add(a,data);cold.append(dict(address=hex(a),data=data.hex(),source=proof))
- g=dict(mount=MOUNT,vfstable=VFSTABLE,devname=DEVNAME,ops=OPS,stack=STACK,sp=SP,private_ranges=[[STACK,STACK+0x4000]],
+ g=dict(mount=mount,vfstable=VFSTABLE,devname=DEVNAME,ops=OPS,stack=stack,sp=stack+(SP-STACK),private_ranges=[[stack,stack+0x4000]],
         storage='raw zero 0xa20-byte explicit allocation INPUT',vfstable_scope='software function-ABI carrier: raw ops pointer, name, flags; no complete native registration',cold_declarations=cold)
  c['mount_initialize_geometry']=g;c['provenance']+=['raw zero mount storage and independent mount stack; no constructor writes supplied',
   'explicit software vfstable/name/devname carrier; default locks/queues/flags are produced by actual rootmount instructions']
@@ -64,7 +64,7 @@ def reference(lib,c):
  bus=Bus(None,read,read,write,action);r=Result()
  lib.vfs_mount_initialize_reference(C.byref(bus),(U*31)(*c['registers']),c['sp'],c['registers'][30],c['boundary_pc'],7,invoke,None,C.byref(r))
  if r.status and not strict:strict.append([r.status,r.stop,r.missing,r.width])
- return dict(status=r.status,stop=r.stop,result=vr.pl.serial(r),strict=strict,calls=calls,accesses=accesses,architecture_events=events,
+ return dict(status=r.status,stop=r.stop,result=vr.pl.serial(r),strict=strict,calls=calls,accesses=accesses,architecture_events=events,Device=[],
   blocks=[dict(address=b['address'],data=bytes(cells[b['address']+j]for j in range(len(bytes.fromhex(b['data'])))).hex())for b in c['blocks']])
 
 def main():

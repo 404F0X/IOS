@@ -70,7 +70,7 @@ def writeback(folder, lib, words, decoded, inputs, expected):
     assert value(cells, FP - 0x98) == value(cells, FP - 0x88) == SCRATCH
     assert value(cells, FP - 0x90, 4) == 1024 and value(cells, FP - 0x80, 4) == len(expected)
     assert bytes(cells[SCRATCH+i] for i in range(len(expected)+1)) == expected + b'\0'
-    assert value(cells, ctor.NODE + 0xac, 4) == 0xa1b2c3d4
+    assert value(cells, ctor.NODE + 0xac, 4) == value(cells, THREAD + 0x4a0, 4)
     assert value(cells, THREAD + 0x204, 4) == 1
     return dict(name=expected.decode(), length=len(expected), writeback_words=t['instructions'],
                 writeback_accesses=count, ops=hex(value(cells, OPS)), vtype=1, pending=hex(t['stop']))

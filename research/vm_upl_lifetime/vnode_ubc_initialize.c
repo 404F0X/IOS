@@ -2,6 +2,7 @@
 #include "vnode_ubc_initialize.h"
 #include "object_lock.h"
 #include "object_unlock.h"
+#include "vnode_mount_associate.h"
 #include "../vm_bootstrap/object_initialize.h"
 #include <setjmp.h>
 #include <string.h>
@@ -240,6 +241,57 @@ static void finish_vreg(Host *h){
     h->result->stop=io&4 ? K(81a401c) : K(81a4054);
 }
 
+/* Resume the VREG caller after the mount initialization writer has run. */
+static void mount_vreg(Host *h, const U x[31], U sp){
+    U vp=x[21],params=x[24],cnp=x[23];
+    U io=read_at(h,K(81a4014),x[8]+0x928,1);
+    if(io&4)boundary(h,K(81a401c));
+    U flags=read_at(h,K(81a4054),vp+0x54,4);
+    write_at(h,K(81a405c),vp+0x54,4,flags&~UINT64_C(0x20000000));
+    U type=read_at(h,K(81a4060),vp+0x70,2);
+    if(type!=1)boundary(h,K(81a4064));
+    write_at(h,K(81a4678),x[20],8,vp);
+    if(read_at(h,K(81a467c),params+0x50,1)&4){
+        U local=read_at(h,K(81a4684),vp+0x58,2);
+        write_at(h,K(81a468c),vp+0x58,2,local|0x8000);
+    }
+    U mount=read_at(h,K(81a4690),params,8);
+    if(mount){
+        if(read_at(h,K(81a4698),mount+0x76,1)&0x10){
+            flags=read_at(h,K(81a46a0),vp+0x54,4);
+            write_at(h,K(81a46a8),vp+0x54,4,flags|0x80000);
+        }
+        if(read_at(h,K(81a46b0),vp+0x18,8)!=0xdeadb)boundary(h,K(81a4b94));
+        U args[31]={0};
+        args[0]=vp;
+        args[1]=read_at(h,K(81a46c0),params,8);
+        args[20]=x[20];
+        args[21]=vp;
+        args[22]=x[22];
+        args[29]=x[29];
+        args[30]=K(81a46cc);
+        vfs_vnode_mount_associate_result child;
+        vfs_vnode_mount_associate_reference(h->bus,args,sp,args[30],7,NULL,NULL,&child);
+        h->result->reads+=child.reads;
+        h->result->writes+=child.writes;
+        h->result->actions+=child.actions;
+        if(child.status || !child.returned){
+            h->result->pending=child.pending;
+            stop(h,child.status ? child.status : 4,child.stop,child.missing,child.width);
+        }
+    }
+    if(x[26])boundary(h,K(81a46d0));
+    if(!cnp)boundary(h,K(81a4748));
+    U name=read_at(h,K(81a4720),cnp+0x28,8);
+    U length=read_at(h,K(81a4724),cnp+0x30,4);
+    U hash=read_at(h,K(81a4724),cnp+0x34,4);
+    h->result->pending=(service_table_call){
+        .pc=K(81a472c),.target=K(8189944),.return_pc=K(81a4730),
+        .defined_argument_mask=15,.arguments={name,length,hash,0}
+    };
+    boundary(h,K(8189944));
+}
+
 int vnode_ubc_initialize_reference(const mapper_bus *bus, U entry,
     const U x[31], U sp, unsigned profile, vnode_ubc_state *state, vnode_ubc_result *result){
     if(!result)return 4;
@@ -249,6 +301,9 @@ int vnode_ubc_initialize_reference(const mapper_bus *bus, U entry,
     if(!x || !state)boundary(&h,entry);
     if(profile!=7)stop(&h,3,entry,profile,0);
     switch(entry){
+    case K(81a4014):
+        mount_vreg(&h,x,sp);
+        return 0;
     case K(81a3fa0):
         start_vreg(&h,x,sp);
     case K(84aed48):
