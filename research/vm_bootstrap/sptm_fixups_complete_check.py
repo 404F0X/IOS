@@ -30,6 +30,7 @@ def words():
     expected = {int(a,16):int(b,16) for a,b in re.findall(
         r"case 0x([0-9a-f]+):\s*/\* ([0-9A-F]{8})",
         (HERE/"sptm_fixups_complete.c").read_text())}
+    expected = {off:word for off,word in expected.items() if not 0x608F0<=off<=0x60938}
     assert len(expected)==65 and expected[START]==0xD500409F
     assert SIMD not in expected
     return expected
@@ -39,7 +40,7 @@ def build(out):
     return body.io.inventory.build(out,("fixups_complete",))
 
 
-def restore(case,completed):
+def restore(case,completed,*,require_genter_boundary=True):
     """Keep the legacy SPTM fetch hook; restore current, not cold XNU, SP banks."""
     regions = stacks.live.regions
     original_factory = regions.live.LoaderBacking
@@ -57,7 +58,8 @@ def restore(case,completed):
         frame = completed["frame"]
         pstate = completed["architecture"]["PSTATE"]
         banks = completed["current_SP_banks"]
-        assert completed["GENTER_event"]["completed"] and completed["guest_GENTER_retirements"]==1
+        assert completed["GENTER_event"]["completed"]
+        if require_genter_boundary:assert completed["guest_GENTER_retirements"]==1
         assert banks["known_mask"] & (1 << (pstate&1))
         assert frame["sp"]==banks["sp"][pstate&1]
         if "final_state" in completed:

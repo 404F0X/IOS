@@ -10,6 +10,8 @@ typedef mapper_word U;
 typedef struct {
     const mapper_bus *bus;
     sptm_boot_allocate_state s;
+    sptm_fixups_simd_state simd;
+    unsigned simd_enabled;
     sptm_io_ranges_result *r;
     U base,pc,step_limit,steps;
     jmp_buf fault;
@@ -44,6 +46,14 @@ static void write_word(Context *h,U address,U value) {
 static void pair(Context *h,U address,unsigned a,unsigned b) {
     /* Saving registers preserves their physical values and existing tags. */
     write_word(h,address,h->s.x[a]);write_word(h,address+8,h->s.x[b]);
+}
+static void simd_pair(Context *h,U offset,unsigned first) {
+    if(!h->simd_enabled)halt(h,4,h->pc,0);
+    for(unsigned n=first;n<first+2;n++)
+        if(!(h->simd.known_mask&BIT(n)))halt(h,5,40+n,8);
+    U address=reg(h,9)+offset;
+    write_word(h,address,h->simd.d[first]);
+    write_word(h,address+8,h->simd.d[first+1]);
 }
 static U action(Context *h,unsigned kind,U word,U operand,U modifier) {
     U value=modifier;h->r->actions++;
@@ -128,7 +138,28 @@ static void execute(Context *h) {
         case 0x608e4: /* A9036939 STP X25,X26,[X9,#30] */ pair(h,reg(h,9)+0x30,25,26);break;
         case 0x608e8: /* A904713B STP X27,X28,[X9,#40] */ pair(h,reg(h,9)+0x40,27,28);break;
         case 0x608ec: /* A909793D STP X29,X30,[X9,#90] */ pair(h,reg(h,9)+0x90,29,30);break;
-        /* 608F0 STP D8,D9 is the explicit SIMD-state dependency. */
+        /* The additive API supplies actual own low64 SIMD lanes. */
+        case 0x608f0: /* 6D052528 STP D8,D9,[X9,#50] */ simd_pair(h,0x50,0);break;
+        case 0x608f4: /* 6D062D2A STP D10,D11,[X9,#60] */ simd_pair(h,0x60,2);break;
+        case 0x608f8: /* 6D07352C STP D12,D13,[X9,#70] */ simd_pair(h,0x70,4);break;
+        case 0x608fc: /* 6D083D2E STP D14,D15,[X9,#80] */ simd_pair(h,0x80,6);break;
+        case 0x60900: /* 9100054A ADD X10,X10,#1 */ set(h,10,reg(h,10)+1);break;
+        case 0x60904: /* F900190A STR X10,[X8,#30] */ write_word(h,reg(h,8)+0x30,reg(h,10));break;
+        case 0x60908: /* D53EFA6A MRS X10,SPSR_GL1 */ set(h,10,action(h,12,UINT64_C(0xd53efa6a),UINT64_C(0xd53efa6a),0));break;
+        case 0x6090c: /* F900592A STR X10,[X9,#B0] */ write_word(h,reg(h,9)+0xb0,reg(h,10));break;
+        case 0x60910: /* D538410A MRS X10,SP_EL0 */ set(h,10,action(h,12,UINT64_C(0xd538410a),UINT64_C(0xd538410a),0));break;
+        case 0x60914: /* F900512A STR X10,[X9,#A0] */ write_word(h,reg(h,9)+0xa0,reg(h,10));break;
+        case 0x60918: /* D53EFACA MRS X10,ELR_GL1 */ set(h,10,action(h,12,UINT64_C(0xd53efaca),UINT64_C(0xd53efaca),0));break;
+        case 0x6091c: /* F900552A STR X10,[X9,#A8] */ write_word(h,reg(h,9)+0xa8,reg(h,10));break;
+        case 0x60920: /* F9400D09 LDR X9,[X8,#18] */ set(h,9,read_word(h,reg(h,8)+0x18,8));break;
+        case 0x60924: /* 9100013F MOV SP,X9 */ set(h,31,reg(h,9));break;
+        case 0x60928: { /* A9BF7BFD STP X29,X30,[SP,#-10]! */
+            U address=reg(h,31)-0x10;pair(h,address,29,30);set(h,31,address);break;
+        }
+        case 0x6092c: /* 910003FD MOV X29,SP */ set(h,29,reg(h,31));break;
+        case 0x60930: /* AA1003E0 MOV X0,X16 */ set(h,0,reg(h,16));break;
+        case 0x60934: /* 1000005E ADR X30,6093C */ set(h,30,S(6093c));break;
+        case 0x60938: /* 1400B94E B 8EE70 */ next=S(8ee70);break;
         case 0x76248: /* D503237F PACIBSP */ set(h,30,action(h,17,UINT64_C(0xd503237f),reg(h,30),reg(h,31)));break;
         case 0x7624c: /* D10103FF SUB SP,SP,#40 */ set(h,31,reg(h,31)-0x40);break;
         case 0x76250: /* A9024FF4 STP X20,X19,[SP,#20] */ pair(h,reg(h,31)+0x20,20,19);break;
@@ -155,6 +186,17 @@ int vm_sptm_fixups_complete_bounded_reference(const mapper_bus *bus,U base,U ent
     if(!bus||!input||!result||!out||!steps)return 1;
     memset(result,0,sizeof(*result));*steps=0;
     Context h={.bus=bus,.s=*input,.r=result,.base=base,.pc=entry,.step_limit=limit};
+    execute(&h);*out=h.s;*steps=h.steps;result->value=h.s.x[0];
+    return(int)result->status;
+}
+int vm_sptm_fixups_complete_with_simd_reference(const mapper_bus *bus,U base,U entry,
+    const sptm_boot_allocate_state *input,const sptm_fixups_simd_state *simd,
+    U limit,sptm_io_ranges_result *result,sptm_boot_allocate_state *out,U *steps) {
+    if(!bus||!input||!result||!out||!steps)return 1;
+    memset(result,0,sizeof(*result));*steps=0;
+    Context h={.bus=bus,.s=*input,.r=result,.base=base,.pc=entry,.step_limit=limit,
+        .simd_enabled=1};
+    if(simd)h.simd=*simd;
     execute(&h);*out=h.s;*steps=h.steps;result->value=h.s.x[0];
     return(int)result->status;
 }

@@ -18,4 +18,25 @@
 int vm_sptm_fixups_complete_bounded_reference(const mapper_bus *, mapper_word base,
     mapper_word entry, const sptm_boot_allocate_state *, mapper_word step_limit,
     sptm_io_ranges_result *, sptm_boot_allocate_state *, mapper_word *steps);
+
+/* The own retained low64 lanes: d[0] is D8, d[7] is D15; known_mask bits0..7
+ * describe those lanes individually. SIMD is read-only in this component. */
+typedef struct {
+    mapper_word d[8];
+    mapper_word known_mask;
+} sptm_fixups_simd_state;
+
+/* Additive continuation through608F0..60938. The existing GPR-only API still
+ * stops status4 before608F0. This API consumes actual own D8..D15 low64 values;
+ * NULL simd or an unknown consumed lane stops at the actual STP with status5,
+ * missing=32+architectural D register number (40..47), width8. Both STP lanes
+ * are checked before either write. No zero lane or saved SIMD is fabricated.
+ * MRS60908/60910/60918 use action12 with the actual raw MRS word as operand.
+ * The actual60938 tail B retires and stops at8EE70, status4/returned0; X30 is
+ * produced by ADR60934, not by an invented callee. Budget semantics match
+ * the existing API, including zero-budget checkpoint status6. */
+int vm_sptm_fixups_complete_with_simd_reference(const mapper_bus *, mapper_word base,
+    mapper_word entry, const sptm_boot_allocate_state *, const sptm_fixups_simd_state *,
+    mapper_word step_limit, sptm_io_ranges_result *, sptm_boot_allocate_state *,
+    mapper_word *steps);
 #endif

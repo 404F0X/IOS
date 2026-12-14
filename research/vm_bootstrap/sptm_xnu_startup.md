@@ -15,7 +15,7 @@ RAM, signed stack, known-register tags and software CPU keys.
 
 ## Executed succession
 
-| New scope | New KC retirements | Ordered RAM accesses | Actual result |
+| New scope | New semantic retirements | Ordered RAM accesses | Actual result |
 | --- | ---: | ---: | --- |
 | Entry prefix |10|0| Thread pointers cleared; cold branch; VBAR write pending |
 | Original source VBAR |2|0| XNU exc.vbar=`FFFFFE0039647000`; ISB; SPSel pending |
@@ -28,6 +28,10 @@ RAM, signed stack, known-register tags and software CPU keys.
 | Slide epilogue |16|15| Own stack/tags restored; real RETAB to`A8C4074` |
 | FIXUPS_COMPLETE request |4|0| Actual MOVKs produce X16=15; unretired GENTER at`A8C4084` |
 | Original-source GENTER |1|0| Own full frame enters`S+603F8`; five new CPU maintenance words |
+| SPTM GPR-save prefix |32|23| Real entry603F8 to first SIMD save608F0 |
+| SPTM SIMD/system save |19|15| Own D8..D15/SPSR/SP_EL0/ELR saved; real tail branch8EE70 |
+| Request state/permission lookup |62|17| State5/event2 chooses next9; group0 mask0 takes8EBD0 refusal |
+| Permission-refusal diagnostic |20|9| Actual BL8EC1C to94A64, LR8EC20; pending diagnostic retained |
 
 The cold path produces SP_EL0=`FFFFFE003C288000` and
 SP_EL1=`FFFFFE003C290000`. The initial unselected SP_EL1 carries an unknown
@@ -100,6 +104,47 @@ with one GENTER retirement and five new CPU maintenance words each. This
 checks the shared original-source architecture provider. The new SPTM
 consumer restores`current_SP_banks`; historical XNU`cold_SP_banks` remain
 the previous phase's record.
+
+`sptm_fixups_complete.c/.h` and `sptm_fixups_save_check.py` continue that
+actual frame. The GPR-only API retains the first SIMD boundary; the additive
+API accepts each own D8..D15 low64 bank with per-lane known bits. The input
+case already declares its initial software SIMD bank. Each actor keeps its
+whole own Q bank; historical Q0..Q3 opaque carriers differ across domains,
+while the eight actually consumed D lanes and all resulting writes match.
+The two guarded reads use original stored SPSR_GL1/ELR_GL1; SP_EL0 executes
+on the retained CPU. The saved values are SPSR600003C8, SP_EL0
+FFFFFE003C288000 and ELRFFFFFE003BF48088. The real dispatcher stack is
+FFFFFE003E09FFF0 after the final pre-indexed STP.
+
+`sptm_fixups_dispatch.c/.h` implement the bounded raw-bound state/event and
+request-table route. The actual62-word successor reads state5, event2,
+next-state9, signed state handler DEC7FE00186E421C and context1. It reads
+the request-group permission at S+594F8 as zero and takes the refusal branch
+at8EBD0. The selected request handler has not executed. The initialized
+permission-table producer remains a live predecessor requirement; its zero
+mask is preserved. Its20-word refusal successor reaches94A64 with X0=23h
+and its actual diagnostic arguments. The133 new SPTM words pass original/C
+state, ordered access, source and full mutable-RAM checks.
+
+The missing registration writer is8EDA8 (A9000941, STP X1,X2,[X10]).
+Its table index is domain*180h+group*18h; caller750F8 invokes8ED24 with
+domain0, group0, decoder8EFC8 and permission2, publishing594F0/594F8.
+The separate caller scope already executed that registration, but its
+750DC..75D50 live connection precedes the current constructor/GEXIT ABI.
+The next continuation must recover that predecessor on the same Bus.
+The separate authenticated-handler C module is prepared
+against16 raw words, with zero execution credit until this branch admits it.
+
+Source reconstruction uses a separate own historical EL1t CPU; the current
+SPTM EL1h frame is preserved. Prior MRS callbacks replay as source-only read
+proofs, and no old guest or maintenance word executes. Journal snapshots
+are deep copies for new receipts; the original aliased receipt stays readable.
+
+Unicorn's raw SP_EL1 backing slot can lag translated MOV/STP updates while
+EL1h selects SP_EL1. Checkpoints derive the selected bank from the actual
+live SP, retain the unselected bank and save raw backend slots separately.
+At8EE70 the actual SP is3E09FFF0 and raw SP_EL1 slot is3E0A0000, both with
+the full FFFFFE00 prefix. The CPU is not assigned a new architectural value.
 
 ## Source and backend behavior
 

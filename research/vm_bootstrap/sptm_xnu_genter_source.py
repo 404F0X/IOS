@@ -205,7 +205,7 @@ class Source:
                         frame=None,events=[],source_after=self.state())
         assert before_sp1 == banks["sp"][1]
         abi = genter_abi(pc,word)
-        source_before = self.state()
+        source_before = copy.deepcopy(self.state())
         helpers = len(self.p.prior.maintenance_events)
         self.terminal = True
         answer = self.backend.call(Runtime(self.p.prior),spsr=frame["pstate"],elr=abi["elr"],
@@ -227,7 +227,7 @@ class Source:
         event = dict(kind="GENTER",pc=pc,word=word,physical=pa,path=path,ABI=abi,
             completed=answer["completed"],pending=answer["pending"],frame_in=copy.deepcopy(frame),
             source_frame=answer["frame"],frame_out=result,source_events=answer["events"],
-            source_before=source_before,source_after=self.state(),
+            source_before=source_before,source_after=copy.deepcopy(self.state()),
             maintenance_helpers=self.p.prior.maintenance_events[helpers:],
             input_SP_EL1=before_sp1,input_SP_EL0=frame["sp"],
             current_roots_unchanged=True,CPU_frame_projected=False,native_hardware_completion=False,

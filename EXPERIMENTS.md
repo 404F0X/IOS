@@ -2108,3 +2108,15 @@ full前48块+325000=24325000新词原/C通过。第49块原侧在473953次entere
 collection实际115778新词/35391访问原/C通过，真实RETAB到A8C85CC；slide尾16词/15访问真实RETAB到A8C4074；cold四MOVK4词/0访存自产X16=15，在原GENTER A8C4084前strict。原/C完整XNU冷路由累计24972906词，后续source GENTER开始使用各自完整frame/SP banks。期间C盘满导致cold首次在word-binding保存前EIO（guest0）；184个归档606180539B逐文件copy+SHA256验证迁G并保留recovery-data目录联接，另3个待推送归档199696570B已保全G。GENTER/cold/SPTM后继新scope均先建G目标+Q路径联接。
 真实GENTER source两侧一致通过：1个GENTER语义退休、各5条新CPU维护原词，完整frame/双SP投影到FFFFFE00186E43F8=S+603F8。旧guest/维护重跑0；共用原m1n1 source架构提供器一致性，独立硬件验证false。SPTM successor首次重建触发旧Provider要求EL1t4断言（当前合法EL1h5），目的SPTM词0；下一以本侧pre-GENTER历史CPU作独立source replay，当前CPU不改回旧mode。
 037-042/043-048/final-fixup-chain-and-signed-return三包固定源f445c49，102/102/95文件，压缩63742525/71551882/64402163B，顺接031-036；含到collection/slide真实RETAB的完整原/C及raw failure/pre-read capture/单词修复。
+
+SPTM GPR前缀原/C32新词、23访问、3架构事件通过，实际停S+608F0首STP D8,D9，6858298B全RAM/known7FFBFFFF一致。历史source以独立EL1t scratch重建，当前EL1h frame/SP/roots保全，旧guest/维护重跑0。证据Q/sptm-fixups-complete-live/checks.json。
+下一实验：从两侧608F0自产现场保存D8..D15、SPSR_GL1/SP_EL0/ELR_GL1与嵌套深度，然后真实尾跳8EE70。SIMD值来自各侧保留的software CPU bank（原case main_unused_raw_SIMD显式声明初始全零，后续本侧原词产生实际Q0..）；新C只读本侧D8..15并带knownmask，不从target导入。预期19新词到8EE70；若source/sysreg/内存缺口则保存原word处strict。
+
+SIMD保存段实际19新词/15访问原/C已落盘到8EE70；边界诊断证实UC active SP_EL1原slot仍3E0A0000，实际MOV/STP后选中SP=3E09FFF0，规范bank从本侧活动SP获取，raw slot另存。原/C的D8..D15低64一致并各保留完整Q；旧域Q0..Q3载体原本不同，比较只消费D8..15和各侧Q不变，离线修正比较器，不重跑19已落盘词。
+下一实验沿各侧实际8EE70进入request15分派，读取本侧state/event/权限表、执行真实认证路由与stack switch，到60320 BLRAAZ前保存。预期从表计算handler signed pointer；若原source/本侧metadata缺失则在实际MRS/读地址严格停，绝不选定handler跳过认证。
+
+SPTM分派原/C62新词/17访问/5架构事件到8EBD0严格通过；GXF_STATUS原source读1。state5/event2在5A2B8读next9、signed handler DEC7FE00186E421C、发布context1；请求class0/group0权限594F8实际0，TBZ拒绝，尚未BRAA/stack-switch/BLRAAZ。saved target/C核心action的operand/modifier/value一致；完整backend frame分别保留诊断（C算术在C内，backend其他GPR属opaque，不跨actor比较这些debug快照）。
+下一仅续8EBD0权限诊断到实际BL94A64并保存pending；同时静态定位594F8原writer，重点对照750DC caller/8ED24注册，定位缺失初始化后再补实际前驱。权限字段保持本侧实际0。
+
+权限拒绝后继原/C20新词/9栈写通过，实际BL8EC1C→94A64，LR8EC20、pending参数X0=23h、完整frame/RAM均保留；旧62词不重跑。累计本轮SPTM133退休（32+19+62+20）。
+权限初始化原producer静态已定位：8EDA8/A9000941 STP X1,X2,[X10]，X10=选表+domain*180h+W0*18h；750F8原调用8ED24以domain0/W0=0/X1=8EFC8/W2=2发布594F0/594F8（随后group1/2 mask4/8）。现成caller128词独立scope已跑过注册，但当前constructor/GEXIT/XNU同Bus尚未接750DC..75D50，故实际mask仍0。下一接该原登记producer与真实父帧，不能从独立scope移植mask/RAM。handler16词只raw绑定/编译，尚未执行。
