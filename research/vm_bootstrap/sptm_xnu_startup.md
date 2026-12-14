@@ -23,6 +23,11 @@ RAM, signed stack, known-register tags and software CPU keys.
 | Slide first block |28|20| Guard/header/slide derived; magic branch to`A8C8098` |
 | Slide command/fixup scan |4564|672| Real empty-segment path to`A8C851C` |
 | First signed fixup |66|11| PACIA1716; actual STR; endpoint`A8C849C` |
+| Remaining fixups and callee setup |24852427|2520544| All chains completed; real BL to`A8C8880` |
+| Collection address adjustment |115778|35391| Real RETAB to`A8C85CC` |
+| Slide epilogue |16|15| Own stack/tags restored; real RETAB to`A8C4074` |
+| FIXUPS_COMPLETE request |4|0| Actual MOVKs produce X16=15; unretired GENTER at`A8C4084` |
+| Original-source GENTER |1|0| Own full frame enters`S+603F8`; five new CPU maintenance words |
 
 The cold path produces SP_EL0=`FFFFFE003C288000` and
 SP_EL1=`FFFFFE003C290000`. The initial unselected SP_EL1 carries an unknown
@@ -40,9 +45,9 @@ The continued scan reads its own load commands, segment names, chained-fixup
 metadata and first chain entry. After the empty-segment loop, it executes the
 actual PACIA1716 at`A8C8454` and writes the signed pointer at`A8C8498`.
 The final11 accesses are10 reads and1 write, with2679674 mutable bytes and
-known-register mask`7FFBFFFF` matching. New KC retirements across these
-successive saved scopes total4681. The slice endpoint at`A8C849C` leaves
-the next chain read and remaining fixups pending.
+known-register mask`7FFBFFFF` matching. These initial saved scopes account
+for4681 retirements. Their`A8C849C` endpoint is the parent of the completed
+remaining-chain continuation below.
 
 The first signed pointer changes from`FFFFFE0039DA8E98` to
 `3191FE0039DA8E98` under modifier`FFFFFE0039048000`. The actual STR writes
@@ -55,7 +60,12 @@ checkpoints, in that order, with each original/C actor consuming its own
 previous RAM, CPU, keys and source state. The fourth endpoint is
 `FFFFFE003BF4C4C4`. The subsequent`remaining-chain/full/chunk-*` scopes advance
 in500000-word budgets; their own`checks.json` records each completed scope.
-The full run stops at the actual callee, return or strict missing dependency.
+Forty-eight full blocks, an own473952-word pre-read capture, one corrected
+load and53474 final words reach the actual callee. The new ordered accesses
+total2520544. The516714 new writes contain516709 remaining pointer stores
+and five final global/stack stores; adding the earlier first fixup gives
+exactly516710 slots. Likewise451015 new pointer signatures plus the earlier
+first signature give451016, matching the independent fixed-file inventory.
 
 `sptm_xnu_fixup_chain_check.py` supports the slide, collection and cold-return
 components. Bounded status6 records an instruction budget at the actual PC;
@@ -77,8 +87,19 @@ An instance-local indexed writer reconstructs complete row-start page groups,
 preserving the old canonical overlays and unknown-backing errors. It passed
 5341 full canonical write comparisons and the next100000 live-word checkpoint.
 
-The collection and cold-return C implementations are compiled and raw-word
-bound. Their live execution follows the full fixup chain's actual return.
+The collection callee's115778 words and slide epilogue's16 words both pass
+original/C comparison and return normally. The four cold-return MOVKs reach
+GENTER with X16=15. Including the initial4681 words, the continuous XNU path
+before GENTER totals24972906 semantic retirements.
+
+`sptm_xnu_genter_source.py` reconstructs each own pinned m1n1 handle from its
+GEXIT/VBAR journal. The original handler consumes the full own frame and
+SP_EL1; the checker records its result before projecting that actor's whole
+frame and both SP banks. Both actors reach`FFFFFE00186E43F8` (`S+603F8`),
+with one GENTER retirement and five new CPU maintenance words each. This
+checks the shared original-source architecture provider. The new SPTM
+consumer restores`current_SP_banks`; historical XNU`cold_SP_banks` remain
+the previous phase's record.
 
 ## Source and backend behavior
 
@@ -88,7 +109,7 @@ the five old CPU maintenance helpers execute zero times during reconstruction.
 The original `guest_vbar` handler writes the XNU context's exc.vbar. With
 SPRR enabled, this branch performs no HOST VBAR write or new maintenance.
 
-Two backend faults were isolated and corrected in the continuation:
+Three backend faults were isolated and corrected in the continuation:
 
 - Unicorn2.1.4 PSTATE API writes leave the decoded exception level stale.
   Writing back the CPU's own unchanged HCR value refreshes hflags. The
@@ -97,6 +118,14 @@ Two backend faults were isolated and corrected in the continuation:
 - Incrementally materializing each instruction can retain an old translated
   block containing the previous bytes. Each supported KC block is now bound
   and materialized from that actor's own mapped raw bytes before execution.
+- The unaligned8-byte load at`A8C83E8` crosses a4KiB host API page inside a
+  valid16KiB guest page. The Reader supplies`a4abe302fee41080`, but the old
+  materializer maps only its first host page. Host`mem_write` raises
+  `UC_ERR_WRITE_UNMAPPED` and the stopped CPU's destination becomes zero.
+  Its saved before-read frame and unchanged Reader RAM preserve473952
+  retired words; their C continuation passes without rerunning the original
+  prefix. Mapping every host page touched by the already-known bytes fixes
+  that LDR and the remaining chain. Raw failure and correction are retained.
 
 CurrentEL's raw CP_REG API view returns0 even in the successful EL1 probe;
 the actual MRS instruction reports4. The raw view is retained as diagnostic

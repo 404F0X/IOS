@@ -66,12 +66,12 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- 早期恢复包来源继承Git8a20f8b:STATE.md；file-entry源22c05c9、cold-entry-first-fixup源fd78a54、chain-through3325000源5679d95/191文件/33964873B；chunks007..024三包源6652287，压缩24986009/32279915/40342985B；新025..036两包源735a6f7，48184333/55821129B，依赖顺接保存18325000新词及caller/inventory/性能/source准备。recovery-data/MANIFEST保留源commit/完整依赖。
+- 早期恢复包继承Git8a20f8b:STATE.md；file-entry源22c05c9、cold-first-fixup源fd78a54、chain-through3325000源5679d95；chunks007..024源6652287，025..036源735a6f7；新037..048及final-chain/signed-return源f445c49，63742525/71551882/64402163B。recovery-data/MANIFEST顺接完整源commit/依赖，含原/C及异常现场；该目录184文件606180539B已逐文件验证迁G并保留原路径junction，新scope先建G存储。
 
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- AP CPU6/pmap_data5988词已过，仍8727330缺IO表；file-unpublished BootKC入口4472词及constructor ABI/GEXIT2776词到KC。XNU4681+24852427词原/C通过，全部516710 fixups/451016签名实际完成并BL到A8C8880；backend4KiB物化fault已用本侧pre-read capture恢复473952新词并修复，原前缀重跑0。750DC..75D50/native AP仍待，caller128词后75120缺outer73670自产X28=A53F8。证据sptm_xnu_startup.md与Q/sptm-boot-entry-targets/。
+- AP CPU6/pmap_data5988词已过，仍8727330缺IO表；file-unpublished BootKC4472词与constructor ABI/GEXIT2776词到KC。XNU冷路由24972906词原/C已过，516710 fixups/451016签名、115778词collection与16词slide实际RETAB均闭合；source GENTER1+维护5到S+603F8。750DC..75D50/native AP仍待，caller128词后75120缺outer73670自产X28=A53F8。证据sptm_xnu_startup.md与Q/sptm-xnu-*/。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
