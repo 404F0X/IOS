@@ -19,19 +19,32 @@ metadata or register values are supplied.
 |86C4C dispatcher |75 |24 |5 |RETAB to87840 |
 |87840 return/next-page loop |102 |25 |3 |87D20 BL877A8 |
 |Remaining pages and returns |9077 |2557 |221 |72A4C BL788B4 |
+|788B4 prefix and72440 lookup |904 |309 |33 |78C50 BL94A44 |
 
 The descriptor produces PA3004EC0000,23 pages, expected kind2 and new kind3.
 The second stage changes the first matching page's metadata and PTE and
 executes the original DSB. The third stage reads the real root metadata,
 selects VAALE1IS/D50883E9 and issues it on the retained software CPU before
-the true return. These stages cover10502 original instructions,2928 ordered accesses and281
+the true return. These stages cover11406 original instructions,3237 ordered accesses and314
 architecture actions, with all2695576 mutable bytes and known CPU/source
 state matched. The full23-page scan changes19 kind2 pages to kind3 and
 preserves one kind8 root page and three kind9 page-table pages. The original
 87C58 comparison skips those four pages. All19 selected pages execute their
 actual permission update, DSB, VAALE1IS and writer RETAB. The retype RETAB
 then actually returns to72A1C; the helper reaches72A4C BL788B4 and retains
-that pending CTRR callee. Native multi-PE/DMA completion is unknown.
+that CTRR callee. Its new32-word bounded entry model then executes the
+actual72440 DT lookup and reaches78C50 BL94A44 because the current input
+omits /chosen/lock-regs. The same904-word continuation passes with309
+accesses and33 actions. Native multi-PE/DMA completion is unknown.
+
+The original firmware contains a572-byte lock-regs subtree at[20904,21476),
+with six nodes: lock-regs, amcc and amcc-ctrr-a/b/c/d. Each node contains
+only name and AAPL,phandle; there are no length-flag projections in this
+subtree. Its exact original bytes and properties are retained as
+`ctrr/fixed-lock-regs-source.json`. They have not been published into the
+current recipient. The setup function's later property/AMCC body remains
+outside the bounded32-word implementation. The next input producer must
+include this static node while preserving its own original lineage.
 
 Evidence is in `Q/sptm-boot-region-transition-live`, its `retype` and
 `retype/tlb` children. The checkers preserve both actors' complete input
