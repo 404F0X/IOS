@@ -1972,3 +1972,4 @@ map C-v2复用保留原target通过757词/193访问，五次原签名比较、ow
 贯通后继假设：新source layout88A78接库存/reserve/commit后，既有regions/TTBR context/relocation真实指令将重定位自己的DT，再于896A8仅发布原模板sart/cpus/defaults尾部。为新输入加显式parent参数，DT原节点保留，source serializer只验证自己CPU的树。预计第二DT/CPU0 lookup匹配；所有新访问/寄存器/栈/页表/全RAM必须独立相等，旧通过scope不重执行。
 SART runtime-dispatch真实64词/25访问/9动作通过，8E570→8A3F8，owner函数表登记handler8EFC8 flags2，context+418=8，真实X0=5。新局部PACIZA/XPACI适配分别用自己CPU和绑定word，保留模板分支。下一描述符5B670将再调8E4C0。
 新source-cpu后继runner已参数化regions/context/relocate及CPU资源writer/allocator/初始化/十CPU栈的parent选择，准备一次运行受新DT属性影响的路径；既有默认scope及已通过输入不重跑。
+新source首次DT后73698→88A78完整layout七段通过75496新词/257778访问，已知CPU/全RAM/PAuth及source bank一致；前1226词直接保留未重跑。新文件sptm_io_source_layout_check.py输出原context/producer给下一tables，后者开始基于新parent继续。

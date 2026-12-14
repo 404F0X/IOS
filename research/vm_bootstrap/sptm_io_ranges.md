@@ -257,7 +257,14 @@ existing publication edits. The original and C serializers produce the
 then match through 73698 with 1,226 instructions, 628 accesses and 92,024
 bytes of mutable RAM. The original physical prefix supplies the same
 natural source pointer. Results are in `io-source-tree/checks.json`.
-The layout and CPU continuations still need to consume this new tree.
+`sptm_io_source_layout_check.py` consumes this tree from each actor's
+retained first-DT return. Header, entropy, workspace, range/image
+descriptors, arm-io/CTRR and layout execute through 88A78. The seven
+comparisons match 75,496 new instructions and 257,778 ordered accesses,
+including each actor's source protection bank. The earlier 1,226
+instructions are read from their saved checkpoints. Results are at
+`io-source-layout/checks.json`. Its new layout must next feed the table
+inventory and CPU continuations.
 
 ### Resolve the SART aperture
 
