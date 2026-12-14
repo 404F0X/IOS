@@ -1993,3 +1993,5 @@ NVMe formatter从实际6CEF0 parent到788A8通过801词/272访问/16动作，输
 NVMe八页发布/后继软件1874词/497访问/31动作通过，8页owner2，PA3009270000与VA3E1F4000真实返回78654，87A74转PA与两次现成8D8F8映射已过；实际7870C再次请求87334(A,1,2)，8D674帧未来返回78710。下一从自己第二次8D674 tag和单页allocator继续，不造硬件数据。
 新source同树SART尾段六段合计3510原词/962访问全部通过：reg→真实地址翻译→map-request→既有SRT3映射→callback真实返回→dispatcher到8A3F8，RAM2513442B/known7FFB7F1F，每侧CPU/RAM/PAuth/source bank及有序访问一致。全过程explicit_defaults=false且无isolated_template；早期属性/896A8子树由各自producer承接。
 下一衔接假设：新source SART dispatcher8A3F8可直接选择真实NVMe描述符并产生owner2、抵达8E56C callback入口；仅复用既有next-owner代码，分别消费新source原/C父现场，拒绝模板替换/寄存器移植。此时NVMe旧模板callback仍独立，先连到真实入口再停。
+NVMe ring软件尾段1824原词/2238访问/18动作通过，真实单页87334分配→8D674 owner2返回78710→发布ring head/tail→stack guard相等→78770 RETAB返回8E570，X0=0/pending0。ring PA3009290000，VA/headFFFFFE003E214000，tailFFFFFE003E216000。完整knownCPU/全RAM/PAuth一致；模板provenance保留，MMIO0。
+第二次8D674调用的历史known tags由queue-publish自己的live PACIBSP读取；保留原target与C-v1，只新增C-v2以捕获入口标签，ring仅消费该来源及自身NVMe callback-entry known bits，未导入他侧寄存器或数据。下一保存新source SART和NVMe结果，无guest重复运行。

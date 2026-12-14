@@ -409,6 +409,18 @@ the next real 87334 request: kind 10, one page, pool two. That new
 8D674 frame will return to 78710. Results are at
 `nvme/queue-publish/C-v1/checks.json`.
 
+`sptm_nvme_ring_initialize_check.py` completes the following one-page
+request and returns through 8D674 to 78710. It publishes the ring head
+at `FFFFFE003E214000` and tail at `FFFFFE003E216000`, backed by
+PA `3009290000`. The stack guard compares equal, the original
+callee-save frame is restored and 78770 RETAB returns to 8E570 with
+status zero. The 1,824 instructions, 2,238 accesses and 18 events match,
+with no pending call and no MMIO access. The second 8D674 saved-tag
+capture is at `queue-publish/C-v2/queue-call-entry-tags.json`; that
+C-only update retains the original target and C-v1. The ring result
+is at `ring-initialize/C-v1/checks.json` and keeps this branch's
+explicit template provenance.
+
 ### SART on the inherited source tree
 
 `sptm_io_source_sart_check.py` consumes the new
