@@ -22,4 +22,23 @@ int vm_sptm_ctrr_finalize_setup_with_services_reference(const mapper_bus *,
     mapper_word base,const sptm_boot_allocate_state *,
     sptm_boot_region_service_fn lookup_service,sptm_io_ranges_result *,
     sptm_boot_allocate_state *);
+
+typedef struct {
+    sptm_boot_region_service_fn lookup;          /*72440*/
+    sptm_boot_region_service_fn property;        /*726A0*/
+    sptm_boot_region_service_fn copy;            /*6DC30*/
+    sptm_boot_region_service_fn register_record; /*78CE4*/
+    sptm_boot_region_service_fn ctrr_record;     /*78EE0*/
+} sptm_ctrr_finalize_setup_services;
+
+/* Additive full788B4..78CE0 state machine, including every diagnostic and
+ * the actual78BC8 initialization-byte publication. The two APIs above
+ * retain their original bounded behavior. NULL services preserve the real
+ * BL and deepest pending; each supplied service has the same-Bus state ABI
+ * and must return through its actual X30/SP. No configuration is supplied.
+ */
+int vm_sptm_ctrr_finalize_setup_all_services_reference(const mapper_bus *,
+    mapper_word base,const sptm_boot_allocate_state *,
+    const sptm_ctrr_finalize_setup_services *,sptm_io_ranges_result *,
+    sptm_boot_allocate_state *);
 #endif

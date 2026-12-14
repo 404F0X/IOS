@@ -12,10 +12,10 @@ def binding(out):
     words={int(a,16):int(b,16)for a,b in re.findall(
         r"case 0x([0-9a-f]+):\s*(?:\{\s*)?/\* ([0-9A-F]{8})",
         (prior.HERE/"sptm_ctrr_finalize_setup.c").read_text())}
-    assert len(words)==32
+    assert set(words)==set(range(START,0x78CE4,4))
     raw=Path("../recovered-artifacts/firmware/sptm.t8132.release.im4p.payload").read_bytes()
     for off,word in words.items():assert raw[off-0x4000:off-0x4000+4]==word.to_bytes(4,"little")
-    save(out/"word-binding.json",dict(raw_words=32,words=words,file_offset_rule="offset-4000"))
+    save(out/"word-binding.json",dict(raw_words=len(words),words=words,file_offset_rule="offset-4000"))
 
 def reference(case,saved,out):
     lib=io.inventory.build(out,("ctrr_finalize_setup","io_ranges","debug_header"))

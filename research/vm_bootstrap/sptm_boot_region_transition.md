@@ -41,10 +41,35 @@ The original firmware contains a572-byte lock-regs subtree at[20904,21476),
 with six nodes: lock-regs, amcc and amcc-ctrr-a/b/c/d. Each node contains
 only name and AAPL,phandle; there are no length-flag projections in this
 subtree. Its exact original bytes and properties are retained as
-`ctrr/fixed-lock-regs-source.json`. They have not been published into the
-current recipient. The setup function's later property/AMCC body remains
-outside the bounded32-word implementation. The next input producer must
-include this static node while preserving its own original lineage.
+`ctrr/fixed-lock-regs-source.json`. The historical post-retype
+recipient retains the original missing-node result.
+
+### Static J717AP configuration on the first DT recipient
+
+`sptm_io_lock_regs_tree_check.py` inserts the exact 572 bytes at the end
+of the raw chosen node and increments its child count from one to two.
+The raw input grows from 428 to 1,000 bytes. Both publishers reuse their
+own saved pre-DT copy state. The 245-word copy has no physical access to
+the ADT reservation. The first initialization returns at 73698 with phase
+3, with the subtree at [1864,2436) of the 3,304-byte published tree. The
+BootArgs pair and all five bus properties match. The comparison covers
+981 instructions, 330 ordered accesses, 34 architecture events, 92,024
+mutable bytes, the preserved registers, SP and signed LR.
+
+`sptm_io_lock_regs_lookup_check.py` then calls the configuration parser
+directly on each of these early DT states. Both node lookups succeed.
+The property lookup at 78958 requests aperture-count. The missing
+property leads to the diagnostic call at 78C14. The comparison covers
+1,984 instructions, 592 accesses, 59 architecture events and 92,164
+mutable bytes. This isolated call branches off before the main layout
+continuation. See `Q/sptm-boot-region-transition-live/lock-regs-tree`
+and its `lookup` subdirectory.
+
+The extended setup API covers 268 instruction sites. The register parser,
+AMCC child parser and formatting wrapper cover 127, 99 and 15 additional
+sites. The latter three have static word and compile checks. Executing
+the success path requires runtime configuration and the remaining copy
+and formatting services. The initialized flag remains unpublished here.
 
 Evidence is in `Q/sptm-boot-region-transition-live`, its `retype` and
 `retype/tlb` children. The checkers preserve both actors' complete input

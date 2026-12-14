@@ -50,7 +50,8 @@ def predecessor(case, prior, out):
         independent_C=str(prior / "C-v1/reference.json.gz"),
         passed_checks=str(prior / "checks.json"),
         stop=target["stop"], original_prefix_words_reexecuted=0,
-        C_prefix_producers_reexecuted=0, previous_new_words=1226,
+        C_prefix_producers_reexecuted=0,
+        previous_new_words=load(prior / "checks.json")["new_original_words"],
         new_scope=[fixups.base(case) + 0x73698, fixups.base(case) + 0x88A78]))
     return stages, parent
 
@@ -122,7 +123,7 @@ def targets(case, stages, parent, out):
     return targets
 
 
-def restore_recipient(case, saved, out, continuation):
+def restore_recipient(case, saved, out, continuation, *, prior=PRIOR):
     """Recreate only the own-C DT continuation's bus and architectural owner."""
     own = saved["continuation"]["continuation"]["continuation"]
     snapshot = dict(overlays=own["overlays"], architecture=saved["architecture"],
@@ -225,7 +226,7 @@ def restore_recipient(case, saved, out, continuation):
         assert not errors and not strict, (errors, strict)
         result = copy.deepcopy(saved)
         result["continuation"]["continuation"]["continuation"]["continuation"] = suffix
-        result["resume_receipt"] = dict(source=str(PRIOR / "C-v1/reference.json.gz"),
+        result["resume_receipt"] = dict(source=str(prior / "C-v1/reference.json.gz"),
             C_prefix_producers_reexecuted=0, original_state_imported=False,
             source_calls_replayed=replay.replay_calls,
             saved_C_DT_stop=own["result"]["stop"], current_main_CPU_replaced=False,
@@ -241,7 +242,7 @@ def reference(case, stages, prior, out):
 
     def recipient(cc, ss, oo, *, continuation=None):
         assert cc is case and ss is stages and continuation is not None
-        return restore_recipient(case, saved, out, continuation)
+        return restore_recipient(case, saved, out, continuation, prior=prior)
 
     return layout.reference(case, stages, out, dt_reference=recipient)
 
