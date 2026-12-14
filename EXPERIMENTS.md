@@ -1955,3 +1955,4 @@ AP复制20词/6访存、镜像续跑441词/134访存通过，两个actor均读�
 现有缩减树在7A630返回W0=FFFFFFFF，但J717AP原模板含arm-io/sart-ans、sart-version=3。对现有返回继续到7A790→94A84；另从7A604用各自现成CPU和独立内存副本、完整模板299284B（只清属性长度标志）做孤立读例，预测返回1并由原7A680写版本3。若超过保留范围、读不到字段、改动其他输入或两端有差异即停。
 SART主线8E56C实际BLRAA→7A5A8，95词/43访问/10动作，经8D7E0与8DD0C写S+58AB0。722F4找到arm-io、72440查sart-ans返回FFFFFFFF，3147词/961访问/126事件；7A790→94A84再9词/3访问。自8A004投影到诊断共11段218614词/71612访问/3775事件。
 独立7A604输入：在原311296B保留区内使用完整J717AP模板299284B、清86处长度标记；两端都在75758词找到arm-io/sart-ans，113词后7A680写记录+114=3，合计15610访问/2570事件。证据Q/sptm-entry-slot-cpu/io-owner/sart/{missing,template,version}/C-v1/checks.json。下一步在更早树生产端保留所需子树，按实际前驱贯通，并复用已匹配的属性读取实现。
+cb567d8恢复包20261214-sptm-j717ap-io-sart.tar.gz保存96文件/6947098B原文/3420246B压缩，含86660比较器、query/allocate/copy/sort、269页映射、SART缺项与完整模板的两端快照，依赖前包20261214-sptm-gxf-guarded-pmap-data.tar.gz。

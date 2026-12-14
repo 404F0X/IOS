@@ -66,7 +66,7 @@
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
 - dt-main-source至layout-roots-tables历批恢复包均已私有推送，源commit/依赖/统计继承Git7c39d3d:STATE.md，各包MANIFEST/RESTORE保存原输入/target/C/失败/全栈/源码快照；roots-tables源86cbb95、依赖8eb3593及first-allocation链，打包无guest/C运行。
-- physical-slot-tables-frame和SPRR/debug/AP pmap批次见Git1911fb9:STATE.md。20261214-sptm-gxf-guarded-pmap-data.tar.gz（源1911fb9）保存516文件/13563440B原文/3843155B压缩，含GXF/guarded/nXS/controls、21页inventory、kind23、AP pmap-data、Arm原文，依赖见MANIFEST。
+- physical-slot-tables-frame、SPRR/debug/AP pmap及GXF/guarded/controls/21页inventory各批见Git0fa807a:STATE.md。20261214-sptm-j717ap-io-sart.tar.gz（源cb567d8）保存96文件/6947098B原文/3420246B压缩，含88行、269页映射和SART两种输入的检查点，依赖20261214-sptm-gxf-guarded-pmap-data.tar.gz。
 
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
