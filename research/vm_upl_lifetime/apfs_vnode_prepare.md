@@ -102,5 +102,30 @@ strict、architecture事件、设备访问和pending ABI一起比较；callee-sa
 独立格式化器用例见 [apfs_resource_name.md](apfs_resource_name.md)。
 
 原生前驱仍缺 scratch、key 分配、`A79E7B8` 的 zone `AE14D28`、查询上下文、
-B-tree 元数据及 `vnode_create_empty` 的产物。发布阶段停在 `81A3FA0`，后续还有
-`vnode_initialize` 返回与 `A709690` 写回 fsnode+20。
+B-tree 元数据及 `vnode_create_empty` 的产物。后续还有 `vnode_initialize` 返回与
+`A709690` 写回 fsnode+20。
+
+## 从 VREG 到 UBC 和命名 VM 对象
+
+`vnode_ubc_initialize_check.py` 从上述两侧的 `81A3FA0` 现场开始。显式空 vnode 的
+`v_ubcinfo` 置空。原码和 C 都在下列三个位置读取尚未发布的 zone 指针。
+每个分配后入口使用各侧上一段生成的内存和独立声明的原始存储。
+
+| 阶段 | 下一次读取 | 原指令 | 可见访问 |
+| --- | --- | ---: | ---: |
+| 普通文件分支 | 84AED38 读 7A852A8 | 32 | 7 |
+| 84AED48 开始，UBC 零填充 | 84AED80 读 79D6500 | 14 | 4 |
+| 84AED90 开始，pager 原始存储 | 80EEF6C 读 79D68A0 | 39 | 10 |
+| 80EEF7C 开始，VM 对象原始存储 | 81A4014 读 mount+928 | 746 | 196 |
+
+内联初始化器按目标顺序复制 232 字节模板、构造队列和锁。分页器的两个操作入口
+取自目标 KC 的 format 8 重定位。引用数从 1 到 2 再回 1，控制指针指向本侧新建
+的对象，UBC 标志按 2、3、7 更新，vnode 最后设置 VNAMED_UBC。
+两份 APFS 输入长度均为 0。独立样例把 `vnfs_filesize` 设为 `0x5234`，验证创建
+对象时使用旧 `ui_size=0`，随后在 `84AEE64` 才将文件长度写到 UBC+20。
+
+对照使用单执行单元、PAuth inactive 软件 ABI，VM 页数组边界由软件声明，
+锁组和属性按首次使用输入。比较包含局部控制指针、属性、栈保护值和所有公开写入；
+寄存器私有保存槽排除在外。证据在 `Q/sptm-boot-region-transition-live/vnode-ubc-initialize`。
+源码参照 xnu-10063.141.1 的 `bsd/kern/ubc_subr.c:1104`、
+`osfmk/vm/bsd_vm.c:874`、`osfmk/vm/vm_object.c:4168,5465`。

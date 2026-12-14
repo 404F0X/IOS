@@ -11,7 +11,12 @@ typedef struct {
  * tail after zone creation. The latter initializes the four static objects
  * and the cached/reaper queues; it does not create/publish vm_object_zone.
  * All declarations, vm_pages bounds, group state and attributes are Bus input.
- * profile1 declares serialized single-PE atomic execution. */
+ * profile1 declares serialized single-PE atomic execution.
+ *80EEF7C is the actual association caller's inlined constructor: size is
+ * incoming X22 and object is incoming X0. It stops before80EF0A8 with
+ * initialized=1,returned=0. The inline memq/type/queue/atomic access order
+ * differs from80E7350. Its reference-count diagnostic branch stays strict
+ * at80EF264; no caller continuation executes through this entry. */
 int vm_object_initialize_reference(const mapper_bus*,mapper_word entry,
  mapper_word size,mapper_word object,mapper_word return_pc,unsigned profile,
  service_table_invoke_fn,void*,vm_object_initialize_result*);

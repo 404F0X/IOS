@@ -72,7 +72,7 @@
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新lock-regs分支库存539780词，表2577598访问/149518事件/13287个不同物理页，区域11区16375页。二次DT、CPU0及十核栈后20564B设备树、88条I/O范围；范围表216891词、SART、NVMe均通过。UAT回调5959词，四棵静态子树三处完整。组合配置入口与两种长度复制独立通过。证据Q/sptm-boot-region-transition-live/{lock-regs-io,dt-config-services}。
 - AP CPU6/pmap_data5988词已过，仍8727330缺IO表；XNU24972906词/source GENTER1+维护5/SPTM133词已闭合，594F8 mask0真实拒绝94A64。X28=10000000由I/O89F14自产mem_size，需8AC2C/8AC3C/8AC44恢复outer-frame回74FC4；新增74FC4..75084的49词C仅绑定/编译。750F8→8ED24原登记mask2仍待该真实main连接；证据sptm_xnu_startup.md、sptm_main_io_return.h。
-- VFS/APFS完成扩展字段选名、snprintf回链、vnode_fsparam和显式空vnode的v_op/VREG/v_data发布，见apfs_vnode_prepare.md、Q/sptm-boot-region-transition-live/apfs-vnode-publish。接下来从81A3FA0续接；仍缺原生allocator/metadata zone/B-tree、空vnode、volume/container及fsnode反向链接。
+- VFS/APFS从选名与VREG发布接到UBC、pager和命名VM对象。三个分配后软件ABI均通过，末段746词到81A4014，缺mount+928；见apfs_vnode_prepare.md、Q/sptm-boot-region-transition-live/vnode-ubc-initialize。下一接挂载队列；仍缺原生zone/allocator、B-tree、空vnode、volume/container及fsnode反向链接。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办

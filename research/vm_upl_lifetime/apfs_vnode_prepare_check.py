@@ -79,7 +79,7 @@ def allocator_tail(c,oldtarget,w,d):
  body['original_prefix_reuse']='exact same-Bus initial CPU plus ordered-read-proof; resume actual8026C54 frame, no prefix guest rerun'
  return body
 
-def reference(lib,c):
+def reference(lib,c,*,component=None):
  cells=memory(c['blocks']);accesses=[];strict=[];events=[];calls=[]
  @Read
  def read(_,pc,a,n,out):
@@ -101,7 +101,10 @@ def reference(lib,c):
  if c['entry'] in (ENTRY,POST):
   lib.apfs_fsnode_initialize_reference(C.byref(bus),c['constructor_entry'],(U*31)(*c['constructor_registers']),c['constructor_sp'],7,invoke,None,C.byref(prefix))
   assert prefix.reached_boundary and not prefix.status
- r=Result();lib.apfs_vnode_prepare_reference(C.byref(bus),c['entry'],(U*31)(*c['registers']),c['sp'],c['registers'][30],7,invoke,None,C.byref(r))
+ if component is None:
+  r=Result();lib.apfs_vnode_prepare_reference(C.byref(bus),c['entry'],(U*31)(*c['registers']),c['sp'],c['registers'][30],7,invoke,None,C.byref(r))
+ else:
+  r=component(bus)
  if r.status and not strict:strict.append([r.status,r.stop,r.missing,r.width])
  return dict(status=r.status,stop=r.stop,result=prior.vr.pl.serial(r),constructor=prior.vr.pl.serial(prefix),accesses=accesses,strict=strict,architecture_events=events,Device=[],calls=calls,
   blocks=[dict(address=b['address'],data=bytes(cells[b['address']+j]for j in range(len(bytes.fromhex(b['data'])))).hex())for b in c['blocks']])

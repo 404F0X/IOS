@@ -69,12 +69,54 @@ static void initialize(S*s,U size,U object){
  r->size=(size+0x3fff)&~UINT64_C(0x3fff);put(s,K(80e74e4),object+0x18,8,r->size);
  r->initialized++;
 }
+/* Inlined _vm_object_allocate in vm_object_memory_object_associate. Its
+ * out-of-range first memq store precedes the +base encoding of the second
+ * head; the rwlock type store also lies between the two head stores. */
+static void initialize_inline(S*s,U size,U object){
+ vm_object_initialize_result*r=s->r;r->object=object;
+ copy32(s,K(80eef88),K(80eef8c),object,0xc0);
+ U value=get(s,K(80eef90),K(7015050),8);put(s,K(80eef94),object+0xe0,8,value);
+ copy32(s,K(80eef98),K(80eef9c),object,0x80);
+ copy32(s,K(80eefa0),K(80eefa4),object,0xa0);
+ copy32(s,K(80eefa8),K(80eefac),object,0x40);
+ copy32(s,K(80eefb0),K(80eefb4),object,0x60);
+ copy32(s,K(80eefb8),K(80eefbc),object,0);
+ copy32(s,K(80eefc0),K(80eefc4),object,0x20);
+ U low=get(s,K(80eefcc),K(79d88e0),8),head;
+ if(low<=object&&get(s,K(80eefdc),K(ab81af0),8)>object){
+  head=packed(object,low);put(s,K(80ef000),object,4,head);
+ }else{
+  put(s,K(80ef010),object,4,object>>6);
+  head=(object+UINT64_C(0x20000000000))>>6;
+ }
+ value=get(s,K(80ef024),K(700da10),8);put(s,K(80ef02c),object+8,8,value);
+ put(s,K(80ef030),object+4,4,head);r->packed_head=(uint32_t)head;
+ put(s,K(80ef038),object+0xb8,8,object+0xb8);
+ put(s,K(80ef038),object+0xc0,8,object+0xb8);
+ U policy=get(s,K(80ef040),K(79d7724),4);
+ U state=((policy>>15)&2)^0x42;
+ put(s,K(80ef054),object+0x10,2,0);put(s,K(80ef058),object+0x12,2,state);
+ put(s,K(80ef05c),object+0x14,4,0);r->lock_state=state<<16;
+ U count=add32(s,K(80ef070),K(ab410e8),1,UINT64_C(0xb828014a));
+ r->group_count=(uint32_t)(count+1);
+ U flags=get(s,K(80ef074),K(ab410d8),4);
+ if(flags&UINT64_C(0x80000000)){
+  U refs=add32(s,K(80ef084),K(ab410d4),1,UINT64_C(0xb8280128));
+  if((uint32_t)(refs+UINT64_C(0xf0000001))<=UINT32_C(0xf0000001))
+   stop(s,4,K(80ef264),K(80ef264),0);
+ }
+ r->size=(size+0x3fff)&~UINT64_C(0x3fff);put(s,K(80ef0a4),object+0x18,8,r->size);
+ r->initialized=1;
+}
 int vm_object_initialize_reference(const mapper_bus*b,U entry,U size,U object,U ret,
  unsigned profile,service_table_invoke_fn invoke,void*opaque,vm_object_initialize_result*r){
  if(!r)return 4;
  memset(r,0,sizeof(*r));S s={.b=b,.r=r,.profile=profile,.invoke=invoke,.opaque=opaque};
  if(setjmp(s.escape))return r->status;
  if(entry==K(80e7350))initialize(&s,size,object);
+ else if(entry==K(80eef7c)){
+  initialize_inline(&s,size,object);r->stop=K(80ef0a8);return 0;
+ }
  else if(entry==K(87356ac)){
   put(&s,K(87356b4),K(abe9d48),8,K(abe9d48));put(&s,K(87356b4),K(abe9d50),8,K(abe9d48));
   put(&s,K(87356c0),K(abe9d58),8,K(abe9d58));put(&s,K(87356c0),K(abe9d60),8,K(abe9d58));

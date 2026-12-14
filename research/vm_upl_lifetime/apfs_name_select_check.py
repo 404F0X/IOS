@@ -80,14 +80,14 @@ def value(cells, address, size=8):
     return int.from_bytes(bytes(cells[address + i] for i in range(size)), 'little')
 
 
-def compare_memory(t, g, private=None):
+def compare_memory(t, g, private=None, *, stack_pcs=()):
     def visible(a):
         return not private or not private[0] <= a < private[1]
 
     def beats(rows):
         for op, pc, a, size, data in rows:
             for offset in range(0, size, 8):
-                if visible(a + offset):
+                if visible(a + offset) or pc in stack_pcs:
                     yield [op, pc, a + offset, min(8, size - offset), data[2 * offset:2 * offset + 16]]
 
     left, right = list(beats(t['accesses'])), list(beats(g['accesses']))
