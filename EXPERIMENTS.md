@@ -2017,3 +2017,4 @@ UAT新模板scope两段通过：owner/单页分配/发布1868词/2250访问/23�
 紧接新source owner实际返回：复用已通过NVMe dispatcher并新增return-only CLI，仍从本次owner PAC入口tags校验真实8A408；其后DT查询不在这一scope，所有已通过队列/ring阶段从cache直接读取，不重新执行。
 新source NVMe完整callback/owner链累计38921原词/24900访问通过，最终实际owner RETAB到8A408。初始化20957词/4501访问至785D0，正常无carveout queue496词/216访问到87334；无formatter；8页13706+发布1874+ring1824+dispatcher64词均保留同树actual_main/inherited_ADT与各自CPU/RAM/PAuth/source bank。
 源8b2abbb恢复包nvme-source-gap-and-uat-call保存41文件/2308602B原文/1361033B压缩，保留旧source缺ANS诊断及模板NVMe owner/下个UAT调用；源4d2b631的uat-owner-and-runtime-region-gap保存18文件/1697749B原文/1079784B压缩，保存UAT至真实缺GPU区域诊断。两包依赖前批source-sart-and-nvme-init-return链，无guest/C重复运行。
+源e9453bd恢复包20261214-sptm-source-ans-nvme-owner-return.tar.gz保存695文件/21936560B原文/8180427B压缩，覆盖新source ANS输入、两端CPU/guarded/I/O/SART和完整NVMe callback/owner返回；依赖既有source-guarded、source-sart-nvme及本轮UAT包，695个文件全部来自已完成目录，原失败和原target保留，无guest/C运行。
