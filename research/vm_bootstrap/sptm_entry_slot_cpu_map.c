@@ -281,3 +281,29 @@ int vm_sptm_entry_slot_cpu_map_reference(const mapper_bus *b, U base, U entry,
     }
     return (int)r->status;
 }
+
+/* New callers retain their H/state/result outside the setjmp function. */
+static void execute_mapping_call(H *h, U caller) {
+    if (setjmp(h->fault)) return;
+    if (caller != S(8a27c)) halt(h, 4, caller, caller, 0);
+    mapping(h, caller);
+    h->r->stop = caller + 4;
+}
+
+int vm_sptm_entry_slot_cpu_map_call_reference(const mapper_bus *b, U base, U caller,
+    const sptm_boot_allocate_state *input, sptm_entry_slot_cpu_map_result *r,
+    sptm_boot_allocate_state *out) {
+    if (!r || !out) return 4;
+    memset(r, 0, sizeof(*r));
+    if (!input) {
+        memset(out, 0, sizeof(*out));
+        r->status = 4;
+        r->stop = r->missing = caller;
+        return 4;
+    }
+    *out = *input;
+    H h = {.up = b, .base = base, .s = out, .r = r};
+    h.bus = (mapper_bus){&h, proxy_read, proxy_physical, proxy_write, proxy_action};
+    execute_mapping_call(&h, caller);
+    return (int)r->status;
+}

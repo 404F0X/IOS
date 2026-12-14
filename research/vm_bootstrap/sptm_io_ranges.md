@@ -135,3 +135,29 @@ unknown. These stages do not compare SIMD state.
 Snapshots are under `sptm-entry-slot-cpu/io-ranges/<stage>`. The corrected
 `copy/C-v2` reports the observed count in the C result as well as RAM. Its
 continuation state matches the earlier input to `sort/C-v1` byte for byte.
+
+### From 88 ranges to 77 records
+
+`sptm_io_records_check.py` continues each side from the sorting return at
+8A234 to 8A3E0. The caller reads each 24-byte range in sorted order. It
+emits a 16-byte record for the SKIO signature or attribute bit 14. It
+increments the count at S+594C8 after processing each selected range.
+
+| Input group | Rows | Record kind at +2 | Page offset at +4 |
+|---|---:|---:|---|
+| Ordinary, attribute bit 14 set | 70 | 0x1A | Running page count before 8829C |
+| SKIO | 7 | 0x36 | 0xFFFFFFFF |
+| Other | 11 | — | — |
+
+Both emitted kinds carry the physical page number at +8, the page count at
++12 and a byte of value 7 at +14. The normal mapper advances the cursor by
+269 pages of 16 KiB, from index 24 to 293. On each side an independent
+walk from the saved TTBR1 root matched all 269 level-3 translations to the
+input physical ranges. The walk reads RAM descriptors only. The device
+contents and live I/O behavior remain unknown.
+
+The full segment retires 161,374 target instructions and matches 50,749
+ordered accesses, 2,572 events and 2,495,886 bytes of mutable RAM. There
+are 70 commit barrier pairs in the single-PE RAM model. After all 87
+adjacent checks, the next instruction is the first descriptor setup at
+8A3E0. See `sptm-entry-slot-cpu/io-records/C-v1/checks.json`.

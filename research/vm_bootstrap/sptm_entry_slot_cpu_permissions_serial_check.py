@@ -43,8 +43,8 @@ def fixture():
     return c
 
 
-def original(c, saved, start, end):
-    d = live.restore(c, saved, start)
+def original(c, saved, start, end, *, restore=live.restore):
+    d = restore(c, saved, start)
     cpu, base = d.cpu, f.base(c)
     rows, paths, events = [], [], []
     live.track_memory(d, rows, paths)
@@ -135,8 +135,8 @@ def build(out):
     return run
 
 
-def reference(c, saved, start, end, run):
-    d = live.restore(c, saved, start)
+def reference(c, saved, start, end, run, *, restore=live.restore, result_type=Result):
+    d = restore(c, saved, start)
     rows, paths, events, errors = [], [], [], []
     ordering = barriers.SerialDomain(c)
 
@@ -172,7 +172,7 @@ def reference(c, saved, start, end, run):
 
     bus = live.data_bus(d, rows, paths, errors, action)
     entry = live.regions.state_from(saved["final_state"], State)
-    result, final = Result(), State()
+    result, final = result_type(), State()
     status = run(
         C.byref(bus),
         f.base(c),

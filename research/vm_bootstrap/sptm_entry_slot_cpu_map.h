@@ -23,4 +23,13 @@ int vm_sptm_entry_slot_cpu_map_reference(const mapper_bus *, mapper_word base, m
                                          const sptm_boot_allocate_state *,
                                          sptm_entry_slot_cpu_map_result *,
                                          sptm_boot_allocate_state *);
+/* Reuse the exact8829C body for the ordinary IO-record caller at8A27C.
+ * caller must be base+8A27C, before its real BL. The helper produces LR,
+ * executes its existing strict nested services, and returns at caller+4.
+ * Result counters/status and state have the same meaning as above. This
+ * entry does not execute the later CPU-specific730A8 stores/return suffix.
+ */
+int vm_sptm_entry_slot_cpu_map_call_reference(const mapper_bus *, mapper_word base,
+    mapper_word caller, const sptm_boot_allocate_state *,
+    sptm_entry_slot_cpu_map_result *, sptm_boot_allocate_state *);
 #endif
