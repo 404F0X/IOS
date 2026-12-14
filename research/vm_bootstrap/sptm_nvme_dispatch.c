@@ -61,13 +61,13 @@ static void child(Context *h,unsigned property,U return_pc) {
         longjmp(h->fault,1);
     }
 }
-static void pending(Context *h,U return_pc) {
+static void pending(Context *h,U target,U return_pc) {
     set(h,30,return_pc);
-    h->r->pending.pc=h->pc;h->r->pending.target=S(8e4c0);
+    h->r->pending.pc=h->pc;h->r->pending.target=target;
     for(unsigned n=0;n<8;n++)h->r->pending.arguments[n]=h->s->x[n];
     h->r->pending.defined_argument_mask=h->s->known_mask&0xff;
     h->r->pending.return_pc=return_pc;
-    h->r->value=reg(h,0);h->pc=S(8e4c0);halt(h,4,h->pc,0);
+    h->r->value=reg(h,0);h->pc=target;halt(h,4,h->pc,0);
 }
 static void execute(Context *h) {
     if(setjmp(h->fault))return;
@@ -103,10 +103,24 @@ static void execute(Context *h) {
         case 0x8a474:if(!(uint32_t)reg(h,8))next=S(8a488);break;
         case 0x8a478:set(h,1,S(5b6f0));break;
         case 0x8a480:set(h,0,3);break;
-        case 0x8a484:pending(h,next);break;
+        case 0x8a484:pending(h,S(8e4c0),next);break;
         case 0x8a488:set(h,1,S(5b478));break;
         case 0x8a490:set(h,0,5);break;
-        case 0x8a494:pending(h,next);break;
+        case 0x8a494:pending(h,S(8e4c0),next);break;
+        case 0x8ae04:case 0x8ae1c:case 0x8ae98:set(h,8,S(e13a));break;
+        case 0x8ae08:case 0x8ae14:case 0x8ae20:case 0x8ae2c:
+        case 0x8ae9c:case 0x8aeac:break;
+        case 0x8ae0c:write_word(h,reg(h,31),8,reg(h,8));break;
+        case 0x8ae10:set(h,0,S(e11f));break;
+        case 0x8ae24:{U address=reg(h,31);
+            write_word(h,address,8,reg(h,8));write_word(h,address+8,8,reg(h,0));break;}
+        case 0x8ae28:set(h,0,S(e157));break;
+        case 0x8ae94:write_word(h,reg(h,31)+0x10,8,reg(h,8));break;
+        case 0x8aea0:set(h,9,4);break;
+        case 0x8aea4:{U address=reg(h,31);
+            write_word(h,address,8,reg(h,8));write_word(h,address+8,8,reg(h,9));break;}
+        case 0x8aea8:set(h,0,S(e181));break;
+        case 0x8ae18:case 0x8ae30:case 0x8aeb0:pending(h,S(94a84),next);break;
         default:halt(h,4,h->pc,0);
         }
         h->pc=next;

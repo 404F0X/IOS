@@ -2018,3 +2018,10 @@ UAT新模板scope两段通过：owner/单页分配/发布1868词/2250访问/23�
 新source NVMe完整callback/owner链累计38921原词/24900访问通过，最终实际owner RETAB到8A408。初始化20957词/4501访问至785D0，正常无carveout queue496词/216访问到87334；无formatter；8页13706+发布1874+ring1824+dispatcher64词均保留同树actual_main/inherited_ADT与各自CPU/RAM/PAuth/source bank。
 源8b2abbb恢复包nvme-source-gap-and-uat-call保存41文件/2308602B原文/1361033B压缩，保留旧source缺ANS诊断及模板NVMe owner/下个UAT调用；源4d2b631的uat-owner-and-runtime-region-gap保存18文件/1697749B原文/1079784B压缩，保存UAT至真实缺GPU区域诊断。两包依赖前批source-sart-and-nvme-init-return链，无guest/C重复运行。
 源e9453bd恢复包20261214-sptm-source-ans-nvme-owner-return.tar.gz保存695文件/21936560B原文/8180427B压缩，覆盖新source ANS输入、两端CPU/guarded/I/O/SART和完整NVMe callback/owner返回；依赖既有source-guarded、source-sart-nvme及本轮UAT包，695个文件全部来自已完成目录，原失败和原target保留，无guest/C运行。
+下一轮两条代码主线：真实source NVMe8A408继续后继DT查询至实际首缺口；独立75D50 BL75E14 ABI恢复完整SPTMArgs构造器，消费新source各自CPU/RAM/页表和source bank，寄存器/global/内存不补值。此ABI不标为连续main已到构造器；760F0 timer和actualAP交接保留边界。
+根任务恢复8D558物理地址→I/O摘要VA解析器，复用真实phase/594C8/594D0/A7E38映射库存。先支持本端当前的线性查询和诊断；二分查询依赖已签名8D520比较器。未知输入严格停，不创建GPU区域或伪造native属性。
+真实source NVMe8A408后继已通过5391词/3182访问：主线811/270到UAT调用，owner1868/2250，callback认证后2712/662。source树缺/arm-io/sgx，实际lookup返回FFFFFFFF，720E4 BL94A84挂起、LR720E8；此分支尚未查询gfx属性。保留actual_main/inherited_ADT=true，DT新增写0/MMIO0；old模板分支缺gfx-shared-region-base的不同诊断仍单列。
+8D558函数ABI两case通过：本侧kind1A实际行中PA281020123→VAFFFFFE004A060123，45原词/21访问，真实RETAB8D674保留页内123；PA3000000000负向2668词/599访问，经8D658 BL94A84停诊断，原/C全RAM/有序访问/knownCPU/PAC/sourcebank一致。phase11路径保留真实key/PACIA并pending6CF54，当前37F未执行二分。
+75D50实际BL75E14函数ABI已恢复完整构造器主体210绑定词，新增执行2715词/595访问/83架构动作，到760F0 timer前原/C匹配。Args+138真实写FFFFFE003E1E8000，+140真实写88，三段内联转换均命中本侧库存。实际main caller仍停UAT；该scope只声明ABI入口，不提升为连续main。
+计时器采用显式外部架构输入接口完成函数尾声：保留760F0父现场，新增MRS Bus.action；缺provider保留严格停点。一次正向ABI声明counter=0123456789ABCDEF，原/C均在绑定MRS读取同一声明值，真实写Args+180并恢复各自栈/签名到75D54；不当作native时间或AP handoff。
+额外离线查清：当前source原88行I/O表中不存在WIMG低8位2或16，无法借这些现有普通MMIO记录当作UAT shared/gpu区域的mode1/2正向输入。后续需要真正运行态区域及其对应mapping生产，保留未知，不构造假属性或任意映射。

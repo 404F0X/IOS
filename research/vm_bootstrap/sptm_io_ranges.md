@@ -537,3 +537,16 @@ zero, the eight queue pages and one ring page are published, and no
 formatter or MMIO operation executes. Every stage retains the inherited
 source-tree provenance. The summary is
 `io-source-ans/owner/nvme/complete-checks.json`.
+
+`sptm_source_post_nvme_check.py` continues that retained return through
+the actual next DT query, UAT owner allocation and callback. These
+three new scopes execute 811 + 1,868 + 2,712 instructions and
+270 + 2,250 + 662 accesses. On this source tree, the
+`/arm-io/sgx` node is absent. The original lookup returns
+`0xFFFFFFFF`, and 720E4 calls the real 94A84 diagnostic with
+LR=720E8. This source branch has not queried the GPU-region properties.
+The inherited-tree flags, source bank, known CPU state, ordered
+accesses and complete mutable RAM match. Results are in
+`io-source-ans/owner/nvme/dispatch/next-owner`. The full-template
+branch described earlier has the SGX node and reaches a different,
+later missing-property diagnostic.

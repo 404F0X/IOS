@@ -116,7 +116,8 @@ def descriptor(case, saved, offset):
 def bindings(out):
     firmware = Path("../recovered-artifacts/firmware/sptm.t8132.release.im4p.payload")
     raw, cs = firmware.read_bytes(), Cs(CS_ARCH_ARM64, CS_MODE_ARM)
-    ranges = [(START, 0x8E600), (0x8ED24, 0x8EDB8), (0x8EE18, 0x8EE20), (END, 0x8A498)]
+    ranges = [(START, 0x8E600), (0x8ED24, 0x8EDB8), (0x8EE18, 0x8EE20),
+              (END, 0x8A498), (0x8AE04, 0x8AE34), (0x8AE94, 0x8AEB4)]
     save(out / "source.json", dict(file=str(firmware), offset_to_file=-0x4000,
          words=[[i.address, raw[i.address - 0x4000:i.address - 0x3ffc].hex(),
                  i.mnemonic, i.op_str] for lo, hi in ranges
@@ -128,13 +129,14 @@ def continuation(args, parent):
     out, co = args.output / "next-owner", args.output / "next-owner/C-v1"
     co.mkdir(parents=True, exist_ok=True)
     if (co / "checks.json").exists():
-        return
+        return out
     case = load(parent / "input.json.gz")
-    case["helper_ranges"] += [[END, 0x8A498]]
-    case["context_scope"] = "actual main after NVMe owner: chosen/gpu-iouat to next owner BL"
+    case["helper_ranges"] += [[END, 0x8A498], [0x8AE04, 0x8AE34], [0x8AE94, 0x8AEB4]]
+    case["context_scope"] = "actual main after NVMe owner: chosen/gpu-iouat to next owner or real diagnostic"
     if not (out / "input.json.gz").exists():
         compressed(out / "input.json.gz", case)
     assert case == load(out / "input.json.gz")
+    bindings(out)
     own_path, target_path = co / "C.json.gz", out / "target.json.gz"
     if not own_path.exists():
         saved = load(parent / "C-v1/C.json.gz")
@@ -147,38 +149,50 @@ def continuation(args, parent):
     own = load(own_path)
     assert not own["errors"], own["errors"][:2]
     base, result = f.base(case), own["result"]
-    assert result["status"] == 4 and result["stop"] == base + NEXT, result
-    assert result["pending"]["pc"] == base + 0x8A484
-    assert result["pending"]["return_pc"] == base + 0x8A488
+    assert result["status"] == 4 and result["pending"]["target"] == result["stop"], result
+    end = result["stop"] - base
+    assert end in (NEXT, 0x94A44, 0x94A84), result
+    assert result["pending"]["return_pc"] == result["pending"]["pc"] + 4
     if not target_path.exists():
         saved = load(parent / "target.json.gz")
         assert saved["stop"] == base + END
         (out / "original").mkdir(exist_ok=True)
         compressed(out / "original/input-state.json.gz", saved)
         bank = dispatch.Reads(saved)
-        data = original(case, saved, END, NEXT, bank)
-        data.update(status=4, strict=[[4, base + NEXT, base + NEXT, 0]])
+        data = original(case, saved, END, end, bank)
+        data.update(status=4, strict=[[4, base + end, base + end, 0]])
         compressed(target_path, dispatch.carry(saved, data, bank))
         print("next original", len(data["accesses"]), flush=True)
     target = load(target_path)
     report = stacks.init.cpu.compare_state(target, own)
     assert target["post_guard"] == own["post_guard"]
     assert target["strict"] == own["strict"]
-    assert own["final_state"]["x"][0:2] == target["frame"]["x"][0:2] == [3, base + 0x5B6F0]
     for n in range(8):
         if result["pending"]["defined_argument_mask"] >> n & 1:
             assert result["pending"]["arguments"][n] == target["frame"]["x"][n]
-    info = descriptor(case, own, 0x5B6F0)
-    assert info == descriptor(case, target, 0x5B6F0) and info["name"] == "uat"
-    save(co / "descriptor.json", info)
-    report.update(status="PASS_REAL_PENDING", component="uat", descriptor=info,
-                  pending=result["pending"], missing_input=None, MMIO_accesses=0,
+    assert own["final_state"]["x"][30] == target["frame"]["x"][30] == result["pending"]["return_pc"]
+    if end == NEXT:
+        pc, argument = result["pending"]["pc"] - base, own["final_state"]["x"][0:2]
+        expected = {0x8A484: (3, 0x5B6F0, "uat"), 0x8A494: (5, 0x5B478, "t8110dart")}
+        index, offset, component = expected[pc]
+        assert argument == target["frame"]["x"][0:2] == [index, base + offset]
+        info = descriptor(case, own, offset)
+        assert info == descriptor(case, target, offset) and info["name"] == component
+        save(co / "descriptor.json", info)
+        report.update(component=component, descriptor=info, missing_input=None)
+    else:
+        dependencies = {0x8AE18: "DT wrapper", 0x8AE30: "/chosen",
+                        0x8AEB0: "/chosen/gpu-iouat property size=4"}
+        missing = dependencies[result["pending"]["pc"] - base]
+        report.update(component="main DT diagnostic", missing_input=missing)
+    report.update(status="PASS_REAL_PENDING", pending=result["pending"], MMIO_accesses=0,
                   isolated_template="isolated_template" in target,
                   actual_main=target.get("actual_main", False),
                   original_prefix_words_reexecuted=0, SIMD_comparison=False)
     save(co / "checks.json", report)
-    print("next matched", report["instructions"], report["accesses"], info["name"],
+    print("next matched", report["instructions"], report["accesses"], report["component"],
           hex(result["stop"]), flush=True)
+    return out
 
 
 def main():
