@@ -171,8 +171,16 @@ static void map_tail(S*s,U object,U pmap,U min,U max,U options){
  if(!get(s,K(80d4f44),object+0x30,4))put(s,K(80d4f50),object+0x34,2,14);
  put(s,K(80d4f5c),object+0x50,8,UINT64_C(0x7fffffffffffffff));put(s,K(80d4f5c),object+0x58,8,UINT64_C(0x7fffffffffffffff));
  put(s,K(80d4f64),object+0x60,8,UINT64_C(0xfc0000000));put(s,K(80d4f6c),object+0x70,4,1);
- if(pmap)stop(s,4,K(80d4f80),UINT64_C(0xdac10a11),0);
- put(s,K(80d4f8c),object+0x40,8,0);put(s,K(80d4f90),object+0x20,8,min);put(s,K(80d4f90),object+0x28,8,max);
+ U stored_pmap=0;
+ if(pmap){
+  /*80D4F74 ADD X16,X19,#40;F78 MOVK X16,#250C,LSL48;
+   *F7C MOV X17,X23;F80 PACDA X17,X16. The receiver owns its DA key. */
+  U modifier=((object+0x40)&UINT64_C(0xffffffffffff))|UINT64_C(0x250c000000000000);
+  stored_pmap=modifier;s->r->actions++;
+  if(!s->b||!s->b->action||!s->b->action(s->b->opaque,10,K(80d4f80),pmap,&stored_pmap))
+   stop(s,3,K(80d4f80),UINT64_C(0xdac10a11),0);
+ }
+ put(s,K(80d4f8c),object+0x40,8,stored_pmap);put(s,K(80d4f90),object+0x20,8,min);put(s,K(80d4f90),object+0x28,8,max);
  put(s,K(80d4f94),object+0xc0,8,links);put(s,K(80d4f98),object+0xb0,8,links);
  if(options&8){U v=get(s,K(80d4fa0),object+0xc8,4);put(s,K(80d4fa8),object+0xc8,4,v|0x40000);}
  U final_flags=0;

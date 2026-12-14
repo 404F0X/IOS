@@ -24,4 +24,17 @@ int vm_sptm_uat_owner_reference(const mapper_bus *, mapper_word base,
 int vm_sptm_uat_initialize_reference(const mapper_bus *, mapper_word base,
     const sptm_boot_allocate_state *, sptm_io_ranges_result *,
     sptm_boot_allocate_state *out);
+/* Additive live-service closure. The four actual map calls use8D8F8 with
+ * modes1/1/2/2; an optional8D558 resolver handles the GPU-PA fallback.
+ * NULL services retain their real pending calls. Supplied services must
+ * return through the actual caller LR/SP or preserve their deepest strict
+ * state. No runtime GPU property, region or table content is supplied here.
+ * The eight required property reads and caller calculations are covered
+ * through71788; a successful fourth map retains the next boundary7178C. */
+typedef int (*sptm_uat_service_fn)(const mapper_bus *, mapper_word,
+    const sptm_boot_allocate_state *, sptm_io_ranges_result *, sptm_boot_allocate_state *);
+int vm_sptm_uat_initialize_with_services_reference(const mapper_bus *, mapper_word base,
+    const sptm_boot_allocate_state *, sptm_uat_service_fn mapping,
+    sptm_uat_service_fn physical_record_va, sptm_io_ranges_result *,
+    sptm_boot_allocate_state *out);
 #endif

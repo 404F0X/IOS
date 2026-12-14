@@ -124,6 +124,38 @@ The source loader also keeps computed entry/slide fields unpublished when
 its runtime-blob prefix is incomplete; see `sptm_loader_plan.md` and the
 existing separate late-publication implementation.
 
+## File-derived BootKC target and its ABI composition
+
+`sptm_boot_entry_targets.c/.h` now executes75088..750D8 with the existing
+DT and PA-to-VA services. The unchanged-input missing-entry case executes
+1717 words/302 accesses/53 PAC events to the actual72904 BL94A44.
+
+The positive component input is produced by `sptm_boot_entry_inputs.py`.
+Each actor rebuilds its own live ADT using the already checked original
+codec or independent C writer. Two explicit, file-computed/unpublished
+parameters are added: BootKC-entry=`38C0000`, BootKC-virt=zero. Its own
+BootKC-ro PA and mapping are retained. The tree grows18728 to18832 bytes
+inside311296-byte capacity; the chosen/memory-map address, query range,
+existing properties and cleared entropy bytes remain valid.
+
+The original/C positive producer executes4472 words,835 accesses and136
+architecture events. Its actual750D8 store publishes586F0=
+`FFFFFE003BF48000` in this component ABI. Actual source21 main publication
+still requires the missing runtime blobs.
+
+`sptm_boot_entry_handoff_check.py` consumes those two own-recipient producer
+states, selects the actual constructor BL75D50 as an explicit ABI connection,
+and executes the constructor, declared-counter tail and source GEXIT. These
+new inputs execute2776 instructions, including five source maintenance
+helpers, and609 memory accesses. Both GEXIT frames reach the actual produced
+`FFFFFE003BF48000`; Args, own keys and roots remain consistent.
+
+The new exit mapping resolves that address to PA `300496C000`. Both actors'
+first64 bytes exactly match the same KC file at offset `38C0000`, original
+linked entry `FFFFFE000A8C4000`. This backing inspection executes no kernel
+instruction. The caller interval750DC..75D50 remains an explicit connection
+gap, and the continuous main still stops at its UAT input boundary.
+
 ## Evidence and replay inputs
 
 Results retain the original execution and independent C execution, each
@@ -139,6 +171,10 @@ VA-to-PA accesses, known CPU tags and all mutable RAM.
   binds the future BootKC target producer to its raw words without executing it.
 - `Q/sptm-boot-args-state/new-source-abi/tail/return/actual-source-maintenance/`
   retains the passed caller/GEXIT frame and maintenance execution evidence.
+- `Q/sptm-boot-entry-targets/new-source-abi/{missing-entry,positive,file-computed-inputs}/`
+  retains the actual target producer and both own-input writer receipts.
+- `Q/sptm-boot-entry-targets/new-source-abi/positive/handoff/`
+  retains the constructor/tail/GEXIT composition and `exit/entry-backing.json`.
 
 `Q` is the generated-results root recorded in STATE.md. These scopes consume
 the preserved source-published ANS/NVMe predecessor; they execute no old

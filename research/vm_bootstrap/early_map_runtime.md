@@ -115,3 +115,27 @@ batch total1161 (77 strict,96 binding diagnostic,988 complete consumer);
 allocator scopes execute zero times. The original native initialization's
 next dependency remains `stolen_count@87351A0`; this completed software
 function-ABI map does not initialize that paused caller's inventory.
+
+## Nonnull pmap and the kmem_init argument path
+
+`kmem_map_pmap_check.py` now exercises the constructor with the actual
+kmem_init argument shape from `vm_kern.c:3916`: kernel-pmap storage address,
+kernel minimum/maximum, options zero. Each actor inherits its own returned
+Bus; the pmap pointer and private function stack are explicit ABI inputs.
+The constructor does not dereference the pmap pointee.
+
+The actual80D4F74..80D4F8C sequence mixes the map+40 field address with
+the250C discriminator, executes PACDA X17,X16 at80D4F80 and stores the
+result. The new action10 callback supplies the actor's own DA domain.
+
+- The software-DA case executes917 original words and returns map
+  `FFFFFE000AC28CD0`. Field+40 holds `51DBFE000AB81820`; authentication
+  with modifier `250CFE000AC28D10` restores pointer `FFFFFE000AB81820`.
+- Without a DA provider,465 words preserve the preceding effects and stop
+  at80D4F80/status3, before the signed-pointer store.
+
+The new comparison covers1100/623 ordered nonprivate bytes, all186145
+nonprivate RAM bytes and the architecture/PAC events. Original results retain
+the complete CPU frame; the C API compares function effects and persistent
+state. Kernel_map global publication and native pmap initialization remain
+separate producers. Evidence: `Q/vm-early-map-kernel-pmap/checks.json`.

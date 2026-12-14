@@ -320,6 +320,17 @@ static void execute(H *h) {
             next=retab(h);h->r->value=h->s->x[0];h->r->stop=next;h->r->returned=1;return;
         case 0x8dc38: /* D53CD049 mrs x9,tpidr_el2 */ set(h,9,action(h,12,UINT64_C(0xd53cd049),UINT64_C(0xd53cd049),0));break;
         case 0x8dc3c: /* 17FFFFE1 b #8dbc0 */ next=S(8dbc0);break;
+        /* Actual WIMG/mode mismatch: preserve the live map frame and
+         * publish requested/observed mode, PA and page count to panic. */
+        case 0x8dcc4: /* A901DFF3 stp x19,x23,[sp,#18] */ spill(h,reg(h,31)+0x18,19,23);break;
+        case 0x8dcc8: /* 30C00369 adr x9,#dd35 */ set(h,9,S(dd35));break;
+        case 0x8dccc:case 0x8dce4:break;
+        case 0x8dcd0: /* 2A0803EA mov w10,w8 */ set(h,10,(uint32_t)reg(h,8));break;
+        case 0x8dcd4: /* 2A1403E8 mov w8,w20 */ set(h,8,(uint32_t)reg(h,20));break;
+        case 0x8dcd8: /* F90003E9 str x9,[sp] */ write_value(h,reg(h,31),8,reg(h,9));break;
+        case 0x8dcdc: /* A900ABE8 stp x8,x10,[sp,#8] */ spill(h,reg(h,31)+8,8,10);break;
+        case 0x8dce0: /* 10C010E0 adr x0,#defc */ set(h,0,S(defc));break;
+        case 0x8dce8: /* 94001B67 bl #94a84 */ pending(h,S(94a84),1,1);break;
         case 0x8dcec: /* D53CD048 mrs x8,tpidr_el2 */ set(h,8,action(h,12,UINT64_C(0xd53cd048),UINT64_C(0xd53cd048),0));break;
         case 0x8dcf0: /* 17FFFF6B b #8da9c */ next=S(8da9c);break;
 

@@ -39,3 +39,26 @@ physical allocation through `u.memalign`. A future source branch needs
 the arena producer, original page-table initialization and handoff
 contents in addition to the ADT properties. M4 native addresses and
 contents remain missing. The failed original and C states are retained.
+
+## Mapping service and the actual WIMG rejection
+
+All four UAT map calls target8D8F8. The new additive
+`vm_sptm_uat_initialize_with_services_reference` accepts caller-owned mapping
+and PA-to-VA services on this same Bus. NULL services retain the real pending
+callee. The fixed callback words now extend through the fourth map call at
+71788; their positive execution still requires the runtime inputs above.
+
+The shared mapper now implements the missing8DCC4..8DCE8 diagnostic setup.
+Two new helper-ABI cases use each actor's real88-row table and kind1A summary
+inventory. Existing PA `281020000`, three pages, is classified as mode0.
+Requests for mode1 and mode2 both execute the original8DCE8 BL94A84 with
+the actual requested/observed modes, PA and page count in the saved frame.
+
+Each case passes332 original instructions,88 ordered accesses and11
+architecture actions; all2679165 mutable bytes and known CPU/source state
+match. These cases exercise genuine classification refusal and provide no
+runtime GPU region. The new positive caller branches are statically bound,
+with their execution still pending actual compatible inputs.
+
+Evidence: `Q/sptm-uat-mapping/source-abi/checks.json` and
+`sptm_uat_mapping_check.py`. Existing SART and UAT cases were reused.
