@@ -110,6 +110,14 @@ pages. After relocation, the second initialization consumes the expanded
 bytes still at offset 1,864 on both sides. See `lock-regs-tables`,
 `lock-regs-context`, `lock-regs-relocate` and `lock-regs-io/cpu`.
 
+The ten-stack return, 88-entry range table, SART translation, NVMe
+queue publication and owner dispatch now reach the UAT callback. The
+original and C paths retain identical serialized lock-regs, sart-ans,
+ans and sgx subtrees at offsets 1864, 3304, 3588 and 5424 at all three
+checkpoints. The callback executes 5,959 instructions with 1,270 ordered
+accesses and stops on the missing runtime `gfx-shared-region-base`.
+See `lock-regs-io/{inherited-static-subtrees,sgx-chain-checks}.json`.
+
 Evidence is in `Q/sptm-boot-region-transition-live`, its `retype` and
 `retype/tlb` children. The checkers preserve both actors' complete input
 and output. The later `retype/tlb/finish/complete` child preserves the
