@@ -2009,3 +2009,5 @@ AP872692C/6938原值发布Args+138到K+7AD64D0，872693C/6944发布32位行数�
 下一UAT由本次真实owner调用继续登记/单页分配/发布及callback，遇首个真实未实现callee或硬件输入停；source ANS分支正运行其受新树影响的CPU/guarded/IO段，均分目录保留。
 UAT新模板scope两段通过：owner/单页分配/发布1868词/2250访问/23动作，真实callback认证到7139C；初始化58294词/9668访问/1606动作，发布S+593D8=FFFFFE003E218000。模板/arm-io/sgx缺gfx-shared-region-base，实际属性返回FFFFFFFF，722A0 BL94A44诊断，LR722A4。完整knownCPU/全RAM/PAuth一致，保留isolated_template/actual_main=false，无MMIO伪造。
 下一离线追踪gfx-shared-region-base及相邻属性在现有m1n1/Asahi源码的真正producer/allocator，明确运行态物理区来源后再接UAT；不按其它世代Mac常量填M4。
+带ANS的新source链已完整到NVMe实际callback入口8E56C，RAM2531681B；树在896A8由两端各自原writer发布，所有旧节点/熵/CPU/sourcebank和311296B原容量保持契约。第二DT982词/330访问，CPUlookup5369/1135，十CPU后段115712/142272；guarded38348词、ranges215271词/68652访问、SART5884+3510词、NVMe入口1872词均通过。
+下一正向新source NVMe假设：已有ANS允许真实读取nvme-queue-entries/reg；缺chosen/carveout-memory-map时直接从785D0正常分支到87334(A,8,2)，无formatter；再由本次自己的历史tags串接8页分配/发布/1页ring/真实RET8E570。共享queue-pages carry继承实际explicit_defaults=false，其余前驱复用新source，不移植模板状态。

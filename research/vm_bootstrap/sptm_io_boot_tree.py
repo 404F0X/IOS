@@ -1,4 +1,4 @@
-"""896A8 input adapter: append SART before the first CPU/defaults publication.
+"""896A8 input adapter: append SART and optional ANS before CPU/defaults.
 
 prepare mutates only case.publication. branch reconstructs one actor's own
 retained RAM and producer, checks that actor's existing serializer, then
@@ -23,6 +23,7 @@ ARM = ROOT + "/arm-io"
 SART = ARM + "/sart-ans"
 CPUS = ROOT + "/cpus"
 DEFAULTS = ROOT + "/defaults"
+ANS = ARM + "/ans"
 
 
 def _parse(raw):
@@ -32,14 +33,14 @@ def _parse(raw):
     return nodes, spans
 
 
-def prepare(case, template):
+def prepare(case, template, *, include_ans=False):
     """Append source subtrees before /cpus exists; retain original topology ABI."""
     template = Path(template)
     original = bytes.fromhex(case["publication"]["tree_raw"])
     old_nodes, old_spans = _parse(original)
     if ROOT not in old_nodes or ARM not in old_nodes or old_spans[ARM][1] != len(original):
         raise ValueError("expected an analysis root ending in arm-io")
-    if any(path in old_nodes for path in (SART, CPUS, DEFAULTS)):
+    if any(path in old_nodes for path in (SART, CPUS, DEFAULTS, ANS)):
         raise ValueError("prepare requires the pre-cpus/pre-defaults input tree")
     spans = {}
     projected, changes, nodes = project_template(template.read_bytes(), node_spans=spans)
@@ -47,6 +48,9 @@ def prepare(case, template):
     defaults_lo, defaults_hi = spans[DEFAULTS]
     sart = projected[sart_lo:sart_hi]
     defaults = projected[defaults_lo:defaults_hi]
+    arm_delta = 2 if include_ans else 1
+    arm_paths = [SART, ANS] if include_ans else [SART]
+    ans = projected[slice(*spans[ANS])] if include_ans else b""
     if len(sart) != 284 or int.from_bytes(nodes[SART]["sart-version"], "little") != 3:
         raise ValueError("expected the fixed J717AP 284-byte version3 sart-ans subtree")
     ranges = nodes[DEFAULTS]["pmap-io-ranges"]
@@ -59,8 +63,9 @@ def prepare(case, template):
     arm_count = struct.unpack_from("<I", original, arm_start + 4)[0]
     root_count = struct.unpack_from("<I", original, 4)[0]
     raw = bytearray(original)
-    struct.pack_into("<I", raw, arm_start + 4, arm_count + 1)
+    struct.pack_into("<I", raw, arm_start + 4, arm_count + arm_delta)
     raw.extend(sart)
+    raw.extend(ans)
     own["publication"]["tree_raw"] = raw.hex()
     info = cpu_lookup.topology(own, template)
     raw = bytearray.fromhex(own["publication"]["tree_raw"])
@@ -69,14 +74,21 @@ def prepare(case, template):
     new_nodes, new_spans = _parse(raw)
     assert struct.unpack_from("<I", raw, 4)[0] == root_count + 2
     assert new_nodes[SART] == nodes[SART] and new_nodes[DEFAULTS] == nodes[DEFAULTS]
+    if include_ans:
+        assert new_nodes[ANS] == nodes[ANS]
+        assert all(new_nodes[path] == props for path, props in nodes.items()
+                   if path.startswith(ANS + "/"))
     assert all(new_nodes[name] == props and new_spans[name][0] == old_spans[name][0]
                for name, props in old_nodes.items())
     expected_prefix = bytearray(original)
     struct.pack_into("<I", expected_prefix, 4, root_count + 2)
-    struct.pack_into("<I", expected_prefix, arm_start + 4, arm_count + 1)
+    struct.pack_into("<I", expected_prefix, arm_start + 4, arm_count + arm_delta)
     assert raw[:len(original)] == expected_prefix
     own["publication"].update(tree_raw=raw.hex(),
         tree_origin="analysis tree plus original J717AP sart-ans, cpus and defaults before second DT init")
+    if include_ans:
+        own["publication"]["tree_origin"] = (
+            "analysis tree plus original J717AP sart-ans, ans, cpus and defaults before second DT init")
     info.update(branch="explicit SART/cpus/defaults input at 896A8 before second DT initialization",
         template=str(template), sart_path=SART, sart_span=[sart_lo, sart_hi], sart_bytes=len(sart),
         sart_version=3, defaults_path=DEFAULTS, defaults_span=[defaults_lo, defaults_hi],
@@ -85,11 +97,17 @@ def prepare(case, template):
         raw_tree_bytes_before=len(original), raw_tree_bytes_after=len(raw),
         tail_bytes=len(raw) - len(original), original_arm_io_offset=arm_start,
         root_children_before=root_count, root_children_after=root_count + 2,
-        arm_io_children_before=arm_count, arm_io_children_after=arm_count + 1,
-        appended_order=[SART, CPUS, DEFAULTS],
+        arm_io_children_before=arm_count, arm_io_children_after=arm_count + arm_delta,
+        arm_io_child_delta=arm_delta, include_ans=include_ans,
+        ans_path=ANS if include_ans else None,
+        ans_span=list(spans[ANS]) if include_ans else None, ans_bytes=len(ans),
+        appended_order=[*arm_paths, CPUS, DEFAULTS],
         property_length_projection=[row for row in changes if any(
-            lo <= row["offset"] < hi for lo, hi in (spans[SART], spans[CPUS], spans[DEFAULTS]))],
+            lo <= row["offset"] < hi for lo, hi in (
+                spans[path] for path in [*arm_paths, CPUS, DEFAULTS]))],
         input_only=True, guest_words_executed=0)
+    if include_ans:
+        info["branch"] = "explicit SART/ANS/cpus/defaults input at 896A8 before second DT initialization"
     case["publication"] = own["publication"]
     return info
 
@@ -124,6 +142,7 @@ def branch(case, out, info, original, *, source_root=None, predecessor_root=None
         reader.close()
     ((address, emitted),) = writes
     old_size = load(copy_root / "C-v1/checks.json")["analysis_ADT_bytes"]
+    arm_delta = info.get("arm_io_child_delta", 1)
     prepared = bytes.fromhex(case["publication"]["tree_raw"])
     tail = prepared[info["raw_tree_bytes_before"]:]
     if len(tail) != info["tail_bytes"] or emitted[old_size:] != tail:
@@ -144,7 +163,7 @@ def branch(case, out, info, original, *, source_root=None, predecessor_root=None
         live = reader.read(address, old_size)
         before_nodes, before_spans = _parse(live)
         if before_spans[ARM][1] != old_size or any(
-                path in before_nodes for path in (SART, CPUS, DEFAULTS)):
+                path in before_nodes for path in (SART, CPUS, DEFAULTS, ANS)):
             raise ValueError("retained predecessor is not the pre-cpus arm-io-tail tree")
         arm_start = before_spans[ARM][0]
         root_count = struct.unpack_from("<I", live, 4)[0]
@@ -153,19 +172,20 @@ def branch(case, out, info, original, *, source_root=None, predecessor_root=None
         if (root_count != info["root_children_before"] or arm_count != info["arm_io_children_before"]
                 or emitted_spans[ARM][0] != arm_start
                 or struct.unpack_from("<I", emitted, 4)[0] != root_count + 2
-                or struct.unpack_from("<I", emitted, arm_start + 4)[0] != arm_count + 1):
+                or struct.unpack_from("<I", emitted, arm_start + 4)[0] != arm_count + arm_delta):
             raise ValueError("actor serializer moved arm-io or changed its child-count contract")
         expected = bytearray(live + tail)
         struct.pack_into("<I", expected, 4, root_count + 2)
-        struct.pack_into("<I", expected, arm_start + 4, arm_count + 1)
+        struct.pack_into("<I", expected, arm_start + 4, arm_count + arm_delta)
         after_nodes, after_spans = _parse(expected)
         assert all(after_nodes[name] == props and after_spans[name][0] == before_spans[name][0]
                    for name, props in before_nodes.items())
         assert all(after_nodes[name] == emitted_nodes[name]
                    for name in after_nodes if name not in before_nodes)
         delta = [(4, emitted[4:8], "root nChildren +2"),
-                 (arm_start + 4, emitted[arm_start + 4:arm_start + 8], "arm-io nChildren +1"),
-                 (old_size, tail, "append original sart-ans, cpus, defaults")]
+                 (arm_start + 4, emitted[arm_start + 4:arm_start + 8],
+                  "arm-io nChildren +" + str(arm_delta)),
+                 (old_size, tail, "append original subtrees: " + ", ".join(info["appended_order"]))]
         for offset, data, _ in delta:
             if not slot <= address + offset < address + offset + len(data) <= slot + reserve:
                 raise ValueError("delta transport leaves original physical DeviceTree reserve")
@@ -180,7 +200,7 @@ def branch(case, out, info, original, *, source_root=None, predecessor_root=None
             writes=[dict(address=address + offset, bytes=len(data), role=role)
                     for offset, data, role in delta],
             root_children_before=root_count, root_children_after=root_count + 2,
-            arm_io_children_before=arm_count, arm_io_children_after=arm_count + 1,
+            arm_io_children_before=arm_count, arm_io_children_after=arm_count + arm_delta,
             prior_node_offsets={name: before_spans[name][0] for name in before_nodes},
             new_node_offsets={name: span[0] for name, span in after_spans.items()
                               if name not in before_nodes},
@@ -204,13 +224,14 @@ def branch(case, out, info, original, *, source_root=None, predecessor_root=None
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=OUT)
+    parser.add_argument("--include-ans", action="store_true")
     parser.add_argument("--template", type=Path,
                         default=Path("../recovered-artifacts/firmware/DeviceTree.j717ap.im4p.payload"))
     args = parser.parse_args()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     case = load(cpu_lookup.SOURCE / "dt/input.json.gz")
-    info = prepare(case, args.template)
+    info = prepare(case, args.template, include_ans=args.include_ans)
     case["context_scope"] = info["branch"]
     compressed(out / "input.json.gz", case)
     save(out / "topology.json", info)

@@ -26,6 +26,7 @@ def main():
     parser.add_argument("--context", type=Path, default=Q / "sptm-entry-slot-cpu/io-source-context")
     parser.add_argument("--relocate", type=Path, default=Q / "sptm-entry-slot-cpu/io-source-relocate")
     parser.add_argument("--output", type=Path, default=Q / "sptm-entry-slot-cpu/io-source-cpu")
+    parser.add_argument("--include-ans", action="store_true")
     parser.add_argument("--stop-after",
                         choices=("regions", "context", "relocate", "cpu", "resources", "init", "stacks"),
                         default="stacks")
@@ -48,12 +49,14 @@ def main():
         return
     if not (args.output / "checks.json").exists():
         boot_cpu.run(args.output, boot_cpu.TEMPLATE, source_root=args.source,
-                     predecessor_root=args.relocate)
+                     predecessor_root=args.relocate, include_ans=args.include_ans)
     summary = load(args.output / "checks.json")
     assert summary["status"] == "PASS_IO_BOOT_TREE_CPU"
+    assert load(args.output / "tree-input.json").get("include_ans", False) == args.include_ans
     save(args.output / "source-parents.json", dict(
         source=str(args.source), tables=str(args.tables), context=str(args.context),
         relocated=str(args.relocate), all_parents_explicit=True,
+        include_ans=args.include_ans,
         new_source_properties_inherited=True, target_state_imported=False,
         native_boot_admission=False))
     print(summary["status"], summary["lookup"]["stop"], flush=True)

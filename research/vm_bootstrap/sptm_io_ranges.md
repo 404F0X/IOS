@@ -494,3 +494,30 @@ S+722A4. The two results, source inputs and stop frames are under
 `nvme/dispatch/next-owner/uat/{owner,initialize}`. This path retains
 its explicit-template provenance. Its next input is the missing
 runtime GPU region and the producer that owns it.
+
+### ANS published before the second DT initialization
+
+`sptm_io_source_ans_check.py` starts from the retained source
+relocation checkpoint at 896A8. The explicit `include_ans` input adds
+the fixed J717AP ANS subtree (1,836 bytes, including its child) beside
+SART before the second DT initialization. Each actor's original writer
+serializes its own input. The two arm-io child-count changes and appended
+tail preserve the old node starts and entropy within the existing
+311,296-byte physical DT reservation.
+
+The new branch runs second DT initialization (982 instructions,
+330 accesses), CPU lookup (5,369 instructions, 1,135 accesses), CPU
+resources and all stacks. The latter 64 allocations execute 115,712
+instructions and 142,272 accesses. Guarded startup executes 38,348
+instructions, and the inherited I/O pipeline executes 215,271
+instructions and 68,652 accesses through its 88 original ranges,
+77 mapping records and 269 mapped pages.
+
+SART version handling and its six remaining scopes execute
+5,884 + 3,510 instructions on this same tree. The following NVMe owner
+executes 1,872 instructions and 2,250 accesses to the real 8E56C callback
+entry, with 2,531,681 mutable bytes. The branch retains
+`actual_main=true`, `inherited_ADT=true` and
+`explicit_defaults_input_at_8A004=false`. Inputs and all downstream
+checkpoints are under `io-source-ans`. The unchanged relocation prefix
+is reused; no later tree replacement supplies the ANS node.

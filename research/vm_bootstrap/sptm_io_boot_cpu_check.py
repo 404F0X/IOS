@@ -72,7 +72,7 @@ def lookup_checks(case, template, target, own):
     return summary
 
 
-def run(root, template, *, source_root=None, predecessor_root=None):
+def run(root, template, *, source_root=None, predecessor_root=None, include_ans=False):
     # The adapter owns only input construction. It reads each earlier actor
     # separately and preserves all already-produced bytes, including entropy.
     import sptm_io_boot_tree as tree
@@ -82,7 +82,7 @@ def run(root, template, *, source_root=None, predecessor_root=None):
     else:
         case = load(Path(predecessor_root) / "input.json.gz")
         case["helper_ranges"] += [[dt.ENTRY, 0x729F8]]
-    info = tree.prepare(case, template)
+    info = tree.prepare(case, template, include_ans=include_ans)
     case["context_scope"] = info["branch"]
     input_at(root, case)
     save(root / "tree-input.json", info)
@@ -154,11 +154,12 @@ def main():
     parser.add_argument("--template", type=Path, default=TEMPLATE)
     parser.add_argument("--source-root", type=Path)
     parser.add_argument("--predecessor-root", type=Path)
+    parser.add_argument("--include-ans", action="store_true")
     args = parser.parse_args()
     if (args.source_root is None) != (args.predecessor_root is None):
         parser.error("--source-root and --predecessor-root must be used together")
     run(args.output, args.template, source_root=args.source_root,
-        predecessor_root=args.predecessor_root)
+        predecessor_root=args.predecessor_root, include_ans=args.include_ans)
 
 
 if __name__ == "__main__":
