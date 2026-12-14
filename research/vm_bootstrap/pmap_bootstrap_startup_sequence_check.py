@@ -124,6 +124,8 @@ def run(out, lib, bound, pair, *, missing_register=None):
         word = int.from_bytes(words[missing_register], "little")
         assert decoded[missing_register][0] == "mrs"
         expected = (3, missing_register, [[3, missing_register, word, 0]])
+    if (target["status"], target["stop"], target["strict"]) != expected:
+        compressed(out / "step-incomplete-target.json.gz", dict(target, architecture=tc["architecture"]))
     assert (target["status"], target["stop"], target["strict"]) == expected, (
         hex(target["stop"]), target["strict"], target["pending"][:1]
     )

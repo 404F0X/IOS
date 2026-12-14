@@ -129,3 +129,63 @@ python -u -B research/vm_bootstrap/arm_vm_layout_check.py --collection adjust --
 Inputs, source receipts, all targets, read proofs and C results are cached
 under Q/arm-vm-layout. The command reuses saved originals; changed C work
 uses a new `--reference-name` so previous outputs remain available.
+
+## CPU6 continuation on the original arm_init stack
+
+`pmap_bootstrap_arm_layout_check.py` now resumes each actor's own
+`cpu-selection/arm-init/vm-entry` frame at 8150028. The retained CPU,
+typed spills and SP=7E7E40 come from the timer/cpu/processor/VM chain.
+This implementation lives in `pmap_bootstrap_arm_layout.inc`,
+`pmap_bootstrap_arm_fileset.inc` and `pmap_bootstrap_arm_macho_query.inc`.
+The shared `arm_vm_layout_queries.h` contains image-bound PCs and names.
+Segment sizes and output ranges are read from the KC load commands.
+
+| Stage | New original instructions | Ordered accesses | Applicable RAM | Stop |
+| --- | ---: | ---: | ---: | --- |
+| kernel-member | 12512 | 3346 | 432235 B | 8150950 |
+| fileset | 2553 | 677 | 454303 B | 8151668 |
+| protection | 1669 | 510 | 454460 B | 8150E04 |
+| bootkc | 3547 | 848 | 454632 B | 8150F60 |
+
+The first stage discovers 17 named segments plus the two HIB sections
+and saves physmap_end=FFFFFE0042000000 at the actual SP+38 slot.
+The second stage performs six outer collection lookups, publishes
+16KiB page geometry and reaches the real BL to arm_vm_prot_init.
+Each comparison includes GPR/Q known values, opaque origins, NZCV,
+SP, architecture events, all ordered memory beats and applicable RAM.
+
+`pmap_bootstrap_arm_collection.py` admits each actor's own saved
+`kernel-collection-producer` header publication and adjustment result.
+The full 21856-byte outer header/load-command region is admitted before
+the six searches. The published highest address is FFFFFE000AEA0000.
+These producers use the previously established zero-slide software
+function input. Native loader execution and live BootArgs remain separate.
+
+Results are under
+`Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection/arm-init/layout`.
+Each stage retains its input, original execution, C output and checks.
+Rerunning the checker skips stages with a saved passing checks.json.
+
+The CPU6 tree inherits the explicit software memory-map properties.
+TrustCache=PA3000180000/4000 is converted through the second existing
+phystokv row to FFFFFE0040180000. AuxKC is present and its separate
+mach_header property contains zero. The protection implementation
+`pmap_bootstrap_arm_protection.inc` performs the real three property
+queries and returns through PAC to 8150E04. Its protected interval is
+FFFFFE0006F00000..FFFFFE000A8CC000, including the inherited PE extra range.
+A nonzero AuxKC header remains an explicit stop at 81518D0.
+
+`pmap_bootstrap_arm_bootkc.inc` consumes five original fixup-produced
+name pointers at 7A64000+8*j. Each actor receives its own saved 804-node
+page-fixup publications at writer A8C8498, plus the immutable source names.
+It discovers five ranges totaling seven pages and publishes the cache
+pointer ABEB8A8. At 8150F60 the SP is still 7E7E40. X30 retains the
+signed LR FFA6FE0008150E94; the last RETAB event authenticates it to
+FFFFFE0008150E94. The signature is retained in both CPU states.
+
+The four stages add 20281 original instructions and 5381 ordered
+memory beats to the existing chain. Final RAM includes 80 inherited
+symbolic bytes, compared by origin. The protection and BootKC C/guest
+comparisons passed before the two later diagnostic assertions were
+corrected for nested DT calls and signed LR. BootKC statistics were
+finished from those saved matching outputs without rerunning either actor.

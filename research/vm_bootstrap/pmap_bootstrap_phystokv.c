@@ -1203,6 +1203,12 @@ static void startup_lock_add(Context *h, U pc, U address, unsigned dest, U value
 #include "pmap_bootstrap_arm_running_timers.inc"
 #include "pmap_bootstrap_arm_maxmem.inc"
 #include "pmap_bootstrap_arm_vm_entry.inc"
+#include "arm_vm_layout_queries.h"
+#include "pmap_bootstrap_arm_macho_query.inc"
+#include "pmap_bootstrap_arm_layout.inc"
+#include "pmap_bootstrap_arm_fileset.inc"
+#include "pmap_bootstrap_arm_protection.inc"
+#include "pmap_bootstrap_arm_bootkc.inc"
 
 /* The fourth startup record requests /defaults and a named property.
  * Both calls run on this stack via vm_pmap_bootstrap_dt_service. */
@@ -1415,6 +1421,17 @@ static StartupHandler startup_handler(U entry) {
     case K(8701b94): return arm_maxmem_default_copied;
     case K(814fb4c): return arm_vm_call;
     case K(814fedc): return arm_vm_entry;
+    case K(8150028): return arm_kernel_layout;
+    case K(8150950): return arm_fileset;
+    case K(8150cb0): return arm_publish_layout;
+    case K(8151668): return arm_protection;
+    case K(815177c): return arm_protection_lookup;
+    case K(81517ac): return arm_protection_trust;
+    case K(8151884): return arm_protection_aux;
+    case K(81518b0): return arm_protection_aux_header;
+    case K(8150e04): return arm_bootkc;
+    case K(8150e38): return arm_bootkc_lookup;
+    case K(8150e94): return arm_bootkc_result;
     case K(8730cf4): return advance_startup_record;
     case K(8730d00): return finish_startup_dispatch;
     case K(8730e98): return startup_tunable;
