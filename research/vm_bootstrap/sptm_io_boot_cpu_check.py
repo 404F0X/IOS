@@ -72,12 +72,16 @@ def lookup_checks(case, template, target, own):
     return summary
 
 
-def run(root, template):
+def run(root, template, *, source_root=None, predecessor_root=None):
     # The adapter owns only input construction. It reads each earlier actor
     # separately and preserves all already-produced bytes, including entropy.
     import sptm_io_boot_tree as tree
 
-    case = load(cpu.SOURCE / "dt/input.json.gz")
+    if predecessor_root is None:
+        case = load(cpu.SOURCE / "dt/input.json.gz")
+    else:
+        case = load(Path(predecessor_root) / "input.json.gz")
+        case["helper_ranges"] += [[dt.ENTRY, 0x729F8]]
     info = tree.prepare(case, template)
     case["context_scope"] = info["branch"]
     input_at(root, case)
@@ -87,9 +91,13 @@ def run(root, template):
     (branch / "C-v1").mkdir(exist_ok=True)
     input_at(branch / "C-v1", case)
     target = checkpoint(branch / "target.json.gz",
-                        lambda: tree.branch(case, branch, info, True))
+                        lambda: tree.branch(case, branch, info, True,
+                                            source_root=source_root,
+                                            predecessor_root=predecessor_root))
     own = checkpoint(branch / "C-v1/C.json.gz",
-                     lambda: tree.branch(case, branch / "C-v1", info, False))
+                     lambda: tree.branch(case, branch / "C-v1", info, False,
+                                         source_root=source_root,
+                                         predecessor_root=predecessor_root))
     assert prior.memory_runs(target["overlays"]) == prior.memory_runs(own["overlays"])
     branch_summary = dict(status="PASS_IO_BOOT_TREE_INPUT", new_guest_words=0,
                           mutable_bytes=sum(len(b["data"]) // 2 for b in own["overlays"]),
@@ -144,8 +152,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--template", type=Path, default=TEMPLATE)
+    parser.add_argument("--source-root", type=Path)
+    parser.add_argument("--predecessor-root", type=Path)
     args = parser.parse_args()
-    run(args.output, args.template)
+    if (args.source_root is None) != (args.predecessor_root is None):
+        parser.error("--source-root and --predecessor-root must be used together")
+    run(args.output, args.template, source_root=args.source_root,
+        predecessor_root=args.predecessor_root)
 
 
 if __name__ == "__main__":

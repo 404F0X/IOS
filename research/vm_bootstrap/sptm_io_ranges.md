@@ -266,6 +266,32 @@ instructions are read from their saved checkpoints. Results are at
 `io-source-layout/checks.json`. Its new layout must next feed the table
 inventory and CPU continuations.
 
+`sptm_io_source_tables_check.py` now takes the new 88A78 recipient to
+89094. This run executes 712,124 original instructions and proves a further
+5,903,175 saved instructions against all their current reads. It performs
+34,798 reservations and 20 commits. The 13,287 mapped pages, ordered
+translated accesses, known CPU state, keys and 1,039,198 mutable bytes
+match the independently recomputed C result. Original execution accounts
+for 539,780 inventory instructions and 172,344 commit instructions.
+Its checkpoints are in `io-source-tables`.
+
+`sptm_io_source_cpu_check.py` next carries these tables through region
+coalescing, root installation and pointer relocation to 896A8. Its
+explicit parent arguments keep every continuation on the new source
+branch. The original J717AP sart/cpus/defaults tail is appended there
+without moving earlier runtime nodes. The serialized tree is 16,892
+bytes. Second DT initialization matches 982 instructions and 330 accesses,
+and CPU0 lookup matches 4,890 instructions and 1,080 accesses.
+
+The same new branch then completes resource mappings and CPU initialization.
+The first stack page accounts for 1,834 instructions, followed by 115,712
+instructions and 142,272 accesses for the remaining 64 allocations.
+All ten CPU records receive their stack/context pointers and phase
+becomes 0x37F. Its last checkpoint is
+`io-source-cpu/lookup/reservation/permissions/serial-cpu/cpu-init/stacks/all-stacks`,
+with 2,135,186 mutable bytes. The next continuation consumes this exact
+74F90 checkpoint for SPRR/GXF and guarded setup.
+
 ### Resolve the SART aperture
 
 The template continuation reaches the existing-mapping branch of 8D8F8.

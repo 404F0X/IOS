@@ -33,8 +33,8 @@ class Result(C.Structure):
     ]
 
 
-def fixture():
-    c = load(SOURCE / "input.json.gz")
+def fixture(source=SOURCE):
+    c = load(source / "input.json.gz")
     c.update(
         tlbi_cpu_domain=copy.deepcopy(tlb.cpu_domain.CONTEXT),
         permissions_tlb_post_domain=copy.deepcopy(tlb.cpu_domain.POST_CONTEXT),
@@ -200,13 +200,17 @@ def reference(c, saved, start, end, run, *, restore=live.restore, result_type=Re
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--output", type=Path, default=SOURCE / "serial-cpu")
+    p.add_argument("--parent", type=Path, default=SOURCE)
+    p.add_argument("--source-reference", default="C-v2")
+    p.add_argument("--output", type=Path)
     p.add_argument("--reference-name", default="C-v2")
     p.add_argument("--reference-only", action="store_true")
     p.add_argument("--through", choices=[s[0] for s in STAGES], default=STAGES[-1][0])
     args = p.parse_args()
+    if args.output is None:
+        args.output = args.parent / "serial-cpu"
     args.output.mkdir(parents=True, exist_ok=True)
-    c = fixture()
+    c = fixture(args.parent)
     ip = args.output / "input.json.gz"
     if not ip.exists():
         compressed(ip, c)
@@ -221,7 +225,8 @@ def main():
             hardware_completion=False,
         ),
     )
-    t_saved, c_saved = load(SOURCE / "target.json.gz"), load(SOURCE / "C-v2/C.json.gz")
+    t_saved = load(args.parent / "target.json.gz")
+    c_saved = load(args.parent / args.source_reference / "C.json.gz")
     start = START
     summaries = []
     for name, end in STAGES:
@@ -258,7 +263,7 @@ def main():
         summary.update(
             status="PASS_SAME_CPU_SERIAL_" + name.upper(),
             old_guest_scopes_reexecuted=0,
-            source=str(SOURCE),
+            source=str(args.parent),
             start=hex(f.base(c) + start),
             hardware_completion=False,
         )

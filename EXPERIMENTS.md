@@ -1978,3 +1978,8 @@ NVMe下一owner连续1872词/2250访问/23动作通过：S+5B670/name S+7126 cou
 当前仍按同一目标推进：新source库存/页表及CPU连通消除输入跨阶段拼接，另一线沿真实owner链恢复NVMe初始化；不展开新组件或重跑已通过旧输入。
 NVMe callback8E56C真实认证→78338，复用新live record8D7E0/8DD0C两入口完成登记与取回、S+58978发布，185272词/30460访问/4393动作通过。/defaults安全属性、/arm-io/ans queue-entries/reg和chosen/carveout-map真实读取及两次8E674转换；停788A4真实BL后的6CEF0，fmtS+78AD='region-id-%d'，va_list真实参数55，32B容量，LR788A8。两端RAM/knownCPU/PAuth一致，SIMD仅内存store观测。
 后继假设：真实6CEF0按capacity32读取格式串和vararg55，经目标6CED4/6C1A4及输出/十进制分支生成region-id-55并返回788A8，且NVMe返回后能读取对应carveout属性。C独立保存调用帧/flags/有序访问并保留首次未实现PC，若参数、栈或任一访问分歧则拒绝衔接。
+NVMe多页假设：788A8返回后正常queue_entries64路径实际请求87334(0A,8,2)，现有单页wrapper只接受W1=1。新专用8页API应保留首个真实allocator帧和一次pool+8，然后逐页执行8753C metadata/16KiB清零/实际permission维护，8页全回译PA且清零，最后真实RET8D6CC。拒绝新增映射/伪成功/未知source；每次访问与已知CPU/全RAM均需匹配原词。
+新source tables→regions已通过11区合并/排序和ordering到893A4。随后context CLI在新output目录尚未创建时写input失败，尚未执行该scope原词；wrapper补建目录，从已通过regions之后续行，原/C regions不重跑。
+新source tables连续到89094通过，本次实际执行712124词（inventory539780+commit segment3 172344），旧journal完整逐读证明5903175词；inventory475534访问，reserve/commit2577598访问，34798reserve/20commit/13287映射页，最终1039198B RAM，epoch20/20。新source后继regions→context→relocate→第二DT/CPU0查找和资源映射已通过，区域排序11区，CPUlookup4890词/1080访问，第二DT982词/330访问。
+新source连续root/relocation→DT/CPU资源→初始化→十CPU栈已完成。第一栈页1834词/2234访问；其余64分配115712词/142272访问/1185架构动作，十CPU行、phase37F、2135186B RAM/knownCPU/roots/keys均一致，实际停74F90。已交新guarded runner消费该parent，再接继承同树的IO，不新增投影。
+单页allocator的新source first-page/all-stacks实际编译并通过，新增NVMe8页专用路径仍等待真实格式化/queue调用前驱，不把编译通过当作8页执行通过。

@@ -248,8 +248,8 @@ def original(case, saved, ordered):
     return result
 
 
-def fixture():
-    case = load(PRIOR / "input.json.gz")
+def fixture(prior=PRIOR):
+    case = load(prior / "input.json.gz")
     assert case["context_software_domain"] == context.PROFILE
     case.update(
         context_software_domain=PROFILE,
@@ -266,7 +266,7 @@ class Result(C.Structure):
     ]
 
 
-def reference(case, out):
+def reference(case, out, *, prior=PRIOR, order=ORDER):
     so = out / "reference.so"
     cmd = [
         "gcc",
@@ -286,8 +286,8 @@ def reference(case, out):
     run = lib.vm_sptm_entry_slot_relocate_reference
     state = regions.sort.State
     run.argtypes = [C.POINTER(Bus), U, U, C.POINTER(state), C.POINTER(Result), C.POINTER(state)]
-    saved = load(PRIOR / "C-v1/C.json.gz")
-    ordered = load(ORDER / "C-v1/ordering/C.json.gz")
+    saved = load(prior / "C-v1/C.json.gz")
+    ordered = load(order / "C-v1/ordering/C.json.gz")
     domain, event = resume(case, saved, ordered)
     rows, paths, errors = [], [], []
 
@@ -378,11 +378,11 @@ def publications(case, path, saved):
     return result
 
 
-def compare(case, target, out):
+def compare(case, target, out, *, prior=PRIOR, order=ORDER):
     out.mkdir(exist_ok=True)
     cp = out / "C.json.gz"
     if not cp.exists():
-        compressed(cp, reference(case, out))
+        compressed(cp, reference(case, out, prior=prior, order=order))
     own = load(cp)
     r, state, frame = own["result"], own["final_state"], target["frame"]
     assert r["status"] == 0 and r["stop"] == target["stop"] == f.base(case) + END, r
@@ -409,9 +409,9 @@ def compare(case, target, out):
             assert frame["x"][index] == value, index
     for key in ("sp", "nzcv"):
         assert state[key + "_known"] and state[key] == frame[key], key
-    before = load(PRIOR / "target.json.gz")
+    before = load(prior / "target.json.gz")
     assert before["frame"]["q"] == frame["q"]
-    ordered = load(ORDER / "ordering-target.json.gz")
+    ordered = load(order / "ordering-target.json.gz")
     bank = before["software_cpu_bank_after"]
     for sample, profile in [
         (dict(before, TLBI_issued=0), PROFILE),
@@ -424,7 +424,7 @@ def compare(case, target, out):
             is None
         )
     target["entry_sparse_pa"] = before["frame"]["x"][22]
-    own["entry_sparse_pa"] = load(PRIOR / "C-v1/C.json.gz")["final_state"]["x"][22]
+    own["entry_sparse_pa"] = load(prior / "C-v1/C.json.gz")["final_state"]["x"][22]
     products = publications(case, cp.parent.parent / "target.json.gz", target)
     assert products == publications(case, cp, own)
     summary = dict(
@@ -449,25 +449,27 @@ def compare(case, target, out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--prior", type=Path, default=PRIOR)
+    parser.add_argument("--order", type=Path, default=ORDER)
     parser.add_argument("--targets-only", action="store_true")
     args = parser.parse_args()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
-    case = fixture()
-    assert load(PRIOR / "C-v1/checks.json")["status"] == "PASS_PHYSICAL_SLOT_CONTEXT"
+    case = fixture(args.prior)
+    assert load(args.prior / "C-v1/checks.json")["status"] == "PASS_PHYSICAL_SLOT_CONTEXT"
     ip = out / "input.json.gz"
     if not ip.exists():
         compressed(ip, case)
     assert load(ip) == case
     tp = out / "target.json.gz"
     if not tp.exists():
-        saved = load(PRIOR / "target.json.gz")
-        ordered = load(ORDER / "ordering-target.json.gz")
+        saved = load(args.prior / "target.json.gz")
+        ordered = load(args.order / "ordering-target.json.gz")
         compressed(tp, original(case, saved, ordered))
     target = load(tp)
     print("CPU", hex(target["stop"]), target["instructions"], len(target["accesses"]))
     if not args.targets_only:
-        compare(case, target, out / "C-v1")
+        compare(case, target, out / "C-v1", prior=args.prior, order=args.order)
 
 
 if __name__ == "__main__":

@@ -94,19 +94,20 @@ def prepare(case, template):
     return info
 
 
-def branch(case, out, info, original):
+def branch(case, out, info, original, *, source_root=None, predecessor_root=None):
     """Return one actor's 896A8 RAM branch; retain all earlier node addresses."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    copy_root = Q / "sptm-entry-slot-copy"
+    copy_root = Path(source_root) if source_root is not None else Q / "sptm-entry-slot-copy"
+    parent = Path(predecessor_root) if predecessor_root is not None else cpu_lookup.SOURCE
     if original:
         producer_path = copy_root / "analysis-tree-original.json"
-        predecessor_path = cpu_lookup.SOURCE / "target.json.gz"
+        predecessor_path = parent / "target.json.gz"
         producer = load(producer_path)["producer"]
         publication_actor, actor = "original", "original"
     else:
         producer_path = copy_root / "C-v1/reference.json.gz"
-        predecessor_path = cpu_lookup.SOURCE / "C-v1/C.json.gz"
+        predecessor_path = parent / "C-v1/C.json.gz"
         producer = load(producer_path)["prepublication"]["producer"]
         publication_actor, actor = "independent", "C"
     saved = load(predecessor_path)

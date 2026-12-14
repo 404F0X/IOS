@@ -107,11 +107,11 @@ def build(out):
     return run
 
 
-def compare(case, root, target, out):
+def compare(case, root, target, out, *, lookup_reference="C-v2"):
     out.mkdir(exist_ok=True)
     cp = out / "C.json.gz"
     if not cp.exists():
-        saved = load(root / "C-v2/C.json.gz")
+        saved = load(root / lookup_reference / "C.json.gz")
         run = build(out)
         domain = prior.restore(case, saved, START)
         compressed(cp, cpu_lookup.reference(case, saved, run, domain, START, Result()))
@@ -227,9 +227,11 @@ def main():
     parser.add_argument("--targets-only", action="store_true")
     parser.add_argument("--reference-name", default="C-v1")
     parser.add_argument("--permissions-reference", default="C-v2")
+    parser.add_argument("--lookup-reference", default="C-v2")
     args = parser.parse_args()
     root = args.root
-    assert load(root / "C-v2/checks.json")["status"] == "PASS_J717AP_CPU_RANGES"
+    assert load(root / args.lookup_reference / "checks.json")["status"] in (
+        "PASS_J717AP_CPU_RANGES", "PASS_IO_BOOT_CPU_LOOKUP")
     out = root / "reservation"
     out.mkdir(exist_ok=True)
     case = load(root / "input.json.gz")
@@ -245,7 +247,8 @@ def main():
     target = load(tp)
     print("reservation", hex(target["stop"]), target["instructions"], len(target["accesses"]))
     if not args.targets_only and not (out / args.reference_name / "checks.json").exists():
-        compare(case, root, target, out / args.reference_name)
+        compare(case, root, target, out / args.reference_name,
+                lookup_reference=args.lookup_reference)
     permission_stage(case, out, args)
 
 
