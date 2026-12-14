@@ -90,6 +90,16 @@ sites and all 15 wrapper sites. These counts use unique instruction
 addresses within each function. Full configuration publication remains
 pending. Evidence is under `lock-regs-children` and `lock-regs-properties`.
 
+`vm_sptm_dt_config_reference` connects both parsers, the formatter,
+lookup, property and checked copy services on the caller's bus. On the
+second DT recipient, a separate configuration call follows 1,984 original
+instructions to the same missing aperture-count diagnostic. Two isolated
+copy calls move 8 and 128 bytes of the published subtree to private
+scratch space. The scalar path takes 22 instructions and the vector path
+takes 41. Both reproduce the source bytes, return value, ordered accesses,
+known GPRs and RAM. These inputs exercise the copy implementation outside
+the configuration call. See `dt-config-services`.
+
 The main branch continues independently through the first layout and
 page tables. Its 47 table segments include one re-executed segment of
 172,344 instructions. Ordered input checks allow reuse of the other

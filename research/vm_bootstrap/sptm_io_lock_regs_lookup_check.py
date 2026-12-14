@@ -15,9 +15,10 @@ stacks, f = setup.stacks, setup.f
 START, DIAGNOSTIC = setup.START, 0x94A44
 
 
-class Services(C.Structure):
-    _fields_ = [(name, setup.Service) for name in
-                ("lookup", "property", "copy", "register_record", "ctrr_record")]
+def build_services(out):
+    return setup.io.inventory.build(out, (
+        "dt_config_services", "ctrr_finalize_setup", "amcc_register_records",
+        "format_decimal", "main_bootargs", "io_ranges", "debug_header"))
 
 
 def recipient(case, prior, actor):
@@ -47,20 +48,19 @@ def recipient(case, prior, actor):
                 function_ABI=True, actual_main=False, native_boot_admission=False)
 
 
-def reference(case, saved, out):
-    lib = setup.io.inventory.build(out, ("ctrr_finalize_setup", "io_ranges", "debug_header"))
-    services = Services()
-    services.lookup = C.cast(lib.vm_sptm_io_lookup_state_reference, setup.Service)
-    services.property = C.cast(lib.vm_sptm_io_property_state_reference, setup.Service)
-    run_setup = lib.vm_sptm_ctrr_finalize_setup_all_services_reference
-    run_setup.argtypes = [C.POINTER(Bus), U, C.POINTER(setup.State), C.POINTER(Services),
-                          C.POINTER(setup.Result), C.POINTER(setup.State)]
-    run_setup.restype = C.c_int
+def service_reference(case, saved, start, fn):
+    fn.argtypes = [C.POINTER(Bus), U, C.POINTER(setup.State),
+                   C.POINTER(setup.Result), C.POINTER(setup.State)]
+    fn.restype = C.c_int
 
     def run(bus, base, entry, initial, ret, result, final):
-        return run_setup(bus, base, initial, C.byref(services), result, final)
+        return fn(bus, base, initial, result, final)
 
-    return stacks.reference(case, saved, START, 0, run, result_type=setup.Result)
+    return stacks.reference(case, saved, start, 0, run, result_type=setup.Result)
+
+
+def reference(case, saved, out):
+    return service_reference(case, saved, START, build_services(out).vm_sptm_dt_config_reference)
 
 
 def main():
