@@ -139,3 +139,17 @@ nonprivate RAM bytes and the architecture/PAC events. Original results retain
 the complete CPU frame; the C API compares function effects and persistent
 state. Kernel_map global publication and native pmap initialization remain
 separate producers. Evidence: `Q/vm-early-map-kernel-pmap/checks.json`.
+
+The native producer order is now pinned in the matching KC: vm_mem_bootstrap
+8733920 calls vm_page_bootstrap8735988 at8733980; its PMAP_STEAL stage,
+bucket/lock allocations and pmap_startup810651C precede vm_map_init.
+pmap_steal_memory_internal calls pmap_enter_options_internal at8106464,
+tests the return and increments vm_page_stolen_count at8106484. The zero-fill
+initial value is not the post-bootstrap count required at87351A0.
+
+The retained Bus first lacks virtual_space_start at K+AB81B48, read at
+8106368. Its producer is pmap_bootstrap8141C78, with virtual_space_end and
+the kernel-pmap inventory; first_avail comes from arm_vm_init815153C.
+These producers must run before joining the paused native caller.
+The eventual kmem_init map publication is BL8733F00 ->80D4ED8, then
+STR X0,[X22,#798] at8733F08 with X22=K+7AD2000, i.e. kernel_map@K+7AD2798.

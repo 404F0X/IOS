@@ -2049,3 +2049,31 @@ BootKC正向producer完成：各侧live ADT原18728B经已验证codec扩至18832
 新producer→构造器ABI→counter尾→原source GEXIT组合通过：2776新退休（含5条source维护helper）、609访问，退出PCFFFFFE003BF48000。750DC→75D50仍显式ABI选择，main不连通；原/C各自Args/keys/roots保留。新增无guest执行的entry-backing读取证实该VA在两侧均映射PA300496C000，64B与同一KC fileoff38C0000/链接入口FFFFFE000A8C4000完全相同。
 下一实验：直接从各侧实际非零GEXIT终态继续KC启动首段，不选PC、不搬旧AP状态，只绑定自身页表中的KC原词，对照start.s，到第一个真实vendor/context/缺backing处严格停。此slice开始XNU原词执行，构造器前仍有已声明ABI连接缺口。
 稳定恢复包20261214-sptm-file-entry-vm-pmap-and-uat-modes.tar.gz固定源22c05c9，190文件/4557001B原始/1690745B压缩，依赖caller-gexit-and-entry-gap包；保存同源BootKC新输入/producer/constructor-GEXIT组合、UAT分类两case、nonnull-pmap及其原runtime父现场。排除进行中的xnu-entry目录，打包无guest/C执行。
+
+XNU入口新片段完成：各侧直接消费实际GEXIT PC/自身页表，runtime=FFFFFE003BF48000；10个KC原词执行TPIDR_EL1/TPIDRRO_EL0清零并进入冷启动，0次RAM访问，3个架构事件（含末尾pending）。严格停在runtime+40/linked A8C4040的MSR VBAR_EL1,X9（D518C009）；证据Q/sptm-boot-entry-targets/new-source-abi/positive/handoff/exit/xnu-entry/。
+下一实验：VBAR_EL1更新由固定m1n1原guest_vbar/sprr_update_vbar完成；同actor source handle以既有GEXIT source journal仅作读取证明重建已确认source状态，不重执行旧guest前缀/维护指令、不覆盖新TPIDR写入。只把新VBAR产生的实际CPU操作计入新增指令；预期继续冷入口，遇真实未知source-MMU/vendor/backing严格停，禁止直接移植完成source struct。
+VM静态结论：vm_page_stolen_count初值0（vm_resident.c:444、目标common零填充），真实pmap_steal_memory_internal在8106464调用813CC90、检查成功后8106484累加存AB5DBFC；vm_mem_bootstrap@8733920先8733980→vm_page_bootstrap@8735988，在PMAP_STEAL与bucket/锁偷页及pmap_startup后才8733A28→vm_map_init。因此当前paused现场需要之前真实物理bootstrap产物，不能把初始0当最终计数。
+VM首缺输入：同Bus的pmap_steal_memory@8106340先在8106368读取virtual_space_start@AB81B48/8B；该字段及virtual_space_end由pmap_bootstrap@8141C78生产，first_avail@79D9270先由arm_vm_init@815153C生产。后继还需本侧kernel pmap库存、物理页/页表及实际SPTM映射返回。本轮只定位，未重复执行paused vm_map_init或替换计数。
+
+VBAR-source结果通过：2个新增KC退休词（VBAR、ISB），累计12；0RAM/0新增source helper，原guest_vbar把XNU exc.vbar写FFFFFE0039647000并读回。SPRR已启用，该原source分支不更新HOST VBAR。实际SPSel1@runtime+48（D50041BF）触发UC_ERR_EXCEPTION；保留PSTATE600003C4及CurrentEL/HCR/SCR receipt。
+下一实验：用独立最小Unicorn2.1.4 CPU比较PSTATE EL1t/EL1h、实际MRS CurrentEL、SPSel及SP banks/TLB_CPU，解释PSTATE=EL1t而CurrentEL CPR读值0的冲突。仅修证据指向的模式/恢复适配，缺失SP_EL1继续严格；不把ISA异常伪造为guest成功，也不重跑已通过12词。
+
+Unicorn原始实现已读：官方2.1.4/qemu/target/arm/unicorn_aarch64.c:383..386的PSTATE写仅pstate_write；CP_REG写403..406则调用arm_rebuild_hflags。cpu.h:1248..1256的pstate_write不刷新hflags。候选原因是恢复PSTATE后翻译缓存模式未同步；下一最小探针比较同值CP写前后SPSel，只有确认后修new continuation恢复。原文https://raw.githubusercontent.com/unicorn-engine/unicorn/2.1.4/qemu/target/arm/unicorn_aarch64.c；https://raw.githubusercontent.com/unicorn-engine/unicorn/2.1.4/qemu/target/arm/cpu.h。
+
+最小探针已排除SP_EL1初始0导致SPSel异常：Unicorn2.1.4在只写PSTATE后沿旧hflags执行；同值HCR/SCR/TCR CP写同步后实际MRS CurrentEL=4、SPSel成功。54组初始/128组切换/8组SP bank通过；PC重写/TB flush/context往返/ISB均不修复。CurrentEL raw CP_REG视图总0不能判译码EL。证据Q/sptm-xnu-spsel-probe/{checks.json,raw-cpreg-source.json}。
+下一实际CPU实验：冷入口只对本侧HCR执行同值API写，同步后端并断言PSTATE/完整frame/roots/keys不变；不改guest输入。继续A8C4048双SPSel/两次MOV SP建立本侧异常/IRQ栈，真实BL A8C4070→A8C8010；原/C比较双SP bank known标签和实际参数/LR。
+下一重定位首块实验：消费上述真实BL后各自现场，执行arm_slide_rebase_and_sign_image@A8C8010的PACIBSP、栈保存、guard读取及BootKC header/slide推导，读写保留本侧物理后备；不提供guard/header/新stack fixture。预期原/C逐词和访问匹配，遇真实缺失页/字节或第一个未实现原分支严格保留。
+
+冷入口首轮新增异常保留cold-native-failure.json：同值HCR同步后SPSel1退休，下一ADRP在正确fetch原词4A1A0090下抛UC_ERR_EXCEPTION。下一有界实验比较自身KC冷block一次预物化与逐词物化（CPU-TLB启用下mem_write物理地址的TB失效可能覆盖不到虚拟译码块）；绑定真实原字节不改变guest输入。B仅追加新独立序列探针，A保留真实父现场失败后续接入。
+
+冷入口双SP及真实BL原/C通过：11个新增词/0RAM/4个架构事件，SP_EL0=FFFFFE003C288000、SP_EL1=FFFFFE003C290000，known-mask=3；实际PCFFFFFE003BF4C010（A8C8010）、LRFFFFFE003BF48074。HCR同值同步frame/PSTATE/roots/keys不变；整段自身KC预绑定排除ADRP译码缓存异常，旧失败保留。旧12词未重跑，source调用0。
+
+重定位checker首轮停在入口、零退休：C源码case后带左花括号的PACIBSP未被绑定regex捕获，原执行support集合缺入口、C action读不到该word。已修regex支持带块case并要求完整28条，保留slide-prefix初次原/C失败；新slide-prefix-v2只执行此前未开始的真实函数。
+
+重定位真实首块原/C通过（slide-prefix-v2）：28个新退休、3读17写、1PACIBSP，经本侧实际栈保存、guard及kernel vmaddr读取，自产slide与BootKC header，magic FEEDFACF后真实PCFFFFFE003BF4C098（A8C8098）。同CPU已知寄存器/20有序VA-PA访问/全部RAM/keys一致；新栈/header/guard fixture为0。
+下一实验：各侧从真实A8C8098（不再执行28词）继续同一函数内联kernel_collection_slide的load-command扫描与fixup入口，公共arm_init_sptm.c+dyld_kernel_fixups.h对照固定KC原词，至首数据/PAC缺口严格保存。原/C分别消费本侧header和栈；既有KC adjust独立fixture不导入本轮。
+附加独立探针已确认逐词物化旧TB问题：18例仅新序列，整段原字节预绑定通过；真实VA清TB/全flush通过，MMU开启时按PA清TB仍失败，旧probe/主线均未重跑。证据Q/sptm-xnu-spsel-probe/cold-sequence/checks.json；后继KC checker在执行前预绑定本侧支持词。
+
+同一XNU重定位函数A8C8098续跑原/C通过：4564新词/672访问，实际沿空segment分支到A8C851C（VAFFFFFE003BF4C51C），首fixup写尚未发生。新增目标/C保留在slide-prefix-v2/fixup-scan；原whole-scan初次进程exit1已结束。下一只从两侧自产851C继续真实跳空段后继，保留849C为本slice精确边界，4564词不重跑。
+
+首fixup续段原/C通过：从各侧自产A8C851C再66词/10读1写，真实A8C8454 PACIA1716/action21并在8498回写首signed pointer，精确slice终点A8C849C=VAFFFFFE003BF4C49C；2679674B RAM、known-mask7FFBFFFF、架构/CPU/有序访问一致。fixup-scan两段合计4630新词/683访问，加XNU入口/sourceVBAR/双SP/首块51词，本轮该真实后继累计4681。其余链和函数RET待下一scope。

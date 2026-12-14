@@ -156,6 +156,11 @@ linked entry `FFFFFE000A8C4000`. This backing inspection executes no kernel
 instruction. The caller interval750DC..75D50 remains an explicit connection
 gap, and the continuous main still stops at its UAT input boundary.
 
+Each own GEXIT state now continues directly into the mapped XNU cold entry,
+dual stack producers and first signed KC fixup. The successor's4681 new
+instructions and retained boundaries are documented in
+[sptm_xnu_startup.md](sptm_xnu_startup.md).
+
 ## Evidence and replay inputs
 
 Results retain the original execution and independent C execution, each

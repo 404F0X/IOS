@@ -56,7 +56,7 @@
 - 同main实达88F14库存，539780新词，34798次预留再3845516新词，20次commit再2230003新词到89094；2577598次访问、149518事件、1039934B全RAM一致；单核同步RAM；证据sptm_main_source_{inventory,tables,commit}.md。
 - 旧SPTM image/optional/runtime/arm-io/CTRR/post/range-order及372670词mapping组合保持独立已验证域，source21仍有Aux/TrustCache A00 gap，不能跨域移植旧RAM/Frame/keys；证据各sptm_boot_*.md及Git457cdb2:STATE.md。
 - VM/VFS/UPL五模块及root mount/vnode引用/回滚、979词insert/UPL生命周期已恢复；新PTE/PTD四scope44428词通过，bootstrap自产629库存真实用尽后停814CDE8，89688B适用RAM/PAC一致，显式独立PAC软件CPU；证据pmap_pte_page.md；native zone/物理启动仍待。
-- 四zone/三cram自产库存→PRNG→vm_map_create_options/object初始化/两页UPL各自Bus已过；新nonnull-pmap PACDA软件DA917词RET，未知DA465词停80D4F80/store前，签名字段/186145B非私有RAM及函数效果一致，kernel_map全局及native pmap未产。真实vm_map_init仍缺vm_page_stolen_count；证据early_map_{inventory,cram_sequence,prng,runtime,submap_runtime}.md、object_initialize.md。
+- 四zone/三cram自产库存→PRNG→vm_map_create_options/object初始化/两页UPL各自Bus已过；nonnull-pmap PACDA软件DA917词RET，未知DA465词停80D4F80/store前，签名字段/186145B RAM及函数效果一致。native vm_map_init缺stolen_count；writer8106484在真实偷页映射后，前驱需vm_page_bootstrap→pmap_bootstrap及arm_vm_init库存；首缺virtual_space_start@AB81B48，first_avail@79D9270亦未产。证据early_map_{runtime,submap_runtime}.md。
 - 旧4MiB LAB PA800000000..800400000与原DT PCIe冲突，所有native映射准入EXCLUDED；LAB SPTM重分类→AP页roundtrip只保留该域；证据owned_page_lifecycle.md及ancestor-classification.json。
 - 完整软件KC→Args→VM/PE/DT→保护→BootKC→pmap组合178015词已通过，native仍缺IO/DRAM并在7FC0C20写FFFFFE0040200000缺backing；证据Q/arm-vm-pmap-composed/checks.json。
 - typed heap view/DRBG/permanent zone1等已实现，真实expander停80859E0缺submap0；zone4 stats和UPL原生分配均依赖真实VM库存；证据typed_heap/data_heap_producer.md、mac_label_zone.md、delayed_context_view.md。
@@ -71,10 +71,10 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- AP CPU6/pmap_data5988词已过，仍8727330缺IO表；构造器ABI真RET、原source GEXIT已实现。新file-computed/unpublished DT输入下750D8 producer4472词/835访问写586F0=FFFFFE003BF48000，再2776词(含5维护)/609访问经constructor ABI/GEXIT到同一PC；各自映射PA300496C000的64B匹配KC file38C0000/链接A8C4000。750DC→75D50仍ABI间隙；native AP未接。证据sptm_boot_args_state.md及Q/sptm-boot-entry-targets/。
+- AP CPU6/pmap_data5988词已过，仍8727330缺IO表；file-computed/unpublished DT的BootKC入口4472词自产F0=FFFFFE003BF48000，constructor ABI/GEXIT2776词到真实KC映射。新XNU入口/source VBAR/双SP/重定位扫描及首PACIA fixup共4681词原/C已过，停A8C849C；750DC→75D50仍ABI间隙，native AP未接。SP1初始unknown由实际MOV建立；Unicorn PSTATE hflags/旧TB适配已修。证据sptm_xnu_startup.md及Q/sptm-boot-entry-targets/。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- 新source ANS树完整NVMe38921词RET8A408/status0，再5391词/3182访问经UAT到720E4→94A84，缺/arm-io/sgx；模板另缺运行态gfx区域。构造器与PA→VA线性2713词/二分498词及GEXIT已在函数ABI通过，bit11/counter显式。下一继续真实main的GPU区域前驱、loader原late publication与750D8入口producer；native ADT/AP交接/硬件/完整SIMD待接。证据sptm_{io_ranges,boot_args_state,uat_runtime_inputs}.md。
+- 新source ANS树完整NVMe38921词RET8A408/status0，再5391词/3182访问经UAT到720E4→94A84，缺/arm-io/sgx；模板另缺运行态gfx区域。构造器与PA→VA线性/二分及GEXIT已在函数ABI通过；750D8入口producer已接file参数。下一继续当前XNU原fixup链，接实际main的GPU区域/loader late publication与750DC..75D50；native ADT/AP/硬件/完整SIMD待接。证据sptm_{io_ranges,boot_args_state,uat_runtime_inputs,xnu_startup}.md。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。
