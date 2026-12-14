@@ -281,3 +281,10 @@ original caller's stack. The 20 instructions, 13 accesses and one RETAB
 event match at `sart/return/C-v1/checks.json`. Saved-register known bits
 come from each actor's own callback-entry snapshot. The translated and
 mapped branch retains its explicit full-template input.
+
+`sptm_sart_dispatch_check.py` then executes 8E570 through the owner
+return at 8A3F8. It authenticates the runtime handler, registers
+S+8EFC8 with flags 2, restores the owner context to 8 and returns X0=5.
+The 64 original instructions, 25 accesses and nine architecture events
+match, including PACIZA and XPACI on each actor's own CPU. The next
+caller operation selects the descriptor at S+5B670.

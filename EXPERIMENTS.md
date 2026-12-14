@@ -1969,3 +1969,6 @@ source-tree新publication五项属性两端通过1226新词/628访问/92024B RAM
 map C-v2复用保留原target通过757词/193访问，五次原签名比较、owner1及own TTBR1三页PA485C50000对应，VAFFFFFE004A348000。SART callback结尾再20词/13访问/1RETAB通过，record+118/128/130自产、版本3函数表S+FBD8、status0真实回8E570。此链继承7A604显式完整模板输入。
 下一假设：新source首次DT的父地址属性可自然传递至73698之后layout。复用新DT每侧自身CPU/栈/内存，按header/entropy/workspace/range/image/armio/CTRR/layout顺序运行到88A78，输入移动的node只经真实lookup；若已知CPU/有序访问/全RAM或源码地址绑定分歧则保留第一分歧。
 源b5f47d6已提交。恢复包20261214-sptm-sart-source-properties-map-return.tar.gz保存161文件/3048958B原文/1694355B压缩，含source五属性、earlier subtree CPU和SART解析/翻译/既有映射/回调返回两端，保留两个已修驱动失败scope，依赖此前j717ap-io-sart及gxf-guarded包。打包无guest/C执行。
+贯通后继假设：新source layout88A78接库存/reserve/commit后，既有regions/TTBR context/relocation真实指令将重定位自己的DT，再于896A8仅发布原模板sart/cpus/defaults尾部。为新输入加显式parent参数，DT原节点保留，source serializer只验证自己CPU的树。预计第二DT/CPU0 lookup匹配；所有新访问/寄存器/栈/页表/全RAM必须独立相等，旧通过scope不重执行。
+SART runtime-dispatch真实64词/25访问/9动作通过，8E570→8A3F8，owner函数表登记handler8EFC8 flags2，context+418=8，真实X0=5。新局部PACIZA/XPACI适配分别用自己CPU和绑定word，保留模板分支。下一描述符5B670将再调8E4C0。
+新source-cpu后继runner已参数化regions/context/relocate及CPU资源writer/allocator/初始化/十CPU栈的parent选择，准备一次运行受新DT属性影响的路径；既有默认scope及已通过输入不重跑。

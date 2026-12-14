@@ -76,5 +76,5 @@
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
-- SPTM guarded/21页inventory及原缩减树缺项路径已确认；独立完整模板SART链现经reg285C50000→ranges翻译PA485C50000→三页既有映射VAFFFFFE004A348000→版本3函数表/RETAB8E570，187+16021+368+757+20词通过。新73670 source发布五项父地址属性后1226词/628访问到73698；另896A8先发sart/cpus/defaults分支5705词/1385访问通过。下一接新source→layout→CPU，运行态ADT/原机硬件/AP交接待；证据sptm_io_ranges.md及Q/sptm-entry-slot-cpu/{io-source-tree,io-boot-tree,io-owner/sart}。
+- SPTM guarded/21页inventory及原缩减树缺项路径已确认；独立完整模板SART链经reg285C50000→ranges翻译PA485C50000→三页映射VAFFFFFE004A348000→版本3函数表/RETAB8E570，再64词登记dispatcher8EFC8/context8并真返回8A3F8；187+16021+368+757+20+64词匹配。新73670 source五项父地址属性后1226词/628访问到73698；另896A8先发sart/cpus/defaults分支5705词/1385访问通过。下一接新source→layout→CPU及下一descriptor；运行态ADT/硬件/AP交接待；证据sptm_io_ranges.md和Q/sptm-entry-slot-cpu/。
 - 只检查新增/改变行为，保存现场并推送私有分支；保留用户资料/环境，不刷写、不真实利用、不未经授权发布。
