@@ -101,7 +101,7 @@ def bind_tunables(k, out, rows, defaults):
     return (tw | dw | cw | lw, td | dd | cd | ld, cold), declarations
 
 
-def run(out, lib, bound, pair, *, missing_register=None):
+def run(out, lib, bound, pair, *, missing_register=None, missing_memory=None):
     words, decoded, cold = bound
     co = out / "C-v1"
     co.mkdir(parents=True, exist_ok=True)
@@ -118,7 +118,10 @@ def run(out, lib, bound, pair, *, missing_register=None):
     else:
         compressed(out / "input.json.gz", tc)
         target = dispatch.original(tc, words, decoded, limit=150000)
-    if missing_register is None:
+    if missing_memory is not None:
+        pc, address, width = missing_memory
+        expected = (1, pc, [[1, pc, address, width]])
+    elif missing_register is None:
         expected = (0, tc["stop_pc"], [])
     else:
         word = int.from_bytes(words[missing_register], "little")

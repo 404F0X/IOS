@@ -118,3 +118,26 @@ Existing results are cached; no older passed scopes are re-executed.
 
 The remaining resource boundary is actual pmap bootstrap at `8141ACC`;
 AuxKC construction remains its own earlier conditional dependency.
+
+## Original CPU6 caller continuation
+
+`pmap_bootstrap_arm_vm_tail.inc` connects the structured algorithm to
+the retained CPU6 Context. `pmap_bootstrap_arm_layout_check.py` resumes
+each actor's own BootKC result at 8150F60. It adds only the missing
+original cold AuxKC header/base declarations and output backing.
+
+This current input executes 47 original instructions and 20 ordered
+memory beats before the exact read at 81510E8, VA10/8B. Its
+SPTMArgs carrier is FFFFFE00079D8E68 and field +60 is zero. Both actors
+publish topology pointer 7A65238, kva_active=1, memory statistics and
+kernel bounds before that read. The full RAM, known/opaque CPU, SP,
+signed LR and architecture comparison passes at this partial boundary.
+The checker records `continuation_complete=false`; these 47 instructions
+do not cover the later SPTM/TXM image scans.
+
+Saved input/guest/C/checks are under
+`Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection/arm-init/layout/vm-tail`.
+The next dependency is the current SPTM producer of the debug header and
+the Args+60 publication/copy into this AP carrier. The older independent
+`sptm_debug_header` component uses S=FFFFFFF027000000 and an explicit
+software ABI; its pointer is not an address in the current SPTM domain.

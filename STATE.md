@@ -71,7 +71,7 @@
 ## 当前假设与下一个实验
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新物理入口走到893A4，真实88618合并连续BootArgs和AVAILABLE为7137页，qsort排序11区/27比较/14交换，逐页守恒；双DSB及当前TTBR0读取通过。证据Q/sptm-entry-slot-tables/regions/C-v1/{checks,ordering/checks}.json。
-- 21G93 两树629PTD/线程/kvtophys及请求14/19到GENTER前；CPU6组合树cpumask=64、RTC24MHz，startup累计LOCKS810，arm-init经timer/cpu/processor/maxmem进VM，15段4732词/1255访存（含8路对照与caller来源）见29f4e2c。新同栈Mach-O→KC修正→保护→BootKC四段20281词/5381访存通过，454632B适用RAM含80B符号，SP7E7E40；TrustCache PA3000180000→VA40180000，AuxKC头0，五BootKC范围/7页，停8150F60。证据Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection/arm-init/layout及arm_vm_layout.md；下一接同栈VM尾段，真机寄存器/登记返回/原生映射/88IO待。
+- 21G93 两树629PTD/线程/kvtophys及请求14/19到GENTER前；CPU6树cpumask=64/RTC24MHz，startup排序后810回调，arm-init经timer/cpu/processor/maxmem进VM，15段4732词/1255访存见29f4e2c。同栈布局/KC修正/保护/BootKC四段20281词/5381访存、454632B适用RAM匹配；SP7E7E40，TrustCache PA3000180000→VA40180000，AuxKC头0，五范围/7页。源fbc45f6、恢复包20261214-xnu-cpu6-macho-protection-bootkc.tar.gz/37文件1921979B；推送fd25d60。尾段47词/20访存在81510E8读VA10/8B共同停止，AP载体79D8E68+60=0。证据arm_vm_{layout,offsets}.md及Q/pmap-bootstrap-defaults/phystokv/zero/thread/cpu-entries/linear/cpu-selection/arm-init/layout；下一接当前SPTM debug_header producer和Args+60复制，真机寄存器/登记返回/原生映射/88IO待。
 - VFS/APFS继续真实allocator/metadata zone/B-tree及formatter回链；原生volume/container仍需其typed producer。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 

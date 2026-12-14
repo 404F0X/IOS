@@ -1913,3 +1913,5 @@ entropy首次C-positive暴露真实环境适配缺陷：父write先提交Reader�
 新保护阶段1669词/510访存全部匹配，PA3000180000→VAFFFFFE0040180000，AuxKC存在而头0，保护区间6F00000..A8CC000，认证返回8150E04。
 新BootKC阶段3547词/848访存全部匹配，五范围/7页，454632B适用RAM含80B符号，仍SP7E7E40停8150F60。末LR保留FFA6FE0008150E94签名，末RETAB事件认证为FFFFFE0008150E94，修正原先把LR当未签名地址的附加断言后直接复用原输出完成统计。
 本轮四段新增20281词/5381访存均接同一个CPU6调用栈，下一从8150F60衔接普通VM尾段与pmap调用。
+假设：当前SPTMArgs载体的debug_header字段为0，普通VM尾段应先发布拓扑指针/内存统计，再在81510E8读VA10/8B停下；原C和机器码应保留同一栈、signed LR和全RAM。若实际输入已提供有效debug_header则排除此缺口，继续原SPTM/TXM头扫描。
+同栈VM尾段47词/20访存匹配，在81510E8读VA10/8B，当前AP Args载体79D8E68的+60值0；原C同SP/有类型RAM/架构一致，continuation_complete=false。下一接当前物理SPTM主线的debug_header生产和Args+60复制，旧SPTM debug_header组件的FFFFFFF027000000域按独立ABI保留。

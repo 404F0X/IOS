@@ -21,6 +21,9 @@ PROTECTION_MUTABLE = [(B + 0x7AD5490, 8), (B + 0x79D9018, 0x38),
                       (B + 0x79D9068, 8), (B + 0x79D9078, 8)]
 BOOTKC_MUTABLE = [(B + 0xABEB8A8, 88), (B + 0x7A65470, 4),
                   (B + 0x7A65478, 8), (B + 0xAB81D98, 4)]
+TAIL_MUTABLE = [(B + 0xABEBB68, 8), (B + 0x79D89DC, 4), (B + 0xAB9A148, 8),
+                (B + 0xABA2AC0, 8), (B + 0x7AD5210, 0x60), (B + 0x7A92D38, 8),
+                (B + 0x7A91C78, 8)]
 
 
 def bind(k, out, start, end, mutable):
@@ -168,6 +171,31 @@ def run_bootkc(k, root, parent, out, lib):
     sequence.finish(out, report)
 
 
+def run_tail(k, root, parent, out, lib):
+    if (out / "C-v1/checks.json").exists():
+        return
+    pair = arm.resume_pair(parent, B + 0x8150F60, B + 0x8141ACC,
+                           "CPU6 arm_vm_init suffix before SPTM/TXM debug headers")
+    out.mkdir(parents=True, exist_ok=True)
+    words, decoded, cold = clock.bind(k, out, [(B + 0x8150F60, B + 0x8151298)],
+        [*TAIL_MUTABLE, (B + 0x79D9050, 16)],
+        ["osfmk/arm64/sptm/arm_init_sptm.c:1726-1777", "arm_vm_offsets.c"])
+    sequence.fill_mutable(pair, cold, TAIL_MUTABLE)
+    target, own, report = sequence.run(out, lib, (words, decoded, cold), pair,
+                                       missing_memory=(B + 0x81510E8, 0x10, 8))
+    cells = memory(own["blocks"])
+    args = arm.number(cells, B + 0x7AD54B0)
+    assert arm.number(cells, args + 0x60) == 0
+    assert arm.number(cells, B + 0xABEBB68) == B + 0x7A65238
+    assert arm.number(cells, B + 0x79D89DC, 4) == 1
+    assert arm.number(cells, B + 0xABA2AC0) == 0x20000000
+    assert own["state"]["cpu"]["sp"] == pair[1]["sp"]
+    report.update(continuation_complete=False, missing="SPTMArgs.debug_header",
+                  carrier=hex(args), field=hex(args + 0x60), value=0,
+                  stopped_read=dict(pc=hex(B + 0x81510E8), address="0x10", bytes=8))
+    sequence.finish(out, report)
+
+
 def main():
     root, k = clock.arguments()
     out = root / "arm-init/layout"
@@ -179,6 +207,7 @@ def main():
     run_fileset(k, root, out / "kernel-member", out / "fileset", lib)
     run_protection(k, root, out / "fileset", out / "protection", lib)
     run_bootkc(k, root, out / "protection", out / "bootkc", lib)
+    run_tail(k, root, out / "bootkc", out / "vm-tail", lib)
 
 
 if __name__ == "__main__":
