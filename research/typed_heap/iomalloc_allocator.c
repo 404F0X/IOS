@@ -179,11 +179,28 @@ int iomalloc_zone_cache_reference(const mapper_bus*bus,U entry,const U arguments
     service_table_invoke_fn invoke,void*opaque,iomalloc_allocator_result*r){
     if(!r)return 4;
     memset(r,0,sizeof(*r));
-    if(entry!=B+0x8088eb0){r->status=5;r->stop=entry;return 5;}
+    if(entry!=B+0x8088eb0&&entry!=B+0x8026c54){r->status=5;r->stop=entry;return 5;}
     Host h={.b=bus,.r=r,.invoke=invoke,.opaque=opaque,.consume_cache=1};
     if(setjmp(h.escape))return (int)r->status;
     if(!bus||!arguments){r->status=4;r->stop=entry;r->missing=entry;return 4;}
-    zalloc(&h,arguments[0],arguments[1],arguments[2],ret);
+    if(entry==B+0x8088eb0){
+        zalloc(&h,arguments[0],arguments[1],arguments[2],ret);
+        return (int)r->status;
+    }
+    kalloc(&h,arguments,ret);
+    /* 8026D8C: common small allocation. A page-end element with slack
+     * needs page metadata before its final address can be published. */
+    r->returned=0;
+    U element=r->value2;
+    if(!r->value)halt(&h,4,0x8026e38,B+0x8026e38,0);
+    U length=(r->flags&0x300)?element:arguments[1];
+    U rounded=length<=16?16:(length+15)&~UINT64_C(15);
+    if(!((r->value+element)&0x3fff) && element!=rounded)
+        halt(&h,4,0x8026dd4,B+0x8026dd4,0);
+    if(r->flags&0x100)r->value|=get(&h,0x8026e04,r->zone+0xb4,4);
+    r->value2=length;
+    r->returned=1;
+    r->stop=ret;
     return (int)r->status;
 }
 int iomalloc_allocator_invoke(void*opaque,const service_table_call*call,service_table_callee_result*out){

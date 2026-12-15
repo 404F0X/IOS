@@ -17,7 +17,10 @@ typedef struct {
  * the copy status at A7E1014, with the caller still holding the root.
  * A7E1014 consumes x0 = copy status, x19 = tree, x26 = hint slot, x28 =
  * held leaf. It releases the non-final reference and returns to A79E8CC.
- * Private helper spills use the profile-7 ABI. */
+ * A79E8CC drops x26's outer reference and selects record decoding or
+ * workspace cleanup based on the saved read status. A79E914 allocates
+ * and publishes the type-4 record at *x19 before A79E92C. Private helper spills
+ * use the profile-7 ABI. */
 int apfs_query_reference(const mapper_bus *,mapper_word entry,
     const mapper_word x[31],mapper_word sp,unsigned profile,
     const upl_context_free_cpu *,apfs_query_result *);

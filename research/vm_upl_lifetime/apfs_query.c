@@ -1,9 +1,11 @@
 /* APFS xattr query workspace and tree selection, 21G93. */
 #include "apfs_query.h"
+#include "apfs_string.h"
 #include "mount_initialize.h"
 #include "object_unlock.h"
 #include "../typed_heap/iomalloc_allocator.h"
 #include <setjmp.h>
+#include <stdatomic.h>
 #include <string.h>
 
 typedef mapper_word U;
@@ -28,7 +30,8 @@ static _Noreturn void boundary(Host *h,U pc){
     stop(h,4,pc,pc,0);
 }
 
-static U read_at(Host *h,U pc,U address,unsigned width){
+static U read_at(void *host,U pc,U address,unsigned width){
+    Host *h=host;
     U value=0;
     if(!h->bus || !h->bus->read ||
        !h->bus->read(h->bus->opaque,pc,address,width,&value))
@@ -366,7 +369,48 @@ static void read_hit(Host *h,const U x[31],U search){
     h->out->stop=K(a7e1014);
 }
 
-/* A7F2F14, mode 5. Last-reference handling takes a separate ownership path. */
+static void relinquish_owner(Host *h,U state){
+    U word=read_at(h,K(802879c),state,8);
+    if(word==UINT64_MAX)boundary(h,K(8028818));
+    if((word&UINT64_C(0x5000000000))==UINT64_C(0x5000000000))boundary(h,K(8028838));
+    U thread=0;
+    if(!h->bus->action || !h->bus->action(h->bus->opaque,MAPPER_MRS,K(80287b4),
+                                         UINT64_C(0xd538d088),&thread))
+        stop(h,3,K(80287b4),UINT64_C(0xd538d088),0);
+    h->out->actions++;
+    U tid=read_at(h,K(80287b8),thread+0x4a0,4);
+    for(;;){
+        if((word&0xfffff)!=tid)boundary(h,K(8028858));
+        U observed=read_at(h,K(80287dc),state,8);
+        if(observed==word){
+            write_at(h,K(80287dc),state,8,word&UINT64_C(0xffffff5ffff00000));
+            if(word&(UINT64_C(1)<<37))boundary(h,K(80287f8));
+            return;
+        }
+        word=observed;
+    }
+}
+
+static void release_cached_root(Host *h,U tree,U owner){
+    U flags=read_at(h,K(a7f2f7c),tree+0x10,8);
+    if(flags&0xc)boundary(h,K(a7f2f88));
+    if(flags&UINT64_C(0xc00000000))boundary(h,K(a7f2fa4));
+    if(!(flags&UINT64_C(0x80000008)) &&
+       read_at(h,K(a7f2fc4),tree+0x24,2)!=13 &&
+       !(read_at(h,K(a7f2fd0),tree+0x20,1)&1)){
+        (void)read_at(h,K(802dcd0),owner+0xfa,2);
+        boundary(h,K(802dcd4));
+    }
+    (void)read_at(h,K(a7f2ffc),tree+0x70,8);
+    (void)read_at(h,K(a7f3000),tree+0x24,4);
+    (void)read_at(h,K(a7f3000),tree+0x28,4);
+    U status=read_at(h,K(a7f3008),tree+0x20,4);
+    write_at(h,K(a7f3008),tree+0x20,4,status);
+    relinquish_owner(h,read_at(h,K(a7f316c),tree+0x18,8));
+    if(status&1)boundary(h,K(a7f3178));
+}
+
+/* A7F2F14, mode 5. The last CAS replaces the high count with a thread owner. */
 static void release_shared_ref(Host *h,U tree){
     U owner=read_at(h,K(a7f2f3c),tree,8);
     if(!read_at(h,K(a7f2f3c),tree+8,8))
@@ -380,15 +424,22 @@ static void release_shared_ref(Host *h,U tree){
                                          UINT64_C(0xd538d088),&thread))
         stop(h,3,K(80282d4),UINT64_C(0xd538d088),0);
     h->out->actions++;
-    (void)read_at(h,K(80282d8),thread+0x4a0,4);
+    U tid=read_at(h,K(80282d8),thread+0x4a0,4)&0xfffff;
     word=read_at(h,K(80282e0),state,8);
     for(;;){
         if(!(word>>40))boundary(h,K(802839c));
         if(word&0xfffff)boundary(h,K(802835c));
-        if((word>>40)==1)boundary(h,K(8028328));
-        U observed=read_at(h,K(8028348),state,8);
+        int last=(word>>40)==1;
+        U pc=last?K(8028334):K(8028348);
+        U observed=read_at(h,pc,state,8);
         if(observed==word){
-            write_at(h,K(8028348),state,8,word-(UINT64_C(1)<<40));
+            U next=word-(UINT64_C(1)<<40);
+            if(last)next=(next&UINT64_C(0xffffff7ffff00000))|tid;
+            write_at(h,pc,state,8,next);
+            if(last){
+                atomic_thread_fence(memory_order_acquire); /* 80283D0 DMB ISHLD */
+                release_cached_root(h,tree,owner);
+            }
             return;
         }
         word=observed;
@@ -418,6 +469,73 @@ static void finish_lookup(Host *h,const U x[31]){
     h->out->stop=K(a79e8cc);
 }
 
+static void dispatch_xattr(Host *h,U pc,U table,U tag,U target){
+    if(!tag || tag>14)boundary(h,pc);
+    int32_t offset=(int32_t)read_at(h,pc,table+4*(tag-1),4);
+    U next=pc+4+(U)(int64_t)offset;
+    if(next!=target)boundary(h,next);
+}
+
+static U allocate_record(Host *h,U size){
+    U args[4]={K(7f71250)|1,size,0x1f1004,0};
+    iomalloc_allocator_result child;
+    iomalloc_zone_cache_reference(h->bus,K(8026c54),args,K(a79fa44),NULL,NULL,&child);
+    h->out->reads+=child.reads;
+    h->out->writes+=child.writes;
+    h->out->actions+=child.actions;
+    if(child.status || !child.returned){
+        h->out->pending=child.pending;
+        stop(h,child.status?child.status:4,child.stop,child.missing,child.width);
+    }
+    if(!child.value)boundary(h,K(a79fa5c));
+    U charged=read_at(h,K(a79fa54),K(ae14de0),8);
+    write_at(h,K(a79fa54),K(ae14de0),8,charged+size);
+    return child.value;
+}
+
+/* A79F53C builds a distinct allocation with the name immediately followed
+ * by the unaligned xattr payload. The compact key's top nibble is the type. */
+static void decode_record(Host *h,const U x[31],U sp){
+    U key=x[21],value=x[25];
+    U key_size=read_at(h,K(a79e914),sp+0x18,4);
+    U value_size=read_at(h,K(a79e914),sp+0x1c,4);
+    check_key(h,key,key_size);
+    if(value && (value_size<4 || read_at(h,K(a7a0404),value+2,2)>value_size-4))
+        boundary(h,K(a7a05e4));
+    U tag=read_at(h,K(a79f5a4),key,8)>>60;
+    dispatch_xattr(h,K(a79f5cc),K(a7a0284),tag,K(a79f628));
+    if(!value)boundary(h,K(a79f57c));
+    U size=24+read_at(h,K(a79f630),key+8,2);
+    size+=read_at(h,K(a79f638),value+2,2);
+    if(size>UINT16_MAX)boundary(h,K(a79f57c));
+    dispatch_xattr(h,K(a79f7c4),K(a7a02bc),tag,K(a79f8d0));
+    U record=allocate_record(h,size);
+    U packed=read_at(h,K(a79fc40),key,8);
+    write_at(h,K(a79fc48),record+8,8,packed&UINT64_C(0x0fffffffffffffff));
+    tag=packed>>60;
+    write_at(h,K(a79fc50),record,1,tag);
+    write_at(h,K(a79fc58),record+1,1,1);
+    write_at(h,K(a79fc5c),record+2,2,size);
+    dispatch_xattr(h,K(a79fc7c),K(a7a0308),tag,K(a79fdac));
+    U capacity=read_at(h,K(a79fdb0),key+8,2);
+    write_at(h,K(a79fdb4),record+0x14,2,capacity);
+    U name_bytes=apfs_string_length(h,read_at,key+10)+1;
+    if(name_bytes<capacity)copy_small(h,record+24,key+10,name_bytes);
+    else if(capacity){
+        copy_small(h,record+24,key+10,capacity-1);
+        write_at(h,K(812602c),record+24+capacity-1,1,0);
+    }
+    U flags=read_at(h,K(a79fdc8),value,2);
+    write_at(h,K(a79fdcc),record+0x10,4,flags);
+    U payload=read_at(h,K(a79fdd0),value+2,2);
+    write_at(h,K(a79fdd4),record+0x16,2,payload);
+    U name=read_at(h,K(a79fdd8),record+0x14,2);
+    copy_small(h,record+24+name,value+4,payload);
+    write_at(h,K(a79e928),x[19],8,record);
+    h->out->value=record;
+    h->out->stop=K(a79e92c);
+}
+
 int apfs_query_reference(const mapper_bus *bus,U entry,const U x[31],U sp,
                          unsigned profile,const upl_context_free_cpu *cpu,
                          apfs_query_result *out){
@@ -434,6 +552,12 @@ int apfs_query_reference(const mapper_bus *bus,U entry,const U x[31],U sp,
     else if(entry==K(a7d9c88))search_leaf(&h,x);
     else if(entry==K(a7e13a4))read_hit(&h,x,sp);
     else if(entry==K(a7e1014))finish_lookup(&h,x);
+    else if(entry==K(a79e914))decode_record(&h,x,sp);
+    else if(entry==K(a79e8cc)){
+        release_shared_ref(&h,x[26]);
+        out->value=(uint32_t)x[0];
+        out->stop=out->value?K(a79e8dc):K(a79e914);
+    }
     else boundary(&h,entry);
     return 0;
 }

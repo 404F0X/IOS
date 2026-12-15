@@ -72,7 +72,7 @@
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新lock-regs分支库存539780词，表2577598访问/149518事件/13287个不同物理页，区域11区16375页。二次DT、CPU0及十核栈后20564B设备树、88条I/O范围；范围表216891词、SART、NVMe均通过。UAT回调5959词，四棵静态子树三处完整。组合配置入口与两种长度复制独立通过。证据Q/sptm-boot-region-transition-live/{lock-regs-io,dt-config-services}。
 - AP CPU6/pmap_data5988词已过，仍8727330缺IO表；XNU24972906词/source GENTER1+维护5/SPTM133词已闭合，594F8 mask0真实拒绝94A64。X28=10000000由I/O89F14自产mem_size，需8AC2C/8AC3C/8AC44恢复outer-frame回74FC4；新增74FC4..75084的49词C仅绑定/编译。750F8→8ED24原登记mask2仍待该真实main连接；证据sptm_xnu_startup.md、sptm_main_io_return.h。
-- VFS/APFS 旧 sample 外层 ENOATTR。新 ResourceFork 样本经桶13、显式空 vnode 与缓存库存、47→33 字节键、显式根叶查询，取回 52 字节记录并返回 A79E8CC，引用 2→1。已有名称表独立接 type8 到 A709750。见 apfs_vnode_prepare.md、Q/sptm-boot-region-transition-live/apfs-query-return。下一接外层最后一次引用释放和记录解码→追加；非缓存树、原生空 vnode 8089564、分配、挂载待接。
+- VFS/APFS 旧 sample 外层 ENOATTR。ResourceFork 的显式根叶、根类型 13 与缓存输入下，已连通树引用归零、解码 95 字节记录、归还工作区和键、格式化与原空 vnode 发布到 81A3FA0，线程持两锁。见 apfs_vnode_prepare.md、Q/sptm-boot-region-transition-live/apfs-query-vnode。下一接同侧 UBC/挂载队列→type8；非缓存树、原生空 vnode 8089564、分配、挂载待接。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办

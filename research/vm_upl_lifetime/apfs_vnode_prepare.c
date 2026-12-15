@@ -1,5 +1,6 @@
 /* 21G93 APFS source-inode producer. Native allocations retain their real ABI. */
 #include "apfs_vnode_prepare.h"
+#include "apfs_string.h"
 #include "object_lock.h"
 #include "ubc_setsize.h"
 #include "../typed_heap/iomalloc_allocator.h"
@@ -51,15 +52,11 @@ static void lock_inode(H*h,U lock,U resume){
  if(r.status||!r.returned){h->r->pending=r.pending;stop(h,r.status?r.status:4,r.stop,r.missing,r.width);}
 }
 /* Actual SIMD strlen read order, including its image-resident mask tables. */
+static U string_read(void *host,U pc,U address,unsigned width){
+    return rd(host,pc,address,width);
+}
 static U length(H*h,U src){
- U aligned=src&~UINT64_C(15),v;unsigned char data[16],indices[16],mask[16];
- for(unsigned j=0;j<2;j++){v=rd(h,K(7fc68d0),aligned+j*8,8);for(unsigned z=0;z<8;z++)data[j*8+z]=(unsigned char)(v>>(z*8));}
- for(unsigned j=0;j<2;j++){v=rd(h,K(7fc68d8),K(7fc6800)+j*8,8);for(unsigned z=0;z<8;z++)indices[j*8+z]=(unsigned char)(v>>(z*8));}
- for(unsigned j=0;j<2;j++){v=rd(h,K(7fc68e4),K(7fc6810)-(src&15)+j*8,8);for(unsigned z=0;z<8;z++)mask[j*8+z]=(unsigned char)(v>>(z*8));}
- for(unsigned j=0;j<16;j++)data[j]|=mask[j];
- for(;;){unsigned best=255;for(unsigned j=0;j<16;j++){unsigned a=(data[j]?255:0)|indices[j];if(a<best)best=a;}
-  if(best!=255)return aligned-src+best;
-  aligned+=16;for(unsigned j=0;j<2;j++){v=rd(h,K(7fc68f0),aligned+j*8,8);for(unsigned z=0;z<8;z++)data[j*8+z]=(unsigned char)(v>>(z*8));}}
+    return apfs_string_length(h,string_read,src);
 }
 static void metadata(H*h,U volume,U objectid,U tree,U key,U filename,U out){
  U s=h->sp-0x70;wr(h,K(a79e694),s+8,8,0);

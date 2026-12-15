@@ -15,7 +15,9 @@ typedef struct {
 int iomalloc_allocator_reference(const mapper_bus*,mapper_word entry,
     const mapper_word arguments[4],mapper_word return_pc,
     service_table_invoke_fn,void*,iomalloc_allocator_result*);
-/* 8088EB0 with actual allocated/free magazine inventory. Reuses the strict
+/* 8088EB0 or its 8026C54 small allocation caller with explicit magazine
+ * inventory. The latter returns X1 = selected length and stops before
+ * page-end adjustment when that path needs metadata. Reuses the strict
  * prefix, then consumes a slot, updates statistics and preemption, and
  * executes the 7FC6720 zero scan. X0/value is the consumed pointer and
  * X1/value2 is its zone size. Slow paths retain their real calls/stops.

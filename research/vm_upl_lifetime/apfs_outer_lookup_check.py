@@ -67,11 +67,11 @@ def query_reference(lib,c):
 
 
 def stage(out,name,cases,words,lib,reference,end,*,missing=None,private_end=SP,stack_pcs=(),
-          retired_stack=None,original=prior.raw):
+          retired_stack=None,original=prior.raw,pending=False):
     folder = out/name
     folder.mkdir(parents=True,exist_ok=True)
     for a,c in cases.items():
-        c.update(name=name,return_sentinel=ctor.END if missing else end)
+        c.update(name=name,return_sentinel=ctor.END if missing or pending else end)
         compressed(folder/f'{a}-input.json.gz',c)
     t = original(cases['target'],*words)
     compressed(folder/'target.json.gz',t)
@@ -87,10 +87,13 @@ def stage(out,name,cases,words,lib,reference,end,*,missing=None,private_end=SP,s
         for row in (t,g):
             for _,_,addr,width,_ in row['accesses']:
                 dead.difference_update(range(addr,addr+width))
-    cells,count = select.compare_memory(t,g,(ctor.STACK,private_end),stack_pcs=stack_pcs,
-                                         dead_bytes=dead)
+    compare = select.compare if pending else select.compare_memory
+    cells,count = compare(t,g,(ctor.STACK,private_end),stack_pcs=stack_pcs,dead_bytes=dead)
     assert t['stop']==g['stop']==end
-    assert t['strict']==([[1,end,*missing]] if missing else [])
+    if pending:
+        assert t['strict']==[[4,end,end,0]]
+    else:
+        assert t['strict']==([[1,end,*missing]] if missing else [])
     save(folder/'checks.json',dict(words=t['instructions'],accesses=count,stop=hex(end),
                                    strict=t['strict'],retired_untouched=sorted(dead)))
     return {'target':t,'C':g},cells

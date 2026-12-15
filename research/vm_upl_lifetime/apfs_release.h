@@ -10,6 +10,8 @@ typedef struct {
 
 /* 21G93 ordinary file creation, software profile 7. A70980C releases the
  * scratch pointer at SP+78, A709834 releases the type-4 record in X27.
+ * A79E73C releases the query key (x27, size x24, name length x23),
+ * preserving x0 and selecting publication or the error epilogue.
  * Also accepts the actual function entries A79DAB8, 85ED510, 85ED578 and
  * 80271B4 with their native X0..X2 arguments and X30 return address.
  * Private software frames/PAC are excluded; persistent accesses retain

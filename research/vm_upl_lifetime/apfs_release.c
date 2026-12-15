@@ -167,7 +167,12 @@ int apfs_release_reference(const mapper_bus*bus,U entry,const U x[31],U sp,
     if(profile!=7)stop(&h,3,entry,profile,0);
     if(!x)boundary(&h,entry);
     U ret=x[30];
-    if(entry==K(a70980c)){
+    if(entry==K(a79e73c)){
+        add(&h,K(a79e750),K(ae14de0),0-x[23]-25);
+        kfree(&h,K(7f70f80)|1,x[27],x[24],K(a79e768));
+        out->value=x[0];
+        ret=(uint32_t)x[0]?K(a79e794):K(a79e76c);
+    }else if(entry==K(a70980c)){
         U rec=x[24],p=rd(&h,K(a709810),sp+0x78,8);
         if(p){
             add(&h,K(a709824),K(ae14de0),0-UINT64_C(1024));

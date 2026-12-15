@@ -104,8 +104,8 @@ def compare_memory(t, g, private=None, *, stack_pcs=(), retired_lr=None, dead_by
     return cells, len(left)
 
 
-def compare(t, g, private=None):
-    cells, count = compare_memory(t, g, private)
+def compare(t, g, private=None, **kwargs):
+    cells, count = compare_memory(t, g, private, **kwargs)
     assert t['status'] == 4
     original, call = t['pending'][-1], g['result']['pending']
     for key in ('pc', 'target', 'return_pc'):
