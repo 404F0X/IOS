@@ -46,6 +46,13 @@ static void mtxinit(H*h,U address,U group){
  U flags=rd(h,K(802bc24),group+4,4);if(flags>>31)refgroup(h,K(802bc2c),group);
 }
 static void run(H*h,U entry,const U x[31]){
+ if(entry==K(802d334)){
+  rwinit(h,x[0],x[1],x[2]);
+  h->r->value=x[0];
+  h->r->stop=x[30];
+  h->r->returned=1;
+  return;
+ }
  if(entry==K(802d294)){
   (void)rd(h,K(802760c),K(7ad6fe0),8);
   (void)rd(h,K(802760c),K(7ad6fe8),8);

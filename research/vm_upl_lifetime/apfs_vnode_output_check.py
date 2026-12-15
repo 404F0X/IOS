@@ -43,6 +43,7 @@ def next_outer(c,actor,old,entry,sp,end):
         x = list(c['registers'])
         if entry==B+0xa708db0:
             x[19],x[20],x[21],x[23],x[24] = old['result']['value'],x[5],x[3],x[1],x[0]
+            x[29] = sp+0x90
         else:
             x[23] = old['result']['value']
     if entry==B+0xa708db0:

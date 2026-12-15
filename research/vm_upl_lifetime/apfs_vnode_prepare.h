@@ -33,4 +33,8 @@ typedef struct {
 int apfs_vnode_prepare_reference(const mapper_bus*,mapper_word entry,
  const mapper_word registers[31],mapper_word sp,mapper_word return_pc,
  unsigned profile,service_table_invoke_fn,void*,apfs_vnode_prepare_result*);
+/* A709840 inner return and A708DE4 ordinary outer success. X0, X19..X30
+ * and SP are in/out; the remaining caller-saved registers are unspecified. */
+int apfs_vnode_return_reference(const mapper_bus*,mapper_word entry,
+ mapper_word registers[31],mapper_word *sp,unsigned profile,apfs_vnode_prepare_result*);
 #endif

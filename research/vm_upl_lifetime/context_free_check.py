@@ -178,7 +178,7 @@ class CPUProfile(C.Structure):
 class CleanupResult(C.Structure):
  _fields_=[('release',Result),('registers',U*31)]+[(n,U)for n in'valid_registers sp value stop missing width'.split()]+[('status',C.c_uint),('returned',C.c_uint)]
 
-def zva_original(c,words,decoded):
+def zva_original(c,words,decoded,*,end=None):
  """Reuse the executor, execute real Unicorn DC, normalize its byte probes.
 
  The MMU ZVA component already defines atomic preflight followed by unique
@@ -208,11 +208,13 @@ def zva_original(c,words,decoded):
                     memory[a+j]=b;accesses.append(['w',pc,a+j,1,'00']);zva_seen.add(a+j)
         else:
             memory.update((a+j,b)for j,b in enumerate(data));accesses.append(['w',pc,a,n,data.hex()])""")
- ns=dict(original.__globals__);ns['geometry']=geometry;exec(compile(text,__file__+':actual-DC-adapter','exec'),ns)
+ ns=dict(original.__globals__);ns['geometry']=geometry
+ if end is not None:ns['RETURN']=end
+ exec(compile(text,__file__+':actual-DC-adapter','exec'),ns)
  raw=dict(c,blocks=[dict(address=p['address'],data=bytes.fromhex(p['data']))for p in c['blocks']])
  return ns['original'](raw,words,decoded)
 
-def zva_reference(lib,c):
+def zva_reference(lib,c,*,component=None):
  cells=memory(c['blocks']);accesses=[];strict=[];events=[];calls=[];errors=[]
  @Read
  def read(_,pc,a,n,out):
@@ -237,8 +239,12 @@ def zva_reference(lib,c):
  @Invoke
  def invoke(_,ptr,out):
   q=ptr.contents;calls.append(plain(q));r=out.contents;r.status=4;r.stop=q.target;r.missing=q.target;r.returned=0;return 0
- bus=Bus(None,read,read,write,action);r=CleanupResult();p=c['cpu_profile'];cpu=CPUProfile(p['dczid_el0'],p['zva_el1_allowed'],zva,None)
- lib.upl_context_free_cleanup_reference(C.byref(bus),(U*31)(*c['registers']),c['sp'],C.byref(cpu),invoke,None,C.byref(r))
+ bus=Bus(None,read,read,write,action);p=c['cpu_profile'];cpu=CPUProfile(p['dczid_el0'],p['zva_el1_allowed'],zva,None)
+ if component is None:
+  r=CleanupResult()
+  lib.upl_context_free_cleanup_reference(C.byref(bus),(U*31)(*c['registers']),c['sp'],C.byref(cpu),invoke,None,C.byref(r))
+ else:
+  r=component(bus,cpu)
  return dict(result=plain(r),accesses=accesses,architecture_events=events,strict=strict,calls=calls,errors=errors,
   blocks=[dict(address=p['address'],data=bytes(cells[p['address']+j]for j in range(len(bytes.fromhex(p['data'])))).hex())for p in c['blocks']])
 

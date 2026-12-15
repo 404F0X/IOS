@@ -215,6 +215,39 @@ static void output_vnode(Host *h,const U x[31],U sp) {
     h->out->stop=K(a709528);
 }
 
+static void release_source(Host *h,const U x[31],U sp) {
+    U debug=rd(h,K(a70952c),K(7f64f90),8);
+    if(rd(h,K(a709530),debug,4)&UINT32_C(0xfffffff7))boundary(h,K(a70953c));
+    U lock=rd(h,K(a709578),sp+0x70,8);
+    uint32_t count=(uint32_t)rd(h,K(a70957c),x[25]+0x144,4);
+    wr(h,K(a709584),x[25]+0x144,4,count+1u);
+    unlock_exclusive(h,lock);
+    if((uint32_t)x[21])boundary(h,K(a709590));
+    U vnode=rd(h,K(a7095ac),x[26],8);
+    if(vnode && x[24] && (rd(h,K(a7095b8),x[24]+0x10,1)&2))
+        h->out->stop=K(a7095c0);
+    else
+        h->out->stop=K(a70980c);
+}
+
+int apfs_source_inode_reference(const mapper_bus *bus,U entry,const U x[31],
+    U sp,unsigned profile,apfs_hash_lookup_result *out) {
+    if(!out)return 4;
+    memset(out,0,sizeof(*out));
+    Host h={.bus=bus,.out=out};
+    if(setjmp(h.escape))return (int)out->status;
+    if(!x)boundary(&h,entry);
+    if(profile!=7)stop(&h,3,entry,profile,0);
+    if(entry==K(a709248)){
+        U lock=x[25]+0xa0;
+        wr(&h,K(a70924c),sp+0x70,8,lock);
+        lock_bucket(&h,lock,K(a709254));
+        out->stop=K(a709254);
+    }else if(entry==K(a709528))release_source(&h,x,sp);
+    else boundary(&h,entry);
+    return 0;
+}
+
 int apfs_output_vnode_reference(const mapper_bus *bus,const U x[31],
     U sp,unsigned profile,apfs_hash_lookup_result *out) {
     if(!out)return 4;

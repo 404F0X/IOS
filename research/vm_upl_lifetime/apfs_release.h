@@ -1,0 +1,23 @@
+#ifndef APFS_RELEASE_H
+#define APFS_RELEASE_H
+#include "context_free.h"
+
+typedef struct {
+    service_table_call pending;
+    mapper_word value, stop, missing, width, reads, writes, actions;
+    unsigned status, returned;
+} apfs_release_result;
+
+/* 21G93 ordinary file creation, software profile 7. A70980C releases the
+ * scratch pointer at SP+78, A709834 releases the type-4 record in X27.
+ * Also accepts the actual function entries A79DAB8, 85ED510, 85ED578 and
+ * 80271B4 with their native X0..X2 arguments and X30 return address.
+ * Private software frames/PAC are excluded; persistent accesses retain
+ * their exact PCs. Missing slab/heap/CPU state stops strictly, preserving
+ * every preceding accounting write and zero. DC ZVA has no implicit CPU.
+ * Interior entries finish at A709840; returned means that boundary was
+ * reached, rather than execution of the enclosing function's epilogue. */
+int apfs_release_reference(const mapper_bus *, mapper_word entry,
+    const mapper_word x[31], mapper_word sp, unsigned profile,
+    const upl_context_free_cpu *, apfs_release_result *);
+#endif

@@ -323,8 +323,17 @@ static void stream_attached(H *h){
     register_resource(h);
 }
 
+static void save_frame(H *h,U pc,U base,U lr){
+    for(unsigned i=0;i<5;i++){
+        unsigned r=28-2*i;
+        pair(h,pc+4*i,base+16*i,h->x[r],h->x[r-1]);
+    }
+    pair(h,pc+20,base+0x50,h->x[29],lr);
+}
+
 static void outer_start(H *h){
     U sp=h->sp-0xa0;
+    save_frame(h,K(a708c94),sp+0x40,h->x[30]);
     wr(h,K(a708cb4),sp+0x20,4,h->x[4]);
     pair(h,K(a708cc8),sp+0x28,0,0);
     wr(h,K(a708ccc),h->x[2],8,0);
@@ -342,6 +351,7 @@ static void outer_call(H *h){
     U flags=rd(h,K(a708dc0),sp+0x20,4);
     wr(h,K(a708dc4),sp,4,flags);
     U workspace=sp-0x210;
+    save_frame(h,K(a709058),sp-0x60,K(a708de4));
     wr(h,K(a70908c),workspace+0x80,8,h->x[23]);
     (void)rd(h,K(a709098),sp+0x10,8);
     wr(h,K(a7090a0),workspace+0x198,8,0);
@@ -349,6 +359,47 @@ static void outer_call(H *h){
     zero(h,K(a7090ac),workspace+0x150,32);
     h->r->value=h->x[19];
     h->r->stop=K(a7090b4);
+}
+
+static void restore_frame(H *h,U pc,U base,U x[31]){
+    x[29]=rd(h,pc,base+0x50,8);
+    x[30]=rd(h,pc,base+0x58,8);
+    for(unsigned i=1;i<=5;i++){
+        unsigned r=18+2*i;
+        U address=base+0x50-16*i;
+        x[r]=rd(h,pc+4*i,address,8);
+        x[r-1]=rd(h,pc+4*i,address+8,8);
+    }
+}
+
+int apfs_vnode_return_reference(const mapper_bus *bus,U entry,U x[31],U *sp,
+                                unsigned profile,apfs_vnode_prepare_result *r){
+    if(!r)return 4;
+    memset(r,0,sizeof(*r));
+    H h={.b=bus,.r=r,.profile=profile};
+    if(setjmp(h.j))return (int)r->status;
+    if(!x || !sp)boundary(&h,entry);
+    if(profile!=7)stop(&h,3,entry,profile,0);
+    if(entry==K(a709840)){
+        x[0]=x[23];
+        *sp+=0x1b0;
+        restore_frame(&h,K(a709848),*sp,x);
+        *sp+=0x60;
+    }else if(entry==K(a708de4)){
+        if((uint32_t)x[0])boundary(&h,K(a708fac));
+        if(rd(&h,K(a708de8),*sp+0x27,1))boundary(&h,K(a708f3c));
+        x[26]=0;
+        x[0]=rd(&h,K(a709008),*sp+0x28,8);
+        if(x[0])boundary(&h,K(a709010));
+        x[0]=rd(&h,K(a709014),*sp+0x38,8);
+        if(x[0])boundary(&h,K(a70901c));
+        restore_frame(&h,K(a709024),*sp+0x40,x);
+        *sp+=0xa0;
+    }else boundary(&h,entry);
+    r->value=x[0];
+    r->stop=x[30];
+    r->returned=1;
+    return 0;
 }
 
 static void run(H*h,U entry){

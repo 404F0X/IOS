@@ -25,4 +25,8 @@ int apfs_hash_publish_reference(const mapper_bus *,mapper_word entry,
  * value is the reloaded v_data at the interior stop A709528. */
 int apfs_output_vnode_reference(const mapper_bus *,const mapper_word x[31],
     mapper_word sp,unsigned profile,apfs_hash_lookup_result *);
+/* A709248 saves and acquires the source lock. A709528 consumes that
+ * saved slot and selects inline data (A7095C0) or cleanup (A70980C). */
+int apfs_source_inode_reference(const mapper_bus *,mapper_word entry,
+    const mapper_word x[31],mapper_word sp,unsigned profile,apfs_hash_lookup_result *);
 #endif
