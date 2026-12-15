@@ -103,8 +103,9 @@ def original(c,words,decoded):
             pending.append(dict(pc=original_callsite(trace,decoded,lr),target=pc,return_pc=lr,arguments=[machine.reg_read(r)for r in GPR[:8]]));break
         op,args=decoded[pc];word=int.from_bytes(words[pc],'little');trace.append(pc)
         if op=='mrs':
-            known='tpidr_el1'in c['architecture'];event=dict(kind=8,pc=pc,operand=word,known=known)
-            if known:event['value']=c['architecture']['tpidr_el1']
+            register=args.rsplit(',',1)[-1].strip()
+            known=register in c['architecture'];event=dict(kind=8,pc=pc,operand=word,known=known)
+            if known:event['value']=c['architecture'][register]
             events.append(event)
             if not known:status=3;missing=word;break
             machine.reg_write(GPR[word&31],event['value']);machine.reg_write(ar.UC_ARM64_REG_PC,pc+4)

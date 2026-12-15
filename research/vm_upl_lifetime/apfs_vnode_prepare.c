@@ -422,10 +422,18 @@ int apfs_vnode_return_reference(const mapper_bus *bus,U entry,U x[31],U *sp,
         *sp+=0x1b0;
         restore_frame(&h,K(a709848),*sp,x);
         *sp+=0x60;
-    }else if(entry==K(a708de4) || entry==K(a709020)){
-        if(entry==K(a708de4)){
-            if((uint32_t)x[0])boundary(&h,K(a708fac));
-            if(rd(&h,K(a708de8),*sp+0x27,1))boundary(&h,K(a708f3c));
+    }else if(entry==K(a708de4) || entry==K(a708f4c) || entry==K(a709020)){
+        if(entry!=K(a709020)){
+            if(entry==K(a708f4c)){
+                x[27]=x[0];
+                if((uint32_t)x[21] && (rd(&h,K(a708f54),*sp+0x20,4)&2))
+                    boundary(&h,K(a708f5c));
+                wr(&h,K(a708fb4),x[19],8,x[27]);
+                if(rd(&h,K(a708fb8),x[22]+0x98,1)&0x18)boundary(&h,K(a708fc4));
+            }else{
+                if((uint32_t)x[0])boundary(&h,K(a708fac));
+                if(rd(&h,K(a708de8),*sp+0x27,1))boundary(&h,K(a708f3c));
+            }
             x[26]=0;
             x[0]=rd(&h,K(a709008),*sp+0x28,8);
             if(x[0])boundary(&h,K(a709010));

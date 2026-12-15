@@ -1,5 +1,6 @@
-/* Ordinary APFS registration: A79BE74..A79BED4 and empty A79B9E4 lookup. */
+/* APFS fsnode lookup and registration on the ordinary named-stream path. */
 #include "apfs_hash_lookup.h"
+#include "vnode_getwithvid.h"
 #include "object_lock.h"
 #include "object_unlock.h"
 #include "mount_initialize.h"
@@ -60,14 +61,39 @@ static void request_node(Host *h) {
     h->out->stop=typed.stop;
     memset(&h->out->pending,0,sizeof(h->out->pending));
 }
-static void require_empty_bucket(Host *h,uint32_t sum) {
+/* Both callers pass W5=0. X4 distinguishes a named fork from an unnamed
+ * lookup. The name was classified before the shared lock was taken. */
+static U find_node(Host *h,U volume,uint32_t volume_id,U id,unsigned kind,U name) {
+    uint32_t sum=volume_id+(uint32_t)id;
     U table=rd(h,K(a79ba0c),K(ae14d48),8);
     U mask=rd(h,K(a79ba18),K(ae14d44),4);
-    U bucket=rd(h,K(a79ba20),table+((sum&mask)<<3),8);
-    if(bucket)boundary(h,K(a79ba28));
+    U node=rd(h,K(a79ba20),table+((sum&mask)<<3),8);
+    for(;node;node=rd(h,K(a79bac0),node+0x10,8)){
+        U candidate_volume=rd(h,K(a79ba44),node+0x28,4);
+        if(!candidate_volume)boundary(h,K(a79baf0));
+        if(rd(h,K(a79ba4c),node+8,8)!=id)continue;
+        if(rd(h,K(a79ba58),node,1)!=kind || candidate_volume!=volume_id)continue;
+        U flags=rd(h,K(a79ba68),node+0x2c,4);
+        if(flags&0x20){
+            if(!(flags&2))boundary(h,K(a79bb3c));
+            return node;
+        }
+        if(kind!=3)return node;
+        if(id<=0x190){
+            U vnode=rd(h,K(a79ba80),node+0x20,8);
+            U mount=vnode?rd(h,K(81d0fb4),vnode+0xd8,8):0;
+            if(mount && mount!=rd(h,K(a79ba90),volume+0x370,8))continue;
+        }
+        flags=rd(h,K(a79ba9c),node+0x2c,4);
+        if(!!(flags&8)==!!name)return node;
+    }
+    return 0;
 }
 
-static void lookup_bucket(Host *h,const U x[31],U hash) {
+static U unlock_exclusive(Host *h,U lock);
+static U vector_lock(Host *h,U index,U pc);
+
+static U lookup_bucket(Host *h,U node,U name,U volume,U hash,U ret) {
     U divisor=(U)(int64_t)(int32_t)rd(h,K(a79be80),K(ae14d08),4);
     U quotient=divisor?hash/divisor:0;
     U remainder=hash-quotient*divisor;
@@ -75,14 +101,19 @@ static void lookup_bucket(Host *h,const U x[31],U hash) {
     U index=(U)(int64_t)(int32_t)(uint32_t)remainder;
     U lock=rd(h,K(a79be9c),locks+(index<<3),8);
     lock_bucket(h,lock,K(a79bea4));
-    U volume_id=rd(h,K(a79bea4),x[19]+0x28,4);
-    U object_id=rd(h,K(a79bea8),x[19]+8,8);
-    (void)rd(h,K(a79beac),x[19],1);
-    /* BEBC calls A79B9E4(volume,volume_id,id,type,name,0).
-     * The empty-bucket branch does not consume volume or name memory. */
-    require_empty_bucket(h,(uint32_t)(volume_id+object_id));
+    U volume_id=rd(h,K(a79bea4),node+0x28,4);
+    U object_id=rd(h,K(a79bea8),node+8,8);
+    U kind=rd(h,K(a79beac),node,1);
+    if(find_node(h,volume,volume_id,object_id,kind,name)){
+        unlock_exclusive(h,vector_lock(h,index,K(a79bfcc)));
+        h->out->value=0x11;
+        h->out->returned=1;
+        h->out->stop=ret;
+        return index;
+    }
     /* BAD0 returns NULL, BEC0 branches through BECC to BED4. */
     request_node(h);
+    return index;
 }
 int apfs_hash_lookup_reference(const mapper_bus *bus,const U x[31],
     unsigned profile,apfs_hash_lookup_result *out) {
@@ -93,7 +124,7 @@ int apfs_hash_lookup_reference(const mapper_bus *bus,const U x[31],
         if(!x)boundary(&h,K(a79be74));
         if(profile!=7)stop(&h,3,K(a79be74),profile,0);
         U mask=rd(&h,K(a79be74),x[24]+0xd44,4);
-        lookup_bucket(&h,x,x[8]&mask);
+        lookup_bucket(&h,x[19],x[20],x[21],x[8]&mask,x[30]);
     }
     return (int)out->status;
 }
@@ -111,7 +142,7 @@ static U vector_lock(Host *h,U index,U pc) {
     return rd(h,pc+4,vector+8*index,8);
 }
 
-static void unlock_bucket(Host *h,U lock,unsigned exclusive) {
+static U unlock_bucket(Host *h,U lock,unsigned exclusive) {
     upl_object_unlock_result child;
     upl_object_unlock_reference(h->bus,lock,exclusive?K(802e91c):K(802e8c8),1,NULL,NULL,&child);
     h->out->reads+=child.reads;
@@ -122,10 +153,11 @@ static void unlock_bucket(Host *h,U lock,unsigned exclusive) {
         stop(h,child.status ? child.status : 4,child.stop,child.missing,child.width);
     }
     if(child.value!=(exclusive?2u:1u))boundary(h,exclusive?K(802e934):K(802e8e0));
+    return child.value;
 }
 
-static void unlock_exclusive(Host *h,U lock) {
-    unlock_bucket(h,lock,1);
+static U unlock_exclusive(Host *h,U lock) {
+    return unlock_bucket(h,lock,1);
 }
 
 static unsigned resource_fork(Host *h,U name,U sp) {
@@ -142,7 +174,45 @@ static unsigned resource_fork(Host *h,U name,U sp) {
     return !(uint32_t)cmp.value;
 }
 
-static void shared_lookup(Host *h,uint32_t sum,U sp) {
+static void drop_hold(Host *h,U vnode) {
+    uint32_t count=rd(h,K(819e1d8),vnode+0xb4,4);
+    wr(h,K(819e1d8),vnode+0xb4,4,count-1);
+    if((int32_t)count<=0)boundary(h,K(819e490));
+    if(rd(h,K(819e1e8),K(abed448),4) && count==1 &&
+       (rd(h,K(819e1f8),vnode+0x57,1)&1) &&
+       (rd(h,K(819e200),vnode+0x58,2)&0x10))boundary(h,K(819e214));
+}
+
+static U acquire_vnode(Host *h,U node,U index,U volume,U id) {
+    U flags=rd(h,K(a79b850),node+0x2c,4);
+    if(flags&2)boundary(h,K(a79b858));
+    if(flags&0x20)boundary(h,K(a79b9c8));
+    U vnode=rd(h,K(a79b8f8),node+0x20,8);
+    U vid=rd(h,K(81d0fa8),vnode+0x74,4);
+    U count=rd(h,K(81a19f0),vnode+0xb4,4);
+    wr(h,K(81a19f0),vnode+0xb4,4,count+1);
+    if(count==INT32_MAX)boundary(h,K(81a1a0c));
+    unlock_bucket(h,vector_lock(h,index,K(a79b914)),0);
+    apfs_hash_lookup_result acquired;
+    vnode_getwithvid_reference(h->bus,vnode,vid,K(a79b92c),7,&acquired);
+    h->out->reads+=acquired.reads;
+    h->out->writes+=acquired.writes;
+    h->out->actions+=acquired.actions;
+    if(acquired.status || !acquired.returned){
+        h->out->pending=acquired.pending;
+        stop(h,acquired.status?acquired.status:4,acquired.stop,acquired.missing,acquired.width);
+    }
+    drop_hold(h,vnode);
+    if((uint32_t)acquired.value)return 0;
+    U mount=rd(h,K(81d0fb4),vnode+0xd8,8);
+    if(mount!=rd(h,K(a79b944),volume+0x370,8))boundary(h,K(a79b950));
+    U data=rd(h,K(81d10b4),vnode+0xe0,8);
+    if(rd(h,K(a79b98c),data+8,8)!=id)boundary(h,K(a79b998));
+    return vnode;
+}
+
+static U shared_lookup(Host *h,U volume,uint32_t volume_id,U id,U name,U sp) {
+    uint32_t sum=volume_id+(uint32_t)id;
     U hash=sum&rd(h,K(a79b7fc),K(ae14d44),4);
     U count=(U)(int64_t)(int32_t)rd(h,K(a79b808),K(ae14d08),4);
     U index=(U)(int64_t)(int32_t)(count?hash%count:hash);
@@ -157,8 +227,10 @@ static void shared_lookup(Host *h,uint32_t sum,U sp) {
         h->out->pending=child.pending;
         stop(h,child.status?child.status:4,child.stop,child.missing,child.width);
     }
-    require_empty_bucket(h,sum);
+    U node=find_node(h,volume,volume_id,id,3,name);
+    if(node)return acquire_vnode(h,node,index,volume,id);
     unlock_bucket(h,vector_lock(h,index,K(a79b8e4)),0);
+    return 0;
 }
 
 int apfs_outer_lookup_reference(const mapper_bus *bus,const U x[31],U sp,
@@ -170,7 +242,14 @@ int apfs_outer_lookup_reference(const mapper_bus *bus,const U x[31],U sp,
     if(!x)boundary(&h,K(a708d90));
     if(profile!=7)stop(&h,3,K(a708d90),profile,0);
     U volume_id=rd(&h,K(a708d90),x[25]+0x3a8,4);
-    if(resource_fork(&h,x[23],sp))shared_lookup(&h,(uint32_t)(volume_id+x[26]),sp);
+    if(resource_fork(&h,x[23],sp)){
+        U vnode=shared_lookup(&h,x[25],volume_id,x[26],x[23],sp);
+        if(vnode){
+            out->value=vnode;
+            out->stop=K(a708f4c);
+            return 0;
+        }
+    }
     out->value=rd(&h,K(a708da8),sp+0x38,8);
     out->stop=out->value?K(a708db0):K(a708df4);
     return 0;
@@ -194,10 +273,8 @@ static void change_owner(Host *h,U gate,unsigned acquire) {
     if(old!=expected)boundary(h,acquire ? K(8031a58) : K(8031b74));
 }
 
-static void publish(Host *h,const U x[31]) {
-    U gate=x[0],node=x[19],index=x[23];
+static void publish(Host *h,U gate,U node,U name,U index,U ret) {
     if(!gate)boundary(h,K(a79bf94));
-    if(x[22]!=K(ae14000) || x[24]!=K(ae14000))boundary(h,K(a79bed8));
     U used=rd(h,K(a79beec),K(ae14de0),8);
     wr(h,K(a79beec),K(ae14de0),8,used+32);
     wr(h,K(a79bef0),node+0x30,8,gate);
@@ -213,19 +290,26 @@ static void publish(Host *h,const U x[31]) {
     flags=rd(h,K(a79bf1c),node+0x2c,4);
     if((flags&0x22)==0x20)boundary(h,K(a79c0bc));
     U kind=rd(h,K(a79bf34),node,1);
-    flags=(flags&~UINT64_C(8))|((kind==3 && x[20]) ? 8 : 0);
+    flags=(flags&~UINT64_C(8))|((kind==3 && name) ? 8 : 0);
     wr(h,K(a79bf50),node+0x2c,4,flags);
     U table=rd(h,K(a79bf58),K(ae14d48),8);
     U volume=rd(h,K(a79bf5c),node+0x28,4);
     U id=rd(h,K(a79bf60),node+8,4);
     U mask=rd(h,K(a79bf68),K(ae14d44),4);
     U slot=table+8*((id+volume)&mask);
-    if(rd(h,K(a79bf74),slot,8))boundary(h,K(a79bf7c));
-    wr(h,K(a79bfbc),node+0x10,8,0);
+    U first=rd(h,K(a79bf74),slot,8);
+    if(first){
+        if(rd(h,K(a79bf7c),first+0x18,8)!=slot)boundary(h,K(a79bff4));
+        wr(h,K(a79bf88),node+0x10,8,first);
+        wr(h,K(a79bf8c),first+0x18,8,node+0x10);
+    }else{
+        wr(h,K(a79bfbc),node+0x10,8,0);
+    }
     wr(h,K(a79bfc4),slot,8,node);
     wr(h,K(a79bfc8),node+0x18,8,slot);
     unlock_exclusive(h,vector_lock(h,index,K(a79bfcc)));
-    h->out->stop=K(a7098f4);
+    h->out->value=0;
+    h->out->stop=ret;
     h->out->returned=1;
 }
 
@@ -244,7 +328,7 @@ static void finish(Host *h,U node) {
         (void)vector_lock(h,index,K(a79c140));
         change_owner(h,rd(h,K(a79c148),node+0x30,8),0);
     }
-    unlock_exclusive(h,vector_lock(h,index,K(a79c150)));
+    h->out->value=unlock_exclusive(h,vector_lock(h,index,K(a79c150)));
     h->out->stop=K(a709984);
 }
 
@@ -325,9 +409,24 @@ int apfs_hash_publish_reference(const mapper_bus *bus,U entry,const U x[31],
     if(setjmp(h.escape))return (int)out->status;
     if(!x)boundary(&h,entry);
     if(profile!=7)stop(&h,3,entry,profile,0);
-    if(entry==K(a79be7c))lookup_bucket(&h,x,x[8]);
-    else if(entry==K(a79bed8))publish(&h,x);
-    else if(entry==K(a7098f4)){
+    if(entry==K(a79be30)){
+        if(rd(&h,K(a79be54),x[1]+0x18,8))boundary(&h,K(a79c030));
+        U volume_id=rd(&h,K(a79be5c),x[1]+0x28,4);
+        if(!volume_id)boundary(&h,K(a79c07c));
+        uint32_t sum=volume_id+rd(&h,K(a79be68),x[1]+8,4);
+        U mask=rd(&h,K(a79be74),K(ae14d44),4);
+        U index=lookup_bucket(&h,x[1],x[2],x[0],sum&mask,x[30]);
+        if(!out->returned)publish(&h,out->value,x[1],x[2],index,x[30]);
+    }else if(entry==K(a79be7c)){
+        lookup_bucket(&h,x[19],x[20],x[21],x[8],x[30]);
+    }else if(entry==K(a79bed8)){
+        if(x[22]!=K(ae14000) || x[24]!=K(ae14000))boundary(&h,entry);
+        publish(&h,x[0],x[19],x[20],x[23],K(a7098f4));
+    }else if(entry==K(a79c0d8)){
+        finish(&h,x[0]);
+        out->stop=x[30];
+        out->returned=1;
+    }else if(entry==K(a7098f4)){
         if((uint32_t)x[0])boundary(&h,K(a7098f8));
         finish(&h,x[28]);
     }else boundary(&h,entry);

@@ -130,8 +130,12 @@ def size(args,words,lib):
     cases = {a:resume(args.output/'append',a,growth.END,INNER) for a in ACTORS}
     for c in cases.values():
         assert c['registers'][26:29]==[VP,data.RECORD,NODE]
-        assert value(memory(c['blocks']),VP+0x90)==0xcccccccccccccccc
-        put(c,VP+0x90,0)
+        listeners = value(memory(c['blocks']),VP+0x90)
+        if c.get('stock_vnode'):
+            assert listeners==0
+        else:
+            assert listeners==0xcccccccccccccccc
+            put(c,VP+0x90,0)
         c.update(empty_listener_list=True)
     pair,m = stage(args.output,'size',cases,words,lib,prepare.reference,HASH)
     expected_size = int.from_bytes(data.STREAM[8:16],'little')

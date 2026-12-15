@@ -20,7 +20,7 @@ SPANS = [(0xa79be74,0xa79bed8),(0x802dc10,0x802dcbc),(0xa79b9e4,0xa79ba28),
 
 def build(out):
     path = out/'lookup.so'
-    units = ['apfs_hash_lookup','object_lock','object_unlock','abort_finish','abort_range',
+    units = ['apfs_hash_lookup','vnode_getwithvid','object_lock','object_unlock','abort_finish','abort_range',
              'error_completion','mount_initialize','page_release','delayed_queue','delayed_work',
              '../vm_bootstrap/macho_query',
              '../typed_heap/iomalloc_type',

@@ -6,8 +6,9 @@
  * Profile 7 uses the project's serialized, inactive-PAuth function ABI.
  * The result slot is the outer caller's SP+38. The ordinary under-capacity
  * path executes vfs_context_current, takes/releases vnode_list_mtx and
- * reaches the real typed-zone allocator with flags 0x8004. Allocation,
- * recycling, pressure/sleep, or contended paths retain their exact stops.
+ * takes a stocked zone slot with flags 0x8004, derives v_id from the
+ * timer, and publishes a VBAD vnode at A708E00. Refill, recycling,
+ * pressure/sleep and contended paths retain their exact stops.
  * Private callee frames below SP are excluded from this function ABI.
  * X0..X30 are input registers at A708DF4. Only actual success sets returned.
  */

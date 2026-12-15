@@ -11,13 +11,15 @@ typedef struct {
 /* Ordinary registration prefix at 21G93 A79BE74, software profile 7.
  * Input x8=id+volume_id, x19=fsnode, x20=attribute name, x21=volume,
  * x24=AE14000. Acquires the actual initialized bucket rwlock and performs
- * the real empty hash-bucket lookup. BED4 requests IOMallocTypeImpl with
+ * the bucket lookup. An existing node returns EEXIST. BED4 requests IOMallocTypeImpl with
  * declaration 7F6D970; its allocator dependencies execute on this same Bus.
- * Missing bytes/actions and nonempty/unsupported paths stop strictly.
+ * Missing bytes/actions and unsupported paths stop strictly.
  * Private stack spills and PAC are covered by the function ABI. */
 int apfs_hash_lookup_reference(const mapper_bus *, const mapper_word x[31],
     unsigned profile, apfs_hash_lookup_result *);
-/* A79BE7C takes the masked bucket in X8 and returns the gate in value at
+/* A79BE30 takes volume, candidate and name in X0-X2 and returns at LR.
+ * A79C0D8 finishes registration of X0, also returning at LR.
+ * A79BE7C takes the masked bucket in X8 and returns the gate in value at
  * A79BED8 when the typed view and its cache have supplied storage.
  * A79BED8 takes that 32-byte allocation in X0 and returns to A7098F4.
  * A7098F4 consumes the returned errno and X28, finishing at A709984. */
@@ -32,7 +34,8 @@ int apfs_output_vnode_reference(const mapper_bus *,const mapper_word x[31],
 int apfs_source_inode_reference(const mapper_bus *,mapper_word entry,
     const mapper_word x[31],mapper_word sp,unsigned profile,apfs_hash_lookup_result *);
 /* A708D90: X23 attribute name, X25 volume, X26 source ID. A miss
- * returns the saved empty-vnode pointer in value at A708DF4 or A708DB0. */
+ * returns the saved empty-vnode pointer in value at A708DF4 or A708DB0.
+ * A hit returns the referenced vnode in value at A708F4C. */
 int apfs_outer_lookup_reference(const mapper_bus *,const mapper_word x[31],
     mapper_word sp,unsigned profile,apfs_hash_lookup_result *);
 #endif

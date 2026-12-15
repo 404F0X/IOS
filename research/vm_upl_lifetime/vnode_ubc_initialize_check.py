@@ -96,9 +96,13 @@ def start(parent, actor, size_override, *, stack=SP):
         x[8], x[21], x[24] = result['result']['vtype'], vnode, result['result']['params']
         c.update(registers=x, sp=c['sp']-0xf0)
     c.update(blocks=result['blocks'], entry=END, return_sentinel=ctor.END, native_allocations=False,
-             software_inputs=['empty vnode union cleared before UBC attachment'])
+             software_inputs=[])
     assert c['sp'] == stack and c['registers'][21] == VNODE
-    put(c, VNODE+0x78, 0)
+    if c.get('stock_vnode'):
+        assert value(memory(c['blocks']),VNODE+0x78)==0
+    else:
+        put(c, VNODE+0x78, 0)
+        c['software_inputs'].append('empty vnode union cleared before UBC attachment')
     if size_override is not None:
         put(c, c['registers'][24]+0x40, size_override)
         c['software_inputs'].append('explicit nonzero vnfs_filesize component input')

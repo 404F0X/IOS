@@ -30,6 +30,11 @@ def resume(parent,actor,entry,sp):
         frame = old['frame']
         assert frame['sp']==sp
         c.update(registers=frame['x'],initial_q=frame['q'],initial_nzcv=frame['nzcv']<<28)
+    elif 'frame' in old:
+        # A C return epilogue has restored its caller's entire saved frame.
+        frame = old['frame']
+        assert frame['sp']==sp and frame['pc']==entry
+        c['registers'] = frame['x']
     else:
         c['registers'][0] = old['result']['value']
     return c
