@@ -66,7 +66,7 @@ def start(args,words,lib):
     assert pair['target']['frame']['x'][19]==pair['C']['result']['value']==output.OUTPUT
 
 
-def select_source(args,words,lib,name,*,collision=False):
+def select_source(args,words,lib,name,*,collision=False,expect_absent=False):
     cases = {a:resume(args.output/'entry',a,outer.SELECT,SP) for a in ACTORS}
     for a,c in cases.items():
         x = c['registers']
@@ -79,6 +79,17 @@ def select_source(args,words,lib,name,*,collision=False):
             original = value(memory(c['blocks']),INODE+8)
             put(c,INODE+8,original+(1<<32))
             c.update(collision_bit=32)
+    if expect_absent:
+        pair,m = outer.stage(args.output,name,cases,words,lib,prepare.reference,outer.REJECT)
+        assert value(m,INODE+0x69,1)&0x80
+        for a,c in cases.items():
+            outer.advance(c,a,pair[a])
+            assert c['registers'][26]==93
+        result,m = outer.stage(args.output,'absent-return',cases,words,lib,
+                               returns.reference,ctor.END)
+        assert all(r['frame']['x'][0]==93 and r['frame']['sp']==SP+0xa0 for r in result.values())
+        assert value(m,output.OUTPUT)==0 and value(m,data.ACCOUNT)==cases['C']['mount_charge']
+        return
     pair,m = outer.stage(args.output,name,cases,words,lib,prepare.reference,outer.QUERY)
     assert pair['target']['frame']['x'][26]==pair['C']['result']['value']==value(m,INODE+8)
     assert value(m,SP+0x18)==INODE and value(m,SP+0x30)==INODE

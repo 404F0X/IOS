@@ -58,6 +58,10 @@ def inputs(args,a,extras):
         # Preserve the mounted run's existing stack guard and globals.
         cells = memory(c['blocks'])
         c['blocks'].extend(block for block in extras if block['address'] not in cells)
+        if c.get('decoded_inode'):
+            assert value(cells,ROOT+0x24,2)==13 and value(cells,ROOT+8)==CONTEXT
+            assert value(cells,ROOT+0xc0)==NODE and value(cells,NODE+0x24,4)==4
+            return c
         put(c,ROOT+0x24,13,2)
     else:
         c['blocks'].extend(extras)
@@ -133,9 +137,10 @@ def run(args):
     out.mkdir(parents=True,exist_ok=True)
     k = KC(args.kernel)
     lib = query.build(out)
-    words = select.source(k,out,SPANS)
     extras = fixture(k)
     initial = {a:inputs(args,a,extras) for a in ACTORS}
+    mixed = bool(initial['C'].get('decoded_inode'))
+    words = select.source(k,out,SPANS+[(0xa7a0388,0xa7a03e0)] if mixed else SPANS)
     shared = bool(initial['C'].get('shared_source'))
     assert all(bool(c.get('shared_source'))==shared for c in initial.values())
     ready,cells = query.stage(out,'descend',initial,words,lib,SEARCH,stack=ARG_PCS)
@@ -162,8 +167,9 @@ def run(args):
         variants[:0] = [('empty',[],0,0),('absent',left+right,2,0)]
     for name,rows,index,found in variants:
         cases = copy.deepcopy(initial)
-        for c in cases.values():
-            records(c,rows)
+        if not mixed:
+            for c in cases.values():
+                records(c,rows)
         pair,cells = query.stage(out,name,cases,words,lib,RETURN,stack=(0xa7d9e24,0xa7d9e3c))
         for row in pair.values():
             m = memory(row['blocks'])

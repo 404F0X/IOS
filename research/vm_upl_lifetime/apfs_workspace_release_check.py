@@ -65,9 +65,15 @@ def inventory(c,swapped):
     meta = root+((p>>14)&0xffffffff)*16
     cpu = value(cells,THREAD+0x1a0)
     assert value(cells,cpu,2)==0
+    reused = c.get('reused_scratch')
+    if reused:
+        assert value(cells,B+0x79d67b8,2)==8
+        assert value(cells,B+0x79d3ab0)<=reused<value(cells,B+0x79d3ab8)
     for a,n in [(B+0x79d3b18,8),(B+0x79d3ab0,16),(B+0x79d67b8,2),
                 (meta,2),(FREE_SLOTS,64)]:
         if c.get('shared_source') and a==B+0x79d3b18:
+            continue
+        if reused and a in (B+0x79d3ab0,B+0x79d67b8):
             continue
         ctor.add(c,a,n)
     for a,n,v in [(B+0x79d3b18,8,META_ROOT),(B+0x79d3ab0,8,p),
@@ -76,6 +82,13 @@ def inventory(c,swapped):
                   (query.CACHE+0x10,8,FREE_SLOTS),(query.CACHE+6,2,8 if swapped else 0)]:
         if c.get('shared_source') and a==B+0x79d3b18:
             continue
+        if reused:
+            if a==B+0x79d3ab0:
+                v = min(v,value(cells,a))
+            elif a==B+0x79d3ab8:
+                v = max(v,value(cells,a))
+            elif a==B+0x79d67b8:
+                continue
         put(c,a,v,n)
     c.update(native_zone_inventory=False,
              supplied='zone map bounds, metadata page, reciprocal, free magazine, capacity 8',

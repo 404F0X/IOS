@@ -72,7 +72,7 @@
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新lock-regs分支库存539780词，表2577598访问/149518事件/13287个不同物理页，区域11区16375页。二次DT、CPU0及十核栈后20564B设备树、88条I/O范围；范围表216891词、SART、NVMe均通过。UAT回调5959词，四棵静态子树三处完整。组合配置入口与两种长度复制独立通过。证据Q/sptm-boot-region-transition-live/{lock-regs-io,dt-config-services}。
 - AP CPU6/pmap_data5988词已过，仍8727330缺IO表；XNU24972906词/source GENTER1+维护5/SPTM133词已闭合，594F8 mask0真实拒绝94A64。X28=10000000由I/O89F14自产mem_size，需8AC2C/8AC3C/8AC44恢复outer-frame回74FC4；新增74FC4..75084的49词C仅绑定/编译。750F8→8ED24原登记mask2仍待该真实main连接；证据sptm_xnu_startup.md、sptm_main_io_return.h。
-- VFS/APFS 普通文件从缓存叶页读取 type 3 记录并挂载，回查 VID 999999958，APFS 9728。缺失路径已回到 A708EEC，errno 2、失效队列 1、gate 已归还、APFS 9272。见 apfs_vnode_prepare.md、20261215-apfs-enoent-dead-list-and-gate.tar.gz。下一接普通文件和 ResourceFork 共用根叶与库存。跨叶、容器与磁盘读取待接。
+- VFS/APFS 普通文件缺失返回 ENOENT，失效队列 1、gate 已归还、APFS 9272。混合根叶普通 inode＋ResourceFork 已挂载查询，0x8000 返回 ENOATTR；0x4000 共用挂载、根叶与 1024 字节槽至 A70938C，已取得 95 字节记录，APFS 11311。见 apfs_vnode_prepare.md、20261215-apfs-mixed-inode-and-resource-leaf.tar.gz。下一从 present/stream/publish/publish 接格式化、命名流挂载和回收，使用 reused_scratch 与交换后的槽。跨叶及磁盘读取待接。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办

@@ -83,6 +83,8 @@ def inputs(args,a,k):
     x = c['registers']
     assert [x[j] for j in (19,20,22,24,25,28)]==[QUERY_SP+8,prepare.VOLUME,0,data.KEY,1,GLOBAL]
     for addr in (B+0xa79ee4c,B+0xa79f51c):
+        if c.get('decoded_inode') and addr in memory(c['blocks']):
+            continue
         raw,proof = section(k,addr,4)
         c['blocks'].append(dict(address=addr,data=raw.hex(),source=proof))
     return c
@@ -174,6 +176,11 @@ def run(args):
     if not shared:
         stage(out,'uncached',cases,words,lib,B+0xa7cc660,missing=(B+0x7f64ef8,8))
     for c in cases.values():
+        if c.get('decoded_inode'):
+            m = memory(c['blocks'])
+            assert value(m,prepare.VOLUME+0x20b0)==ROOT
+            assert value(m,ROOT+0x18)==REF and value(m,REF)==0
+            continue
         ctor.add(c,ROOT,0x200)
         ctor.add(c,REF,8)
         put(c,prepare.VOLUME+0x20b0,ROOT)

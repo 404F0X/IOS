@@ -63,10 +63,26 @@ def descriptor_inventory(c):
                             (free.CACHE+4,2,1),(free.CACHE+8,8,free.SLOTS),
                             (free.SLOTS,8,NAME_DESC)]:
         put(c,address,v,width)
-    ctor.add(c,B+0xaba38a8,8)
+    if B+0xaba38a8 not in memory(c['blocks']):
+        ctor.add(c,B+0xaba38a8,8)
     assert value(memory(c['blocks']),B+0xaba38a8)==0
     c['descriptor_zone_inventory'] = dict(zone=zone,storage=NAME_DESC,bytes=16,
         stats=free.STATS,cache=free.CACHE,slots=free.SLOTS)
+
+
+def stock_stream_node(c):
+    if not c.get('decoded_inode'):
+        ctor.stock_node(c)
+        return
+    pool = c['fsnode_inventory']
+    m = memory(c['blocks'])
+    assert value(m,B+0xae14d20)==pool['view']
+    assert value(m,pool['stats'])==pool['slot_size']
+    assert value(m,pool['cache']+4,2)==value(m,pool['slots'])==0
+    ctor.add(c,ctor.NODE,pool['slot_size'])
+    put(c,pool['cache']+4,1,2)
+    put(c,pool['slots'],ctor.NODE)
+    c.update(explicit_fsnode_refill=ctor.NODE)
 
 
 def name_inventory(c):
@@ -165,7 +181,7 @@ def run(args):
     for c in cases.values():
         if shared:
             supplement(c,[b for b in raw['blocks'] if b['address'] not in (ctor.STACK,ctor.NODE)])
-            ctor.stock_node(c)
+            stock_stream_node(c)
         else:
             c.update(entry=ctor.POST,native_fsnode_storage=False)
             c['blocks'].extend(b for b in raw['blocks'] if b['address']!=ctor.STACK)
@@ -173,7 +189,8 @@ def run(args):
     built,cells = stage('new-node',ctor.END,init,ctor.cached_reference if shared else ctor.reference)
     if shared:
         pool = cases['C']['fsnode_inventory']
-        assert value(cells,pool['stats'])==pool['slot_size']
+        count = 2 if cases['C'].get('decoded_inode') else 1
+        assert value(cells,pool['stats'])==count*pool['slot_size']
         assert value(cells,pool['cache']+4,2)==value(cells,pool['slots'])==0
         assert value(cells,ACCOUNT)==cases['C']['mount_charge']+0x1a8
     assert value(cells,SP+0x28)==ctor.NODE and value(cells,SP+0x38)==VP

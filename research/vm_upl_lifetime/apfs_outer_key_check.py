@@ -42,8 +42,20 @@ def inputs(parent,a):
 def stock(c,k):
     # A single magazine per size class. Its free side stays attached
     # through the key and scratch release paths.
-    root = value(memory(c['blocks']),B+0x79d3b18)
-    for index,address,size in [(11,SCRATCH,1024),(2,data.KEY,48)]:
+    cells = memory(c['blocks'])
+    root = value(cells,B+0x79d3b18)
+    sizes = [(2,data.KEY,48)]
+    if c.get('decoded_inode'):
+        # The ordinary scan already returned its 1024-byte slot. The allocator
+        # swaps the magazines when the allocation side is empty.
+        slots = release.free.SLOTS+11*0x1000
+        scratch = value(cells,slots)
+        release.check_stocked_zone(cells,11,scratch,1024,returned=True)
+        ctor.add(c,release.free.CACHE+11*0x100+0x30,8)
+        c.update(reused_scratch=scratch)
+    else:
+        sizes.append((11,SCRATCH,1024))
+    for index,address,size in sizes:
         release.zone(c,root,index,address,size)
         ctor.add(c,address,size)
         put(c,release.free.CACHE+index*0x100+4,1,2)
@@ -67,7 +79,15 @@ def allocated(c,a,old,entry,sp,expected,index,size):
         c['registers'][30] = entry
     m = memory(c['blocks'])
     assert c['registers'][0]==expected
-    release.check_stocked_zone(m,index,expected,size)
+    if index==11 and c.get('reused_scratch'):
+        cache = release.free.CACHE+index*0x100
+        stats = release.free.STATS+index*0x100
+        slots = release.free.SLOTS+index*0x1000
+        assert value(m,stats)==2*size and value(m,stats+8)==size
+        assert value(m,cache+8)==slots and value(m,cache+0x10)==slots+0x100
+        assert value(m,cache+4,4)==value(m,slots)==value(m,slots+0x100)==0
+    else:
+        release.check_stocked_zone(m,index,expected,size)
     assert value(m,THREAD+0x1a8,4)==0 and value(m,release.IO_BYTES)==16+24+1024
     assert not any(m[expected+j] for j in range(size))
 
@@ -131,7 +151,7 @@ def run(args):
             stock(c,k)
         scratch,_ = stage('scratch',0xa7090b8)
         for a,c in cases.items():
-            allocated(c,a,scratch[a],prepare.POST,INNER,SCRATCH,11,1024)
+            allocated(c,a,scratch[a],prepare.POST,INNER,c.get('reused_scratch',SCRATCH),11,1024)
     elif shared:
         stage('scratch',0x8026d7c,0xab66288,8)
     else:
@@ -156,7 +176,8 @@ def run(args):
     else:
         request,cells = stage('query-request',0x8026c88,0x7f70f78,4,(0xa79e694,))
     assert value(cells,INNER+0xa0)==VP and value(cells,INNER+0x68)==OUTPUT
-    assert value(cells,INNER+0x70)==INODE+0xa0 and value(cells,INNER+0x78)==SCRATCH
+    assert value(cells,INNER+0x70)==INODE+0xa0
+    assert value(cells,INNER+0x78)==cases['C'].get('reused_scratch',SCRATCH)
     assert value(cells,INODE+0xac,4)==value(cells,THREAD+0x4a0,4)==0x1234
     charge = cases['C'].get('mount_charge',0)
     assert value(cells,THREAD+0x204,4)==1 and value(cells,data.ACCOUNT)==charge+464+1024

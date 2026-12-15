@@ -165,13 +165,14 @@ def scratch(args,k):
     assert value(m,allocator.IO_BYTES)==912
 
 
-def walk(args,k,lib):
+def walk(args,k,lib,*,scratch_parent=None,leaf_builder=inode_leaf):
     dest = args.output/'walk'
     dest.mkdir(exist_ok=True)
     words = select.source(k,dest,WALK)
-    cases,_ = continuation(args,'scratch',CONTINUE,ITER)
+    parent = scratch_parent or args.output/'scratch'
+    cases = {a:source.resume(parent,a,CONTINUE,ITER) for a in ACTORS}
     for c in cases.values():
-        inode_leaf(c,k)
+        leaf_builder(c,k)
     pair,m = stage(args,'walk',cases,words,lib,leaf.SEARCH,
         leaf.ARG_PCS+(0xa79e0c0,0xa7e1bec,0xa7e1190,0xa7e10d0))
     assert value(m,REF)==2<<40 and value(m,THREAD+0x204,4)==1
@@ -276,7 +277,12 @@ def decode(args,k,words,lib,records):
     pool = cases['C']['fsnode_inventory']
     assert value(m,pool['stats'])==432 and value(m,pool['cache']+4,2)==value(m,pool['slots'])==0
     assert pair['target']['frame']['x'][0]==pair['C']['result']['value']==INODE
-    cases,x = continuation(args,'allocate',DECODE,ITER-0xb0)
+    decode_allocated(args,words,records)
+
+
+def decode_allocated(args,words,records,*,cases=None):
+    if cases is None:
+        cases,_ = continuation(args,'allocate',DECODE,ITER-0xb0)
     pair,m = stage(args,'decode',cases,words,records,NEXT,
         (0xa79f584,0xa79f588,0xa7a0cc4,0xa7a0cfc),ref=reference)
     assert pair['target']['frame']['x'][0]==pair['C']['result']['value']==0
@@ -285,15 +291,17 @@ def decode(args,k,words,lib,records):
     assert value(m,query.data.ACCOUNT)==9304+912+424
 
 
-def release(args,k,words,lib,*,missing=False):
+def release(args,k,words,lib,*,missing=False,decoded_from='decode'):
     if missing:
         cases,x = continuation(args,'dispatch',END_SCAN,ITER)
         saved = load(args.output.parent/'walk/C-input.json.gz')['registers']
         x[19:30] = saved[19:30]
         x[26] = saved[0]
     else:
-        cases,x = continuation(args,'decode',NEXT,ITER)
-        x[19:30] = load(args.output/'record/C-input.json.gz')['registers'][19:30]
+        cases,x = continuation(args,decoded_from,NEXT,ITER)
+        caller = 'record' if decoded_from=='decode' else decoded_from
+        x[19:31] = load(args.output/caller/'C-input.json.gz')['registers'][19:31]
+        assert x[19:31]==cases['target']['registers'][19:31]
     expected = 9304 if missing else 9728
     pair,m = stage(args,'next',cases,words,lib,FREE,ITEM_PCS+(0xa79e0f0,),pending=True)
     assert pair['C']['result']['pending']['arguments'][:2]==[BUFFER,912]

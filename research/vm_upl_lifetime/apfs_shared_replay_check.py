@@ -36,7 +36,7 @@ def libraries(out):
     return lib,cache
 
 
-def begin(args,k):
+def begin(args,k,*,first=FIRST,expect_absent=False):
     out = args.output/'first'
     out.mkdir(parents=True,exist_ok=True)
     q = argparse.Namespace(output=out,caller=CALLER)
@@ -45,7 +45,8 @@ def begin(args,k):
     cases = {}
     for a in ACTORS:
         c = load(CALLER/f'{a}-input.json.gz')
-        previous = load(FIRST/f'{a}.json.gz')
+        previous = load(first/f'{a}.json.gz')
+        origin = load(first/f'{a}-input.json.gz')
         assert previous['stop']==ctor.END and not previous['status']
         c['blocks'].extend(b for b in previous['blocks'] if b['address']!=ctor.STACK)
         template = load(LIVE/'apfs-outer-lookup/resource'/f'{a}-input.json.gz')
@@ -53,12 +54,19 @@ def begin(args,k):
                            if b['address'] in (prepare.NAME,B+0x799ba38,B+0x7fc6940))
         m = memory(c['blocks'])
         assert value(m,ordinary.bucket(m))==INODE and value(m,INODE+0x20)==SOURCE
-        assert value(m,SOURCE+0x64,4)==1 and value(m,data.ACCOUNT)==9304
-        c.update(architecture={'tpidr_el1':THREAD},shared_source=True,source_link_origin=str(FIRST),
-                 volume_origin=str(FIRST),mount_charge=value(m,data.ACCOUNT))
+        charge = 9304
+        if origin.get('decoded_inode'):
+            charge += 424
+            c.update(decoded_inode=True,fsnode_inventory=origin['fsnode_inventory'],
+                     inode_origin=origin['inode_origin'])
+        assert value(m,SOURCE+0x64,4)==1 and value(m,data.ACCOUNT)==charge
+        c.update(architecture={'tpidr_el1':THREAD},shared_source=True,source_link_origin=str(first),
+                 volume_origin=str(first),mount_charge=charge)
         cases[a] = c
     outer.stage(out,'entry',cases,words,lib,prepare.reference,outer.SELECT)
-    hit.select_source(q,words,lib,'source')
+    hit.select_source(q,words,lib,'source',expect_absent=expect_absent)
+    if expect_absent:
+        return
     cases = hit.query_cases(q,'source')
     pair,m = outer.stage(out,'miss',cases,words,cache,outer.query_reference,outer.EMPTY)
     assert data.read_access(pair['C'],0xa79ba20)==INODE
