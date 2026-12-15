@@ -147,6 +147,7 @@ static U nanoseconds(Host *h,U th) {
     return hz ? (ticks%hz)*UINT64_C(1000000000)/hz : 0;
 }
 
+static void publish_empty(Host *h,U vp,U th,U slot);
 static void initialize_empty(Host *h,U vp,U th,U slot) {
     write_word(h,K(81a3de0),vp+0x10,8,0);
     write_word(h,K(81a3de0),vp+0x18,8,0xdeadb);
@@ -164,6 +165,10 @@ static void initialize_empty(Host *h,U vp,U th,U slot) {
     write_word(h,K(81a3e88),vp+0x54,4,0x800);
     if(read_word(h,K(81a3eb8),K(aba4794),4))boundary(h,K(81a3ec0));
     write_word(h,K(81a3eec),vp+0x64,4,1);
+    publish_empty(h,vp,th,slot);
+}
+
+static void publish_empty(Host *h,U vp,U th,U slot) {
     U token=read_word(h,K(81a3efc),th+0x4a0,4);
     U owner=read_word(h,K(81a3f04),vp+8,8);
     write_word(h,K(81a3f04),vp+8,8,owner?owner:token);
@@ -185,18 +190,22 @@ static void initialize_empty(Host *h,U vp,U th,U slot) {
 }
 static void convert_lock(Host *h,U vp);
 
-/* vfs_subr.c process_vp. List membership is sampled independently of
- * current use. Save the ID and take a hold before dropping the list lock. */
-enum decision { RETRY, DEFER, RECLAIM };
-static enum decision claim_candidate(Host *h,U vp,U deferred) {
-    write_word(h,K(81a0f10),deferred,4,0);
-    U vid=read_word(h,K(81a0f14),vp+0x74,4);
+static void remove_candidate(Host *h,U vp,U ret) {
     apfs_hash_lookup_result child;
-    vnode_remove_free_reference(h->bus,vp,K(81a0f1c),&child);
+    vnode_remove_free_reference(h->bus,vp,ret,&child);
     h->out->reads+=child.reads;
     h->out->writes+=child.writes;
     if(child.status || !child.returned)
         stop(h,child.status?child.status:4,child.stop,child.missing,child.width);
+}
+
+/* vfs_subr.c process_vp. List membership is sampled independently of
+ * current use. Save the ID and take a hold before dropping the list lock. */
+enum decision { RETRY, DEFER, RECLAIM, ALREADY_DEAD };
+static enum decision claim_candidate(Host *h,U vp,U deferred) {
+    write_word(h,K(81a0f10),deferred,4,0);
+    U vid=read_word(h,K(81a0f14),vp+0x74,4);
+    remove_candidate(h,vp,K(81a0f1c));
     U holds=read_word(h,K(81a0f24),vp+0xb4,4);
     write_word(h,K(81a0f24),vp+0xb4,4,holds+1);
     if(holds==INT32_MAX)boundary(h,K(81a1104));
@@ -216,7 +225,7 @@ static enum decision claim_candidate(Host *h,U vp,U deferred) {
     U flags=read_word(h,K(81a0f9c),vp+0x58,2);
     if(flags&4)return RETRY;
     if((flags&0xa0)==0x80)boundary(h,K(81a0fb4));
-    if(read_word(h,K(81a0ff4),vp+0x70,2)==8)boundary(h,K(81a0fd8));
+    if(read_word(h,K(81a0ff4),vp+0x70,2)==8)return ALREADY_DEAD;
     U mount=read_word(h,K(81a100c),vp+0xd8,8);
     if(mount && ((read_word(h,K(81a1024),mount+0x76,1)&0x20) ||
                  !(read_word(h,K(81a102c),mount+0x71,1)&0x10)))return DEFER;
@@ -224,6 +233,108 @@ static enum decision claim_candidate(Host *h,U vp,U deferred) {
     if(flags&0x10)boundary(h,K(81a1164));
     convert_lock(h,vp);
     return RECLAIM;
+}
+
+static void wake_event(Host *h,U event,U ret) {
+    apfs_release_result wake;
+    vnode_wakeup_reference(h->bus,event,ret,&wake);
+    h->out->reads+=wake.reads;
+    h->out->writes+=wake.writes;
+    h->out->actions+=wake.actions;
+    if(wake.status || !wake.returned) {
+        h->out->pending=wake.pending;
+        stop(h,wake.status?wake.status:4,wake.stop,wake.missing,wake.width);
+    }
+}
+
+/* vnode_reclaim_internal after vclean. The list lock protects the VID
+ * change. The vnode lock stays with the caller requesting reuse. */
+static void retire_identity(Host *h,const U x[31]) {
+    U vp=x[19];
+    if((uint32_t)read_word(h,K(819edf0),vp+0x70,2)-3u<=1)boundary(h,K(819ee00));
+    U th=mrs(h,K(819f05c),UINT64_C(0xd538d097));
+    list_lock(h,th,K(819f060),K(819f074),K(819f1c8));
+    remove_candidate(h,vp,K(819f090));
+    U vid=read_word(h,K(819f090),vp+0x74,4);
+    write_word(h,K(819f098),vp+0x74,4,(uint32_t)(vid+1));
+    list_unlock(h,K(819f0a8));
+    if((uint32_t)x[24]==7)boundary(h,K(819f0b0));
+    write_word(h,K(819f0e8),vp+0x70,2,8);
+    if(read_word(h,K(819f0ec),vp+0xe0,8))boundary(h,K(819f24c));
+    if(read_word(h,K(819f0f4),vp+0xac,4))boundary(h,K(819f268));
+    if(read_word(h,K(819f100),vp+0xc0,8))boundary(h,K(819f108));
+    if(read_word(h,K(819f118),vp+0xb8,8))boundary(h,K(819f284));
+    write_word(h,K(819f120),vp+0x78,8,0);
+    U flags=read_word(h,K(819f124),vp+0x58,2)&~4u;
+    write_word(h,K(819f12c),vp+0x58,2,flags);
+    write_word(h,K(819f130),vp+0x68,8,0);
+    if(read_word(h,K(819f134),vp+0x90,8))boundary(h,K(819f13c));
+    write_word(h,K(819f154),vp+0x90,8,0);
+    if(flags&8) {
+        write_word(h,K(819f16c),x[22],2,flags&~8u);
+        wake_event(h,x[22],K(819f180));
+    }
+    if(!(uint32_t)x[26])boundary(h,K(819f184));
+    if(!(uint32_t)x[20])boundary(h,K(819f190));
+}
+
+static U reclaimed_candidate(Host *h,U sp,U *can_free) {
+    U ret=read_word(h,K(819f1a8),sp+0xa8,8);
+    U want=read_word(h,K(819f1ac),sp+0x90,8);
+    U vp=read_word(h,K(819f1ac),sp+0x98,8);
+    U sentinel=read_word(h,K(819f1b4),sp+0x78,8);
+    *can_free=read_word(h,K(819f1bc),sp+0x58,8);
+    if(ret!=K(81a105c))boundary(h,ret);
+    if(!(uint32_t)want)boundary(h,K(81a0fc8));
+    if(read_word(h,K(81a1060),vp+0x18,8)!=sentinel)boundary(h,K(81a1184));
+    if(read_word(h,K(81a106c),vp+0x60,4) || read_word(h,K(81a1074),vp+0x64,4) ||
+       read_word(h,K(81a107c),vp+0x5c,4) || read_word(h,K(81a1084),vp+0x58,2)>=0x2000)
+        boundary(h,K(81a1144));
+    if(read_word(h,K(81a1090),vp+0x28,8) && read_word(h,K(81a1098),vp+0x20,8))
+        boundary(h,K(81a11a4));
+    if(read_word(h,K(81a10a0),vp+0x40,8) || read_word(h,K(81a10a8),vp+0x30,8))
+        boundary(h,K(81a10b0));
+    return vp;
+}
+
+static void reuse_empty(Host *h,U vp,U th,U sp,U can_free) {
+    U count=read_word(h,K(81a3cd0),K(ab86af0),8);
+    write_word(h,K(81a3cd0),K(ab86af0),8,count+1);
+    if(read_word(h,K(81a3cd4),vp+0x58,2)&0x400)boundary(h,K(81a3cec));
+    if(read_word(h,K(8707f00),vp+0xe8,8))boundary(h,K(8707f08));
+    U enabled=read_word(h,K(81a4874),K(aba4794),4);
+    U slot=read_word(h,K(81a4878),sp+0x68,8);
+    (void)read_word(h,K(81a487c),sp+0x50,8);
+    if(enabled)boundary(h,K(81a4884));
+    write_word(h,K(81a3d08),vp+0x64,4,1);
+    write_word(h,K(81a3d0c),vp+0x58,4,0);
+    write_word(h,K(81a3d10),vp+0xb0,4,0);
+    U flags=0x800;
+    if((uint32_t)can_free && (read_word(h,K(81a3d18),vp+0x57,1)&1))flags|=0x1000000;
+    write_word(h,K(81a3f5c),vp+0x54,4,flags);
+    write_word(h,K(81a3f60),vp+0xd8,8,0);
+    write_word(h,K(81a3f64),vp+0x48,8,0);
+    vnode_call(h,K(81a3f70),K(819e1b4),vp);
+    if(!(read_word(h,K(81a3f74),sp+0x4c,4)&1))boundary(h,K(81a3f7c));
+    publish_empty(h,vp,th,slot);
+}
+
+int apfs_vnode_recycle_reference(const mapper_bus *bus,const U x[31],U sp,
+                                 unsigned profile,apfs_release_result *out) {
+    if(!out)return 4;
+    memset(out,0,sizeof(*out));
+    Host h={.bus=bus,.out=out};
+    if(setjmp(h.escape))return (int)out->status;
+    if(!x)boundary(&h,K(819edf0));
+    if(profile!=7)stop(&h,3,K(819edf0),profile,0);
+    retire_identity(&h,x);
+    U can_free;
+    U vp=reclaimed_candidate(&h,sp,&can_free);
+    U ret=read_word(&h,K(81a0fdc),sp+0xb0+0x78,8);
+    U th=read_word(&h,K(81a0fe8),sp+0xb0+0x40,8);
+    if(ret!=K(81a3a28))boundary(&h,ret);
+    reuse_empty(&h,vp,th,sp+0x130,can_free);
+    return (int)out->status;
 }
 
 /* Ordinary mounted vnode, no competing drain, DOCLOSE, want_vp=1. */
@@ -305,15 +416,7 @@ static void defer_vnode(Host *h,U vp) {
     }
     if(read_word(h,K(819ebe0),vp+0x57,1)&1)boundary(h,K(819ebe8));
     list_unlock(h,K(81a1238));
-    apfs_release_result wake;
-    vnode_wakeup_reference(h->bus,queue,K(81a10d8),&wake);
-    h->out->reads+=wake.reads;
-    h->out->writes+=wake.writes;
-    h->out->actions+=wake.actions;
-    if(wake.status || !wake.returned) {
-        h->out->pending=wake.pending;
-        stop(h,wake.status?wake.status:4,wake.stop,wake.missing,wake.width);
-    }
+    wake_event(h,queue,K(81a10d8));
 }
 
 /* First deferral initializes initial_tv before taking vnode_list_mtx.
@@ -362,15 +465,31 @@ static U next_candidate(Host *h,U process,U th,int can_free) {
     boundary(h,K(7ff83d8));
 }
 
+static U dead_candidate(Host *h,U count,U can_free) {
+    U vp=read_word(h,K(81a3b64),K(ab86a58),8);
+    if(!vp)return 0;
+    int32_t minimum=(int32_t)read_word(h,K(81a3b70),K(ab86a20),4);
+    if((int64_t)count<=minimum)return vp;
+    if(can_free)boundary(h,K(81a3b88));
+    if(read_word(h,K(81a3bb4),vp+0x57,1)&1)return 0;
+    return vp;
+}
+
 static void run(Host *h,U sp) {
     U slot=sp+0x38;
     write_word(h,K(81a9140),slot,8,0);
     U vnode=read_word(h,K(81a353c),slot,8);
     if(vnode)boundary(h,K(81a3544));
+    U frame=sp-0xf0;
+    write_word(h,K(81a3664),frame+0x50,8,0);
+    write_word(h,K(81a3668),frame+0x60,8,0);
+    write_word(h,K(81a3668),frame+0x68,8,slot);
     U ctx=vnode_call(h,K(81a3670),K(8090af4),0);
     U process=read_word(h,K(81a3674),ctx+0x18,8);
     if(!process)process=read_word(h,K(81a4a14),K(7ad6100),8);
     U disabled=read_word(h,K(81a3694),K(abed448),4);
+    write_word(h,K(81a3698),frame+0x48,4,disabled);
+    write_word(h,K(81a3698),frame+0x4c,4,1);
     U th=mrs(h,K(81a36a8),UINT64_C(0xd538d098));
     U count;
     for(;;) {
@@ -393,10 +512,19 @@ static void run(Host *h,U sp) {
         count=read_word(h,K(81a3794),K(ab9a3f0),8);
         U dead=read_word(h,K(81a379c),K(ab86b00),8);
         U nonreusable=read_word(h,K(81a37a4),K(ab86aa8),8);
-        if((int64_t)(count-dead+nonreusable)<desired)break;
-        U vp=next_candidate(h,process,th,disabled!=0);
+        U vp;
+        if((int64_t)(count-dead+nonreusable)<desired) {
+            vp=dead_candidate(h,count,disabled!=0);
+            if(!vp)break;
+        }else{
+            vp=next_candidate(h,process,th,disabled!=0);
+        }
         U deferred=sp-0x64;
         enum decision choice=claim_candidate(h,vp,deferred);
+        if(choice==ALREADY_DEAD) {
+            reuse_empty(h,vp,th,frame,disabled!=0);
+            return;
+        }
         if(choice==RECLAIM)reclaim_local(h,vp,sp);
         if(choice==DEFER) {
             defer_vnode(h,vp);
@@ -407,8 +535,6 @@ static void run(Host *h,U sp) {
         }
         if(read_word(h,K(81a3a2c),deferred,4))request_dead_vnode(h,sp,th);
     }
-    U dead_head=read_word(h,K(81a3b64),K(ab86a58),8);
-    if(dead_head)boundary(h,K(81a3b6c));
     write_word(h,K(81a3d2c),K(ab9a3f0),8,count+1);
     /* W26 is zero on the initial pass and VC_OPTIONS is exactly 1. */
     if(disabled) {

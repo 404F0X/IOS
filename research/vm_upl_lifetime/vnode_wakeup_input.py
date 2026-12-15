@@ -25,7 +25,7 @@ def event_hash(event):
     return (h+(h << 15)) & 0xffffffff
 
 
-def inventory(c):
+def inventory(c,event=EVENT,return_pc=RETURN):
     """Append only absent backing bytes; never reset an existing queue/CPU."""
     cells = {block['address']+i: byte for block in c['blocks']
              for i, byte in enumerate(bytes.fromhex(block['data']))}
@@ -52,14 +52,14 @@ def inventory(c):
     supply(B+0x79d3a60, TABLE.to_bytes(8, 'little'))
     supply(B+0x79d3a68, (64).to_bytes(4, 'little'))
     table, count = number(B+0x79d3a60), number(B+0x79d3a68, 4)
-    queue = (table+(event_hash(EVENT) & ((count-1) & 0xffffffff))*24) & ((1 << 64)-1)
+    queue = (table+(event_hash(event) & ((count-1) & 0xffffffff))*24) & ((1 << 64)-1)
     # WQT_QUEUE=1; the lock's byte 1 has the waitq-valid bit. Both ticket
     # counters, the compact circleq head, and the event bitmap start empty.
     supply(queue, (1).to_bytes(4, 'little')+(0x100).to_bytes(4, 'little')+bytes(16))
     c['blocks'].extend(added)
     c.setdefault('architecture', {}).setdefault('daif', 0x80)
     c.setdefault('vnode_wakeup_input', dict(
-        event=hex(EVENT), return_pc=hex(RETURN), table=hex(table), count=count,
+        event=hex(event), return_pc=hex(return_pc), table=hex(table), count=count,
         queue=hex(queue), appended_ranges=[dict(address=hex(b['address']),
             size=len(b['data'])//2) for b in added],
         queue_policy='explicit software WQT_QUEUE, empty circleq and event bitmap',

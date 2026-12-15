@@ -943,3 +943,30 @@ python -B research/vm_upl_lifetime/apfs_reclaim_record_check.py
 python -B research/vm_upl_lifetime/vnode_identity_purge_check.py
 python -B research/vm_upl_lifetime/vnode_cleanup_return_check.py
 ```
+
+### 从 vclean 返回到空节点复用
+
+从上节两个执行端各自的 `vnode-cleanup-return/ordinary` 继续。C 以原调用约定
+补回私有栈内仍要读取的寄存器、返回地址和创建参数，逐项与目标保存值核对。
+内核使用已与 21G101 对齐的 21G93 指令。公开参考为 xnu-10063.141.1
+的 bsd/vfs/vfs_subr.c:351、5420、5698、6843、6854。
+
+| 现场 | 目标执行与 C 的结果 |
+| --- | --- |
+| 819EDF0 → 81A3CD0 | 列表锁内 VID 从 0x3B9AC9D6 加至 0x3B9AC9D7，类型改为 VBAD，清 VL_TERMINATE 和 owner。process_vp 返回时原地址仍持锁，hold=1，iocount=0。继承输入在 AB86AF0 缺 8 字节。 |
+| 81A3CD0 → A708E00 | 用 KC 初值补复用计数。创建方取得一份 I/O 引用，释放 hold 和锁，向调用者 SP+0x38 写回原地址。池总数 2，普通空闲链只余命名流。显式 UINT32_MAX 对照回绕为 0。 |
+| 等待标志 | 显式置位 VL_TERMWANT 后先清标志。缺全局队列表时停在 8047C74。给定空队列后，两个票号均由 0 变为 1，返回 819F180 并继续至 A708E00。 |
+| 空节点查询 | 独立调用 vnode_getwithvid，旧 VID 和当前 VID 都在 819DFE4 检查 VBAD 后返回 ENOENT，跳过 819E0C4 的 VID 读取。iocount 保持 1。 |
+| A708E00 → A708EEC | 从创建成功现场直接进入 APFS。分配槽为空，归还槽有 1 项。8088FDC 交换两组槽，取回原普通文件 fsnode，两个槽计数归零。zone 213 按 0x1B0 计分配，APFS 按 0x1A8 计对象，读写锁组计数 4→7，互斥锁组 1→2。原命名流 fsnode 的 432 字节逐字节保留。 |
+| 再次归还和申请 | 从 A708E00 另起一次显式 vnode_put，再调 vnode_create_empty。另一路从 apfs-inode-miss/return 的 ENOENT 继续，按同侧原池补所需全局量。两路均摘除 dead_list 的唯一节点，修复尾指针，走 81A0FFC 直接返回候选，保留 VID 和池总数。 |
+
+以上沿用显式卷标志 8、backing 字段 4096、软件 CPU 和分配器库存。空等待队列
+未覆盖实际阻塞线程。A708EEC 时 vnode 与新建 fsnode 仍未相互绑定，原压力样本
+X23 是调用占位值 0x114，名称处理需要接入真实的 APFS 上层调用帧。超过最小池
+且允许释放的倒序选择停在 81A3B88。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_vnode_recycle_check.py
+python -B research/vm_upl_lifetime/apfs_recycled_fsnode_check.py
+python -B research/vm_upl_lifetime/apfs_dead_vnode_check.py
+```

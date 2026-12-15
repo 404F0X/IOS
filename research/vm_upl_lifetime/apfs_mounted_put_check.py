@@ -78,6 +78,7 @@ def check_mount(m,counts):
 
 
 def release(out,cases,words,lookup,locked,name,vp):
+    holds = value(memory(cases['target']['blocks']),vp+0xb4,4)
     for c in cases.values():
         c.update(entry=PUT,sp=SP,caller_return=ctor.END)
         c['registers'][0],c['registers'][30] = vp,ctor.END
@@ -86,7 +87,7 @@ def release(out,cases,words,lookup,locked,name,vp):
     prefix = ({pc:w for pc,w in words[0].items() if pc!=miss.LOCKED},words[1])
     pair,m = outer.stage(out,name+'-lock',cases,prefix,lookup,source.lookup_reference,
                          miss.LOCKED,private_end=SP,pending=True,retired_stack=RETIRED)
-    assert value(m,vp+0xb4,4)==2 and value(m,THREAD+0x1a8,4)==1
+    assert value(m,vp+0xb4,4)==holds+1 and value(m,THREAD+0x1a8,4)==1
     assert value(m,vp+8)==value(m,THREAD+0x4a0,4)|0x30000000
     for a,c in cases.items():
         row = pair[a]

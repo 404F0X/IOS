@@ -68,12 +68,52 @@ static void unlock(Host *h,U vnode,U thread,U observed) {
 }
 /* 819E840, ordinary TAILQ_REMOVE. The backlink points to the pointer
  * that names this vnode, either the list head or the predecessor's next. */
+/* vfs_subr.c:351, TAILQ_REMOVE from vnode_dead_list. Its counters are
+ * independent of the ordinary free list and reusable-vnode count. */
+static void remove_dead(Host *h,U vnode,U prev) {
+    U next=rd(h,K(819e8d8),vnode+0x10,8);
+    if(next) {
+        if(rd(h,K(819e8e0),next+0x18,8)!=vnode+0x10)boundary(h,K(819eaf0));
+        if(rd(h,K(819e8ec),prev,8)!=vnode)boundary(h,K(819eae8));
+        wr(h,K(819e8f8),next+0x18,8,prev);
+        next=rd(h,K(819e8fc),vnode+0x10,8);
+        prev=rd(h,K(819e8fc),vnode+0x18,8);
+    }else{
+        if(rd(h,K(819e96c),prev,8)!=vnode)boundary(h,K(819eae8));
+        wr(h,K(819e980),K(ab86a60),8,prev);
+    }
+    wr(h,K(819e984),prev,8,next);
+    wr(h,K(819e988),vnode+0x10,8,0);
+    wr(h,K(819e988),vnode+0x18,8,0xdeadb);
+    U flags=rd(h,K(819e98c),vnode+0x50,4);
+    wr(h,K(819e994),vnode+0x50,4,flags&~2u);
+    U dead=rd(h,K(819e99c),K(ab86b00),8);
+    wr(h,K(819e9a4),K(ab86b00),8,dead-1);
+    U nonreusable=rd(h,K(819e9ac),K(ab86aa8),8);
+    if(flags&8) {
+        nonreusable--;
+        wr(h,K(819e9b8),K(ab86aa8),8,nonreusable);
+    }
+    if(nonreusable)boundary(h,K(819e9c0));
+    int64_t count=(int64_t)rd(h,K(819e9dc),K(ab9a3f0),8);
+    if(count>=(int32_t)rd(h,K(819e9e4),K(ab86a20),4) &&
+       (int64_t)dead<=(int32_t)rd(h,K(819e9f4),K(ab86a18),4)) {
+        int64_t reusable=(int64_t)rd(h,K(819ea04),K(ab86a10),8);
+        if(reusable>(int64_t)rd(h,K(819ea0c),K(ab30780),8) ||
+           count>=(int32_t)rd(h,K(819ea1c),K(aba0e84),4))boundary(h,K(819e9c0));
+    }
+    if(rd(h,K(819eab0),vnode+0x57,1)&1)boundary(h,K(819eab8));
+}
+
 static void remove_free(Host *h,U vnode) {
     U prev=rd(h,K(819e85c),vnode+0x18,8);
     if(prev==0xdeadb)return;
     U flags=rd(h,K(819e870),vnode+0x50,4);
     if(flags&1)boundary(h,K(819e8ac));
-    if(flags&2)boundary(h,K(819e8d8));
+    if(flags&2) {
+        remove_dead(h,vnode,prev);
+        return;
+    }
     U next=rd(h,K(819e87c),vnode+0x10,8);
     if(flags&4)boundary(h,K(819e944));
     if(next) {
