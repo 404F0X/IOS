@@ -6,7 +6,7 @@
 typedef mapper_word U;
 #define B UINT64_C(0xfffffe0000000000)
 typedef struct {const mapper_bus*b;iomalloc_allocator_result*r;
-    service_table_invoke_fn invoke;void*opaque;jmp_buf escape;} Host;
+    service_table_invoke_fn invoke;void*opaque;unsigned consume_cache;jmp_buf escape;} Host;
 static void halt(Host*h,unsigned status,U pc,U address,U width){
     h->r->status=status;h->r->stop=B+pc;h->r->missing=address;h->r->width=width;longjmp(h->escape,1);
 }
@@ -26,7 +26,8 @@ static U mrs(Host*h,U pc,uint32_t word){
 static void callee(Host*h,U pc,U target,const U args[8],U mask,U ret){
     service_table_call*c=&h->r->pending;memset(c,0,sizeof(*c));
     c->pc=B+pc;c->target=B+target;c->return_pc=ret;c->defined_argument_mask=mask;
-    memcpy(c->arguments,args,8*sizeof(U));service_table_callee_result r={.stop=B+target,.status=4};
+    memcpy(c->arguments,args,8*sizeof(U));service_table_callee_result r={
+        .stop=B+target,.missing=h->consume_cache?B+target:0,.status=4};
     if(!h->invoke||!h->invoke(h->opaque,c,&r)||r.status||!r.returned){
         h->r->status=r.status?r.status:4;h->r->stop=r.stop;h->r->missing=r.missing;h->r->width=r.width;longjmp(h->escape,1);
     }
@@ -38,6 +39,72 @@ static void callee(Host*h,U pc,U target,const U args[8],U mask,U ret){
 static U cpu_offset(Host*h,U mpc,uint32_t word,U tpc,U cpc){
     U thread=mrs(h,mpc,word),data=get(h,tpc,thread+0x1a0,8);
     U cpu=(U)(uint32_t)(int32_t)(int16_t)get(h,cpc,data,2);return cpu<<14;
+}
+static U zero_chunk(Host*h,U pc,U address){
+    U combined=0;
+    for(unsigned j=0;j<4;j++)combined|=get(h,pc,address+8*j,8);
+    return combined;
+}
+static unsigned nonzero(Host*h,U pointer,U size){
+    U combined=0;
+    if(size<64){
+        for(U offset=0;offset<size;offset+=8)
+            combined|=get(h,0x7fc67c4,pointer+offset,8);
+    }else{
+        combined=zero_chunk(h,0x7fc6740,pointer);
+        combined|=zero_chunk(h,0x7fc6744,pointer+32);
+        U cursor=(pointer+64)&~UINT64_C(63);
+        U remaining=size-(cursor-pointer);
+        while(remaining>64){
+            combined|=zero_chunk(h,0x7fc6758,cursor);
+            combined|=zero_chunk(h,0x7fc675c,cursor+32);
+            cursor+=64;
+            remaining-=64;
+        }
+        U tail=pointer+size-64;
+        combined|=zero_chunk(h,0x7fc6780,tail);
+        combined|=zero_chunk(h,0x7fc6784,tail+32);
+    }
+    return combined!=0;
+}
+static void consume(Host*h,U zone,U stats,U flags,U ret,U thread,U data,U offset,U local){
+    U size=get(h,0x8088f04,zone+0x34,2);
+    U total=get(h,0x8088f08,stats+offset,8);
+    put(h,0x8088f10,stats+offset,8,total+size);
+    U available=get(h,0x8088f14,local+4,2);
+    U count=(uint32_t)(available-1);
+    put(h,0x8088f1c,local+4,2,count);
+    U slots=get(h,0x8088f24,local+8,8);
+    U address=slots+(count&0xffff)*8;
+    U pointer=get(h,0x8088f2c,address,8);
+    put(h,0x8088f30,address,8,0);
+    U preemption=get(h,0x8088f34,thread+0x1a8,4);
+    if(!preemption){U a[8]={0};callee(h,0x8088fe4,0x8736d80,a,0,B+0x8088fe8);}
+    preemption=(uint32_t)(preemption-1);
+    put(h,0x8088f40,thread+0x1a8,4,preemption);
+    if(!preemption){
+        data=get(h,0x8088f48,thread+0x1a0,8);
+        if(get(h,0x8088f4c,data+0x44,1)&4){
+            U a[8]={0};callee(h,0x8088fe8,0x815e44c,a,0,B+0x8088fec);
+        }
+    }
+    if(!(flags&0x4000)){
+        if(nonzero(h,pointer,size)){
+            U a[8]={zone,pointer,size};callee(h,0x8089000,0x8732c68,a,7,B+0x8089004);
+        }
+        if(flags&0x2000){
+            U pages=get(h,0x8088f8c,B+0x79d3b78,4);
+            U cursor=pointer;
+            while(--pages){
+                cursor+=0x4000;
+                if(nonzero(h,cursor,size)){
+                    U a[8]={zone,cursor,size};callee(h,0x8088fbc,0x8732c68,a,7,B+0x8088fc0);
+                }
+            }
+        }
+    }
+    h->r->size=size;h->r->value=pointer;h->r->value2=size;
+    h->r->returned=1;h->r->stop=ret;
 }
 static void zalloc(Host*h,U zone,U stats,U flags,U ret){
     iomalloc_allocator_result*r=h->r;r->zone=zone;r->stats=stats;r->flags=(uint32_t)flags;
@@ -57,6 +124,10 @@ static void zalloc(Host*h,U zone,U stats,U flags,U ret){
         U alloc=get(h,0x8088fd0,local+8,8),free_list=get(h,0x8088fd0,local+0x10,8);
         put(h,0x8088fd4,local+4,2,freed);put(h,0x8088fd8,local+6,2,0);
         put(h,0x8088fdc,local+8,8,free_list);put(h,0x8088fdc,local+0x10,8,alloc);
+    }
+    if(h->consume_cache){
+        consume(h,zone,stats,flags,ret,thread,data,offset,local);
+        return;
     }
     /* Live cache inventory is reached without supplying an allocation address.
      * Exact free-element consumption is the next unsupported code boundary. */
@@ -102,6 +173,17 @@ int iomalloc_allocator_reference(const mapper_bus*bus,U entry,const U arguments[
     Host h={.b=bus,.r=r,.invoke=invoke,.opaque=opaque};if(setjmp(h.escape))return (int)r->status;
     if(entry==B+0x8026c54)kalloc(&h,arguments,ret);
     else zalloc(&h,arguments[0],arguments[1],arguments[2],ret);
+    return (int)r->status;
+}
+int iomalloc_zone_cache_reference(const mapper_bus*bus,U entry,const U arguments[4],U ret,
+    service_table_invoke_fn invoke,void*opaque,iomalloc_allocator_result*r){
+    if(!r)return 4;
+    memset(r,0,sizeof(*r));
+    if(entry!=B+0x8088eb0){r->status=5;r->stop=entry;return 5;}
+    Host h={.b=bus,.r=r,.invoke=invoke,.opaque=opaque,.consume_cache=1};
+    if(setjmp(h.escape))return (int)r->status;
+    if(!bus||!arguments){r->status=4;r->stop=entry;r->missing=entry;return 4;}
+    zalloc(&h,arguments[0],arguments[1],arguments[2],ret);
     return (int)r->status;
 }
 int iomalloc_allocator_invoke(void*opaque,const service_table_call*call,service_table_callee_result*out){

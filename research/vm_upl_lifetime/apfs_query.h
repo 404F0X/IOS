@@ -1,0 +1,24 @@
+#ifndef APFS_QUERY_H
+#define APFS_QUERY_H
+#include "context_free.h"
+
+typedef struct {
+    service_table_call pending;
+    mapper_word value,stop,missing,width,reads,writes,actions;
+    unsigned status,returned;
+} apfs_query_result;
+
+/* 21G93 APFS ordinary type-4 query. A79E804 consumes the zone slot,
+ * A79E80C formats the returned allocation and A79EE8C selects the tree.
+ * value carries the allocation, the packed key length or the tree pointer
+ * at those respective stops. A79E8A0 takes the shared root lock, A7D9C88
+ * writes the insertion index and match bit. A7E13A4 resumes an ordinary
+ * root hit with x25 = workspace, x26 = root, x0 = search status. It returns
+ * the copy status at A7E1014, with the caller still holding the root.
+ * A7E1014 consumes x0 = copy status, x19 = tree, x26 = hint slot, x28 =
+ * held leaf. It releases the non-final reference and returns to A79E8CC.
+ * Private helper spills use the profile-7 ABI. */
+int apfs_query_reference(const mapper_bus *,mapper_word entry,
+    const mapper_word x[31],mapper_word sp,unsigned profile,
+    const upl_context_free_cpu *,apfs_query_result *);
+#endif

@@ -67,13 +67,13 @@ def query_reference(lib,c):
 
 
 def stage(out,name,cases,words,lib,reference,end,*,missing=None,private_end=SP,stack_pcs=(),
-          retired_stack=None):
+          retired_stack=None,original=prior.raw):
     folder = out/name
     folder.mkdir(parents=True,exist_ok=True)
     for a,c in cases.items():
         c.update(name=name,return_sentinel=ctor.END if missing else end)
         compressed(folder/f'{a}-input.json.gz',c)
-    t = prior.raw(cases['target'],*words)
+    t = original(cases['target'],*words)
     compressed(folder/'target.json.gz',t)
     g = reference(lib,cases['C'])
     compressed(folder/'C.json.gz',g)
