@@ -53,7 +53,14 @@ def inputs(args,a,extras):
     assert old['stop']==query.FOUND and not old['status']
     x = query.resume(c,a,old)
     assert x[21]==WORK and x[26]==ROOT
-    c['blocks'].extend(extras)
+    shared = c.get('shared_source')
+    if shared:
+        # Preserve the mounted run's existing stack guard and globals.
+        cells = memory(c['blocks'])
+        c['blocks'].extend(block for block in extras if block['address'] not in cells)
+        put(c,ROOT+0x24,13,2)
+    else:
+        c['blocks'].extend(extras)
     ctor.add(c,CONTEXT,0x80)
     ctor.add(c,NODE,0x1000)
     for addr,n,v in [(ROOT+8,8,CONTEXT),(CONTEXT+0x24,2,13),(ROOT+0xb0,8,0x33000000),
@@ -87,7 +94,7 @@ def records(c,rows):
     put(c,NODE+0x2e,end-used-KEYS-offset,2)
 
 
-def read_hit(out,cases,pair,words,lib):
+def read_hit(out,cases,pair,words,lib,*,success_only=False):
     for actor,c in cases.items():
         old = pair[actor]
         c.update(entry=RETURN,blocks=old['blocks'])
@@ -100,7 +107,10 @@ def read_hit(out,cases,pair,words,lib):
             x[25],x[0] = x[1],old['result']['value']
         assert c['registers'][25:27]==[WORK,ROOT]
     expected_key = struct.pack('<QH',4<<60|0x12345,23)+b'com.apple.ResourceFork\0'
-    for name,capacity,error in [('read',0xee0,0),('short',19,34)]:
+    variants = [('read',0xee0,0)]
+    if not success_only:
+        variants.append(('short',19,34))
+    for name,capacity,error in variants:
         inputs = copy.deepcopy(cases)
         for c in inputs.values():
             assert value(memory(c['blocks']),SP+0x1c,4)==0xee0
@@ -126,6 +136,8 @@ def run(args):
     words = select.source(k,out,SPANS)
     extras = fixture(k)
     initial = {a:inputs(args,a,extras) for a in ACTORS}
+    shared = bool(initial['C'].get('shared_source'))
+    assert all(bool(c.get('shared_source'))==shared for c in initial.values())
     ready,cells = query.stage(out,'descend',initial,words,lib,SEARCH,stack=ARG_PCS)
     assert value(cells,ROOT+0xb8,2)==1 and value(cells,THREAD+0x204,4)==2
     assert value(cells,REF)==2<<40
@@ -145,8 +157,10 @@ def run(args):
     right = [(0x12346,b'com.apple.ResourceFork')]
     exact = (0x12345,b'com.apple.ResourceFork')
     results = {}
-    for name,rows,index,found in [('empty',[],0,0),('absent',left+right,2,0),
-                                   ('present',left+[exact]+right,2,1)]:
+    variants = [('present',left+[exact]+right,2,1)]
+    if not shared:
+        variants[:0] = [('empty',[],0,0),('absent',left+right,2,0)]
+    for name,rows,index,found in variants:
         cases = copy.deepcopy(initial)
         for c in cases.values():
             records(c,rows)
@@ -159,9 +173,11 @@ def run(args):
         assert comparisons==(2 if rows else 0)
         results[name] = dict(index=index,found=found,comparisons=comparisons)
         if found:
-            read_hit(out,cases,pair,words,lib)
+            read_hit(out,cases,pair,words,lib,success_only=shared)
     save(out/'checks.json',dict(results=results,search_stop=hex(RETURN),native_leaf=False,
-                                read_stop=hex(B+0xa7e1014),lengths=[33,52],short_capacity=19,short_error=34))
+                                read_stop=hex(B+0xa7e1014),lengths=[33,52],
+                                shared_source=shared,
+                                **({} if shared else dict(short_capacity=19,short_error=34))))
 
 
 if __name__=='__main__':

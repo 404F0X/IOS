@@ -10,6 +10,7 @@ typedef mapper_word U;
 typedef struct {
     const mapper_bus *bus;
     apfs_xfield_result *out;
+    unsigned cached_allocator;
     jmp_buf escape;
 } Host;
 
@@ -44,12 +45,24 @@ static _Noreturn void allocate(Host *h,U pc,U size,U ret) {
         .arguments={size},.defined_argument_mask=1,.return_pc=ret};
     U args[4]={K(7ad5e60),size,0x31000,0};
     iomalloc_allocator_result child;
-    iomalloc_allocator_reference(h->bus,K(8026c54),args,K(85ed4a8),
-        NULL,NULL,&child);
+    if(h->cached_allocator)
+        iomalloc_zone_cache_reference(h->bus,K(8026c54),args,K(85ed4a8),NULL,NULL,&child);
+    else
+        iomalloc_allocator_reference(h->bus,K(8026c54),args,K(85ed4a8),NULL,NULL,&child);
     h->out->reads+=child.reads;h->out->writes+=child.writes;
     h->out->actions+=child.actions;
     if(child.pending.target)h->out->pending=child.pending;
     if(child.status)stop(h,child.status,child.stop,child.missing,child.width);
+    if(h->cached_allocator && child.returned){
+        if(child.value){
+            U total=rd(h,K(85ed4b4),K(aba38a8),8);
+            wr(h,K(85ed4b4),K(aba38a8),8,total+size);
+        }
+        memset(&h->out->pending,0,sizeof(h->out->pending));
+        h->out->value=child.value;
+        h->out->returned=1;
+        stop(h,0,ret,0,0);
+    }
     boundary(h,ret);
 }
 static void request_data(Host *h,U table) {
@@ -184,10 +197,10 @@ int apfs_xfield_append_reference(const mapper_bus *bus,U entry,
     const U x[31],unsigned profile,apfs_xfield_result *out) {
     if(!out)return 4;
     memset(out,0,sizeof(*out));
-    Host h={.bus=bus,.out=out};
+    Host h={.bus=bus,.out=out,.cached_allocator=profile==15};
     if(!setjmp(h.escape)) {
         if(!x)boundary(&h,entry);
-        if(profile!=7)stop(&h,3,entry,profile,0);
+        if(profile!=7 && profile!=15)stop(&h,3,entry,profile,0);
         run(&h,entry,x);
     }
     return (int)out->status;

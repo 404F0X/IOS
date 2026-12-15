@@ -69,6 +69,53 @@ def reference(lib,c):
  return dict(status=r.status,stop=r.stop,strict=strict,result=prior.vr.pl.serial(r),accesses=accesses,architecture_events=events,Device=[],calls=calls,
   blocks=[dict(address=b['address'],data=bytes(cells[b['address']+j]for j in range(len(bytes.fromhex(b['data'])))).hex())for b in c['blocks']])
 
+def stock_node(c):
+    """Provide the view and one aligned free slot for the 0x1a8-byte object."""
+    view,zone,stats,local,slots = [B+p for p in
+        (0x17900000,0x17910000,0x17920000,0x17920100,0x17920200)]
+    size = 0x1b0
+    for address,width in [(B+0xae14d20,8),(view,16),(zone,0xc0),(stats,16),
+                          (local,0x40),(slots,8),(NODE,size)]:
+        add(c,address,width)
+    for address,width,v in [(B+0xae14d20,8,view),(view,8,zone),(view+8,8,stats),
+                            (zone,8,zone),(zone+8,8,stats),(zone+0x34,2,size),
+                            (zone+0x40,8,local),(local+4,2,1),(local+8,8,slots),(slots,8,NODE)]:
+        put(c,address,v,width)
+    c['fsnode_inventory'] = dict(view=view,zone=zone,stats=stats,cache=local,slots=slots,
+                                 slot_size=size,explicit=True)
+
+
+def cached_reference(lib,c):
+    import apfs_vnode_prepare_check as prepare
+    import apfs_zone_cache_check as zone
+    zone.configure(lib)
+
+    def component(bus):
+        child = zone.Result()
+
+        @Invoke
+        def service(_,call,out):
+            request = call.contents
+            if request.target!=zone.ENTRY or request.return_pc!=POST:
+                return 0
+            args = (U*4)(*request.arguments[:4])
+            lib.iomalloc_zone_cache_reference(C.byref(bus),request.target,args,POST,
+                                             Invoke(),None,C.byref(child))
+            for key in ('value','stop','missing','width','status','returned'):
+                setattr(out.contents,key,getattr(child,key))
+            return int(child.returned)
+
+        result = Result()
+        lib.apfs_fsnode_initialize_reference(C.byref(bus),c['entry'],(U*31)(*c['registers']),
+                                            c['sp'],c['fsnode_profile'],service,None,C.byref(result))
+        result.reads += child.reads
+        result.writes += child.writes
+        result.actions += child.actions
+        return result
+
+    return prepare.reference(lib,c,component=component)
+
+
 def compare(c,t,g,root):
  lo,hi=c['private_stack'];escaped=c['escaped_ranges']
  private=lambda a:lo<=a<hi and not any(x<=a<y for x,y in escaped)

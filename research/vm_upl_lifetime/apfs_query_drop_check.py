@@ -14,7 +14,7 @@ SPANS = [(0xa79e8cc,0xa79e8dc),(0xa7f2f14,0xa7f3010),(0xa7f316c,0xa7f3178),
          (0x802dcbc,0x802dcd4)]
 
 
-def resume(parent,actor,tree_type):
+def resume(parent,actor,tree_type,leaf=None):
     c = load(parent/f'{actor}-input.json.gz')
     old = load(parent/f'{actor}.json.gz')
     assert old['stop']==ENTRY and not old['status']
@@ -25,12 +25,14 @@ def resume(parent,actor,tree_type):
         c.update(registers=frame['x'],initial_q=frame['q'],initial_nzcv=frame['nzcv']<<28)
     else:
         # Restore the outer caller's callee-saves from its own query entry.
-        saved = load(parent.parent.parent/'apfs-query-leaf/descend/C-input.json.gz')
+        saved = load((leaf or parent.parent.parent/'apfs-query-leaf')/'descend/C-input.json.gz')
         x = saved['registers']
         x[0] = old['result']['value']
         c.update(registers=x)
     assert c['registers'][26]==ROOT and c['registers'][21]==WORK
-    if tree_type:
+    if c.get('shared_source'):
+        assert value(memory(c['blocks']),ROOT+0x24,2)==tree_type
+    elif tree_type:
         put(c,ROOT+0x24,tree_type,2)
         c.update(explicit_root_type=tree_type)
     return c
@@ -42,9 +44,11 @@ def run(args):
     lib = query.build(out)
     words = select.source(KC(args.kernel),out,SPANS)
     rows = {}
-    for name,parent,tree_type,end in [('inherited','success',0,B+0x802dcd0),
-                                       ('success','success',13,DECODE),('short','short',13,CLEANUP)]:
-        cases = {a:resume(args.parent/parent,a,tree_type) for a in ACTORS}
+    shared = load(args.parent/'success/C-input.json.gz').get('shared_source',False)
+    paths = [('success','success',13,DECODE)] if shared else [
+        ('inherited','success',0,B+0x802dcd0),('success','success',13,DECODE),('short','short',13,CLEANUP)]
+    for name,parent,tree_type,end in paths:
+        cases = {a:resume(args.parent/parent,a,tree_type,getattr(args,'leaf',None)) for a in ACTORS}
         pair,m = query.stage(out,name,cases,words,lib,end,missing=None if tree_type else (0xfa,2))
         thread_id = value(m,THREAD+0x4a0,4)
         assert thread_id and value(m,THREAD+0x204,4)==1
@@ -62,6 +66,7 @@ def run(args):
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--leaf',type=Path,help='same-side query leaf root (contains descend/)')
     parser.add_argument('--kernel',type=Path,default=select.KERNEL)
     parser.add_argument('--parent',type=Path,default=LIVE/'apfs-query-return')
     parser.add_argument('--output',type=Path,default=LIVE/'apfs-query-drop')

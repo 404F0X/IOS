@@ -27,6 +27,44 @@ SPANS = outer.SPANS+fields.SPANS+output.SPANS[1:3]+[
     (0x7fc0c00,0x7fc0c20),(0x7fc0cfc,0x7fc0d28)]
 
 
+def supplement(c,blocks):
+    """Fill holes in the current actor's image without replacing live bytes."""
+    cells = memory(c['blocks'])
+    for block in blocks:
+        raw = bytes.fromhex(block['data'])
+        start = None
+        for j in range(len(raw)+1):
+            missing = j<len(raw) and block['address']+j not in cells
+            if missing and start is None:
+                start = j
+            elif not missing and start is not None:
+                c['blocks'].append(dict(block,address=block['address']+start,data=raw[start:j].hex()))
+                cells.update(enumerate(raw[start:j],block['address']+start))
+                start = None
+
+
+def cached_fields_reference(lib,c):
+    def component(bus):
+        r = fields.Result()
+        lib.apfs_xfield_append_reference(C.byref(bus),c['entry'],
+            (U*31)(*c['registers']),15,C.byref(r))
+        return r
+    return prepare.reference(lib,c,component=component)
+
+
+def name_inventory(c):
+    from apfs_query_cache_check import BUFFER_ZONE
+    cells = memory(c['blocks'])
+    local = value(cells,BUFFER_ZONE+0x40)
+    slots = value(cells,local+8)
+    assert value(cells,local+4,2)==value(cells,slots)==0
+    ctor.add(c,NAME_DATA,32)
+    put(c,local+4,1,2)
+    put(c,slots,NAME_DATA)
+    supplement(c,[dict(address=B+0xaba38a8,data=bytes(8).hex())])
+    c['name_zone_inventory'] = dict(zone=hex(BUFFER_ZONE),storage=hex(NAME_DATA),bytes=32)
+
+
 def resume(c,a,old,entry):
     assert old['stop']==entry
     c.update(entry=entry,blocks=old['blocks'])
@@ -41,6 +79,12 @@ def resume(c,a,old,entry):
 def inputs(args,a,k):
     c = load(args.parent/f'{a}-input.json.gz')
     miss = load(args.parent/f'{a}.json.gz')
+    if c.get('shared_source'):
+        assert miss['stop']==ctor.PRE and not miss['status']
+        resume(c,a,miss,ctor.PRE)
+        c.update(fsnode_profile=7,id_input=value(memory(c['blocks']),INODE+8))
+        assert value(memory(c['blocks']),SP+0x38)==VP
+        return c
     assert miss['stop']==outer.EMPTY and not miss['status']
     resume(c,a,miss,outer.EMPTY)
     empty = load(args.prefix/f'{a}-input.json.gz')
@@ -85,21 +129,37 @@ def run(args):
     out = args.output
     out.mkdir(parents=True,exist_ok=True)
     k = KC(args.kernel)
-    words = select.source(k,out,SPANS)
     lib,init,xf,cache = select.build(out),setup.build(out),fields.build(out),lookup.build(out)
     cache.apfs_outer_lookup_reference.argtypes = [
         C.POINTER(Bus),C.POINTER(U),U,C.c_uint,C.POINTER(Result)]
     cases = {a:inputs(args,a,k) for a in ACTORS}
+    shared = bool(cases['C'].get('shared_source'))
+    spans = SPANS
+    if shared:
+        import apfs_query_hit_check as hit
+        spans = SPANS+hit.SPANS+[(0x8026c84,0x8026e40),
+            (0x8088eb0,0x8089050),(0x7fc6720,0x7fc67f0)]
+    words = select.source(k,out,spans)
     def stage(name,end,library=lib,reference=prepare.reference,missing=None):
         return outer.stage(out,name,cases,words,library,reference,end,missing=missing)
-    stage('zone-request',B+0xa708e04,init,ctor.reference,(B+0xae14d20,8))
+    if not shared:
+        stage('zone-request',B+0xa708e04,init,ctor.reference,(B+0xae14d20,8))
     raw = next(row for row in load(args.constructor/'inputs.json.gz')
                if row['name']=='postallocator-explicit-caller-groups-ordinary')
     for c in cases.values():
-        c.update(entry=ctor.POST,native_fsnode_storage=False)
-        c['blocks'].extend(b for b in raw['blocks'] if b['address']!=ctor.STACK)
-        c['registers'][0] = ctor.NODE
-    built,cells = stage('new-node',ctor.END,init,ctor.reference)
+        if shared:
+            supplement(c,[b for b in raw['blocks'] if b['address'] not in (ctor.STACK,ctor.NODE)])
+            ctor.stock_node(c)
+        else:
+            c.update(entry=ctor.POST,native_fsnode_storage=False)
+            c['blocks'].extend(b for b in raw['blocks'] if b['address']!=ctor.STACK)
+            c['registers'][0] = ctor.NODE
+    built,cells = stage('new-node',ctor.END,init,ctor.cached_reference if shared else ctor.reference)
+    if shared:
+        pool = cases['C']['fsnode_inventory']
+        assert value(cells,pool['stats'])==pool['slot_size']
+        assert value(cells,pool['cache']+4,2)==value(cells,pool['slots'])==0
+        assert value(cells,ACCOUNT)==cases['C']['mount_charge']+0x1a8
     assert value(cells,SP+0x28)==ctor.NODE and value(cells,SP+0x38)==VP
     for a,c in cases.items():
         x = resume(c,a,built[a],ctor.END)
@@ -117,11 +177,26 @@ def run(args):
     missing = (B+0x7ad5e74,2)
     for name,pc,address,size in [('descriptor-request',0xa8163ec,NAME_DESC,16),
                                  ('name-request',0xa81643c,NAME_DATA,24)]:
-        requests,_ = stage(name,B+0x8026c78,xf,fields.reference,missing)
+        if shared and name=='name-request':
+            for c in cases.values():
+                name_inventory(c)
+            requests,cells = stage(name,B+pc,xf,cached_fields_reference)
+            assert value(cells,B+0xaba38a8)==size
+            assert requests['C']['result']['returned'] and not requests['C']['result']['pending']['target']
+            for a,c in cases.items():
+                x = resume(c,a,requests[a],B+pc)
+                if a=='C':
+                    x[0] = requests[a]['result']['value']
+                    x[30] = B+pc
+                    c['sp'] = SP-0x30
+                assert x[0]==address
+            continue
+        requests,_ = (stage(name,B+0x8026d7c,xf,fields.reference,(B+0xab65a48,8)) if shared else
+                      stage(name,B+0x8026c78,xf,fields.reference,missing))
         for a,c in cases.items():
             allocation(c,a,requests[a],B+pc,address,size)
     area,cells = stage('name-storage',B+0xa708f08,xf,fields.reference)
-    assert value(cells,ACCOUNT)==0x1a8+16+24
+    assert value(cells,ACCOUNT)==cases['C'].get('mount_charge',0)+0x1a8+16+24
     for a,c in cases.items():
         resume(c,a,area[a],B+0xa708f08)
         if a=='C':
@@ -149,6 +224,9 @@ def run(args):
         assert x[22]==INODE and x[26]==c['id_input']
     ready,cells = stage('second-lookup',outer.READY,cache,outer.query_reference)
     assert value(cells,THREAD+0x204,4)==0
+    if shared:
+        assert read_access(ready['C'],0xa79ba20)==INODE
+        assert read_access(ready['C'],0xa79bac0)==0
     assert read_access(ready['C'],0xa708da8)==VP
     assert read_access(ready['C'],0xa79b824)==read_access(ready['C'],0xa79b8e8)
     for a,c in cases.items():

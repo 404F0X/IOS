@@ -7,7 +7,9 @@ typedef struct {
  unsigned status,returned,reached_boundary;
 } apfs_fsnode_initialize_result;
 /* Actual A708E00 preallocation read and A708E0C..A708EEC postallocation
- * interior. X0 is caller-owned raw1A8 storage only for the POST entry.
+ * interior. PRE consumes the allocation service's returned pointer on
+ * success. With no service it reports the pending 8088EB0 call. POST
+ * accepts caller-owned raw 0x1A8 storage in X0.
  * Globals/lock groups remain explicit prior dependencies on the same Bus.
  * For hash locks, 802D294 reaches the typed allocation view. 802D2BC
  * consumes raw X0 storage and saved X19 group, X20 attributes. X30

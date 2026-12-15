@@ -61,16 +61,21 @@ def retained(parent,actor):
 def inventory(c,swapped):
     cells = memory(c['blocks'])
     p = query.WORK
-    meta = META_ROOT+((p>>14)&0xffffffff)*16
+    root = value(cells,B+0x79d3b18) if c.get('shared_source') else META_ROOT
+    meta = root+((p>>14)&0xffffffff)*16
     cpu = value(cells,THREAD+0x1a0)
     assert value(cells,cpu,2)==0
     for a,n in [(B+0x79d3b18,8),(B+0x79d3ab0,16),(B+0x79d67b8,2),
                 (meta,2),(FREE_SLOTS,64)]:
+        if c.get('shared_source') and a==B+0x79d3b18:
+            continue
         ctor.add(c,a,n)
     for a,n,v in [(B+0x79d3b18,8,META_ROOT),(B+0x79d3ab0,8,p),
                   (B+0x79d3ab8,8,p+query.SIZE),(B+0x79d67b8,2,8),(meta,2,201),
                   (query.ZONE+0x30,4,((1<<32)+query.SIZE-1)//query.SIZE),
                   (query.CACHE+0x10,8,FREE_SLOTS),(query.CACHE+6,2,8 if swapped else 0)]:
+        if c.get('shared_source') and a==B+0x79d3b18:
+            continue
         put(c,a,v,n)
     c.update(native_zone_inventory=False,
              supplied='zone map bounds, metadata page, reciprocal, free magazine, capacity 8',
@@ -112,10 +117,13 @@ def run(args):
     lib = build(out)
     words = select.source(KC(args.kernel),out,SPANS)
     cases = {a:retained(args.parent,a) for a in ACTORS}
-    _,retained_row = stage(out,'retained',copy.deepcopy(cases),words,lib,
-                           (B+0x80883a4,B+0x79d3b18,8))
-    rows = [retained_row]
-    for name,swapped in [('cached',False),('swap',True)]:
+    success_only = cases['C'].get('shared_source',False)
+    rows = []
+    if not success_only:
+        _,retained_row = stage(out,'retained',copy.deepcopy(cases),words,lib,
+                               (B+0x80883a4,B+0x79d3b18,8))
+        rows.append(retained_row)
+    for name,swapped in ([('cached',False)] if success_only else [('cached',False),('swap',True)]):
         inputs = copy.deepcopy(cases)
         for c in inputs.values():
             inventory(c,swapped)
@@ -126,10 +134,10 @@ def run(args):
         assert value(m,query.CACHE+4,2)==(8 if swapped else 0)
         assert value(m,query.CACHE+0x10)==slots
         assert not any(m[query.WORK+j] for j in range(query.SIZE))
-        assert value(m,query.data.ACCOUNT)==value(before,query.data.ACCOUNT)-query.SIZE==1535
+        assert value(m,query.data.ACCOUNT)==value(before,query.data.ACCOUNT)-query.SIZE==cases['C'].get('mount_charge',0)+1535
         assert value(m,query.STATS)==query.SIZE and value(m,query.STATS+8)==query.SIZE
         assert value(m,THREAD+0x1a8,4)==value(before,THREAD+0x1a8,4)
-        row.update(zeroed=query.SIZE,charged=1535,stats_alloc=query.SIZE,stats_free=query.SIZE,
+        row.update(zeroed=query.SIZE,charged=value(m,query.data.ACCOUNT),stats_alloc=query.SIZE,stats_free=query.SIZE,
                    free_count=1,swapped=swapped)
         save(out/name/'checks.json',row)
         rows.append(row)

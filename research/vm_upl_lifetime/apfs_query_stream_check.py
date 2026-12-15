@@ -104,9 +104,14 @@ def append_input(args,a,k):
     assert BUFFER_ZONE==growth.OLD_ZONE
     put(c,BUFFER_ZONE+0x30,1<<27,4)
     io = growth.named.release.IO_BYTES
-    ctor.add(c,io,8)
-    put(c,io,1024+16+24)
-    c.update(explicit_io_charges=[1024,16,24],explicit_zone101_reciprocal=1<<27)
+    charges = [1024,16]
+    if c.get('name_zone_inventory'):
+        assert value(memory(c['blocks']),io)==24
+    else:
+        ctor.add(c,io,8)
+        charges.append(24)
+    put(c,io,value(memory(c['blocks']),io)+sum(charges))
+    c.update(explicit_io_charges=charges,explicit_zone101_reciprocal=1<<27)
     c['old_name'] = growth.inventory(k,c)
     return c
 
@@ -121,7 +126,8 @@ def append(args,k):
     for a,c in cases.items():
         growth.check(c,pair[a],memory(c['blocks']),c['old_name'])
     assert pair['target']['frame']['x'][0]==pair['C']['result']['value']==0
-    assert value(m,BASE+0x1000)==(64 if cases['C'].get('shared_source') else 32)
+    before = memory(cases['C']['blocks'])
+    assert value(m,BASE+0x1000)==value(before,BASE+0x1000)
     assert value(m,BASE+0x1008)==32
     assert value(m,data.ACCOUNT)==1623+cases['C'].get('mount_charge',0)
     assert value(m,growth.named.release.IO_BYTES)==1104

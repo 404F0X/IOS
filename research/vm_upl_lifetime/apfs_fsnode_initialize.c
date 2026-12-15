@@ -10,12 +10,16 @@ static void stop(H*h,unsigned st,U pc,U a,U n){h->r->status=st;h->r->stop=pc;h->
 static U rd(H*h,U pc,U a,unsigned n){U v=0;if(!h->b||!h->b->read||!h->b->read(h->b->opaque,pc,a,n,&v))stop(h,1,pc,a,n);h->r->reads++;return n<8?v&((UINT64_C(1)<<(n*8))-1):v;}
 static void wr(H*h,U pc,U a,unsigned n,U v){if(n<8)v&=(UINT64_C(1)<<(n*8))-1;if(!h->b||!h->b->write||!h->b->write(h->b->opaque,pc,a,n,v))stop(h,2,pc,a,n);h->r->writes++;}
 static U add(H*h,U pc,U a,unsigned n,U delta){if(!(h->profile&1))stop(h,3,pc,pc,n);U old=rd(h,pc,a,n);wr(h,pc,a,n,old+delta);return old;}
-static void callee_return(H*h,U pc,U target,U ret,U a,U b,U c,unsigned mask){
+static U callee_return(H*h,U pc,U target,U ret,U a,U b,U c,unsigned mask){
  h->r->pending=(service_table_call){.pc=pc,.target=target,.return_pc=ret,.defined_argument_mask=mask,.arguments={a,b,c}};h->r->calls++;
  service_table_callee_result v={.status=4,.stop=target,.missing=target};if(h->invoke)h->invoke(h->opaque,&h->r->pending,&v);
  if(v.status||!v.returned)stop(h,v.status?v.status:4,v.stop?v.stop:target,v.missing,v.width);
- /* This bounded producer does not silently continue through a new callee ABI. */
+ if(pc==K(808de30) && target==K(8088eb0)){
+  memset(&h->r->pending,0,sizeof(h->r->pending));
+  return v.value;
+ }
  stop(h,4,ret,ret,0);
+ return 0;
 }
 static void callee(H*h,U pc,U target,U a,U b,U c,unsigned mask){callee_return(h,pc,target,pc+4,a,b,c,mask);}
 static void refgroup(H*h,U pc,U group){
@@ -65,12 +69,17 @@ static void run(H*h,U entry,const U x[31]){
   h->r->returned=1;
   return;
  }
+ U node;
  if(entry==K(a708e00)){
   U zone=rd(h,K(a708e04),K(ae14d20),8),z=rd(h,K(808de24),zone,8),stats=rd(h,K(808de24),zone+8,8);
-  callee_return(h,K(808de30),K(8088eb0),K(a708e0c),z,stats,0,7);return;
+  node=callee_return(h,K(808de30),K(8088eb0),K(a708e0c),z,stats,0,7);
+ }else if(entry==K(a708e0c)){
+  node=x[0];
+ }else{
+  stop(h,4,entry,entry,0);
+  return;
  }
- if(entry!=K(a708e0c))stop(h,4,entry,entry,0);
- U node=x[0];h->r->fsnode=node;if(!node)stop(h,4,K(a708fd4),K(a708fd4),0);
+ h->r->fsnode=node;if(!node)stop(h,4,K(a708fd4),K(a708fd4),0);
  wr(h,K(a708e14),node+0x1a4,4,0);
  for(unsigned n=0;n<15;n++){
   U off=0xf4-n*0x10,pc=K(a708e1c)+n*4;

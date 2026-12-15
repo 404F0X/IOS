@@ -60,7 +60,8 @@ def key_case(args,parent,actor,k):
     # the earlier caller. Freeing it consumes the padding in its 48-byte slot.
     put(c,B+0x79d3ab0,data.KEY)
     ctor.add(c,data.KEY+47,1,0xcc)
-    release.zone(c,workspace.META_ROOT,2,data.KEY,48)
+    root = value(memory(c['blocks']),B+0x79d3b18) if c.get('shared_source') else workspace.META_ROOT
+    release.zone(c,root,2,data.KEY,48)
     for addr,n in [(B+0x7f70fc8,4),(B+0x7f70f88,8),(decode.HEAP,8),(decode.HEAP+0x10,1)]:
         if not any(b['address']==addr for b in c['blocks']):
             decode.declare(c,k,addr,n)
@@ -90,18 +91,22 @@ def run(args):
     words = select.source(k,out,SPANS)
     cases = {a:workspace_case(args.parent,a) for a in ACTORS}
     m,row = workspace.stage(out,'workspace',cases,words,workspace.build(out),stack_pcs={B+0xa79e940})
-    assert row['zva']==71 and value(m,data.ACCOUNT)==1630
+    charge = cases['C'].get('mount_charge',0)
+    success_only = cases['C'].get('shared_source',False)
+    assert row['zva']==71 and value(m,data.ACCOUNT)==charge+1630
     assert not any(m[WORK+j] for j in range(query.SIZE))
     assert value(m,workspace.FREE_SLOTS)==WORK
     decode.check_record(m,data.RECORD)
     lib = release.build(out)
-    for name,parent,end,total,error in [('key',out/'workspace',PUBLISH,1583,0),
-                                        ('short-key',args.short,ERROR,1488,34)]:
+    paths = [('key',out/'workspace',PUBLISH,1583,0)]
+    if not success_only:
+        paths.append(('short-key',args.short,ERROR,1488,34))
+    for name,parent,end,total,error in paths:
         cases = {a:key_case(args,parent,a,k) for a in ACTORS}
         pair,m = outer.stage(out,name,cases,words,lib,release.reference,end,
                              private_end=INNER,retired_stack=(INNER,ctor.SP-0x60))
         assert pair['target']['frame']['x'][20]==pair['C']['result']['value']==error
-        assert value(m,data.ACCOUNT)==total and value(m,release.free.SLOTS+0x2000)==data.KEY
+        assert value(m,data.ACCOUNT)==charge+total and value(m,release.free.SLOTS+0x2000)==data.KEY
         assert not any(m[data.KEY+j] for j in range(48))
         assert value(m,FP-0x68)==0
         if not error:
@@ -113,8 +118,13 @@ def run(args):
     assert pair['target']['frame']['x'][27]==pair['C']['result']['value']==data.RECORD
     assert value(m,FP-0x68)==data.RECORD and value(m,THREAD+0x204,4)==1
     decode.check_record(m,data.RECORD)
-    save(out/'checks.json',dict(stop=hex(DECISION),record=hex(data.RECORD),charged=value(m,data.ACCOUNT),
-                                short_error=34,short_charged=1488,slot_bytes=[48,96],native_zone_inventory=False))
+    checks = dict(stop=hex(DECISION),record=hex(data.RECORD),charged=value(m,data.ACCOUNT),
+                  slot_bytes=[48,96],native_zone_inventory=False)
+    if not success_only:
+        checks.update(short_error=34,short_charged=1488)
+    if cases['C'].get('shared_source'):
+        checks.update(shared_source=True,mount_charge=charge)
+    save(out/'checks.json',checks)
 
 
 if __name__=='__main__':

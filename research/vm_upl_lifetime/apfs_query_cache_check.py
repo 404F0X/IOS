@@ -58,7 +58,8 @@ def inventory(c,k):
             local,slots = base+0x100,base+0x200
             assert value(m,zone)==zone and value(m,zone+8)==base
             assert value(m,zone+0x34,2)==32 and value(m,zone+0x40)==local
-            assert value(m,base)==32 and value(m,local+4,2)==value(m,slots)==0
+            prior = 64 if zone==BUFFER_ZONE and c.get('name_zone_inventory') else 32
+            assert value(m,base)==prior and value(m,local+4,2)==value(m,slots)==0
             assert value(m,local+8)==slots
             ctor.add(c,storage,32)
             put(c,local+4,1,2)
@@ -130,8 +131,11 @@ def populate(out,k,calls,filename,check,*,retired=None):
             assert value(m,source_bucket)==ENTRY and value(m,ENTRY+8)==source_bucket
     assert value(m,state.mutex+8)==0 and value(m,THREAD+0x1a8,4)==0
     assert bytes(m[buffer+j] for j in range(len(filename)+1))==filename+b'\0'
+    stats = []
     for base in (BASE,BASE+0x1000):
-        assert value(m,base)==(64 if shared else 32)
+        prior = value(before,base) if shared else 0
+        assert value(m,base)==prior+32
+        stats.append(value(m,base))
         assert value(m,base+0x104,2)==0 and value(m,base+0x200)==0
     for a,c in calls.items():
         old = results[a]
@@ -147,7 +151,7 @@ def populate(out,k,calls,filename,check,*,retired=None):
     assert value(m,vnode+0xb8)==buffer
     check(m)
     save(out/'checks.json',dict(stop=hex(POLICY),hash=hex(expected_hash),bucket=expected_hash&2047,
-         name=filename.decode(),refs=1,stats=[64,64] if shared else [32,32],
+         name=filename.decode(),refs=1,stats=stats,
          buffer=hex(buffer),shared_source=shared,native_zone_inventory=False))
 
 

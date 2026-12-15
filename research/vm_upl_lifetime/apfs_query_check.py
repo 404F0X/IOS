@@ -86,9 +86,12 @@ def inputs(args,a,k):
 
 
 def inventory(c,args,a):
-    cpu = value(memory(c['blocks']),THREAD+0x1a0)
-    actor = load(args.prefix/f'{a}-writeback-input.json.gz')
-    c['blocks'].append(next(b for b in actor['blocks'] if b['address']==cpu))
+    cells = memory(c['blocks'])
+    cpu = value(cells,THREAD+0x1a0)
+    shared = c.get('shared_source')
+    if not shared:
+        actor = load(args.prefix/f'{a}-writeback-input.json.gz')
+        c['blocks'].append(next(b for b in actor['blocks'] if b['address']==cpu))
     for addr,n in [(SLOT,8),(HANDLE,16),(ZONE,0xc0),(STATS,16),(CACHE,0x40),(ITEMS,16),(WORK,SIZE)]:
         ctor.add(c,addr,n)
     for addr,n,v in [(SLOT,8,HANDLE),(HANDLE,8,ZONE),(HANDLE+8,8,STATS),
@@ -130,14 +133,17 @@ def run(args):
     words = select.source(k,out,SPANS)
     lib = build(out)
     cases = {a:inputs(args,a,k) for a in ACTORS}
-    failed = copy.deepcopy(cases)
-    for c in failed.values():
-        c.update(entry=POST,storage_input='explicit null return')
-        c['registers'][0] = 0
-        ctor.add(c,GLOBAL+0xd50,16)
-    err,cells = stage(out,'no-storage',failed,words,lib,B+0xa79e73c)
-    assert err['target']['frame']['x'][0]==err['C']['result']['value']==12
-    assert value(cells,GLOBAL+0xd50,4)==1 and value(cells,GLOBAL+0xd58)==SIZE
+    shared = bool(cases['C'].get('shared_source'))
+    assert all(bool(c.get('shared_source'))==shared for c in cases.values())
+    if not shared:
+        failed = copy.deepcopy(cases)
+        for c in failed.values():
+            c.update(entry=POST,storage_input='explicit null return')
+            c['registers'][0] = 0
+            ctor.add(c,GLOBAL+0xd50,16)
+        err,cells = stage(out,'no-storage',failed,words,lib,B+0xa79e73c)
+        assert err['target']['frame']['x'][0]==err['C']['result']['value']==12
+        assert value(cells,GLOBAL+0xd50,4)==1 and value(cells,GLOBAL+0xd58)==SIZE
     for a,c in cases.items():
         inventory(c,args,a)
     popped,cells = stage(out,'zone-pop',cases,words,lib,POST)
@@ -156,13 +162,14 @@ def run(args):
     assert value(cells,WORK+8,2)==23
     assert bytes(cells[WORK+10+j] for j in range(23))==b'com.apple.ResourceFork\0'
     assert not any(cells[WORK+j] for j in range(33,SIZE))
-    assert value(cells,data.ACCOUNT)==1535+SIZE
+    assert value(cells,data.ACCOUNT)==1535+cases['C'].get('mount_charge',0)+SIZE
     for a,c in cases.items():
         x = resume(c,a,packed[a])
         m = memory(c['blocks'])
         assert x[:5]==[prepare.VOLUME,1,0,0,SP+0x10]
         assert value(m,SP+0x18,4)==33 and value(m,SP+0x1c,4)==0xee0
-    stage(out,'uncached',cases,words,lib,B+0xa7cc660,missing=(B+0x7f64ef8,8))
+    if not shared:
+        stage(out,'uncached',cases,words,lib,B+0xa7cc660,missing=(B+0x7f64ef8,8))
     for c in cases.values():
         ctor.add(c,ROOT,0x200)
         ctor.add(c,REF,8)
@@ -174,7 +181,8 @@ def run(args):
     assert selected['target']['frame']['x'][26]==selected['C']['result']['value']==ROOT
     save(out/'checks.json',dict(zone_bytes=SIZE,packed_length=33,value_capacity=0xee0,
         charged=value(cells,data.ACCOUNT),retained_tree=hex(ROOT),stop=hex(FOUND),
-        zva=sum(e['kind']=='dc_zva' for e in packed['target']['architecture_events'])))
+        zva=sum(e['kind']=='dc_zva' for e in packed['target']['architecture_events']),
+        shared_source=shared))
 
 
 if __name__=='__main__':

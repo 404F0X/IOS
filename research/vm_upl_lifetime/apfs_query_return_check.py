@@ -40,9 +40,14 @@ def run(args):
     lib = query.build(out)
     words = select.source(KC(args.kernel),out,SPANS)
     rows = {}
-    for name,parent,identifier,error in [('success','read',0,0),('hint','read',0x13579,0),
-                                         ('short','short',0x13579,34)]:
-        cases = {a:resume(args.parent/parent,a,identifier) for a in ACTORS}
+    success = {a:resume(args.parent/'read',a,0) for a in ACTORS}
+    shared = bool(success['C'].get('shared_source'))
+    assert all(bool(c.get('shared_source'))==shared for c in success.values())
+    variants = [('success','read',0,0)]
+    if not shared:
+        variants.extend([('hint','read',0x13579,0),('short','short',0x13579,34)])
+    for name,parent,identifier,error in variants:
+        cases = success if name=='success' else {a:resume(args.parent/parent,a,identifier) for a in ACTORS}
         slot = cases['C']['registers'][26]
         assert slot and cases['target']['registers'][26]==slot
         before = value(memory(cases['C']['blocks']),slot,16)
@@ -54,7 +59,8 @@ def run(args):
         assert value(m,REF)==1<<40
         rows[name] = dict(error=error,hint=[hex(value(m,slot)),hex(value(m,slot+8))],
                           readers=0,thread_locks=1,outer_refs=1)
-    save(out/'checks.json',dict(stop=hex(END),results=rows))
+    save(out/'checks.json',dict(stop=hex(END),results=rows,
+                               shared_source=shared))
 
 
 if __name__=='__main__':

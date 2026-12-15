@@ -5,6 +5,7 @@ from pathlib import Path
 import apfs_name_select_check as select
 import apfs_outer_lookup_check as outer
 import apfs_resource_data_check as data
+from apfs_outer_name_check import supplement
 from apfs_hash_setup_check import ACTORS, B, KC, LIVE
 from apfs_name_select_check import INODE, SCRATCH, THREAD, ctor, load, memory, prepare, put, save, value
 from apfs_vnode_output_check import INNER, OUTPUT
@@ -65,34 +66,44 @@ def run(args):
     out.mkdir(parents=True,exist_ok=True)
     k = KC(args.kernel)
     lib = select.build(out)
-    words = select.source(k,out,SPANS)
     cases = {a:inputs(args.parent,a) for a in ACTORS}
+    shared = bool(cases['C'].get('shared_source'))
+    extra = [(0x8026c98,0x8026e40),(0x8088eb0,0x8089050),(0x7fc6720,0x7fc67f0)]
+    words = select.source(k,out,SPANS+extra if shared else SPANS)
     def stage(name,pc,addr,width,stack=()):
         return outer.stage(out,name,cases,words,lib,prepare.reference,B+pc,
             missing=(B+addr,width),private_end=INNER,stack_pcs={B+p for p in stack},
             retired_stack=(INNER,ctor.SP-0x60))
-    stage('scratch',0x8026c78,0x7ad5e74,2)
+    if shared:
+        stage('scratch',0x8026d7c,0xab66288,8)
+    else:
+        stage('scratch',0x8026c78,0x7ad5e74,2)
     pointer = prepare.context_pointer(k)
     for c in cases.values():
         c.update(entry=prepare.POST,native_scratch=False,context_source='declared ordinary caller context')
         ctor.add(c,SCRATCH,1024,0xcc)
         c['registers'][0],c['registers'][30] = SCRATCH,prepare.POST
-        c['blocks'].append(pointer)
+        if shared:
+            supplement(c,[pointer])
+        else:
+            c['blocks'].append(pointer)
         global_address = pointer['source']['target']
-        ctor.add(c,global_address,8)
-        put(c,global_address,value(memory(c['blocks']),ctor.SP+8))
+        if not shared or global_address not in memory(c['blocks']):
+            ctor.add(c,global_address,8)
+            put(c,global_address,value(memory(c['blocks']),ctor.SP+8))
     request,cells = stage('query-request',0x8026c88,0x7f70f78,4,(0xa79e694,))
     assert value(cells,INNER+0xa0)==VP and value(cells,INNER+0x68)==OUTPUT
     assert value(cells,INNER+0x70)==INODE+0xa0 and value(cells,INNER+0x78)==SCRATCH
     assert value(cells,INODE+0xac,4)==value(cells,THREAD+0x4a0,4)==0x1234
-    assert value(cells,THREAD+0x204,4)==1 and value(cells,data.ACCOUNT)==464+1024
+    charge = cases['C'].get('mount_charge',0)
+    assert value(cells,THREAD+0x204,4)==1 and value(cells,data.ACCOUNT)==charge+464+1024
     for a,c in cases.items():
         key_case(c,a,request[a],k)
     result,cells = stage('query-key',0xa79e804,0xae14d28,8,(0xa79e6e8,))
     assert value(cells,data.KEY,2)==4 and value(cells,data.KEY+8)==value(cells,INODE+8)
     assert value(cells,data.KEY+0x14,2)==23
     assert bytes(cells[data.KEY+24+j] for j in range(23))==b'com.apple.ResourceFork\0'
-    assert value(cells,data.ACCOUNT)==464+1024+47
+    assert value(cells,data.ACCOUNT)==charge+464+1024+47
     for row in result.values():
         assert value(memory(row['blocks']),QUERY_SP)==FP-0x68
     save(out/'checks.json',dict(key_bytes=47,account=value(cells,data.ACCOUNT),

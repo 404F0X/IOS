@@ -12,7 +12,9 @@ typedef struct {
  * and A81643C resume after allocation with X19=table and X20=name bytes.
  * A816844 accepts type 4, flags 2, in the preallocated empty table, or
  * type 8, flags 0x20 and 40 bytes below. Allocation requests execute the real
- * IOMalloc/kalloc dependency prefix; they never invent allocation storage.
+ * IOMalloc/kalloc dependency prefix. Profile 15 also consumes a stocked
+ * zone cache and accounts the requested I/O bytes before returning X0
+ * at the allocation continuation.
  *
  * A816844: original x0..x4 (table, 8, 0x20, source, 40).
  * A816960: raw descriptor allocation in x0; live outer x19=40, x20=source,

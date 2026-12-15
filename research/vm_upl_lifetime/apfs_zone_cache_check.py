@@ -30,9 +30,13 @@ def build(out):
     subprocess.run(['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',
                     str(HERE/'../typed_heap/iomalloc_allocator.c'),'-o',str(so)],check=True)
     lib = C.CDLL(str(so.resolve()))
+    configure(lib)
+    return lib
+
+
+def configure(lib):
     lib.iomalloc_zone_cache_reference.argtypes = [
         C.POINTER(Bus),U,C.POINTER(U),U,prepare.Invoke,C.c_void_p,C.POINTER(Result)]
-    return lib
 
 
 def reference(lib,c):

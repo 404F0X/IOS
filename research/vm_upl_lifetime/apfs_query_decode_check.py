@@ -55,17 +55,22 @@ def inventory(c,k):
     # The view descriptor and data-heap ID come from the image. The heap
     # start is runtime input. The 95-byte request selects start + 4.
     for address,n in [(VIEW+0x48,4),(VIEW+8,8),(VIEW+0x20,2),(HEAP,8),(HEAP+0x10,1)]:
-        declare(c,k,address,n)
+        if not (c.get('shared_source') and address in memory(c['blocks'])):
+            declare(c,k,address,n)
     sizes,proof = section(k,B+0x7014838,58)
     slot_size = next(n for n in struct.unpack('<29H',sizes) if n>=95)
     assert slot_size==96
     for addr,n in [(HEAP+0x16,2),(ZONE,0xc0),(CACHE,0x40),(STATS,16),(SLOTS,8),
                    (data.RECORD,slot_size)]:
-        ctor.add(c,addr,n)
+        if not (c.get('shared_source') and addr==HEAP+0x16):
+            ctor.add(c,addr,n)
     for addr,n,v in [(HEAP+0x16,2,ZONE_START),(ZONE,8,ZONE),(ZONE+8,8,STATS),
                      (ZONE+0x34,2,slot_size),(ZONE+0x40,8,CACHE),(CACHE+4,2,1),
                      (CACHE+8,8,SLOTS),(SLOTS,8,data.RECORD)]:
-        put(c,addr,v,n)
+        if c.get('shared_source') and addr==HEAP+0x16:
+            assert value(memory(c['blocks']),addr,n)==v
+        else:
+            put(c,addr,v,n)
     c.update(explicit_data_heap_start=ZONE_START,slot_size=slot_size,size_table=proof,
              native_zone_inventory=False)
 
@@ -85,9 +90,10 @@ def run(args):
     lib = query.build(out)
     words = select.source(k,out,SPANS)
     cases = {a:resume(args.parent,a,k) for a in ACTORS}
-    missing,_ = query.stage(out,'request',copy.deepcopy(cases),words,lib,B+0x8026c88,
-                            missing=(VIEW+0x48,4),stack=STACK_PCS)
-    assert missing['target']['strict_before_frame']['x'][20]==95
+    if not (cases['C'].get('shared_source')):
+        missing,_ = query.stage(out,'request',copy.deepcopy(cases),words,lib,B+0x8026c88,
+                                missing=(VIEW+0x48,4),stack=STACK_PCS)
+        assert missing['target']['strict_before_frame']['x'][20]==95
     for c in cases.values():
         inventory(c,k)
     pair,m = query.stage(out,'record',cases,words,lib,END,stack=STACK_PCS)
@@ -95,7 +101,7 @@ def run(args):
     for actor,row in pair.items():
         cells = memory(row['blocks'])
         check_record(cells,data.RECORD)
-        assert value(cells,data.ACCOUNT)==6270
+        assert value(cells,data.ACCOUNT)==cases[actor].get('mount_charge',0)+6270
         assert value(cells,THREAD+0x1a8,4)==value(memory(cases[actor]['blocks']),THREAD+0x1a8,4)
     save(out/'checks.json',dict(record=hex(data.RECORD),size=95,zone_size=96,charged=value(m,data.ACCOUNT),
                                 name_bytes=23,payload_bytes=48,stop=hex(END),native_zone_inventory=False))

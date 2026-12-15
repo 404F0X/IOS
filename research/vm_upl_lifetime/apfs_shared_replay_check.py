@@ -114,11 +114,12 @@ def bind_record(args,a):
     return c
 
 
-def construct(args,k):
+def construct(args,k,*,cases=None):
     root = args.output
     words = select.source(k,root,vnode.NAME+mount.mount.PREFIX)
     lib = select.build(root)
-    cases = {a:bind_record(args,a) for a in ACTORS}
+    if cases is None:
+        cases = {a:bind_record(args,a) for a in ACTORS}
     _,m = vnode.construct(args,cases,words,lib)
     mount.check_caller(m)
     assert value(m,VP+0x74,4)==cases['C']['stock_vnode']['vid']
@@ -181,21 +182,26 @@ def ordinary_hit(args,k):
     for field in ('ubc','name','gate'):
         assert report['ordinary'][field]!=report['resource'][field]
     save(root/'checks.json',dict(report,bucket=13,mount_count=2,apfs_bytes=value(m,data.ACCOUNT),
-         query_input=str(RECORD),source=str(FIRST),empty=str(EMPTY),native_allocations=False))
+         query_input=cases['C']['prepared_record'],source=cases['C']['source_link_origin'],
+         empty=cases['C']['stock_vnode']['origin'],native_allocations=False))
+
+
+def finish(args,k,*,inner=LIVE/'apfs-outer-name/inner-call'):
+    root = args.output
+    stock.replay(args,'mount','vnode')
+    stock.replay(args,'cache','mount/queue')
+    stock.replay(args,'stream','cache','--mount',str(root/'mount/queue'),'--vnode',str(root))
+    stock.replay(args,'register','stream/size')
+    stock.replay(args,'unwind','register/release','--inner',str(inner))
+    named_hit(args,k)
+    ordinary_hit(args,k)
 
 
 def run(args):
     k = KC(args.kernel)
     begin(args,k)
     construct(args,k)
-    root = args.output
-    stock.replay(args,'mount','vnode')
-    stock.replay(args,'cache','mount/queue')
-    stock.replay(args,'stream','cache','--mount',str(root/'mount/queue'),'--vnode',str(root))
-    stock.replay(args,'register','stream/size')
-    stock.replay(args,'unwind','register/release')
-    named_hit(args,k)
-    ordinary_hit(args,k)
+    finish(args,k)
 
 
 if __name__=='__main__':
