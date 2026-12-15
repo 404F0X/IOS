@@ -535,9 +535,35 @@ static void source_records(Host *h,U volume,U id,U sp) {
     if(old!=token)boundary(h,K(802c9fc));
 }
 
+/* The caller still owns the empty vnode on an inode miss. The temporary
+ * hash node remains registered until the subsequent A79C178 call. */
+static void source_miss(Host *h,const U x[31]) {
+    if(rd(h,K(a79c4bc),x[20]+0x125,1)&0x20)boundary(h,K(a79c4c4));
+    U code=rd(h,K(a7427c0),x[29]-0xe4,4);
+    wr(h,K(a742978),x[29]-0xe4,4,code?code:2);
+    U vnode=x[22];
+    if(!vnode)boundary(h,K(a742cbc));
+    U thread=source_thread(h,K(81a1b40));
+    U owner=rd(h,K(81a1b44),thread+0x4a0,4);
+    U depth=rd(h,K(81a1b48),thread+0x1a8,4);
+    wr(h,K(81a1b50),thread+0x1a8,4,depth+1);
+    U lock=rd(h,K(81a1b5c),vnode+8,8);
+    wr(h,K(81a1b5c),vnode+8,8,lock?lock:owner|0x30000000);
+    if(lock)boundary(h,K(81a1bac));
+    U holds=rd(h,K(81a1b70),vnode+0xb4,4);
+    wr(h,K(81a1b70),vnode+0xb4,4,holds+1);
+    if(holds==INT32_MAX)boundary(h,K(81a1bbc));
+    h->out->pending=(service_table_call){.pc=K(81a1b88),.target=K(819e554),
+        .return_pc=K(81a1b8c),.arguments={vnode,0},.defined_argument_mask=3};
+    boundary(h,K(819e554));
+}
+
 static void source_after_read(Host *h,const U x[31],U sp) {
     U node=x[0],volume=x[20];
-    if(!node)boundary(h,K(a7427b4));
+    if(!node){
+        source_miss(h,x);
+        return;
+    }
     if(rd(h,K(a74277c),volume+0x124,1)&8)boundary(h,K(a7427d4));
     if((rd(h,K(a742784),node+0x88,2)&0xf000)==0x4000)boundary(h,K(a742794));
     if(rd(h,K(a79c4bc),volume+0x125,1)&0x20)boundary(h,K(a79c4c4));

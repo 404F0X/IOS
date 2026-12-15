@@ -8,7 +8,15 @@ typedef struct {
     unsigned status,returned;
 } apfs_query_result;
 
-/* 21G93 APFS ordinary type-4 query. A79E804 consumes the zone slot,
+/* 21G93 ordinary inode query. A79D774 builds the lower bound and
+ * requests temporary storage. A79E0A4 resumes with X0 = buffer and
+ * the iterator SP. Mode 3 uses A7D9C88 and A7E13A4 for the first
+ * record at or above the key. A79E47C consumes the record callback
+ * result. A79E588 terminates a scan on a neighbouring object. A79E11C
+ * drops the outer tree reference after IOFree. 808DE20 allocates
+ * from the zone view in X0 and returns to LR.
+ *
+ * Type-4 query. A79E804 consumes the zone slot,
  * A79E80C formats the returned allocation and A79EE8C selects the tree.
  * value carries the allocation, the packed key length or the tree pointer
  * at those respective stops. A79E8A0 takes the shared root lock, A7D9C88

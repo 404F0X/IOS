@@ -41,7 +41,9 @@ int apfs_outer_lookup_reference(const mapper_bus *,const mapper_word x[31],
 /* Ordinary APFS source lookup. A7425CC takes the caller SP (including
  * the empty vnode at [SP]); A742774 consumes the inode in X0.
  * A742774 and A742D58 take the active APFS frame SP.
- * A miss returns the pending inode read. The published object replaces
+ * A bucket miss returns the pending inode read. A null result with an
+ * empty vnode enters vnode_put and stops at its internal locked call.
+ * The published object replaces
  * the same temporary list node after vnode initialization. */
 int apfs_source_lookup_reference(const mapper_bus *,mapper_word entry,
     const mapper_word x[31],mapper_word sp,unsigned profile,apfs_hash_lookup_result *);

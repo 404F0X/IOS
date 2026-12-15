@@ -128,10 +128,14 @@ def resume(c, result, stage, declarations, actor, *, stack=SP):
         c['blocks'].append(declarations[0])
     if name == 'object':
         c['blocks'].extend(declarations[1:])
-        for offset, address in [(0x79d88e0, B+0x18000000), (0xab81af0, B+0x18003000)]:
-            ctor.add(c, B+offset, 8)
-            put(c, B+offset, address)
-        c['software_inputs'].append('separate explicit vm_pages interval above allocated object')
+        page_interval(c)
+
+
+def page_interval(c):
+    for offset, address in [(0x79d88e0, B+0x18000000), (0xab81af0, B+0x18003000)]:
+        ctor.add(c, B+offset, 8)
+        put(c, B+offset, address)
+    c['software_inputs'].append('separate explicit vm_pages interval above allocated object')
 
 
 def reference(lib, case, state, *, profile=7):

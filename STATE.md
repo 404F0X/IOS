@@ -72,7 +72,7 @@
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新lock-regs分支库存539780词，表2577598访问/149518事件/13287个不同物理页，区域11区16375页。二次DT、CPU0及十核栈后20564B设备树、88条I/O范围；范围表216891词、SART、NVMe均通过。UAT回调5959词，四棵静态子树三处完整。组合配置入口与两种长度复制独立通过。证据Q/sptm-boot-region-transition-live/{lock-regs-io,dt-config-services}。
 - AP CPU6/pmap_data5988词已过，仍8727330缺IO表；XNU24972906词/source GENTER1+维护5/SPTM133词已闭合，594F8 mask0真实拒绝94A64。X28=10000000由I/O89F14自产mem_size，需8AC2C/8AC3C/8AC44恢复outer-frame回74FC4；新增74FC4..75084的49词C仅绑定/编译。750F8→8ED24原登记mask2仍待该真实main连接；证据sptm_xnu_startup.md、sptm_main_io_return.h。
-- VFS/APFS 同卷普通文件及 ResourceFork 共用 13 号桶。描述符、临时区、键、UBC、pager、VM object 均已走缓存分配，临时区和键清零归还；回查 VID 999999958/1041、大小 0/65539，锁归零。见 apfs_vnode_prepare.md、恢复包 20261215-apfs-stocked-query-and-ubc.tar.gz。根叶、库存与时钟显式输入。下一接 A79D774 普通 inode 读取，容器查找和磁盘读取待接。
+- VFS/APFS 普通文件现从缓存叶页下界读取并解码 92 字节 type 3 记录，挂载并回查 VID 999999958，APFS 9728。缺失对照返回 ENOENT 后至 819E554。见 apfs_vnode_prepare.md、20261215-apfs-ordinary-inode-leaf-and-miss.tar.gz。ResourceFork 旧现场在 54ba8f7。下一接缺失回收和哈希摘链，再将两路接到同一根叶与库存。跨叶、容器与磁盘读取待接。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办

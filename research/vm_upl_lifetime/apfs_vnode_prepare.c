@@ -33,7 +33,7 @@ static void pending(H*h,U pc,U target,U ret,U mask,const U a[8]){
     * tail branch to kalloc and returns directly to the APFS caller. */
    if(ret==K(85ed4f4)){
     if(r.value)add(h,K(85ed500),K(aba38a8),8,a[1]);
-    ret=K(a7090b8);
+    ret=h->x[30];
    }
    h->r->value=r.value;
    h->r->returned=1;
@@ -492,7 +492,8 @@ static void run(H*h,U entry){
   return;
  }
  if(entry==K(a708db0)){outer_call(h);return;}
- if(entry==K(a7090b4)){alloc_scratch(h,s[0]);return;}
+ if(entry==K(a7090b4))s[30]=K(a7090b8);
+ if(entry==K(a7090b4)||entry==K(85ed4c4)){alloc_scratch(h,s[0]);return;}
  if(entry==K(a7090c4)){
   wr(h,entry,h->sp+0x68,8,s[23]);
   h->r->stop=K(a7090c8);
@@ -561,7 +562,8 @@ int apfs_vnode_prepare_reference(const mapper_bus*b,U entry,const U x[31],U sp,U
  if(x)memcpy(h.x,x,sizeof(h.x));
  if(!setjmp(h.j)){
   if(!x)stop(&h,4,entry,entry,0);
-  if(profile!=7 && !(profile==15 && (entry==K(a7090b4)||entry==K(a7090b8)||entry==K(a79e6dc))))
+  if(profile!=7 && !(profile==15 && (entry==K(a7090b4)||entry==K(a7090b8)||
+                                    entry==K(a79e6dc)||entry==K(85ed4c4))))
    stop(&h,3,entry,profile,0);
   run(&h,entry);
  }

@@ -66,7 +66,8 @@ def inventory(c,k):
             put(c,slots,storage)
         c.update(shared_name_inventory=True)
         return
-    declare(c,k,HEAP+0x14,2)
+    if HEAP+0x14 not in m:
+        declare(c,k,HEAP+0x14,2)
     ctor.add(c,ENTRY_SLOT,8)
     put(c,ENTRY_SLOT,ENTRY_ZONE)
     for i,(zone,storage) in enumerate(((ENTRY_ZONE,ENTRY),(BUFFER_ZONE,BUFFER))):

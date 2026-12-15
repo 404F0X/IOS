@@ -35,6 +35,7 @@ typedef struct {
  * A7090B8 runs the stocked allocator and returns the caller's X0 in
  * value at A7090B8 and A79E6DC respectively. At A79E6DC profile 15
  * builds the key and hands off to the workspace loader at A79E804.
+ * Direct 85ED4C4 takes a size in X0 and returns to the supplied LR.
  */
 int apfs_vnode_prepare_reference(const mapper_bus*,mapper_word entry,
  const mapper_word registers[31],mapper_word sp,mapper_word return_pc,

@@ -9,6 +9,8 @@ import apfs_outer_lookup_check as outer
 import apfs_query_cache_check as names
 import apfs_query_hit_check as hit
 import apfs_query_register_check as register
+import apfs_query_mount_check as object_mount
+import apfs_zone_cache_check as zone
 import apfs_source_link_check as link
 import apfs_source_params_check as params
 import vnode_mount_handoff_check as mount
@@ -190,12 +192,24 @@ def objects(args,k,lib):
     for c in cases.values():
         declare(c,k,B+0xab4d000,8)
     declarations = ubc.declarations(k)
-    words = select.source(k,out,ubc.SPANS)
+    stocked = cases['C'].get('decoded_inode',False)
+    if stocked:
+        for c in cases.values():
+            old = memory(c['blocks'])
+            for b in declarations:
+                if b['address']==B+0x700da10:
+                    assert value(old,b['address'])==int.from_bytes(bytes.fromhex(b['data']),'little')
+                else:
+                    assert b['address'] not in old
+                    c['blocks'].append(b)
+            ubc.page_interval(c)
+            object_mount.stock_objects(c,storage_offset=0)
+    words = select.source(k,out,ubc.SPANS+zone.SPANS if stocked else ubc.SPANS)
     state = ubc.State()
     def reference(library,c):
-        return ubc.reference(library,c,state)
+        return ubc.reference(library,c,state,profile=15 if stocked else 7)
     pair = {}
-    for step in ubc.STAGES:
+    for step in (ubc.STAGES[-1:] if stocked else ubc.STAGES):
         name,_,_,_,_,pc,missing,width = step
         if pair:
             for a,c in cases.items():
@@ -209,6 +223,11 @@ def objects(args,k,lib):
         check_source(m)
         assert value(m,SLOT)==value(m,INODE+0x20)==0
     assert state.vnode==SOURCE and state.stack==VFS_SP and pair['C']['result']['ubc_returned']
+    if stocked:
+        for item in cases['C']['ubc_inventory']:
+            assert getattr(state,item['name'])==item['storage']
+            assert value(m,item['stats'])==item['size'] and value(m,item['stats']+8)==0
+            assert value(m,item['cache']+4,2)==value(m,item['items'])==0
     assert value(m,SOURCE+0x78)==state.ubc and value(m,state.ubc+0x10)==SOURCE
     assert value(m,state.ubc)==value(m,state.object+0x50)==state.pager
     assert value(m,state.pager+0x18)==SOURCE and value(m,state.ubc+8)==state.object
@@ -249,10 +268,12 @@ def insert_name(args,k):
         c = names.cache.caller(args.output/'queue',a,name=NAME,stack=VFS_SP,
                                name_address=SP+0x400,vnode=SOURCE)
         names.add_table(c,args.table,a)
-        for address,n in [(HEAP,8),(HEAP+0x10,1),(B+0x7fc6800,32)]:
-            declare(c,k,address,n)
-        ctor.add(c,HEAP+0x16,2)
-        put(c,HEAP+0x16,ZONE_START,2)
+        declare(c,k,B+0x7fc6800,32)
+        if not c.get('decoded_inode'):
+            for address,n in [(HEAP,8),(HEAP+0x10,1)]:
+                declare(c,k,address,n)
+            ctor.add(c,HEAP+0x16,2)
+            put(c,HEAP+0x16,ZONE_START,2)
         c.update(explicit_data_heap_start=ZONE_START)
         calls[a] = c
     names.populate(args.output/'cache',k,calls,NAME,queued)
@@ -297,10 +318,10 @@ def finish_apfs(args,k):
     save(dest/'binding.json',dict(parent=str(args.parent),name=NAME.decode(),source=hex(SOURCE),
          vid=value(m,SOURCE+0x74,4),flags=hex(value(m,SOURCE+0x54,4)),inode=hex(INODE),
          slot=hex(params.SLOT),ubc=hex(value(m,SOURCE+0x78)),mount=hex(MP),inode_lock_held=True,
-         raw_ubc_pager_object=True,stop=hex(pair['target']['stop'])))
+         raw_ubc_pager_object=not cases['C'].get('ubc_inventory'),stop=hex(pair['target']['stop'])))
 
 
-def check_return(pair,m):
+def check_return(pair,m,inode_charge=0):
     frame = pair['target']['frame']
     assert frame['sp']==SLOT and frame['x'][0]==pair['C']['result']['value']==0
     assert frame['x'][19:30]==list(range(0x110,0x11b)) and pair['C']['result']['returned']
@@ -309,14 +330,16 @@ def check_return(pair,m):
     assert value(m,MP+0x10,4)==1 and value(m,MP+0x40)==SOURCE
     assert value(m,THREAD+0x204,4)==value(m,THREAD+0x1a8,4)==0
     assert value(m,INODE+0xac,4)==value(m,register.publish.GATE)==0
-    assert value(m,register.data.ACCOUNT)==9272+32
+    assert value(m,register.data.ACCOUNT)==9272+32+inode_charge
 
 
 def publish_and_hit(args,lib,words):
     out = args.output
     cases = {a:resume(out/'link',a,link.END,SP) for a in ACTORS}
+    decoded = cases['C'].get('decoded_inode',False)
+    inode_charge = 0x1a8 if decoded else 0
     pair,m = outer.stage(out,'replace',cases,words,lib,lookup_reference,ctor.END,private_end=SP)
-    check_return(pair,m)
+    check_return(pair,m,inode_charge)
     assert value(m,INODE+0x18)==bucket(m)
     assert value(m,SP+0x78)==value(m,SP+0x80)==value(m,SP+0x98)==0
     assert value(m,INODE+0x30)==register.publish.GATE and value(m,SOURCE+0x64,4)==1
@@ -326,13 +349,14 @@ def publish_and_hit(args,lib,words):
         put(c,SLOT,0)
         put(c,params.SLOT,0)
     pair,m = outer.stage(out,'hit',cases,words,lib,lookup_reference,ctor.END,private_end=SP)
-    check_return(pair,m)
+    check_return(pair,m,inode_charge)
     assert value(m,SOURCE+0x64,4)==2
     assert value(m,SOURCE+0x5b,1)==1 and value(m,SOURCE+0xb4,4)==1
     save(out/'checks.json',dict(bucket=hex(bucket(m)),gate=hex(register.publish.GATE),
          vid=value(m,SOURCE+0x74,4),iocount=[1,2],first_errno=0,second_errno=0,
-         pending_inode_read=hex(READ_INODE),resume=hex(AFTER_READ),links=1,
-         zero_links_stop=hex(DROP_INODE),inode_lock_held=False))
+         pending_inode_read=None if decoded else hex(READ_INODE),resume=hex(AFTER_READ),links=1,
+         zero_links_stop=None if decoded else hex(DROP_INODE),inode_lock_held=False,
+         decoded_inode=decoded,apfs_bytes=value(m,register.data.ACCOUNT)))
 
 
 def run(args):

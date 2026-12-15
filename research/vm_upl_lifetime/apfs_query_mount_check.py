@@ -28,12 +28,12 @@ def check_caller(cells):
     assert value(cells,VP+0xe0)==ctor.NODE and value(cells,VP+0x70,2)==1
 
 
-def stock_objects(c):
+def stock_objects(c,*,storage_offset=0x1000):
     inventory = []
     slots = (0x7a852a8,0x79d6500,0x79d68a0)
     for i,(slot,stage) in enumerate(zip(slots,ubc.STAGES[1:])):
         name,_,storage,size = stage[:4]
-        storage += 0x1000
+        storage += storage_offset
         view = B+0x19200000+i*0x1000
         handle,stats,cache,items = (view+n for n in (0x100,0x200,0x300,0x400))
         for addr,n in [(B+slot,8),(view,16),(handle,0xc0),(stats,16),

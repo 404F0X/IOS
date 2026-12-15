@@ -69,17 +69,17 @@ def reference(lib,c):
  return dict(status=r.status,stop=r.stop,strict=strict,result=prior.vr.pl.serial(r),accesses=accesses,architecture_events=events,Device=[],calls=calls,
   blocks=[dict(address=b['address'],data=bytes(cells[b['address']+j]for j in range(len(bytes.fromhex(b['data'])))).hex())for b in c['blocks']])
 
-def stock_node(c):
+def stock_node(c,storage=NODE):
     """Provide the view and one aligned free slot for the 0x1a8-byte object."""
     view,zone,stats,local,slots = [B+p for p in
         (0x17900000,0x17910000,0x17920000,0x17920100,0x17920200)]
     size = 0x1b0
     for address,width in [(B+0xae14d20,8),(view,16),(zone,0xc0),(stats,16),
-                          (local,0x40),(slots,8),(NODE,size)]:
+                          (local,0x40),(slots,8),(storage,size)]:
         add(c,address,width)
     for address,width,v in [(B+0xae14d20,8,view),(view,8,zone),(view+8,8,stats),
                             (zone,8,zone),(zone+8,8,stats),(zone+0x34,2,size),
-                            (zone+0x40,8,local),(local+4,2,1),(local+8,8,slots),(slots,8,NODE)]:
+                            (zone+0x40,8,local),(local+4,2,1),(local+8,8,slots),(slots,8,storage)]:
         put(c,address,v,width)
     c['fsnode_inventory'] = dict(view=view,zone=zone,stats=stats,cache=local,slots=slots,
                                  slot_size=size,explicit=True)
