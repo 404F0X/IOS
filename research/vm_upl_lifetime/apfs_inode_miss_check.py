@@ -148,10 +148,15 @@ def free_input(parent,actor):
     x = c['registers']
     assert x[:2]==[FREE_VIEW,GATE] and x[30]==POST
     assert x[19:24]==[TEMP,source.GLOBAL,13,SOURCE,0]
+    supply_gate_return(c,m,allocated=32)
+    return c
+
+
+def supply_gate_return(c,m,*,allocated):
     # The allocation descriptor and counts are live. Supply only the distinct
     # release descriptor, page metadata and previously unused free magazine.
     assert value(m,register.VIEW)==register.ZONE and value(m,register.VIEW+8)==register.STATS
-    assert value(m,register.STATS)==value(m,register.ZONE+0x34,2)==32
+    assert value(m,register.STATS)==allocated and value(m,register.ZONE+0x34,2)==32
     assert value(m,register.STATS+8)==value(m,register.LOCAL+6,2)==0
     assert value(m,register.LOCAL+0x10)==value(m,register.LOCAL+4,2)==0
     meta = value(m,B+0x79d3b18)+((GATE>>14)&0xffffffff)*16
@@ -164,7 +169,6 @@ def free_input(parent,actor):
     put(c,register.ZONE+0x30,1<<27,4)
     put(c,register.LOCAL+0x10,FREE_SLOTS)
     c.update(gate_release_inventory='zone 203, shared stats, empty free magazine, CPU 0')
-    return c
 
 
 def free_gate(args,k):

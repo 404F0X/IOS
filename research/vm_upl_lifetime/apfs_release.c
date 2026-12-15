@@ -167,12 +167,77 @@ static void scratch(H*h,U p,U size){
     memset(&h->out->pending,0,sizeof(h->out->pending));
     add(h,K(85ed54c),K(aba38a8),0-size);
 }
+/* lck_grp_decr: the ordinary APFS groups are permanent. Preserve the
+ * counter write before stopping on a dynamic group's release path. */
+static void destroy_group(H*h,U group,U member){
+    if(member){
+        U n=rd(h,K(802b80c),member,4);
+        wr(h,K(802b80c),member,4,n-1);
+    }
+    if(rd(h,K(802b810),group+4,4)&0x80000000)boundary(h,K(802b818));
+}
+static void destroy_rw(H*h,U pc,U lock,U group){
+    pending(h,pc,K(802d490),pc+4,3,lock,group,0,0);
+    U tag=rd(h,K(802d4a0),lock,4);
+    if((tag>>24)!=0x33)boundary(h,K(802d500));
+    U state=rd(h,K(802d4b8),lock+8,4);
+    if(state==0xdddddead)boundary(h,K(802d500));
+    if((state&0xcffff)||rd(h,K(802d4d0),lock+12,4))boundary(h,K(802d520));
+    wr(h,K(802d4dc),lock,4,tag&0xffffff);
+    wr(h,K(802d4e0),lock+8,4,0xdddddead);
+    destroy_group(h,group,group+0x14);
+    memset(&h->out->pending,0,sizeof(h->out->pending));
+}
+static void destroy_mutex(H*h,U pc,U lock,U group){
+    pending(h,pc,K(802bc84),pc+4,3,lock,group,0,0);
+    U tag=rd(h,K(802bca0),lock,4),low=tag&0xffffff;
+    if(low&&(tag&0xff000000)==0x22000000)boundary(h,K(802bd18));
+    if((tag&0xff000000)!=0x22000000||
+       rd(h,K(802bcc4),lock+8,4)||rd(h,K(802bccc),lock+14,2)||
+       rd(h,K(802bcd4),lock+12,2))boundary(h,K(802bd14));
+    wr(h,K(802bcdc),lock,4,low);
+    U poison=rd(h,K(802bce4),K(700da08),8);
+    wr(h,K(802bce8),lock+4,8,poison);
+    destroy_group(h,group,group+0x10);
+    memset(&h->out->pending,0,sizeof(h->out->pending));
+}
+static void empty_xfields(H*h,U p){
+    pending(h,K(a79dbd4),K(a816758),K(a79dbd8),1,p,0,0,0);
+    if(rd(h,K(a81676c),p+8,8))boundary(h,K(a81677c));
+    if(rd(h,K(a816798),p+0x10,8))boundary(h,K(a8167a0));
+    wr(h,K(a8167b4),p,8,0);
+    wr(h,K(a8167b4),p+8,8,0);
+    wr(h,K(a8167b8),p+0x10,8,0);
+    memset(&h->out->pending,0,sizeof(h->out->pending));
+}
+static void fsnode(H*h,U p){
+    if((rd(h,K(a79db9c),p+0x88,2)&0xf000)==0xa000)
+        boundary(h,K(a79dbac));
+    empty_xfields(h,p+0x148);
+    if(rd(h,K(a79dbd8),p+0x9d,1)&0x10){
+        U group=rd(h,K(a79dbe8),K(ae14cf0),8);
+        destroy_rw(h,K(a79dbec),p+0x180,group);
+        group=rd(h,K(a79dbf8),K(ae14ce8),8);
+        destroy_mutex(h,K(a79dbfc),p+0x198,group);
+        group=rd(h,K(a79dc04),K(ae14cf0),8);
+        destroy_rw(h,K(a79dc08),p+0x170,group);
+        group=rd(h,K(a79dc10),K(ae14cf0),8);
+        destroy_rw(h,K(a79dc14),p+0xa0,group);
+        U flags=rd(h,K(a79dc18),p+0x98,8);
+        wr(h,K(a79dc20),p+0x98,8,flags&~UINT64_C(0x100000000000));
+    }
+    U aux=rd(h,K(a79dc24),p+0xb0,8);
+    if(aux)unknown(h,K(a79dc2c),K(81e9058),K(a79dc30),1,aux,0,0,0);
+    U zone=rd(h,K(a79dc3c),K(ae14d20),8);
+    unknown(h,K(a79dc44),K(808d358),K(a79dc48),3,zone,p,0,0);
+}
 static void record(H*h,U p,U ret){
     if(!p)return;
     U type=rd(h,K(a79dad4),p,1);
     if((uint32_t)(type-1)>0x12)boundary(h,K(a79de34));
     U branch=rd(h,K(a79daf4),K(a79defc)+(type-1)*4,4);
     U target=K(a79daf8)+(U)(int64_t)(int32_t)branch;
+    if(type==3&&target==K(a79db98)){fsnode(h,p);return;}
     if(type!=4||target!=K(a79dc58))boundary(h,target);
     U len=rd(h,K(a79dc5c),p+2,2);
     add(h,K(a79dc6c),K(ae14de0),0-len);

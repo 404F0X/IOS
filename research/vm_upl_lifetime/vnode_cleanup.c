@@ -1,6 +1,7 @@
 /* vclean after VNOP_FSYNC, XNU 10063.142.1~1. The software CPU serializes
  * lock operations. Each VM object and pager is read from its actual owner. */
 #include "vnode_cleanup.h"
+#include "vnode_mount_associate.h"
 #include "object_lock.h"
 #include "object_unlock.h"
 #include <setjmp.h>
@@ -286,6 +287,54 @@ static void clean(Host *h,const U x[31],U sp) {
     boundary(h,K(819fc04));
 }
 
+/* insmntque removes the mount's reference with W1=0. vclean still
+ * holds the vnode interlock when it installs dead_vnodeops. */
+static void finish_clean(Host *h,const U x[31],U sp) {
+    U vp=x[20];
+    U thread=x[21];
+    U token=rd(h,K(819fd70),thread+0x4a0,4);
+    U old=rd(h,K(819fd78),vp+8,8);
+    wr(h,K(819fd78),vp+8,8,old?old:token);
+    if(old)boundary(h,K(819fe3c));
+    U args[31]={[0]=vp,[19]=x[19],[20]=vp,[21]=thread,[22]=x[22],
+                [29]=x[29],[30]=K(819fd90)};
+    vfs_vnode_mount_associate_result mount;
+    vfs_vnode_mount_associate_reference(h->bus,args,sp,K(819fd90),7,NULL,NULL,&mount);
+    h->out->reads+=mount.reads;
+    h->out->writes+=mount.writes;
+    h->out->actions+=mount.actions;
+    if(mount.status==4 && mount.pending.target==K(819e1b4) &&
+       mount.pending.pc==K(81a0578) && mount.pending.arguments[1]==0){
+        vfs_vnode_reference_result drop;
+        vfs_vnode_drop_locked(h->bus,mount.pending.arguments[0],mount.pending.return_pc,&drop);
+        h->out->reads+=drop.reads;
+        h->out->writes+=drop.writes;
+        h->out->actions+=drop.actions;
+        if(drop.status || !drop.returned){
+            h->out->pending=drop.pending;
+            stop(h,drop.status?drop.status:4,drop.stop,drop.missing,drop.width);
+        }
+    }else if(mount.status || !mount.returned){
+        h->out->pending=mount.pending;
+        stop(h,mount.status?mount.status:4,mount.stop,mount.missing,mount.width);
+    }
+    U local=rd(h,K(819fd90),vp+0x58,2);
+    wr(h,K(819fd98),vp+0x58,2,local|0x10);
+    U dead_ops=rd(h,K(819fdb4),K(ab86b70),8);
+    wr(h,K(819fdb8),vp+0xd0,8,dead_ops);
+    wr(h,K(819fdb8),vp+0xd8,8,K(abeca18));
+    wr(h,K(819fdbc),vp+0x72,2,0);
+    wr(h,K(819fdc0),vp+0xe0,8,0);
+    U flags=rd(h,K(819fdc4),vp+0x54,4);
+    wr(h,K(819fdcc),vp+0x54,4,flags&0xfbffffff);
+    if(!(rd(h,K(819fdd0),sp+0x1c,4)&4)){
+        wr(h,K(819fddc),x[19],2,(local|0x10)&~UINT64_C(4));
+        if(local&8)boundary(h,K(819fe04));
+    }
+    h->out->stop=rd(h,K(819fde4),sp+0x98,8);
+    h->out->returned=1;
+}
+
 int vnode_cleanup_reference(const mapper_bus *bus,U entry,const U x[31],U sp,
                             unsigned profile,apfs_release_result *out) {
     if(!out)return 4;
@@ -295,6 +344,7 @@ int vnode_cleanup_reference(const mapper_bus *bus,U entry,const U x[31],U sp,
     if(!x)boundary(&h,entry);
     if(profile!=7)stop(&h,3,entry,profile,0);
     if(entry==K(819fac4))clean(&h,x,sp);
+    else if(entry==K(819fd6c))finish_clean(&h,x,sp);
     else if(entry==K(84afb34)) {
         if(x[1] || x[3] || x[4]!=14)boundary(&h,entry);
         out->value=msync_file(&h,x[0],x[2],sp);

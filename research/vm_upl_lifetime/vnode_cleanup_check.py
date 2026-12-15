@@ -34,7 +34,8 @@ CASES = ('ordinary','stocked','paging','activity','extra-ref','clean','dirty','s
 def build(out):
     units = ['vnode_cleanup','vnode_invalidate','vnode_pager_drop','object_lock',
              'object_unlock','abort_finish','abort_range','error_completion',
-             'page_release','delayed_queue','delayed_work','apfs_release','context_free']
+             'page_release','delayed_queue','delayed_work','apfs_release','context_free',
+             'vnode_mount_associate','vnode_reference']
     so = out/'cleanup.so'
     subprocess.run(['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',
                     *[str(HERE/(unit+'.c')) for unit in units],'-o',str(so)],check=True)

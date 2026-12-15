@@ -38,7 +38,7 @@ class Result(C.Structure):
 
 
 def build(out):
-    units = ['vfs_string_cache', 'vfs_name_copy', 'mount_initialize', 'object_unlock',
+    units = ['vfs_string_cache', 'vfs_name_copy', 'mount_initialize', 'object_lock', 'object_unlock',
              'abort_finish', 'abort_range', 'error_completion', 'page_release', 'delayed_queue',
              'delayed_work', '../vm_bootstrap/macho_query', '../typed_heap/iomalloc_allocator']
     path = out / 'cache.so'

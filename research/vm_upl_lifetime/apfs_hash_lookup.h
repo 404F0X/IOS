@@ -56,6 +56,8 @@ int apfs_outer_lookup_reference(const mapper_bus *,const mapper_word x[31],
  * initialization. A742CBC takes the active lookup SP and unregisters that
  * temporary node, returning its ordinary unowned gate to the raw typed-free
  * boundary (pending X0=7F6D9B0, X1=gate, LR=A79C2D4).
+ * A79C3A8 accepts the live VNOP_RECLAIM frame with X0=published node and
+ * LR=A746698. The same A79C178 unlink path handles the published node.
  * Resume A79C2D4 with the unlink SP (lookup SP-0x50), X19=temporary node,
  * X21=bucket index and preserved X23. Its actual register-save slots restore
  * the lookup caller before the bucket unlock and A742CC4..A742E4C return. */

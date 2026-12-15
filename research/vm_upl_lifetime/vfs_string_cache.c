@@ -2,6 +2,7 @@
 #include "vfs_string_cache.h"
 #include "vfs_name_copy.h"
 #include "mount_initialize.h"
+#include "object_lock.h"
 #include "object_unlock.h"
 #include "page_release.h"
 #include "../vm_bootstrap/macho_query.h"
@@ -184,25 +185,9 @@ static void convert_spin(Host *h){
     if(deferred)boundary(h,K(807f084));
 }
 
-static void release_bucket(Host *h){
-    vfs_string_state *s=h->state;
-    U token=read_at(h,K(8189d64),s->thread+0x4a0,4);
-    U old=read_at(h,K(8189d70),s->mutex+8,4);
-    /* The serialized CPU also records the unchanged CASL write on mismatch. */
-    write_at(h,K(8189d70),s->mutex+8,4,old==token ? 0 : old);
-    if(old!=token){
-        vm_page_release_result slow;
-        vm_page_release_unlock_reference(h->bus,s->mutex,s->thread,old,K(8189db8),1,NULL,NULL,&slow);
-        h->out->reads+=slow.reads;
-        h->out->writes+=slow.writes;
-        h->out->actions+=slow.actions;
-        if(slow.status || !slow.unlocked){
-            h->out->pending=slow.pending;
-            stop(h,slow.status ? slow.status : 4,slow.stop,slow.missing,slow.width);
-        }
-    }
+static void release_rw(Host *h,U lock,U ret){
     upl_object_unlock_result shared;
-    upl_object_unlock_reference(h->bus,K(ab82948),K(8189d88),1,NULL,NULL,&shared);
+    upl_object_unlock_reference(h->bus,lock,ret,1,NULL,NULL,&shared);
     h->out->reads+=shared.reads;
     h->out->writes+=shared.writes;
     h->out->actions+=shared.actions;
@@ -212,13 +197,35 @@ static void release_bucket(Host *h){
     }
 }
 
+static void release_bucket(Host *h,int removing){
+    vfs_string_state *s=h->state;
+    U token=read_at(h,removing?K(818a1dc):K(8189d64),s->thread+0x4a0,4);
+    U pc=removing?K(818a1e8):K(8189d70);
+    U old=read_at(h,pc,s->mutex+8,4);
+    /* The serialized CPU also records the unchanged CASL write on mismatch. */
+    write_at(h,pc,s->mutex+8,4,old==token ? 0 : old);
+    if(old!=token){
+        vm_page_release_result slow;
+        vm_page_release_unlock_reference(h->bus,s->mutex,s->thread,old,
+                                         removing?K(818a320):K(8189db8),1,NULL,NULL,&slow);
+        h->out->reads+=slow.reads;
+        h->out->writes+=slow.writes;
+        h->out->actions+=slow.actions;
+        if(slow.status || !slow.unlocked){
+            h->out->pending=slow.pending;
+            stop(h,slow.status ? slow.status : 4,slow.stop,slow.missing,slow.width);
+        }
+    }
+    release_rw(h,K(ab82948),removing?K(818a200):K(8189d88));
+}
+
 static void finish(Host *h){
     vfs_string_state *s=h->state;
     if(s->extra==1){
         U refs=read_at(h,K(8189d58),s->entry+0x1c,4);
         write_at(h,K(8189d60),s->entry+0x1c,4,refs+1);
     }
-    release_bucket(h);
+    release_bucket(h,0);
     h->out->value=read_at(h,K(8189d88),s->entry+0x10,8);
     h->out->stop=s->return_pc;
     h->out->returned=1;
@@ -315,6 +322,131 @@ static void publish_name(Host *h, const U x[31]){
     boundary(h,K(8090af4));
 }
 
+/* 808D49C uses the existing per-CPU free magazine without clearing
+ * the name pointer: the string allocation is kept with its cache entry. */
+static void put_name_slot(Host *h,U zone,U entry){
+    U thread=current_thread(h,K(808d4ac),0xd538d089);
+    U depth=read_at(h,K(808d4b0),thread+0x1a8,4);
+    write_at(h,K(808d4b8),thread+0x1a8,4,depth+1);
+    U cpu=read_at(h,K(808d4bc),thread+0x1a0,8);
+    U delta=(U)(uint32_t)(int16_t)read_at(h,K(808d4c0),cpu,2)<<14;
+    U size=read_at(h,K(808d4c4),zone+0x34,2);
+    U stats=read_at(h,K(808d4c8),zone+8,8)+delta;
+    U freed=read_at(h,K(808d4d4),stats+8,8);
+    write_at(h,K(808d4dc),stats+8,8,freed+size);
+    U cache=read_at(h,K(808d4e0),zone+0x40,8)+delta;
+    U used=read_at(h,K(808d4e8),cache+6,2);
+    if(used+1>=read_at(h,K(808d4f4),K(79d67b8),2))boundary(h,K(808d540));
+    U slots=read_at(h,K(808d500),cache+0x10,8);
+    used=read_at(h,K(808d504),cache+6,2);
+    write_at(h,K(808d50c),cache+6,2,used+1);
+    write_at(h,K(808d510),slots+8*used,8,entry);
+    depth=read_at(h,K(808d514),thread+0x1a8,4);
+    if(!depth)boundary(h,K(808d560));
+    write_at(h,K(808d520),thread+0x1a8,4,depth-1);
+    if(depth==1){
+        cpu=read_at(h,K(808d528),thread+0x1a0,8);
+        if(read_at(h,K(808d52c),cpu+0x44,1)&4)boundary(h,K(808d564));
+    }
+}
+
+static void unlink_name(Host *h,U entry,U bucket){
+    U next=read_at(h,K(818a290),entry,8),prev;
+    if(next){
+        if(read_at(h,K(818a298),next+8,8)!=entry)boundary(h,K(818a344));
+        prev=read_at(h,K(818a2a4),entry+8,8);
+        if(read_at(h,K(818a2a8),prev,8)!=entry)boundary(h,K(818a324));
+        write_at(h,K(818a2b4),next+8,8,prev);
+        next=read_at(h,K(818a2b8),entry,8);
+        prev=read_at(h,K(818a2b8),entry+8,8);
+    }else{
+        prev=read_at(h,K(818a2c0),entry+8,8);
+        if(read_at(h,K(818a2c4),prev,8)!=entry)boundary(h,K(818a324));
+    }
+    write_at(h,K(818a2d4),prev,8,next);
+    if(!read_at(h,K(818a2d8),bucket,8)){
+        U count=read_at(h,K(818a2f8),K(abec7e8),4);
+        write_at(h,K(818a2f8),K(abec7e8),4,count-1);
+    }
+}
+
+static void remove_name(Host *h,U name,U sp){
+    vfs_string_state *s=h->state;
+    uint32_t hash=0;
+    U cursor=name,byte=read_at(h,K(818a110),cursor,1);
+    while(byte){
+        U index=(hash>>24)^byte;
+        hash=(uint32_t)read_at(h,K(818a12c),K(abec3d8)+4*index,4)^(hash<<8);
+        byte=read_at(h,K(818a134),++cursor,1);
+    }
+    *s=(vfs_string_state){.name=name,.length=cursor-name,.hash=hash?hash:1};
+    vfs_mount_initialize_result shared;
+    vfs_shared_lock_reference(h->bus,K(ab82948),sp-0x60,sp-0x10,K(818a150),7,&shared);
+    h->out->reads+=shared.reads;
+    h->out->writes+=shared.writes;
+    h->out->actions+=shared.actions;
+    if(shared.status || !shared.returned){
+        h->out->pending=shared.pending;
+        stop(h,shared.status?shared.status:4,shared.stop,shared.missing,shared.width);
+    }
+    U index=s->hash&read_at(h,K(818a158),K(abec7d8),4);
+    s->bucket=read_at(h,K(818a168),K(abec7e0),8)+8*index;
+    s->mutex=K(ab82998)+16*(index&0x3ff);
+    s->thread=current_thread(h,K(818a178),0xd538d095);
+    U token=read_at(h,K(818a17c),s->thread+0x4a0,4);
+    U depth=read_at(h,K(818a180),s->thread+0x1a8,4);
+    write_at(h,K(818a188),s->thread+0x1a8,4,depth+1);
+    U old=read_at(h,K(818a194),s->mutex+8,8);
+    write_at(h,K(818a194),s->mutex+8,8,old?old:token|0x30000000);
+    if(old)boundary(h,K(818a300));
+    U entry=s->bucket;
+    while((entry=read_at(h,K(818a1a8),entry,8))){
+        if(read_at(h,K(818a1b0),entry+0x10,8)!=name)continue;
+        U refs=read_at(h,K(818a1bc),entry+0x1c,4);
+        write_at(h,K(818a1c4),entry+0x1c,4,refs-1);
+        if(refs==1){
+            unlink_name(h,entry,s->bucket);
+            s->entry=entry;
+        }
+        break;
+    }
+    release_bucket(h,1);
+    if(s->entry){
+        if(!read_at(h,K(818a208),K(7a67c64),4))boundary(h,K(818a224));
+        put_name_slot(h,read_at(h,K(818a214),K(7a66f20),8),s->entry);
+    }
+}
+
+/* vnode_update_identity(vp, NULL, NULL, 0, 0, 0x1B) in vclean. */
+static void purge_identity(Host *h,U vp,U sp){
+    (void)read_at(h,K(81893c0),vp+0x54,4);
+    U name=read_at(h,K(81894c0),vp+0xb8,8);
+    upl_object_lock_result lock;
+    upl_object_lock_reference(h->bus,K(802dc10),K(abec3c8),K(81894a0),
+                              UPL_LOCK_SERIAL_SINGLE_PE,NULL,NULL,&lock);
+    h->out->reads+=lock.reads;
+    h->out->writes+=lock.writes;
+    h->out->actions+=lock.actions;
+    if(lock.status || !lock.returned){
+        h->out->pending=lock.pending;
+        stop(h,lock.status?lock.status:4,lock.stop,lock.missing,lock.width);
+    }
+    if(read_at(h,K(8189510),vp+0xc0,8))boundary(h,K(8189518));
+    if(read_at(h,K(8189540),vp+0x40,8))boundary(h,K(8189538));
+    if(read_at(h,K(8189554),vp+0x30,8))boundary(h,K(818954c));
+    if(read_at(h,K(8189560),vp+0x98,8))boundary(h,K(8189568));
+    write_at(h,K(81895a8),vp+0x98,8,0);
+    write_at(h,K(81895a8),vp+0xa0,8,0);
+    if(name){
+        name=read_at(h,K(81894ac),vp+0xb8,8);
+        write_at(h,K(81894b0),vp+0xb8,8,0);
+    }
+    if(read_at(h,K(81895c8),vp+0xc0,8))boundary(h,K(81895d0));
+    release_rw(h,K(abec3c8),K(8189660));
+    if(name)remove_name(h,name,sp-0xb0);
+    h->out->stop=K(819fd6c);
+}
+
 int vfs_string_cache_reference(const mapper_bus *bus,U entry,const U x[31],
     U sp,unsigned profile,vfs_string_state *state,vfs_string_result *out){
     if(!out)return 4;
@@ -324,6 +456,10 @@ int vfs_string_cache_reference(const mapper_bus *bus,U entry,const U x[31],
     if(!state || !x)boundary(&h,entry);
     if(profile!=7)stop(&h,3,entry,profile,0);
     switch(entry){
+    case K(819fd4c):
+        if((uint32_t)x[0])boundary(&h,K(819fe7c));
+        purge_identity(&h,x[20],sp);
+        break;
     case K(87303b4):
         startup_lock(&h,x[0]);
         out->stop=x[30];

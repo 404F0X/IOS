@@ -64,12 +64,15 @@ static void getwithref(S*s,U node){
  U token=get(s,K(81a512c),th+0x4a0,4),old=cas(s,K(81a5134),UINT64_C(0x88a2fedf),node+8,token,0,4);
  if(old!=token)unlock(s,node,th,old,K(81a5174));
 }
-static void drop_and_unlock(S*s,U node){
+static void drop_hold(S*s,U node){
  U holds=add32(s,K(819e1d8),UINT64_C(0xb8290114),node+0xb4,UINT32_MAX);
  s->r->holds=(uint32_t)(holds-1);
  if((int32_t)holds<=0)boundary(s,K(819e490));
  U level=get(s,K(819e1e8),K(abed448),4);
  if(level&&holds==1&&(get(s,K(819e1f8),node+0x57,1)&1)&&(get(s,K(819e200),node+0x58,2)&16))boundary(s,K(819e234));
+}
+static void drop_and_unlock(S*s,U node){
+ drop_hold(s,node);
  U th=thread(s,K(819e20c),UINT64_C(0xd538d081));
  U token=get(s,K(819e264),th+0x4a0,4),old=cas(s,K(819e26c),UINT64_C(0x88a2fd1f),node+8,token,0,4);
  if(old!=token)unlock(s,node,th,old,K(819e35c));
@@ -88,6 +91,18 @@ static void put_pager(S*s,U node){
  U flags=get(s,K(819e680),node+0x58,2);
  if((flags&3)&&(uint32_t)count<=2)boundary(s,K(819e748));
  drop_and_unlock(s,node);
+}
+int vfs_vnode_drop_locked(const mapper_bus *bus,U vnode,U ret,vfs_vnode_reference_result *out){
+    if(!out)return 4;
+    memset(out,0,sizeof(*out));
+    out->vnode=vnode;
+    S state={.b=bus,.r=out,.profile=1};
+    if(setjmp(state.j))return (int)out->status;
+    drop_hold(&state,vnode);
+    out->value=vnode;
+    out->returned=1;
+    out->stop=ret;
+    return 0;
 }
 int vfs_vnode_reference(const mapper_bus*b,U entry,U vnode,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,vfs_vnode_reference_result*r){
  if(!r)return 4;

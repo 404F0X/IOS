@@ -67,14 +67,19 @@ def stock_objects(c,*,storage_offset=0x1000):
 
 def supply_release_zones(c,*,object_ptr=None):
     """Extend the allocation-only inventory before vclean reads either view."""
-    cells = memory(c['blocks'])
-    root = value(cells,B+0x79d3b18)
-    low = value(cells,B+0x79d3ab0)
     if object_ptr is None:
+        cells = memory(c['blocks'])
         ubc_ptr = value(cells,SOURCE+0x78)
         zones = [(210,0x7a852a8,ubc_ptr),(211,0x79d6500,value(cells,ubc_ptr))]
     else:
         zones = [(212,0x79d68a0,object_ptr)]
+    supply_zone_rows(c,zones)
+
+
+def supply_zone_rows(c,zones):
+    cells = memory(c['blocks'])
+    root = value(cells,B+0x79d3b18)
+    low = value(cells,B+0x79d3ab0)
     rows = list(c.get('explicit_release_zones',[]))
     for index,slot,ptr in zones:
         view = value(cells,B+slot)

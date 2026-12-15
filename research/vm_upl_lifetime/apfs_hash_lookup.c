@@ -3,6 +3,7 @@
 #include "vnode_getwithvid.h"
 #include "object_lock.h"
 #include "object_unlock.h"
+#include "page_release.h"
 #include "mount_initialize.h"
 #include "../vm_bootstrap/macho_query.h"
 #include "../typed_heap/iomalloc_allocator.h"
@@ -668,17 +669,63 @@ static void destroy_source_gate(Host *h,U gate) {
     }
 }
 
+/* 81A9290 takes the vnode interlock to clear the filesystem hash flag. */
+static void reclaim_unhash(Host *h,U vnode) {
+    U thread=current_thread(h,K(81a92ac),0xd538d093);
+    U token=rd(h,K(81a92b0),thread+0x4a0,4);
+    U depth=rd(h,K(81a92b4),thread+0x1a8,4);
+    wr(h,K(81a92bc),thread+0x1a8,4,depth+1);
+    U owner=rd(h,K(81a92c8),vnode+8,8);
+    wr(h,K(81a92c8),vnode+8,8,owner?owner:token|0x30000000);
+    if(owner)boundary(h,K(81a9310));
+    U flags=rd(h,K(81a92d4),vnode+0x58,2);
+    if(!(flags&0x8000))boundary(h,K(81a9328));
+    wr(h,K(81a92e0),vnode+0x58,2,flags&0x7fff);
+    token=rd(h,K(81a92e4),thread+0x4a0,4);
+    owner=rd(h,K(81a92f0),vnode+8,4);
+    wr(h,K(81a92f0),vnode+8,4,owner==token?0:owner);
+    if(owner!=token){
+        vm_page_release_result child;
+        vm_page_release_unlock_reference(h->bus,vnode,thread,owner,K(81a9350),
+                                         1,NULL,NULL,&child);
+        h->out->reads+=child.reads;
+        h->out->writes+=child.writes;
+        h->out->actions+=child.actions;
+        if(child.status || !child.returned){
+            h->out->pending=child.pending;
+            stop(h,child.status?child.status:4,child.stop,child.missing,child.width);
+        }
+    }
+}
+
+static void reclaim_detach(Host *h,U volume,U node,U args,U release_volume) {
+    U vp=rd(h,K(a746f28),args+8,8);
+    reclaim_unhash(h,vp);
+    if(rd(h,K(a746f30),node+0x98,8)&0x1000000)boundary(h,K(a746f38));
+    vp=rd(h,K(a746f48),args+8,8);
+    wr(h,K(81d10c0),vp+0xe0,8,0);
+    if((uint32_t)release_volume){
+        U owner=rd(h,K(a746f54),volume+0x2030,8);
+        if(owner!=current_thread(h,K(815b5a4),0xd538d080))
+            unlock_bucket(h,volume+0x2010,0);
+    }
+    h->out->pending=(service_table_call){.pc=K(a746f88),.target=K(a79dab8),
+        .arguments={node},.defined_argument_mask=1,.return_pc=K(a746f8c)};
+    boundary(h,K(a79dab8));
+}
+
 /* Return from A79C178, whose final branch releases the bucket lock after
  * restoring the APFS caller's registers. SP here is the unlink frame. */
 static void source_unlink_return(Host *h,U sp,U index,U active23) {
     U lock=vector_lock(h,index,K(a79c2e8));
     U parent_fp=rd(h,K(a79c2f0),sp+0x40,8);
     U ret=rd(h,K(a79c2f0),sp+0x48,8);
-    (void)rd(h,K(a79c2f4),sp+0x30,8);
+    U saved20=rd(h,K(a79c2f4),sp+0x30,8);
     U name=rd(h,K(a79c2f4),sp+0x38,8);
-    (void)rd(h,K(a79c2f8),sp+0x20,8);
+    U saved22=rd(h,K(a79c2f8),sp+0x20,8);
     U inode=rd(h,K(a79c2f8),sp+0x28,8);
     unlock_exclusive(h,lock);
+    if(ret==K(a746e98))reclaim_detach(h,saved22,saved20,inode,active23);
     if(ret!=K(a742cc4))boundary(h,ret);
     if(inode)boundary(h,K(a742cc8));
     U source_sp=sp+0x50;
@@ -695,13 +742,12 @@ static void source_unlink_after_free(Host *h,const U x[31],U sp) {
     source_unlink_return(h,sp,x[21],x[23]);
 }
 
-/* A742CBC unregisters the stack-resident temporary entry even when the
- * inode read failed. Storage release is a raw typed-allocator boundary. */
-static void source_unlink(Host *h,const U x[31],U source_sp) {
-    U sp=source_sp-0x50,node=source_sp+0x68;
+/* A79C178 removes both lookup placeholders and published fsnodes. */
+static void source_unlink(Host *h,const U x[31],U source_sp,U node,U ret) {
+    U sp=source_sp-0x50;
     pair_store(h,K(a79c180),sp+0x20,x[22],x[21]);
     pair_store(h,K(a79c184),sp+0x30,x[20],x[19]);
-    pair_store(h,K(a79c188),sp+0x40,x[29],K(a742cc4));
+    pair_store(h,K(a79c188),sp+0x40,x[29],ret);
     U id=rd(h,K(a79c194),node+8,8);
     U flags=rd(h,K(a79c198),node+0x2c,1);
     if(!(flags&0x20) && rd(h,K(a79c1a0),node,1)==3 &&
@@ -884,6 +930,115 @@ int apfs_reclaim_reference(const mapper_bus *bus,U vnode,U context,U sp,
     boundary(h,K(a79c3a8));
 }
 
+static void reclaim_gate(Host *h,U node) {
+    uint32_t id=rd(h,K(a79c3c0),node+8,4);
+    uint32_t device=rd(h,K(a79c3c4),node+0x28,4);
+    U hash=(id+device)&rd(h,K(a79c3d0),K(ae14d44),4);
+    U count=(U)(int64_t)(int32_t)rd(h,K(a79c3dc),K(ae14d08),4);
+    U index=(U)(int64_t)(int32_t)(count?hash%count:hash);
+    U vector=rd(h,K(a79c3ec),K(ae14d00),8);
+    lock_bucket(h,rd(h,K(a79c3f8),vector+index*8,8),K(a79c400));
+    if(!(rd(h,K(a79c400),node+0x2c,1)&2)){
+        U flags=rd(h,K(a79c410),node+0x2c,4);
+        wr(h,K(a79c410),node+0x2c,4,flags|2);
+        U gate=rd(h,K(a79c414),node+0x30,8);
+        if(gate){
+            (void)vector_lock(h,index,K(a79c41c));
+            change_owner(h,gate,1);
+        }
+    }
+    unlock_exclusive(h,vector_lock(h,index,K(a79c428)));
+}
+
+static U volume_kind(Host *h,U volume) {
+    U parent=rd(h,K(a7cc3cc),volume+0x138,8);
+    U info=rd(h,K(a7cc3d8),(parent?parent:volume)+0xc0,8);
+    switch(rd(h,K(a7cc3dc),info+0x108,8)&0x109){
+        case 0: return 1;
+        case 8: return 2;
+        case 0x100: return 3;
+        default: return 0;
+    }
+}
+
+static void reclaim_volume(Host *h,U volume,U node) {
+    if(!(rd(h,K(a7467d4),node+0x2c,1)&2))boundary(h,K(a7471ec));
+    U kind=volume_kind(h,volume);
+    if(kind==1){
+        U parent=rd(h,K(a74685c),volume+0x138,8);
+        U info=rd(h,K(a746868),(parent?parent:volume)+0xc0,8);
+        if(rd(h,K(a74686c),info+0x108,1)&9)boundary(h,K(a747240));
+        if(!(rd(h,K(a74687c),node+0x98,8)&0x1000040)){
+            h->out->pending=(service_table_call){.pc=K(a74689c),.target=K(a7ac5c8),
+                .arguments={volume,node,K(796b46b)},.defined_argument_mask=7,
+                .return_pc=K(a7468a0)};
+            boundary(h,K(a7ac5c8));
+        }
+    }else if(kind==3){
+        if(volume_kind(h,volume)!=3)boundary(h,K(a747228));
+        if(!(rd(h,K(a74680c),node+0x98,8)&0x1000001)){
+            lock_bucket(h,node+0xa0,K(a746824));
+            h->out->pending=(service_table_call){.pc=K(a746838),.target=K(a7e5b0c),
+                .arguments={volume,node,0,K(796b460)},.defined_argument_mask=15,
+                .return_pc=K(a74683c)};
+            boundary(h,K(a7e5b0c));
+        }
+    }
+}
+
+static void reclaim_file(Host *h,const U x[31],U sp) {
+    U node=x[20],volume=x[22],args=x[21];
+    reclaim_gate(h,x[0]);
+    if(x[30]!=K(a746698))boundary(h,x[30]);
+    if((rd(h,K(a746698),node+0x88,2)&0xf000)!=0x8000)boundary(h,K(a7466a8));
+    if(rd(h,K(a746764),x[25]+5,1)&4)boundary(h,K(a74676c));
+    if(rd(h,K(a746788),node+0xf8,8))boundary(h,K(a746790));
+    reclaim_volume(h,volume,node);
+    wr(h,K(a7468d8),sp+0x5c,4,(uint32_t)x[24]);
+    wr(h,K(a7468e0),sp+0x60,8,node+0xa0);
+    lock_bucket(h,node+0xa0,K(a7468e8));
+    if((rd(h,K(a7468e8),node+0x88,2)&0xf000)==0x8000 &&
+       rd(h,K(a7468f8),node+0x11c,4))boundary(h,K(a746900));
+    U state=rd(h,K(a746a88),sp+0x68,8);
+    U flags=rd(h,K(a746a8c),state,8);
+    wr(h,K(a746a94),state,8,flags&~UINT64_C(0x20));
+    if((flags&0x1000008)==8)boundary(h,K(a746ab0));
+    U vp=rd(h,K(a746b38),args+8,8);
+    if(rd(h,K(81d10a8),vp+0x70,2)!=1)boundary(h,K(a746bb8));
+    if(rd(h,K(a746b48),state+3,1)&1)boundary(h,K(a746b50));
+    if(!rd(h,K(a746ca4),node+8,8) || (rd(h,K(a746cac),state,1)&1))
+        boundary(h,K(a746cb4));
+    U backing=rd(h,K(a746ccc),volume+0x380,8);
+    if(!backing)backing=rd(h,K(a746cd4),volume+0xd0,8)+0xc8;
+    U device=rd(h,K(a746cdc),backing,8);
+    (void)rd(h,K(a746ce0),device+0x4f4,4);
+    wr(h,K(a746ce4),sp+0x78,8,0);
+    if(rd(h,K(a7ac27c),node+0x148,2))boundary(h,K(a7ac284));
+    wr(h,K(a746cf0),sp+0x78,8,0);
+    (void)rd(h,K(a746cf4),volume+0x354,4);
+    if(rd(h,K(a746d24),node+0x118,4))boundary(h,K(a746d2c));
+    U single=0;
+    if(rd(h,K(a746dd4),node+0x6a,1)&0x10)
+        single=rd(h,K(a746de4),node+0x70,4)==1;
+    flags=rd(h,K(a746df0),state,8);
+    if(!(flags&0x19) && (single || (flags&0x40100) ||
+        (rd(h,K(a746e10),node+0x2c,1)&0x84)) &&
+        !rd(h,K(a746e20),volume+0x354,4))boundary(h,K(a746e9c));
+    unlock_exclusive(h,rd(h,K(a746e28),sp+0x60,8));
+    if(rd(h,K(a746e30),node+8,8)==2)wr(h,K(a746e3c),volume+0x128,8,0);
+    vp=rd(h,K(a746e40),args+8,8);
+    U special=rd(h,K(a746e44),volume+0x810,8);
+    U drop=rd(h,K(a746e4c),sp+0x5c,4);
+    if(vp==special)wr(h,K(a746e54),volume+0x810,8,0);
+    if(node==rd(h,K(a746e58),volume+0x130,8))wr(h,K(a746e64),volume+0x130,8,0);
+    if(rd(h,K(a746e68),state,1)&0x40)boundary(h,K(a746f30));
+    vp=rd(h,K(a746e70),args+8,8);
+    if(rd(h,K(81d10f8),vp+0x54,4)&4)boundary(h,K(a746f30));
+    if(rd(h,K(a746e7c),state,1)&1)boundary(h,K(a746e84));
+    U saved[31]={[19]=x[19],[20]=node,[21]=args,[22]=volume,[23]=drop,[29]=x[29]};
+    source_unlink(h,saved,sp,node,K(a746e98));
+}
+
 int apfs_source_lookup_reference(const mapper_bus *bus,U entry,const U x[31],
     U sp,unsigned profile,apfs_hash_lookup_result *out) {
     if(!out)return 4;
@@ -895,7 +1050,8 @@ int apfs_source_lookup_reference(const mapper_bus *bus,U entry,const U x[31],
     if(entry==K(a7425cc))source_lookup(&h,x,sp-0x1e0);
     else if(entry==K(a742774))source_after_read(&h,x,sp);
     else if(entry==K(a742d58))source_replace(&h,x,sp);
-    else if(entry==K(a742cbc))source_unlink(&h,x,sp);
+    else if(entry==K(a742cbc))source_unlink(&h,x,sp,sp+0x68,K(a742cc4));
+    else if(entry==K(a79c3a8))reclaim_file(&h,x,sp);
     else if(entry==K(a79c2d4))source_unlink_after_free(&h,x,sp);
     else if(entry==K(81a1b24))vnode_put_begin(&h,x[0]);
     else boundary(&h,entry);

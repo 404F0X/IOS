@@ -14,6 +14,14 @@ typedef struct {
  * preserving x0 and selecting publication or the error epilogue.
  * Also accepts the actual function entries A79DAB8, 85ECED0, 85ED510,
  * 85ED578 and 80271B4 with native X0..X2 and X30 return address.
+ * A79DAB8 type 3 destroys a non-symlink fsnode's empty xfields, its
+ * three rwlocks and mutex when bit 44 at +98 is set, and clears that bit.
+ * It reads APFS lock groups at AE14CF0/AE14CE8 and the mutex poison
+ * constant at 700DA08 (8 bytes); each permanent group needs +4 flags,
+ * +10 mutex count and +14 rwlock count. With a null +B0 auxiliary object,
+ * stops pending at A79DC44 -> 808D358, X0=[AE14D20], X1=fsnode,
+ * return A79DC48. Nonempty xfields, symlinks, dynamic groups and lock
+ * diagnostics remain strict boundaries, preserving prior writes.
  * 85ECED0 releases a typed temporary gate (X0=release view, X1=gate),
  * including the zone/stats/metadata checks and small-zone magazine free.
  * The release view 7F6D9B0 may share zone 203 and stats with allocation

@@ -882,5 +882,64 @@ python -B research/vm_upl_lifetime/apfs_reclaim_check.py
 819FC04 之后，vnode+0xF0、+0xF8 均空。各端从 8198400 写出的操作序号
 取 42，v_op[42] 指向 A746534。VNOP_RECLAIM 收到原 vnode 和上下文，
 取回 mount、volume 和 fsnode，卷锁共享计数增至 1，A746694 以该 fsnode
-调用 A79C3A8。此时 vnode 和 fsnode 仍互指，后续回收待接。
+调用 A79C3A8。此时 vnode 和 fsnode 仍互指。
 上述四个入口共 13 段，3102 条动态指令、1045 次对照访问，含显式条件分支。
+
+## 普通文件从 A79C3A8 到 vclean 返回
+
+本次复用包含普通文件和 ResourceFork 的同一挂载队列。内核执行词、
+两个独立输入及输出见 `20261215-apfs-reclaim-and-vclean-return.tar.gz`。
+5 个入口共 17 段、3840 条动态指令、1526 次对照访问，合计包含不同输入的
+共同前缀。以下地址均为内核基址相对偏移。
+
+### 卷状态与分支
+
+A79C3A8 在第 13 个哈希索引对应的独占锁下把 fsnode+0x2C 的位 1 置位，
+取得 gate 后释放桶锁。A7CC3C8 先查 volume+0x138，零值时使用本卷，
+再读取其 +0xC0 指向的卷头。继承现场的指针为零，A7CC3DC 在地址
+0x108 缺少 8 字节。已有构造函数记录中 A7CB90C 从输入 +0x38 读取指针，
+A7CBA88 将它写到卷对象 +0xC0。现有挂载样本的 container+0xC0 指向另一对象。
+本地 21G101 清单中系统映像为 090-92050-098.dmg，现存恢复资料缺少原卷头。
+
+| 显式卷头 +0x108 的值 | 原始执行与 C 的共同边界 |
+| --- | --- |
+| 0 | A7AC5C8，传入卷、普通文件节点、字符串地址 |
+| 0x100 | 先独占节点锁，再到 A7E5B0C |
+| 1 或 8 | 两条路径均在 A746CE0 读取 backing 间接对象 +0x4F4，缺 4 字节 |
+
+后续采用显式 8，给 +0x4F4 赋 4096。空文件的 xfield 数为零，读取后跳过
+大小比较。这两个输入及下述 zone 补充项都随各自的输入文件保留。
+
+### 解除引用与归还顺序
+
+1. A79C178 与查找失败时清理临时节点共用摘链代码。A79C24C 更新前驱
+   指针，命名流成为桶内唯一节点。gate 释放时原样缺 7F6D9B0，补充
+   释放描述符、页元数据及空闲槽的对照复用 zone 203，分配 64、归还 32。
+2. 81A92E0 清 VNAMED_FSHASH。81D10C0 清 vnode 的 v_data，反向的
+   fsnode+0x20 仍指向 vnode。此时桶锁和卷锁均已归还。
+3. A79DF04 的跳转表项选中 A79DB98。普通文件清空扩展字段，销毁三把
+   读写锁及一把互斥锁，锁组计数分别 7→4 和 2→1。原库存的指针低于
+   slab 下界，清零后停在 8732A50。显式 zone 213 对照按分配器槽宽归还
+   0x1B0 字节，A79DEE8 按对象长度扣除 0x1A8，VNOP_RECLAIM 返回 0 至
+   819FD4C。两条分支都检查原桶地址及命名流节点的全部 432 字节。
+4. 原现场在 802DC30 缺名称缓存锁。用 KC 的 AC72100→AC6A168 启动
+   描述符调用 87303B4，随后 vnode_update_identity 清文件名。单引用时
+   vfs_removename 将占用桶数从 2 减到 1，归还 32 字节条目。显式双引用
+   对照保留一份引用，两个桶仍占用。命名流的名称指针和条目均保留。
+5. 819FD6C 重新锁定 vnode，insmntque(vp,NULL) 移除挂载队列尾节点。
+   W1=0 的 vnode_drop 保留 vnode 锁。mount 计数和普通节点 hold 各从
+   2 减到 1，队列首尾均对应命名流。普通节点安装 dead_vnodeops 与
+   dead_mountp，保留 VL_TERMINATE 并置 VL_DEAD，v_lflag=0x14。
+   vclean 返回 819EDF0 时 v_type 仍为 VREG，外层回收继续处理。
+
+公开调用次序见 xnu-10063.141.1 的 bsd/vfs/vfs_subr.c:3169、3174、7358，
+bsd/vfs/vfs_cache.c:1112、1224、3499，标志见 bsd/sys/vnode_internal.h:262。
+回放仍采用单处理器软件环境，保留各段显式输入、私有栈恢复和未支持停止点。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_reclaim_unlink_check.py
+python -B research/vm_upl_lifetime/apfs_reclaim_detach_check.py
+python -B research/vm_upl_lifetime/apfs_reclaim_record_check.py
+python -B research/vm_upl_lifetime/vnode_identity_purge_check.py
+python -B research/vm_upl_lifetime/vnode_cleanup_return_check.py
+```
