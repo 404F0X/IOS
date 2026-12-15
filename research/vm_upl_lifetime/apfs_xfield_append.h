@@ -8,8 +8,10 @@ typedef struct {
     unsigned status, returned;
 } apfs_xfield_result;
 
-/* 21G93, software profile 7. Only the ordinary empty-table append of type 8,
- * flags 0x20 and 40 bytes is covered. Allocation requests execute the real
+/* 21G93, software profile 7. A8163B4 initializes the name table. A8163EC
+ * and A81643C resume after allocation with X19=table and X20=name bytes.
+ * A816844 accepts type 4, flags 2, in the preallocated empty table, or
+ * type 8, flags 0x20 and 40 bytes below. Allocation requests execute the real
  * IOMalloc/kalloc dependency prefix; they never invent allocation storage.
  *
  * A816844: original x0..x4 (table, 8, 0x20, source, 40).

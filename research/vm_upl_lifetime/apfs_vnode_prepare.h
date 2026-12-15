@@ -27,13 +27,17 @@ typedef struct {
  * the fsnode registration lookup.
  * A708C8C and A708DB0 expose the outer result pointer in value at their
  * interior stops. A7090C4 saves X23 in the local result-pointer slot.
+ * A708CD4 resolves the volume and source inode. A708F3C retries the ID
+ * lookup. value is X26 (object ID at A708D90 or errno at A709020).
+ * A7090B4 issues the scratch request. At the later A79E6D8 attribute
+ * allocation request, value carries the computed key length in bytes.
  * Profile7 is the inherited inactive-PAuth software
  * CPU ABI, not native authentication or allocation success.
  */
 int apfs_vnode_prepare_reference(const mapper_bus*,mapper_word entry,
  const mapper_word registers[31],mapper_word sp,mapper_word return_pc,
  unsigned profile,service_table_invoke_fn,void*,apfs_vnode_prepare_result*);
-/* A709840 inner return and A708DE4 ordinary outer success. X0, X19..X30
+/* A709840 inner return, A708DE4 ordinary success, A709020 outer exit. X0, X19..X30
  * and SP are in/out; the remaining caller-saved registers are unspecified. */
 int apfs_vnode_return_reference(const mapper_bus*,mapper_word entry,
  mapper_word registers[31],mapper_word *sp,unsigned profile,apfs_vnode_prepare_result*);

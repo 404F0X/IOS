@@ -21,7 +21,9 @@ SPANS = [(0xa79be74,0xa79bed8),(0x802dc10,0x802dcbc),(0xa79b9e4,0xa79ba28),
 def build(out):
     path = out/'lookup.so'
     units = ['apfs_hash_lookup','object_lock','object_unlock','abort_finish','abort_range',
-             'error_completion','../typed_heap/iomalloc_type',
+             'error_completion','mount_initialize','page_release','delayed_queue','delayed_work',
+             '../vm_bootstrap/macho_query',
+             '../typed_heap/iomalloc_type',
              '../typed_heap/iomalloc_allocator']
     subprocess.run(['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',
                     *[str(HERE/(s+'.c')) for s in units],'-o',str(path)],check=True)
@@ -31,11 +33,8 @@ def build(out):
     return lib
 
 
-def inputs(k,args,actor):
-    c = load(args.parent/f'{actor}-input.json.gz')
-    old = load(args.parent/f'{actor}.json.gz')
-    assert old['strict']==[[1,ENTRY,GLOBAL+0xd44,4]]
-    setup = load(args.setup/f'{actor}.json.gz')
+def attach_buckets(c,folder,actor):
+    setup = load(folder/f'{actor}.json.gz')
     assert setup['stop']==B+0xa7160a4 and not setup['status']
     state = memory(setup['blocks'])
     table = value(state,GLOBAL+0xd48)
@@ -45,12 +44,19 @@ def inputs(k,args,actor):
         addresses.add(value(state,vector+index*8))
     # Preserve this actor's current APFS accounting and live thread. Only
     # newly initialized lookup dependencies enter the registration image.
-    c.update(entry=ENTRY,blocks=old['blocks'],sp=WSP-0x70,return_sentinel=ctor.END)
     live = memory(c['blocks'])
     for block in setup['blocks']:
         if block['address'] in addresses:
             assert not any(block['address']+i in live for i in range(len(block['data'])//2))
             c['blocks'].append(block)
+
+
+def inputs(k,args,actor):
+    c = load(args.parent/f'{actor}-input.json.gz')
+    old = load(args.parent/f'{actor}.json.gz')
+    assert old['strict']==[[1,ENTRY,GLOBAL+0xd44,4]]
+    c.update(entry=ENTRY,blocks=old['blocks'],sp=WSP-0x70,return_sentinel=ctor.END)
+    attach_buckets(c,args.setup,actor)
     _,early = resource.source_case(args.source,actor)
     early_cells = memory(early['blocks'])
     c['blocks'].append(dict(address=ctor.NODE,data=bytes(early_cells[ctor.NODE+i] for i in range(4)).hex()))

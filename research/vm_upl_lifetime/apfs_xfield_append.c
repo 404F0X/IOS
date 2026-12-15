@@ -106,10 +106,73 @@ static void data_returned(Host *h,const U x[31]) {
     }
     h->out->value=0;h->out->stop=K(a709750);h->out->returned=1;
 }
+/* The constructor reserves four descriptors and an 8-byte-aligned name
+ * area. Each allocator return resumes with X19=table and X20=length. */
+static void init_table(Host *h,U entry,const U x[31]) {
+    if(entry==K(a8163b4)){
+        wr(h,K(a8163c8),x[0],8,0);
+        wr(h,K(a8163c8),x[0]+8,8,0);
+        wr(h,K(a8163cc),x[0]+16,8,0);
+        if(!x[1])boundary(h,K(a816470));
+        wr(h,K(a8163e0),x[0]+2,2,4);
+        allocate(h,K(a8163e8),16,K(a8163ec));
+    }
+    U table=x[19];
+    if(entry==K(a8163ec)){
+        U bytes=rd(h,K(a8163ec),table+2,2)*4;
+        if(!x[0])boundary(h,K(a816408));
+        account(h,K(a816400),bytes);
+        wr(h,K(a816424),table+8,8,x[0]);
+        U capacity=(x[20]+7)&0xfff8;
+        wr(h,K(a816430),table+6,2,capacity);
+        allocate(h,K(a816438),capacity,K(a81643c));
+    }
+    U bytes=rd(h,K(a81643c),table+6,2);
+    if(!x[0])boundary(h,K(a816450));
+    account(h,K(a816444),bytes);
+    wr(h,K(a816448),table+16,8,x[0]);
+    h->out->returned=1;
+    h->out->stop=K(a708f08);
+}
+
+static void append_name(Host *h,const U x[31]) {
+    U table=x[0],source=x[3],length=x[4];
+    if(rd(h,K(a816878),table,2))boundary(h,K(a816880));
+    if(!rd(h,K(a816944),table+2,2))boundary(h,K(a816950));
+    U used=rd(h,K(a8169c0),table+4,2);
+    U rounded=(length+7)&~UINT64_C(7);
+    if(used+rounded>rd(h,K(a8169d0),table+6,2))boundary(h,K(a8169dc));
+    U descriptor=rd(h,K(a8169f0),table+8,8);
+    U data=rd(h,K(a8169f0),table+16,8)+used;
+    wr(h,K(a8169f8),descriptor,1,x[1]);
+    wr(h,K(a8169fc),descriptor+1,1,x[2]);
+    wr(h,K(a816a00),descriptor+2,2,length);
+    U count=rd(h,K(a816a04),table,2);
+    wr(h,K(a816a0c),table,2,count+1);
+    wr(h,K(a816a18),table+4,2,used+rounded);
+    if(!data)boundary(h,K(a816ae8));
+    if(data-source<length)boundary(h,K(7fc0b2c));
+    if(length>=64)boundary(h,K(7fc0a74));
+    for(U i=0;i<length;){
+        unsigned width=length-i>=8?8:1;
+        U v=rd(h,width==8?K(7fc0af8):K(7fc0b10),source+i,width);
+        wr(h,width==8?K(7fc0afc):K(7fc0b14),data+i,width,v);
+        i+=width;
+    }
+    for(U i=length;i<rounded;i++)wr(h,K(7fc0d10),data+i,1,0);
+    h->out->returned=1;
+    h->out->stop=x[30];
+}
+
 static void run(Host *h,U entry,const U x[31]) {
+    if(entry==K(a8163b4)||entry==K(a8163ec)||entry==K(a81643c)){
+        init_table(h,entry,x);
+        return;
+    }
     if(entry==K(a816960)) {descriptors_returned(h,x);return;}
     if(entry==K(a816b38)) {data_returned(h,x);return;}
     if(entry!=K(a816844))boundary(h,entry);
+    if(x[1]==4 && x[2]==2){append_name(h,x);return;}
     if(x[1]!=8 || x[2]!=0x20 || x[4]!=40)boundary(h,entry);
     U count=rd(h,K(a816878),x[0],2);
     if(count)boundary(h,K(a816880));

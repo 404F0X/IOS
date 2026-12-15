@@ -1,0 +1,16 @@
+#ifndef APFS_EMPTY_VNODE_H
+#define APFS_EMPTY_VNODE_H
+#include "apfs_release.h"
+
+/* 21G93 A708DF4 -> vnode_create_empty -> vnode_create_internal.
+ * Profile 7 uses the project's serialized, inactive-PAuth function ABI.
+ * The result slot is the outer caller's SP+38. The ordinary under-capacity
+ * path executes vfs_context_current, takes/releases vnode_list_mtx and
+ * reaches the real typed-zone allocator with flags 0x8004. Allocation,
+ * recycling, pressure/sleep, or contended paths retain their exact stops.
+ * Private callee frames below SP are excluded from this function ABI.
+ * X0..X30 are input registers at A708DF4. Only actual success sets returned.
+ */
+int apfs_empty_vnode_reference(const mapper_bus *,const mapper_word x[31],
+    mapper_word sp,unsigned profile,apfs_release_result *);
+#endif

@@ -30,8 +30,8 @@ static void pending(H*h,U pc,U target,U ret,U mask,const U a[8]){
  /* A new allocator/access-policy result needs its own explicit implementation. */
  stop(h,4,ret,ret,0);
 }
-static void alloc_scratch(H*h){
- U a[8]={K(7ad5e60),0x400,0x31004,0};
+static void alloc_scratch(H*h,U size){
+ U a[8]={K(7ad5e60),size,0x31004,0};
  /* IOMalloc's prologue is private; its real first external call is kalloc. */
  pending(h,K(85ed4f0),K(8026c54),K(85ed4f4),15,a);
 }
@@ -65,6 +65,7 @@ static void metadata(H*h,U volume,U objectid,U tree,U key,U filename,U out){
  U s=h->sp-0x70;wr(h,K(a79e694),s+8,8,0);
  U len=length(h,filename);wr(h,K(a79e6a8),out,8,0);
  U n=len+0x19;if(n<len||(n>>63))n=UINT64_C(1)<<63;
+ h->r->value=n;
  U a[8]={K(7f70f30)|1,n,0x1f1004,0};
  /* The wrapper really ORs descriptor bit0 and tail-Bs to the common allocator. */
  pending(h,K(85ed574),K(8026c54),K(a79e6dc),15,a);
@@ -361,6 +362,45 @@ static void outer_call(H *h){
     h->r->stop=K(a7090b4);
 }
 
+/* The ordinary outer call resolves the source before taking any fsnode
+ * bucket lock. A708F3C repeats the lookup after allocating an empty vnode. */
+static void outer_source(H *h,U entry){
+    U *x=h->x,sp=h->sp,inode,flags;
+    if(entry==K(a708cd4)){
+        U mount=rd(h,K(81d0fb4),x[0]+0xd8,8);
+        U volume=rd(h,K(81cff50),mount+0x8f8,8);
+        if(!cached_inode(h,0,volume,x[24],sp+0x30) &&
+           !cached_inode(h,1,volume,x[24],sp+0x30)){
+            U data=rd(h,K(81d10b4),x[24]+0xe0,8);
+            wr(h,K(a708d0c),sp+0x30,8,data);
+        }
+        inode=rd(h,K(a708d10),sp+0x30,8);
+        flags=rd(h,K(a708d14),inode+0x98,8);
+        if(flags&(UINT64_C(1)<<46))boundary(h,K(a708d38));
+        unsigned create=(uint32_t)x[21]!=0;
+        if(!create && (rd(h,K(a708d60),inode+0x69,1)&0x80)){
+            h->r->value=0x5d;
+            h->r->stop=K(a709020);
+            return;
+        }
+        U mode=rd(h,create?K(a708d20):K(a708d68),inode+0x88,2);
+        if((mode&0xf000)!=0x8000){
+            h->r->value=create?1:0x5d;
+            h->r->stop=K(a709020);
+            return;
+        }
+        wr(h,K(a708d7c),sp+0x18,8,inode);
+    }else{
+        inode=x[22];
+        flags=rd(h,K(a708f3c),inode+0x98,8);
+    }
+    U id=rd(h,K(a708d80),inode+8,8);
+    if((flags&1) && !id)id=rd(h,K(a708d8c),inode+0xd8,8);
+    h->r->source_inode=inode;
+    h->r->value=id;
+    h->r->stop=K(a708d90);
+}
+
 static void restore_frame(H *h,U pc,U base,U x[31]){
     x[29]=rd(h,pc,base+0x50,8);
     x[30]=rd(h,pc,base+0x58,8);
@@ -385,14 +425,17 @@ int apfs_vnode_return_reference(const mapper_bus *bus,U entry,U x[31],U *sp,
         *sp+=0x1b0;
         restore_frame(&h,K(a709848),*sp,x);
         *sp+=0x60;
-    }else if(entry==K(a708de4)){
-        if((uint32_t)x[0])boundary(&h,K(a708fac));
-        if(rd(&h,K(a708de8),*sp+0x27,1))boundary(&h,K(a708f3c));
-        x[26]=0;
-        x[0]=rd(&h,K(a709008),*sp+0x28,8);
-        if(x[0])boundary(&h,K(a709010));
-        x[0]=rd(&h,K(a709014),*sp+0x38,8);
-        if(x[0])boundary(&h,K(a70901c));
+    }else if(entry==K(a708de4) || entry==K(a709020)){
+        if(entry==K(a708de4)){
+            if((uint32_t)x[0])boundary(&h,K(a708fac));
+            if(rd(&h,K(a708de8),*sp+0x27,1))boundary(&h,K(a708f3c));
+            x[26]=0;
+            x[0]=rd(&h,K(a709008),*sp+0x28,8);
+            if(x[0])boundary(&h,K(a709010));
+            x[0]=rd(&h,K(a709014),*sp+0x38,8);
+            if(x[0])boundary(&h,K(a70901c));
+        }
+        x[0]=x[26];
         restore_frame(&h,K(a709024),*sp+0x40,x);
         *sp+=0xa0;
     }else boundary(&h,entry);
@@ -405,7 +448,27 @@ int apfs_vnode_return_reference(const mapper_bus *bus,U entry,U x[31],U *sp,
 static void run(H*h,U entry){
  U*s=h->x;
  if(entry==K(a708c8c)){outer_start(h);return;}
+ if(entry==K(a708cd4)||entry==K(a708f3c)){outer_source(h,entry);return;}
+ if(entry==K(a708eec)){
+  h->r->value=length(h,s[23])+1;
+  h->r->params=s[26]+0x148;
+  h->r->stop=K(a8163b4);
+  return;
+ }
+ if(entry==K(a708f08)){
+  h->r->source_inode=rd(h,K(a708f10),h->sp+0x18,8);
+  h->r->params=s[28];
+  h->r->stop=K(a816844);
+  return;
+ }
+ if(entry==K(a708f28)){
+  zero(h,K(a708f34),s[26]+0x108,32);
+  wr(h,K(a708f38),s[26]+0x128,8,s[26]+0x120);
+  outer_source(h,K(a708f3c));
+  return;
+ }
  if(entry==K(a708db0)){outer_call(h);return;}
+ if(entry==K(a7090b4)){alloc_scratch(h,s[0]);return;}
  if(entry==K(a7090c4)){
   wr(h,entry,h->sp+0x68,8,s[23]);
   h->r->stop=K(a7090c8);
@@ -425,7 +488,7 @@ static void run(H*h,U entry){
   wr(h,K(a70908c),h->sp+0x80,8,s[2]);s[25]=s[1];s[20]=s[0];
   s[28]=rd(h,K(a709098),s[29]+0x20,8);s[26]=h->sp+0xf0;h->r->params=s[26];
   wr(h,K(a7090a0),s[29]-0x68,8,0);zero(h,K(a7090a8),s[26]+0x80,32);zero(h,K(a7090ac),s[26]+0x60,32);
-  alloc_scratch(h);return;
+  alloc_scratch(h,0x400);return;
  }
  if(entry!=K(a7090b8))stop(h,4,entry,entry,0);
  U sp=h->sp,fp=s[29],scratch=s[0],volume=s[20],source=s[25],node;h->r->params=s[26];

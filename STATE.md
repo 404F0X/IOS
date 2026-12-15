@@ -72,7 +72,7 @@
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新lock-regs分支库存539780词，表2577598访问/149518事件/13287个不同物理页，区域11区16375页。二次DT、CPU0及十核栈后20564B设备树、88条I/O范围；范围表216891词、SART、NVMe均通过。UAT回调5959词，四棵静态子树三处完整。组合配置入口与两种长度复制独立通过。证据Q/sptm-boot-region-transition-live/{lock-regs-io,dt-config-services}。
 - AP CPU6/pmap_data5988词已过，仍8727330缺IO表；XNU24972906词/source GENTER1+维护5/SPTM133词已闭合，594F8 mask0真实拒绝94A64。X28=10000000由I/O89F14自产mem_size，需8AC2C/8AC3C/8AC44恢复outer-frame回74FC4；新增74FC4..75084的49词C仅绑定/编译。750F8→8ED24原登记mask2仍待该真实main连接；证据sptm_xnu_startup.md、sptm_main_io_return.h。
-- VFS/APFS选名、VREG、UBC、pager、VM对象、挂载及名称写回已接入。0/11/65539 字节查询样本通过，独立流已登记到桶13；输出现场重建源锁，双 zone 回收 1024/80 字节，投影两层保存区后返回 0、vnode 与 v_data 一致。证据 apfs_vnode_prepare.md、Q/sptm-boot-region-transition-live/{apfs-source-release,apfs-release,apfs-vnode-return}。下一接 A708CD4 的源 vnode、卷与查询前驱至 A708DB0；仍缺连续持锁、B-tree、原生分配和完整挂载。
+- VFS/APFS 旧 sample 内部样本已到双层返回，原标志由外层进入会返回 ENOATTR。新 com.apple.ResourceFork 样本两次查桶13，显式空 vnode 与原始存储下，type4 名称和同栈源锁已到 47 字节查询键。证据 apfs_vnode_prepare.md、Q/sptm-boot-region-transition-live/apfs-outer-key。下一接 A79E804 读取 AE14D28 的查询状态、已有名称时 type8 追加；原生空 vnode 仍到 8089564，B-tree、分配、完整挂载待接。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办

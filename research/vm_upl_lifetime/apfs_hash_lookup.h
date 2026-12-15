@@ -29,4 +29,8 @@ int apfs_output_vnode_reference(const mapper_bus *,const mapper_word x[31],
  * saved slot and selects inline data (A7095C0) or cleanup (A70980C). */
 int apfs_source_inode_reference(const mapper_bus *,mapper_word entry,
     const mapper_word x[31],mapper_word sp,unsigned profile,apfs_hash_lookup_result *);
+/* A708D90: X23 attribute name, X25 volume, X26 source ID. A miss
+ * returns the saved empty-vnode pointer in value at A708DF4 or A708DB0. */
+int apfs_outer_lookup_reference(const mapper_bus *,const mapper_word x[31],
+    mapper_word sp,unsigned profile,apfs_hash_lookup_result *);
 #endif

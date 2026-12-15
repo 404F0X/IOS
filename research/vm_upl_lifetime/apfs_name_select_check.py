@@ -80,7 +80,7 @@ def value(cells, address, size=8):
     return int.from_bytes(bytes(cells[address + i] for i in range(size)), 'little')
 
 
-def compare_memory(t, g, private=None, *, stack_pcs=(), retired_lr=None):
+def compare_memory(t, g, private=None, *, stack_pcs=(), retired_lr=None, dead_bytes=()):
     def visible(a):
         if retired_lr is not None and retired_lr <= a < retired_lr+8:
             return False
@@ -96,7 +96,7 @@ def compare_memory(t, g, private=None, *, stack_pcs=(), retired_lr=None):
     assert left == right, next((pair for pair in zip(left, right) if pair[0] != pair[1]), (len(left), len(right)))
     cells, other = memory(t['blocks']), memory(g['blocks'])
     assert cells.keys() == other.keys()
-    assert all(cells[a] == other[a] for a in cells if visible(a))
+    assert all(cells[a] == other[a] for a in cells if visible(a) and a not in dead_bytes)
     assert t['strict'] == g['strict'] and t['status'] == g['status']
     assert not t['Device'] and not g['Device']
     assert g['architecture_events'] == [{k:v for k,v in event.items() if k != 'known'}

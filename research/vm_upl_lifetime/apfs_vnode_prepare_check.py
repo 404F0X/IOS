@@ -13,6 +13,16 @@ FSP=ctor.SP-0x300;WSP=FSP-0x210;FP=FSP-0x10
 class Result(C.Structure):
  _fields_=[('pending',Call)]+[(n,U)for n in 'value stop missing width reads writes actions node source_inode params vtype'.split()]+[(n,C.c_uint)for n in 'status returned prepared'.split()]
 
+def context_pointer(k):
+ from types import SimpleNamespace
+ from vnode_ops_initialize_check import format8_members
+ base=B+0x7004000
+ slot=B+0x7f64f38
+ fix=format8_members(SimpleNamespace(data=k.raw,read=lambda a,n:k.raw[a-base:a-base+n]))
+ row=fix[slot]
+ assert row['target']==B+0xab8d200
+ return dict(address=slot,data=row['target'].to_bytes(8,'little').hex(),source=row)
+
 def inputs(k,parent):
  old=next(c for c in load(parent/'inputs.json.gz')if c['name']=='postallocator-explicit-caller-groups-ordinary')
  c=copy.deepcopy(old);c['constructor_entry']=c['entry'];c['constructor_registers']=c['registers'];c['constructor_sp']=c['sp']
@@ -38,12 +48,12 @@ def inputs(k,parent):
  out.append(copy.deepcopy(c))
  c=copy.deepcopy(c);c['name']='post-scratch-real-source-lock-and-metadata-allocation'
  from early_map_zone_check import section
- data,proof=section(k,B+0x7f64f38,8);credential_global=int.from_bytes(data,'little')
+ pointer=context_pointer(k);credential_global=pointer['source']['target']
  for a,n in [(B+0x7f64f38,8),(credential_global,8),(B+0x7fc6800,0x20)]:ctor.add(c,a,n)
  put(c,B+0x7f64f38,credential_global);put(c,credential_global,0x543210)
  table,source=section(k,B+0x7fc6800,0x20)
  for j in range(0,len(table),8):put(c,B+0x7fc6800+j,int.from_bytes(table[j:j+8],'little'))
- c['image_inputs']=[dict(address=hex(B+0x7f64f38),data=data.hex(),source=proof),dict(address=hex(B+0x7fc6800),data=table.hex(),source=source)]
+ c['image_inputs']=[dict(pointer,address=hex(pointer['address'])),dict(address=hex(B+0x7fc6800),data=table.hex(),source=source)]
  c['provenance']+=['image GOT and strlen tables bind actual target bytes; the credential value is an explicitly declared software caller-global dependency',
   'credential-equal branch is a declared input; no policy predicate return is supplied']
  out.append(c)
@@ -98,7 +108,7 @@ def reference(lib,c,*,component=None):
   call=p.contents;calls.append(prior.vr.pl.serial(call));out.contents.status=4;out.contents.stop=call.target;out.contents.missing=call.target
   strict.append([4,call.target,call.target,0]);return 0
  bus=Bus(None,read,read,write,action);prefix=ctor.Result()
- if c['entry'] in (ENTRY,POST):
+ if c['entry'] in (ENTRY,POST) and not c.get('resume_initialized_node'):
   lib.apfs_fsnode_initialize_reference(C.byref(bus),c['constructor_entry'],(U*31)(*c['constructor_registers']),c['constructor_sp'],7,invoke,None,C.byref(prefix))
   assert prefix.reached_boundary and not prefix.status
  if component is None:
