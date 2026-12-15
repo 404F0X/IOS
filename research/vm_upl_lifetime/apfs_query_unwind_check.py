@@ -12,7 +12,6 @@ from apfs_hash_setup_check import ACTORS, B, Bus, KC, LIVE, U
 from apfs_name_select_check import SCRATCH, THREAD, ctor, load, memory, prepare, put, save, value
 from apfs_outer_key_check import FP
 from apfs_query_check import free
-from apfs_query_mount_check import UBC
 from apfs_query_register_check import INNER, NODE, RETIRED, VP, data, output, resume, stage
 
 FREE_RECORD = B+0x18e00000
@@ -90,7 +89,7 @@ def unwind(args,words):
             if a=='target':
                 c.update(initial_q=frame['q'],initial_nzcv=frame['nzcv']<<28)
         assert value(m,output.OUTPUT)==VP and value(m,VP+0xe0)==NODE and value(m,NODE+0x20)==VP
-        assert value(m,UBC+0x20)==value(m,NODE+0xe0)==value(m,NODE+0xf8)==65539
+        assert value(m,value(m,VP+0x78)+0x20)==value(m,NODE+0xe0)==value(m,NODE+0xf8)==65539
     save(out/'checks.json',dict(errno=0,sp=hex(sp),return_pc=hex(end),vnode=hex(VP),
          restored='X19-X30 from both original frames',record_charge=95,record_slot=96,
          scratch=1024,apfs_bytes=value(m,data.ACCOUNT),io_bytes=value(m,release.IO_BYTES),

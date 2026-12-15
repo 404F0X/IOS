@@ -10,8 +10,8 @@ import vnode_ubc_complete_check as complete
 import vnode_ubc_initialize_check as ubc
 from apfs_hash_setup_check import ACTORS, B, Bus, KC, LIVE, U
 from apfs_name_select_check import THREAD, ctor, load, memory, prepare, put, save, value
-from apfs_query_cache_check import BASE, BUFFER, BUFFER_ZONE
-from apfs_query_mount_check import INNER, OBJECT, RETIRED, SP, UBC, VP, check_caller, data
+from apfs_query_cache_check import BASE, BUFFER, BUFFER_ZONE, FORK_BUFFER
+from apfs_query_mount_check import INNER, RETIRED, SP, VP, check_caller, data
 from apfs_query_publish_check import resume
 
 LINK = B+0xa709694
@@ -38,8 +38,9 @@ def complete_vnode(args,k,words):
     assert pair['target']['frame']['x'][0]==pair['C']['result']['value']==0
     assert pair['target']['frame']['sp']==INNER
     before = memory(cases['C']['blocks'])
-    assert value(m,OBJECT+0xac,4)==value(before,OBJECT+0xac,4)|0x02000000
-    assert value(m,VP+0xb8)==BUFFER and value(m,INNER+0xa0)==VP
+    assert value(m,state.object+0xac,4)==value(before,state.object+0xac,4)|0x02000000
+    expected = FORK_BUFFER if cases['C'].get('shared_source') else BUFFER
+    assert value(m,VP+0xb8)==expected and value(m,INNER+0xa0)==VP
     check_caller(m)
 
 
@@ -120,7 +121,8 @@ def append(args,k):
     for a,c in cases.items():
         growth.check(c,pair[a],memory(c['blocks']),c['old_name'])
     assert pair['target']['frame']['x'][0]==pair['C']['result']['value']==0
-    assert value(m,BASE+0x1000)==value(m,BASE+0x1008)==32
+    assert value(m,BASE+0x1000)==(64 if cases['C'].get('shared_source') else 32)
+    assert value(m,BASE+0x1008)==32
     assert value(m,data.ACCOUNT)==1623+cases['C'].get('mount_charge',0)
     assert value(m,growth.named.release.IO_BYTES)==1104
     assert bytes(m[growth.NEW_DATA+24+i] for i in range(40))==data.STREAM[8:]
@@ -141,9 +143,10 @@ def size(args,words,lib):
     pair,m = stage(args.output,'size',cases,words,lib,prepare.reference,HASH)
     expected_size = int.from_bytes(data.STREAM[8:16],'little')
     assert value(m,NODE+0x40)==int.from_bytes(data.STREAM[:8],'little')
-    assert all(value(m,addr)==expected_size for addr in (NODE+0xe0,NODE+0xf8,UBC+0x20))
+    assert all(value(m,addr)==expected_size for addr in (NODE+0xe0,NODE+0xf8,value(m,VP+0x78)+0x20))
     assert pair['target']['frame']['x'][8]==pair['C']['result']['value']==13
-    assert value(m,VP+0xb8)==BUFFER and value(m,NODE+0x20)==VP
+    expected = FORK_BUFFER if cases['C'].get('shared_source') else BUFFER
+    assert value(m,VP+0xb8)==expected and value(m,NODE+0x20)==VP
     check_caller(m)
     save(args.output/'checks.json',dict(stop=hex(HASH),stream_id=hex(value(m,NODE+0x40)),
          bytes=expected_size,bucket=13,xfields=value(m,NODE+0x148,2),charged=value(m,data.ACCOUNT),

@@ -11,7 +11,7 @@ import apfs_outer_lookup_check as outer
 import apfs_vnode_return_check as returns
 from apfs_hash_setup_check import ACTORS, B, Bus, GLOBAL, KC, LIVE, Result, U
 from apfs_name_select_check import INODE, THREAD, ctor, load, memory, prepare, put, save, value
-from apfs_query_mount_check import MP, VP, UBC
+from apfs_query_mount_check import MP, VP
 from apfs_query_register_check import NODE, data, output
 from apfs_query_publish_check import resume
 
@@ -99,7 +99,7 @@ def query_cases(args,name):
 def check_balanced(m,cases):
     assert value(m,VP+8)==value(m,THREAD+0x204,4)==value(m,THREAD+0x1a8,4)==0
     assert value(m,VP+0xb4,4)==1 and value(m,data.ACCOUNT)==536+cases['C'].get('mount_charge',0)
-    assert value(m,UBC+0x20)==65539 and value(m,NODE+0x20)==VP
+    assert value(m,value(m,VP+0x78)+0x20)==65539 and value(m,NODE+0x20)==VP
     assert value(m,value(m,NODE+0x18))==NODE and value(m,NODE+0x2c,4)==8
 
 

@@ -529,5 +529,35 @@ XNU 对应公开代码为 `bsd/vfs/vfs_subr.c:6912` 的 vnode_create_internal、
 原查询快照提供已释放的 inode，显式清空旧回链、设置普通节点首字及单链接数。
 挂载线程的初始读写锁深度设为 0。空 vnode 取自 `apfs-empty-stock/before`，
 重定位对象内的自指针。UBC、pager、VM object 各自从显式存储继续。
-零链接分支停于 A79DAB8，错误码 5 停于 A742C80。源文件与命名流仍各自
-回放，后续需要让它们共享同一挂载队列、哈希桶和存储分配状态。
+零链接分支停于 A79DAB8，错误码 5 停于 A742C80。
+
+### 同卷普通文件与 ResourceFork
+
+在仓库根目录运行 `python -B research/vm_upl_lifetime/apfs_shared_replay_check.py`。
+每侧从 `apfs-source-vnode/replace` 第一次普通文件返回继续，输出在
+`apfs-shared-replay`。两条路径使用相同对象号 0x12345 和设备号 0x12345678。
+首次查询 com.apple.ResourceFork 时，A79BA20 读到普通 inode，命名位不符，
+A79BAC0 读到链尾 0。源 inode 加锁后，A70938C 从无名称扩展字段的记录选取
+默认名，格式化得到 `NO-NAME/..namedfork/rsrc`。这一选择与普通 vnode
+在 VFS 名称缓存中已有名称可以同时成立。
+
+| 状态 | 普通文件 | ResourceFork |
+|---|---:|---:|
+| 13 号桶中的顺序 | 第二项，标志 0 | 首项，标志 8 |
+| VID | 999999958 | 1041 |
+| UBC 字节数 | 0 | 65539 |
+| 分叉创建返回 → 分叉复查 → 普通复查的 iocount | 1 → 1 → 2 | 1 → 2 → 2 |
+
+挂载队列从分叉指向源文件，尾指针仍指向普通 vnode 的下一项槽。两套
+UBC、pager、VM object、缓存名和 gate 均独立。普通复查在 A79BA20 读到
+分叉，再从 A79BAC0 读到普通 inode。两次复查 errno 均为 0，线程锁计数
+归零，APFS 记账为 9304 + 536 = 9840 字节。共 33 段，6586 条动态指令，
+2458 次对照访问。名称格式化输出与既有参数入口逐侧匹配，包括寄存器和
+101952 字节内存，归档中 params 及后续快照沿用该入口。
+
+**输入边界**。首次未命中后接 A709248 取锁。A70938C 接
+`apfs-query-vnode/name` 的调用帧、已解码 95 字节记录及查询临时存储，
+保留挂载、线程、源对象和桶链，将两条 zone 元数据按现有基址重定位。
+第二个空 vnode 取自 `apfs-empty-stock/after`，UBC、pager、VM object
+及第二组名称和 gate 的库存显式提供。下一步连接未命中后的构造入口和
+查询记录生产过程。

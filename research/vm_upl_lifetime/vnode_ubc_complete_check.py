@@ -40,6 +40,9 @@ def inputs(k, args, actor, process_flags, thread_flags, *, prefix=None, stack=ub
         c['saved_caller'] = entry['registers'][30]
         assert c['saved_caller'] == return_pc
     assert c['registers'][19] == 0 and c['registers'][21] == vnode and c['sp'] == stack
+    if c.get('shared_source'):
+        assert value(memory(c['blocks']),THREAD+0x3e0)==vr.TRO
+        return c
     fresh = vr.pager_input(k,vr.fresh())
     cells = memory(c['blocks'])
     assert value(cells,THREAD+0x3e0) == 0

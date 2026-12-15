@@ -121,6 +121,8 @@ def resume(c, result, stage, declarations, actor, *, stack=SP):
     c['registers'][0] = storage
     ctor.add(c, storage, length, fill)
     c['software_inputs'].append(f'{name} raw allocation ABI at {pc:#x}, {length} bytes, fill {fill:#x}')
+    if declarations is None:
+        return
     if name == 'pager':
         c['blocks'].append(declarations[0])
     if name == 'object':

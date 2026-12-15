@@ -22,7 +22,18 @@ ZONE = free.ZBASE+203*0xc0
 STATS, LOCAL, SLOTS = B+0x18d00000,B+0x18d00100,B+0x18d00200
 ALLOCATED, OUTPUT, CLEANUP = B+0xa79bed8,B+0xa709528,B+0xa70980c
 SPANS = lookup.SPANS+publish.SPANS+output.SPANS[4:]+source.SPANS+[
-    (0x8027124,0x802716c),(0x8088eb0,0x8089050),(0x7fc6720,0x7fc67f0)]
+    (0xa79ba28,0xa79bad0),(0x8027124,0x802716c),
+    (0x8088eb0,0x8089050),(0x7fc6720,0x7fc67f0)]
+
+
+def gate_address(c):
+    return publish.GATE+0x100 if c.get('shared_source') else publish.GATE
+
+
+def check_source_chain(cells,previous):
+    assert value(cells,INODE+0x18)==previous and value(cells,INODE+0x10)==0
+    assert value(cells,INODE+0x2c,4)==0 and value(cells,INODE+0x30)==publish.GATE
+    assert value(cells,publish.GATE)==0 and value(cells,publish.GATE+0x10,4)==0x60001
 
 
 def bucket(args,k,a):
@@ -33,11 +44,32 @@ def bucket(args,k,a):
         x[19:22] = [x[28],value(memory(c['blocks']),INNER+0x80),x[20]]
         x[24],x[29],x[30] = GLOBAL,INNER-0x10,publish.RETURN
     assert x[8]==13 and x[19:22]==[NODE,prepare.NAME,prepare.VOLUME]
-    declare(c,k,VIEW+0x28,4)
+    if c.get('shared_source'):
+        cells = memory(c['blocks'])
+        assert VIEW+0x28 in cells
+        slot = value(cells,GLOBAL+0xd48)+8*x[8]
+        assert value(cells,slot)==INODE
+        check_source_chain(cells,slot)
+    else:
+        declare(c,k,VIEW+0x28,4)
     return c
 
 
 def inventory(c):
+    if c.get('shared_source'):
+        cells = memory(c['blocks'])
+        assert value(cells,VIEW)==ZONE and value(cells,VIEW+8)==STATS
+        assert value(cells,ZONE)==ZONE and value(cells,ZONE+8)==STATS
+        assert value(cells,ZONE+0x34,2)==32 and value(cells,ZONE+0x40)==LOCAL
+        assert value(cells,STATS)==32 and value(cells,STATS+0x1c,4)==1
+        assert value(cells,LOCAL+4,2)==value(cells,SLOTS)==0
+        assert value(cells,LOCAL+8)==SLOTS
+        ctor.add(c,gate_address(c),32)
+        put(c,SLOTS,gate_address(c))
+        put(c,LOCAL+4,1,2)
+        c.update(gate_zone_index=203,native_zone_inventory=False,
+                 explicit_gate_refill=gate_address(c))
+        return
     for addr,n in [(VIEW,16),(ZONE,0xc0),(STATS,32),(LOCAL,64),(SLOTS,64),(publish.GATE,32)]:
         ctor.add(c,addr,n)
     for addr,n,v in [(VIEW,8,ZONE),(VIEW+8,8,STATS),(ZONE,8,ZONE),(ZONE+8,8,STATS),
@@ -49,13 +81,19 @@ def inventory(c):
 
 def allocate(args,k,words,lib):
     cases = {a:bucket(args,k,a) for a in ACTORS}
-    outer.stage(args.output,'request',copy.deepcopy(cases),words,lib,publish.reference,
-                B+0x802711c,missing=(VIEW,8),private_end=INNER,retired_stack=RETIRED)
+    shared = bool(cases['C'].get('shared_source'))
+    assert shared==bool(cases['target'].get('shared_source'))
+    if not shared:
+        outer.stage(args.output,'request',copy.deepcopy(cases),words,lib,publish.reference,
+                    B+0x802711c,missing=(VIEW,8),private_end=INNER,retired_stack=RETIRED)
     for c in cases.values():
         inventory(c)
     pair,m = stage(args.output,'gate',cases,words,lib,publish.reference,ALLOCATED)
-    assert pair['target']['frame']['x'][0]==pair['C']['result']['value']==publish.GATE
-    assert value(m,STATS)==32 and value(m,LOCAL+4,2)==value(m,SLOTS)==0
+    assert pair['target']['frame']['x'][0]==pair['C']['result']['value']==gate_address(cases['C'])
+    assert value(m,STATS)==(64 if shared else 32)
+    assert value(m,LOCAL+4,2)==value(m,SLOTS)==0
+    if shared:
+        check_source_chain(m,value(m,GLOBAL+0xd48)+13*8)
     assert value(m,source.DEPTH,4)==3 and value(m,THREAD+0x1a8,4)==0
 
 
@@ -67,11 +105,17 @@ def register(args,words,lib):
     x[22],x[23] = GLOBAL,x[8]%value(before,GLOBAL+0xd08,4)
     slot = value(before,GLOBAL+0xd48)+8*x[8]
     lock = value(before,value(before,GLOBAL+0xd00)+8*x[23])
-    assert cases['target']['registers'][23]==x[23] and value(before,slot)==0
+    shared = bool(cases['C'].get('shared_source'))
+    gate = gate_address(cases['C'])
+    first = INODE if shared else 0
+    assert cases['target']['registers'][23]==x[23] and value(before,slot)==first
     pair,m = stage(out,'insert',cases,words,lib,publish.reference,publish.RETURN)
     assert pair['target']['frame']['x'][0]==pair['C']['result']['value']==0
-    assert value(m,slot)==NODE and value(m,NODE+0x18)==slot and value(m,NODE+0x10)==0
-    assert value(m,NODE+0x30)==publish.GATE and value(m,publish.GATE)==THREAD
+    assert value(m,slot)==NODE and value(m,NODE+0x18)==slot and value(m,NODE+0x10)==first
+    assert value(m,NODE+0x30)==gate and value(m,gate)==THREAD
+    if shared:
+        check_source_chain(m,NODE+0x10)
+        assert all(before[INODE+i]==m[INODE+i] for i in range(0x1a8) if not 0x18<=i<0x20)
     assert value(m,NODE+0x2c,4)==10 and value(m,source.DEPTH,4)==2
     assert value(m,lock+8,4)==0x420000 and value(m,data.ACCOUNT)==value(before,data.ACCOUNT)+32
     cases = {a:resume(out/'insert',a,publish.RETURN,INNER) for a in ACTORS}
@@ -79,7 +123,11 @@ def register(args,words,lib):
     caller[22] = (value(m,INNER+0x3c,4)>>1)&value(m,INNER+0x4c,4)&1
     cases['C']['registers'][19:30] = caller[19:30]
     _,m = stage(out,'finish',cases,words,lib,publish.reference,publish.END)
-    assert value(m,slot)==NODE and value(m,publish.GATE)==0 and value(m,NODE+0x2c,4)==8
+    assert value(m,slot)==NODE and value(m,gate)==0 and value(m,NODE+0x2c,4)==8
+    if shared:
+        check_source_chain(m,NODE+0x10)
+        assert value(m,NODE+0x10)==INODE and value(m,NODE+0x30)==gate
+        assert all(before[INODE+i]==m[INODE+i] for i in range(0x1a8) if not 0x18<=i<0x20)
     assert value(m,source.DEPTH,4)==2 and value(m,lock+8,4)==0x420000
 
 
@@ -102,7 +150,7 @@ def handoff(args,words,lib):
         assert value(m,output.OUTPUT)==0
         vnode = value(m,INNER+0x58)
         assert value(m,vnode+0xe0)==INODE
-        if c.get('source_link_origin'):
+        if c.get('source_link_origin') or c.get('shared_source'):
             assert value(m,INODE+0x20)==vnode and value(m,vnode+0x72,2)==25
         else:
             assert value(m,INODE+0x20)==0
@@ -129,9 +177,15 @@ def release(args,k,words,lib):
     assert value(m,INODE+0x144,4)==count+1 and value(m,source.DEPTH,4)==0
     assert value(m,source.LOCK+8)==value(m,NODE+0xa8)==0x420000
     assert value(m,output.OUTPUT)==VP and value(m,VP+0xe0)==NODE
+    if cases['C'].get('shared_source'):
+        check_source_chain(m,NODE+0x10)
+        assert value(m,NODE+0x10)==INODE
+        assert value(m,NODE+0x30)==gate_address(cases['C'])
+        assert value(m,gate_address(cases['C']))==0
     save(out/'checks.json',dict(stop=hex(CLEANUP),bucket=13,flags=[10,8],gate_bytes=value(m,STATS),
          output=hex(value(m,output.OUTPUT)),charged=value(m,data.ACCOUNT),thread_locks=0,
          source_backlink_from_caller=cases['C'].get('source_backlink_from_caller',False),
+         shared_source=bool(cases['C'].get('shared_source')),gate=hex(gate_address(cases['C'])),
          native_zone_inventory=False))
 
 

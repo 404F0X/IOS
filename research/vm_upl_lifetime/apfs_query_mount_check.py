@@ -8,7 +8,7 @@ import apfs_query_decode_check as decode
 import vnode_mount_handoff_check as mount
 import vnode_ubc_initialize_check as ubc
 from apfs_hash_setup_check import ACTORS, B, KC, LIVE
-from apfs_name_select_check import INODE, SCRATCH, THREAD, ctor, load, memory, prepare, put, save, value
+from apfs_name_select_check import INODE, SCRATCH, SOURCE, THREAD, ctor, load, memory, prepare, put, save, value
 from apfs_outer_key_check import FP, INNER
 from apfs_query_vnode_check import EXPECTED, data
 from vnode_mount_handoff_check import MP, VP
@@ -29,38 +29,49 @@ def check_caller(cells):
 
 def objects(args,k,lib):
     cases = {a:ubc.start(args.parent,a,None,stack=SP) for a in ACTORS}
-    declarations = ubc.declarations(k)
-    # Both constructors use the same immutable lock type literal.
-    for c in cases.values():
-        held = memory(c['blocks'])
-        for block in declarations:
-            if block['address'] in held:
-                assert block['address']==B+0x700da10
-                assert value(held,block['address'])==int.from_bytes(bytes.fromhex(block['data']),'little')
-    declarations = [b for b in declarations if b['address']!=B+0x700da10]
+    shared = cases['C'].get('shared_source',False)
+    declarations = None
+    if not shared:
+        declarations = ubc.declarations(k)
+        # Both constructors use the same immutable lock type literal.
+        for c in cases.values():
+            held = memory(c['blocks'])
+            for block in declarations:
+                if block['address'] in held:
+                    assert block['address']==B+0x700da10
+                    assert value(held,block['address'])==int.from_bytes(bytes.fromhex(block['data']),'little')
+        declarations = [b for b in declarations if b['address']!=B+0x700da10]
     words = select.source(k,args.output,ubc.SPANS)
     state = ubc.State()
     def reference(library,c):
         return ubc.reference(library,c,state)
     results = {}
     for stage in ubc.STAGES:
-        name,_,_,_,_,pc,missing,width = stage
+        name,entry,storage,_,_,pc,missing,width = stage
+        if shared and storage:
+            stage = (name,entry,storage+0x1000,*stage[3:])
+        if shared and name=='object':
+            pc,missing = 0x81a4054,None
         if results:
             for a,c in cases.items():
                 ubc.resume(c,results[a],stage,declarations,a,stack=SP)
         results,m = outer.stage(args.output,name,cases,words,lib,reference,B+pc,
-                                missing=(B+missing,width),private_end=INNER,
+                                missing=(B+missing,width) if missing else None,private_end=INNER,
                                 stack_pcs=ubc.STACK_PCS,retired_stack=RETIRED)
         assert state.stack==SP and state.vnode==VP and state.filesize==0
         check_caller(m)
     assert results['C']['result']['ubc_returned'] and results['target']['frame']['sp']==SP
-    assert value(m,VP+0x78)==UBC and value(m,UBC+0x10)==value(m,PAGER+0x18)==VP
-    assert value(m,UBC)==value(m,OBJECT+0x50)==PAGER
-    assert value(m,UBC+8)==value(m,PAGER+0x10)==value(m,OBJECT+0x68)==OBJECT
-    assert value(m,UBC+0x28,4)==7 and value(m,UBC+0x20)==value(m,OBJECT+0x18)==0
-    assert value(m,OBJECT+0x70,4)==2
+    u,p,obj = state.ubc,state.pager,state.object
+    if shared:
+        assert value(m,SOURCE+0x78)==UBC and value(m,UBC)==PAGER and value(m,UBC+8)==OBJECT
+        assert len({UBC,PAGER,OBJECT,u,p,obj})==6
+    assert value(m,VP+0x78)==u and value(m,u+0x10)==value(m,p+0x18)==VP
+    assert value(m,u)==value(m,obj+0x50)==p
+    assert value(m,u+8)==value(m,p+0x10)==value(m,obj+0x68)==obj
+    assert value(m,u+0x28,4)==7 and value(m,u+0x20)==value(m,obj+0x18)==0
+    assert value(m,obj+0x70,4)==2
     refs = [int.from_bytes(bytes.fromhex(d),'little') for op,_,a,n,d in results['target']['accesses']
-            if op=='w' and a==PAGER+4 and n==4]
+            if op=='w' and a==p+4 and n==4]
     assert refs==[2,1]
 
 
@@ -83,7 +94,10 @@ def enqueue(args,k,lib,*,folder=None,mounted=None):
     folder = folder or args.output/'object'
     cases = {a:load(folder/f'{a}-input.json.gz') for a in ACTORS}
     results = {a:load(folder/f'{a}.json.gz') for a in ACTORS}
-    if mounted is None:
+    shared = cases['C'].get('shared_source',False)
+    if shared:
+        mounted = {a:dict(blocks=results[a]['blocks']) for a in ACTORS}
+    elif mounted is None:
         mounted = {a:mount_storage(args,a,results[a]) for a in ACTORS}
     else:
         for a,c in cases.items():
@@ -105,12 +119,17 @@ def enqueue(args,k,lib,*,folder=None,mounted=None):
     assert pair['target']['frame']['x'][:4]==[SCRATCH,len(EXPECTED),0,0]
     assert bytes(m[SCRATCH+i] for i in range(len(EXPECTED)+1))==EXPECTED+b'\0'
     assert value(m,INNER+0xa0)==value(m,MP+0x40)==VP and value(m,VP+0xd8)==MP
-    assert value(m,VP+0x28)==MP+0x40 and value(m,MP+0x48)==VP+0x20
-    assert value(m,MP+0x10,4)==value(m,VP+0xb4,4)==1
+    assert value(m,VP+0x28)==MP+0x40 and value(m,VP+0xb4,4)==1
+    if shared:
+        assert value(m,VP+0x20)==SOURCE and value(m,SOURCE+0x28)==VP+0x20
+        assert value(m,SOURCE+0x20)==0 and value(m,MP+0x48)==SOURCE+0x20
+    else:
+        assert value(m,MP+0x48)==VP+0x20
+    assert value(m,MP+0x10,4)==(2 if shared else 1)
     assert value(m,MP+0x20)==0 and value(m,THREAD+0x1a8,4)==0
-    save(args.output/'checks.json',dict(ubc=hex(UBC),object=hex(OBJECT),pager_refs=[2,1],
-        mount_count=1,vnode_hold=1,thread_locks=2,name=EXPECTED.decode(),stop=hex(STRING),
-        native_allocations=False,mount_origin=str(args.mount)))
+    save(args.output/'checks.json',dict(ubc=hex(state.ubc),object=hex(state.object),pager_refs=[2,1],
+        mount_count=value(m,MP+0x10,4),vnode_hold=1,thread_locks=2,name=EXPECTED.decode(),stop=hex(STRING),
+        native_allocations=False,mount_origin=own.get('volume_origin',str(args.mount))))
 
 
 if __name__=='__main__':

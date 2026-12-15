@@ -17,6 +17,7 @@ ENTRY_SLOT = B+0x7a66f20
 ENTRY_ZONE = free.ZBASE+202*0xc0
 BUFFER_ZONE = free.ZBASE+(ZONE_START+1)*0xc0
 BASE = B+0x18b00000
+FORK_ENTRY, FORK_BUFFER = ENTRY+0x100, BUFFER+0x100
 POLICY = B+0x8090af4
 SPANS = cache.SPANS+[(0x8026c98,0x8026e1c),(0x8088eb0,0x8089050),(0x7fc6720,0x7fc67f0)]
 TABLE_FIELDS = {cache.CRC,cache.LOCK,B+0xab82998,MASK,B+0x7a67c64,TABLE}
@@ -24,7 +25,13 @@ TABLE_FIELDS = {cache.CRC,cache.LOCK,B+0xab82998,MASK,B+0x7a67c64,TABLE}
 
 def caller(args,actor):
     c = cache.caller(args.parent,actor,name=EXPECTED,stack=SP)
-    add_table(c,args.table,actor)
+    if c.get('shared_source'):
+        m = memory(c['blocks'])
+        assert all(address in m for address in TABLE_FIELDS)
+        assert value(m,MASK+16,4)==1 and value(m,THREAD+0x514,1)==0
+        assert value(m,ENTRY+16)==BUFFER and value(m,ENTRY+28,4)==1
+    else:
+        add_table(c,args.table,actor)
     return c
 
 
@@ -42,7 +49,22 @@ def add_table(c,table,actor):
 
 
 def inventory(c,k):
-    assert value(memory(c['blocks']),HEAP+0x16,2)==ZONE_START
+    m = memory(c['blocks'])
+    assert value(m,HEAP+0x16,2)==ZONE_START
+    if c.get('shared_source'):
+        assert value(m,ENTRY_SLOT)==ENTRY_ZONE
+        for i,(zone,storage) in enumerate(((ENTRY_ZONE,FORK_ENTRY),(BUFFER_ZONE,FORK_BUFFER))):
+            base = BASE+0x1000*i
+            local,slots = base+0x100,base+0x200
+            assert value(m,zone)==zone and value(m,zone+8)==base
+            assert value(m,zone+0x34,2)==32 and value(m,zone+0x40)==local
+            assert value(m,base)==32 and value(m,local+4,2)==value(m,slots)==0
+            assert value(m,local+8)==slots
+            ctor.add(c,storage,32)
+            put(c,local+4,1,2)
+            put(c,slots,storage)
+        c.update(shared_name_inventory=True)
+        return
     declare(c,k,HEAP+0x14,2)
     ctor.add(c,ENTRY_SLOT,8)
     put(c,ENTRY_SLOT,ENTRY_ZONE)
@@ -68,26 +90,49 @@ def populate(out,k,calls,filename,check,*,retired=None):
     words = select.source(k,out,SPANS)
     stack = calls['C']['sp']
     vnode = calls['C']['registers'][21]
+    shared = bool(calls['C'].get('shared_source'))
+    assert all(bool(c.get('shared_source'))==shared for c in calls.values())
+    entry,buffer = (FORK_ENTRY,FORK_BUFFER) if shared else (ENTRY,BUFFER)
+    if shared:
+        before = memory(calls['C']['blocks'])
+        source_length = value(before,ENTRY+24,4)
+        assert 0<source_length<=32 and value(before,ENTRY+16)==BUFFER
+        source_text = bytes(before[BUFFER+j] for j in range(source_length))
+        assert source_text[-1]==0 and source_text!=filename+b'\0'
+        source_bucket = TABLE+8*(cache.scalar_hash(source_text[:-1])&2047)
+        assert value(before,source_bucket)==ENTRY and value(before,ENTRY+8)==source_bucket
+        assert value(before,ENTRY+28,4)==1
+        expected_filled = value(before,MASK+16,4)+(value(before,TABLE+8*(cache.scalar_hash(filename)&2047))==0)
     state = cache.State()
     def reference(library,c):
         return cache.reference(library,c,state)
     def stage(name,cases,end,**kwargs):
         return outer.stage(out,name,cases,words,lib,reference,end,private_end=stack+0xf0,
                            retired_stack=retired,**kwargs)
-    stage('request',copy.deepcopy(calls),B+0x8189cac,missing=(ENTRY_SLOT,8))
+    if not shared:
+        stage('request',copy.deepcopy(calls),B+0x8189cac,missing=(ENTRY_SLOT,8))
     for c in calls.values():
         inventory(c,k)
     results,m = stage('insert',calls,cache.CALLER)
     check(m)
     expected_hash = cache.scalar_hash(filename)
     assert state.hash==expected_hash and state.bucket==TABLE+8*(expected_hash&2047)
-    assert value(m,state.bucket)==ENTRY and value(m,ENTRY+8)==state.bucket
-    assert value(m,ENTRY+16)==BUFFER and value(m,ENTRY+24,4)==len(filename)+1
-    assert value(m,ENTRY+28,4)==1 and value(m,MASK+16,4)==1
+    assert value(m,state.bucket)==entry and value(m,entry+8)==state.bucket
+    assert value(m,entry+16)==buffer and value(m,entry+24,4)==len(filename)+1
+    assert value(m,entry+28,4)==1 and value(m,MASK+16,4)==(expected_filled if shared else 1)
+    if shared:
+        assert bytes(m[BUFFER+j] for j in range(source_length))==source_text
+        assert value(m,ENTRY+16)==BUFFER and value(m,ENTRY+24,4)==source_length
+        assert value(m,ENTRY+28,4)==1
+        if source_bucket==state.bucket:
+            assert value(m,entry)==ENTRY and value(m,ENTRY+8)==entry
+        else:
+            assert value(m,source_bucket)==ENTRY and value(m,ENTRY+8)==source_bucket
     assert value(m,state.mutex+8)==0 and value(m,THREAD+0x1a8,4)==0
-    assert bytes(m[BUFFER+j] for j in range(len(filename)+1))==filename+b'\0'
+    assert bytes(m[buffer+j] for j in range(len(filename)+1))==filename+b'\0'
     for base in (BASE,BASE+0x1000):
-        assert value(m,base)==32 and value(m,base+0x104,2)==0 and value(m,base+0x200)==0
+        assert value(m,base)==(64 if shared else 32)
+        assert value(m,base+0x104,2)==0 and value(m,base+0x200)==0
     for a,c in calls.items():
         old = results[a]
         c.update(entry=cache.CALLER,blocks=old['blocks'])
@@ -97,12 +142,13 @@ def populate(out,k,calls,filename,check,*,retired=None):
             c.update(registers=f['x'],initial_q=f['q'],initial_nzcv=f['nzcv']<<28)
         else:
             c['registers'][0] = old['result']['value']
-        assert c['registers'][0]==BUFFER
+        assert c['registers'][0]==buffer
     _,m = stage('vnode-publication',calls,POLICY,pending=True)
-    assert value(m,vnode+0xb8)==BUFFER
+    assert value(m,vnode+0xb8)==buffer
     check(m)
     save(out/'checks.json',dict(stop=hex(POLICY),hash=hex(expected_hash),bucket=expected_hash&2047,
-         name=filename.decode(),refs=1,stats=[32,32],native_zone_inventory=False))
+         name=filename.decode(),refs=1,stats=[64,64] if shared else [32,32],
+         buffer=hex(buffer),shared_source=shared,native_zone_inventory=False))
 
 
 if __name__=='__main__':

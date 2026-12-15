@@ -76,16 +76,9 @@ def format_name(args,inputs,selected):
     return results
 
 
-def run(args):
-    out = args.output
-    out.mkdir(parents=True,exist_ok=True)
-    lib = select.build(out)
-    words = select.source(KC(args.kernel),out,NAME+mount.PREFIX)
-    cases = {a:name_input(args,a) for a in ACTORS}
-    def stage(name,end,code,*,pending=False):
-        return outer.stage(out,name,cases,code,lib,prepare.reference,end,pending=pending,
-                           private_end=INNER,retired_stack=(INNER,ctor.SP-0x60))
-    selected,m = stage('name',fmt.ENTRY,words,pending=True)
+def prepare_name(args,cases,words,lib):
+    selected,m = outer.stage(args.output,'name',cases,words,lib,prepare.reference,fmt.ENTRY,
+                             pending=True,private_end=INNER,retired_stack=(INNER,ctor.SP-0x60))
     assert value(m,INNER)==fmt.FALLBACK and value(m,INNER+8)==fmt.SUFFIX
     formatted = format_name(args,cases,selected)
     for a,c in cases.items():
@@ -96,6 +89,14 @@ def run(args):
         base = Path('C') if a=='C' else Path()
         source = args.ops/base/f'apfs-registration-{a}.json.gz'
         c['blocks'].append(names.produced_bytes(source,names.OPS,8,B+0x81d0458,B+0x81d0458))
+
+
+def construct(args,cases,words,lib):
+    out = args.output
+    prepare_name(args,cases,words,lib)
+    def stage(name,end,code,*,pending=False):
+        return outer.stage(out,name,cases,code,lib,prepare.reference,end,pending=pending,
+                           private_end=INNER,retired_stack=(INNER,ctor.SP-0x60))
     prefix = ({pc:w for pc,w in words[0].items() if pc!=INITIALIZE},words[1])
     ready,m = stage('params',INITIALIZE,prefix,pending=True)
     assert value(m,INNER+0xa0)==mount.VP and value(m,INNER+0xf0)==mount.MP
@@ -112,6 +113,16 @@ def run(args):
     assert value(m,THREAD+0x204,4)==2
     # 8036188 reuses the retired query frame. The constructor owns this slot.
     decode.check_record(m,data.RECORD,slot=FP-0x68)
+    return pair,m
+
+
+def run(args):
+    out = args.output
+    out.mkdir(parents=True,exist_ok=True)
+    lib = select.build(out)
+    words = select.source(KC(args.kernel),out,NAME+mount.PREFIX)
+    cases = {a:name_input(args,a) for a in ACTORS}
+    pair,m = construct(args,cases,words,lib)
     save(out/'checks.json',dict(stop=hex(pair['C']['stop']),vnode=hex(mount.VP),node=hex(ctor.NODE),
                                  record=hex(data.RECORD),thread_locks=2,native_empty_vnode=False))
 
