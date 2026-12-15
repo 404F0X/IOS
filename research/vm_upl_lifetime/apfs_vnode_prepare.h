@@ -31,8 +31,10 @@ typedef struct {
  * lookup. value is X26 (object ID at A708D90 or errno at A709020).
  * A7090B4 issues the scratch request. At the later A79E6D8 attribute
  * allocation request, value carries the computed key length in bytes.
- * Profile7 is the inherited inactive-PAuth software
- * CPU ABI, not native authentication or allocation success.
+ * Profile 7 reports allocation boundaries. Profile 15 at A7090B4 and
+ * A7090B8 runs the stocked allocator and returns the caller's X0 in
+ * value at A7090B8 and A79E6DC respectively. At A79E6DC profile 15
+ * builds the key and hands off to the workspace loader at A79E804.
  */
 int apfs_vnode_prepare_reference(const mapper_bus*,mapper_word entry,
  const mapper_word registers[31],mapper_word sp,mapper_word return_pc,

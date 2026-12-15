@@ -5,6 +5,7 @@
 #include "vnode_mount_associate.h"
 #include "vnode_reference.h"
 #include "../vm_bootstrap/object_initialize.h"
+#include "../typed_heap/iomalloc_allocator.h"
 #include <setjmp.h>
 #include <string.h>
 
@@ -14,6 +15,7 @@ typedef struct {
     const mapper_bus *bus;
     vnode_ubc_state *state;
     vnode_ubc_result *result;
+    unsigned cached_allocator;
     jmp_buf escape;
 } Host;
 
@@ -47,7 +49,7 @@ static void write_at(Host *h, U pc, U address, unsigned n, U value){
     h->result->writes++;
 }
 
-static _Noreturn void zone_request(Host *h, U pc, U slot, U flags){
+static U zone_request(Host *h, U pc, U slot, U flags){
     U zone=read_at(h,pc,slot,8);
     U handle=read_at(h,pc+4,zone,8);
     U stats=read_at(h,pc+4,zone+8,8);
@@ -55,17 +57,36 @@ static _Noreturn void zone_request(Host *h, U pc, U slot, U flags){
         .pc=pc+12,.target=K(8088eb0),.return_pc=pc+16,
         .defined_argument_mask=7,.arguments={handle,stats,flags}
     };
-    boundary(h,K(8088eb0));
+    if(!h->cached_allocator)boundary(h,K(8088eb0));
+    iomalloc_allocator_result child;
+    iomalloc_zone_cache_reference(h->bus,K(8088eb0),h->result->pending.arguments,
+                                  pc+16,NULL,NULL,&child);
+    h->result->reads+=child.reads;
+    h->result->writes+=child.writes;
+    h->result->actions+=child.actions;
+    h->result->pending=child.pending;
+    if(child.status || !child.returned){
+        U missing=child.status==4 && !child.missing ? child.stop : child.missing;
+        stop(h,child.status ? child.status : 4,child.stop,missing,child.width);
+    }
+    return child.value;
 }
 
-static _Noreturn void attach_ubc(Host *h, U ubc){
+static U attach_ubc(Host *h, U ubc){
     vnode_ubc_state *s=h->state;
     s->ubc=ubc;
     write_at(h,K(84aed78),s->vnode+0x78,8,ubc);
-    zone_request(h,K(84aed80),K(79d6500),0x8000);
+    return zone_request(h,K(84aed80),K(79d6500),0x8000);
 }
 
-static _Noreturn void start_vreg(Host *h, const U *x, U sp){
+static U new_ubc(Host *h, U ubc){
+    write_at(h,K(84aed60),ubc+0x28,4,2);
+    write_at(h,K(84aed64),ubc+0x10,8,h->state->vnode);
+    write_at(h,K(84aed64),ubc+0x18,8,0);
+    return attach_ubc(h,ubc);
+}
+
+static U start_vreg(Host *h, const U *x, U sp){
     vnode_ubc_state *s=h->state;
     *s=(vnode_ubc_state){.vnode=x[21],.params=x[24],.stack=sp};
     if(read_at(h,K(81a3fa0),s->params+0x30,4)){
@@ -82,11 +103,11 @@ static _Noreturn void start_vreg(Host *h, const U *x, U sp){
     write_at(h,K(84aed0c),sp-0x58,8,guard);
     write_at(h,K(84aed10),sp-0x240+0x18,8,0);
     U ubc=read_at(h,K(84aed18),s->vnode+0x78,8);
-    if(ubc)attach_ubc(h,ubc);
-    zone_request(h,K(84aed38),K(7a852a8),4);
+    if(ubc)return attach_ubc(h,ubc);
+    return new_ubc(h,zone_request(h,K(84aed38),K(7a852a8),4));
 }
 
-static _Noreturn void new_pager(Host *h, U pager){
+static U new_pager(Host *h, U pager){
     vnode_ubc_state *s=h->state;
     s->pager=pager;
     write_at(h,K(84aed9c),pager+8,8,K(79d6490));
@@ -102,7 +123,7 @@ static _Noreturn void new_pager(Host *h, U pager){
     s->object_size=read_at(h,K(84aedc0),s->ubc+0x20,8);
     write_at(h,K(80efc4c),s->stack-0x240+0x18,8,0);
     if(!pager)boundary(h,K(80efd28));
-    zone_request(h,K(80eef6c),K(79d68a0),0x8000);
+    return zone_request(h,K(80eef6c),K(79d68a0),0x8000);
 }
 
 static void lock_object(Host *h, U entry, U ret){
@@ -358,10 +379,11 @@ int vnode_ubc_initialize_reference(const mapper_bus *bus, U entry,
     const U x[31], U sp, unsigned profile, vnode_ubc_state *state, vnode_ubc_result *result){
     if(!result)return 4;
     memset(result,0,sizeof(*result));
-    Host h={.bus=bus,.state=state,.result=result};
+    Host h={.bus=bus,.state=state,.result=result,.cached_allocator=profile==15};
     if(setjmp(h.escape))return (int)result->status;
     if(!x || !state)boundary(&h,entry);
-    if(profile!=7)stop(&h,3,entry,profile,0);
+    if(profile!=7 && profile!=15)stop(&h,3,entry,profile,0);
+    U pager;
     switch(entry){
     case K(81a4014):
         if(read_at(&h,K(81a4014),x[8]+0x928,1)&4)boundary(&h,K(81a401c));
@@ -370,14 +392,14 @@ int vnode_ubc_initialize_reference(const mapper_bus *bus, U entry,
         mount_vreg(&h,x,sp);
         return 0;
     case K(81a3fa0):
-        start_vreg(&h,x,sp);
+        pager=start_vreg(&h,x,sp);
+        break;
     case K(84aed48):
-        write_at(&h,K(84aed60),x[0]+0x28,4,2);
-        write_at(&h,K(84aed64),x[0]+0x10,8,state->vnode);
-        write_at(&h,K(84aed64),x[0]+0x18,8,0);
-        attach_ubc(&h,x[0]);
+        pager=new_ubc(&h,x[0]);
+        break;
     case K(84aed90):
-        new_pager(&h,x[0]);
+        pager=x[0];
+        break;
     case K(80eef7c):
         associate_object(&h,x[0]);
         finish_vreg(&h);
@@ -385,4 +407,8 @@ int vnode_ubc_initialize_reference(const mapper_bus *bus, U entry,
     default:
         boundary(&h,entry);
     }
+    U object=new_pager(&h,pager);
+    associate_object(&h,object);
+    finish_vreg(&h);
+    return 0;
 }

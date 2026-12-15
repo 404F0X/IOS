@@ -89,7 +89,7 @@ def allocator_tail(c,oldtarget,w,d):
  body['original_prefix_reuse']='exact same-Bus initial CPU plus ordered-read-proof; resume actual8026C54 frame, no prefix guest rerun'
  return body
 
-def reference(lib,c,*,component=None):
+def reference(lib,c,*,component=None,profile=7):
  cells=memory(c['blocks']);accesses=[];strict=[];events=[];calls=[]
  @Read
  def read(_,pc,a,n,out):
@@ -113,7 +113,7 @@ def reference(lib,c,*,component=None):
   lib.apfs_fsnode_initialize_reference(C.byref(bus),c['constructor_entry'],(U*31)(*c['constructor_registers']),c['constructor_sp'],7,invoke,None,C.byref(prefix))
   assert prefix.reached_boundary and not prefix.status
  if component is None:
-  r=Result();lib.apfs_vnode_prepare_reference(C.byref(bus),c['entry'],(U*31)(*c['registers']),c['sp'],c['registers'][30],7,invoke,None,C.byref(r))
+  r=Result();lib.apfs_vnode_prepare_reference(C.byref(bus),c['entry'],(U*31)(*c['registers']),c['sp'],c['registers'][30],profile,invoke,None,C.byref(r))
  else:
   r=component(bus)
  if r.status and not strict:strict.append([r.status,r.stop,r.missing,r.width])

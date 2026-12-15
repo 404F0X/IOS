@@ -1,10 +1,12 @@
 """Carry the resource-fork constructor stack, thread and source lock to the query key."""
 import argparse
+from functools import partial
 from pathlib import Path
 
 import apfs_name_select_check as select
 import apfs_outer_lookup_check as outer
 import apfs_resource_data_check as data
+import apfs_release_check as release
 from apfs_outer_name_check import supplement
 from apfs_hash_setup_check import ACTORS, B, KC, LIVE
 from apfs_name_select_check import INODE, SCRATCH, THREAD, ctor, load, memory, prepare, put, save, value
@@ -37,7 +39,57 @@ def inputs(parent,a):
     return c
 
 
+def stock(c,k):
+    # A single magazine per size class. Its free side stays attached
+    # through the key and scratch release paths.
+    root = value(memory(c['blocks']),B+0x79d3b18)
+    for index,address,size in [(11,SCRATCH,1024),(2,data.KEY,48)]:
+        release.zone(c,root,index,address,size)
+        ctor.add(c,address,size)
+        put(c,release.free.CACHE+index*0x100+4,1,2)
+        put(c,release.free.SLOTS+index*0x1000+0x100,address)
+    for address,n in [(B+0x7f70f78,4),(B+0x7f70f38,8),(B+0x7f70f50,2)]:
+        raw,proof = section(k,address,n)
+        c['blocks'].append(dict(address=address,data=raw.hex(),source=proof))
+    c.update(stocked_query=True,native_zone_inventory=False)
+
+
+def allocated(c,a,old,entry,sp,expected,index,size):
+    assert not old['status'] and old['stop']==entry
+    c.update(entry=entry,blocks=old['blocks'],sp=sp)
+    if a=='target':
+        frame = old['frame']
+        assert frame['sp']==sp
+        c.update(registers=frame['x'],initial_q=frame['q'],initial_nzcv=frame['nzcv']<<28)
+    else:
+        assert old['result']['returned']
+        c['registers'][0] = old['result']['value']
+        c['registers'][30] = entry
+    m = memory(c['blocks'])
+    assert c['registers'][0]==expected
+    release.check_stocked_zone(m,index,expected,size)
+    assert value(m,THREAD+0x1a8,4)==0 and value(m,release.IO_BYTES)==16+24+1024
+    assert not any(m[expected+j] for j in range(size))
+
+
 def key_case(c,a,old,k):
+    if c.get('stocked_query'):
+        allocated(c,a,old,B+0xa79e6dc,QUERY_SP,data.KEY,2,48)
+        x = c['registers']
+        if a=='C':
+            m = memory(c['blocks'])
+            descriptor = value(m,ctor.NODE+0x150)
+            size = 24+value(m,descriptor+2,2)
+            x[25],x[26],x[28] = x[19],data.read_access(old,0xa7092ac),size-24
+            x[19],x[23],x[24] = FP-0x68,size-25,size
+        assert x[24]==47 and x[28]==23
+    else:
+        explicit_key(c,a,old)
+    raw,proof = section(k,B+0xa79eb44,4)
+    c['blocks'].append(dict(address=B+0xa79eb44,data=raw.hex(),source=proof))
+
+
+def explicit_key(c,a,old):
     c.update(entry=B+0xa79e6dc,sp=QUERY_SP,blocks=old['blocks'],native_key_storage=False)
     if a=='target':
         f = old['strict_before_frame']
@@ -57,8 +109,6 @@ def key_case(c,a,old,k):
     assert size==47
     x[0] = data.KEY
     ctor.add(c,data.KEY,size)
-    raw,proof = section(k,B+0xa79eb44,4)
-    c['blocks'].append(dict(address=B+0xa79eb44,data=raw.hex(),source=proof))
 
 
 def run(args):
@@ -68,21 +118,31 @@ def run(args):
     lib = select.build(out)
     cases = {a:inputs(args.parent,a) for a in ACTORS}
     shared = bool(cases['C'].get('shared_source'))
-    extra = [(0x8026c98,0x8026e40),(0x8088eb0,0x8089050),(0x7fc6720,0x7fc67f0)]
+    stocked = bool(cases['C'].get('descriptor_zone_inventory'))
+    extra = [(0x85ed4f4,0x85ed510),(0x8026c98,0x8026e40),(0x8088eb0,0x8089050),(0x7fc6720,0x7fc67f0)]
     words = select.source(k,out,SPANS+extra if shared else SPANS)
-    def stage(name,pc,addr,width,stack=()):
-        return outer.stage(out,name,cases,words,lib,prepare.reference,B+pc,
-            missing=(B+addr,width),private_end=INNER,stack_pcs={B+p for p in stack},
+    reference = partial(prepare.reference,profile=15) if stocked else prepare.reference
+    def stage(name,pc,addr=None,width=None,stack=()):
+        return outer.stage(out,name,cases,words,lib,reference,B+pc,
+            missing=(B+addr,width) if addr is not None else None,private_end=INNER,stack_pcs={B+p for p in stack},
             retired_stack=(INNER,ctor.SP-0x60))
-    if shared:
+    if stocked:
+        for c in cases.values():
+            stock(c,k)
+        scratch,_ = stage('scratch',0xa7090b8)
+        for a,c in cases.items():
+            allocated(c,a,scratch[a],prepare.POST,INNER,SCRATCH,11,1024)
+    elif shared:
         stage('scratch',0x8026d7c,0xab66288,8)
     else:
         stage('scratch',0x8026c78,0x7ad5e74,2)
     pointer = prepare.context_pointer(k)
     for c in cases.values():
-        c.update(entry=prepare.POST,native_scratch=False,context_source='declared ordinary caller context')
-        ctor.add(c,SCRATCH,1024,0xcc)
-        c['registers'][0],c['registers'][30] = SCRATCH,prepare.POST
+        c.update(context_source='declared ordinary caller context')
+        if not stocked:
+            c.update(entry=prepare.POST,native_scratch=False)
+            ctor.add(c,SCRATCH,1024,0xcc)
+            c['registers'][0],c['registers'][30] = SCRATCH,prepare.POST
         if shared:
             supplement(c,[pointer])
         else:
@@ -91,7 +151,10 @@ def run(args):
         if not shared or global_address not in memory(c['blocks']):
             ctor.add(c,global_address,8)
             put(c,global_address,value(memory(c['blocks']),ctor.SP+8))
-    request,cells = stage('query-request',0x8026c88,0x7f70f78,4,(0xa79e694,))
+    if stocked:
+        request,cells = stage('query-request',0xa79e6dc,stack=(0xa79e694,))
+    else:
+        request,cells = stage('query-request',0x8026c88,0x7f70f78,4,(0xa79e694,))
     assert value(cells,INNER+0xa0)==VP and value(cells,INNER+0x68)==OUTPUT
     assert value(cells,INNER+0x70)==INODE+0xa0 and value(cells,INNER+0x78)==SCRATCH
     assert value(cells,INODE+0xac,4)==value(cells,THREAD+0x4a0,4)==0x1234
@@ -99,7 +162,10 @@ def run(args):
     assert value(cells,THREAD+0x204,4)==1 and value(cells,data.ACCOUNT)==charge+464+1024
     for a,c in cases.items():
         key_case(c,a,request[a],k)
-    result,cells = stage('query-key',0xa79e804,0xae14d28,8,(0xa79e6e8,))
+    if stocked:
+        result,cells = stage('query-key',0xa79e804,stack=(0xa79e6e8,))
+    else:
+        result,cells = stage('query-key',0xa79e804,0xae14d28,8,(0xa79e6e8,))
     assert value(cells,data.KEY,2)==4 and value(cells,data.KEY+8)==value(cells,INODE+8)
     assert value(cells,data.KEY+0x14,2)==23
     assert bytes(cells[data.KEY+24+j] for j in range(23))==b'com.apple.ResourceFork\0'

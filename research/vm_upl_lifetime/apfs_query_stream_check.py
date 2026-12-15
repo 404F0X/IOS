@@ -104,13 +104,17 @@ def append_input(args,a,k):
     assert BUFFER_ZONE==growth.OLD_ZONE
     put(c,BUFFER_ZONE+0x30,1<<27,4)
     io = growth.named.release.IO_BYTES
-    charges = [1024,16]
-    if c.get('name_zone_inventory'):
+    if c.get('stocked_query'):
+        assert value(memory(c['blocks']),io)==1024+16+24
+        charges = []
+    elif c.get('name_zone_inventory'):
         assert value(memory(c['blocks']),io)==24
+        charges = [1024,16]
     else:
         ctor.add(c,io,8)
-        charges.append(24)
-    put(c,io,value(memory(c['blocks']),io)+sum(charges))
+        charges = [1024,16,24]
+    if charges:
+        put(c,io,value(memory(c['blocks']),io)+sum(charges))
     c.update(explicit_io_charges=charges,explicit_zone101_reciprocal=1<<27)
     c['old_name'] = growth.inventory(k,c)
     return c

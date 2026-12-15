@@ -21,9 +21,24 @@ static void pending(H*h,U pc,U target,U ret,U mask,const U a[8]){
  h->r->pending=(service_table_call){.pc=pc,.target=target,.return_pc=ret,.defined_argument_mask=mask};
  memcpy(h->r->pending.arguments,a,sizeof(h->r->pending.arguments));
  if(target==K(8026c54)){
-  iomalloc_allocator_result r;iomalloc_allocator_reference(h->b,target,a,ret,h->invoke,h->opaque,&r);
+  iomalloc_allocator_result r;
+  if(h->profile==15)
+   iomalloc_zone_cache_reference(h->b,target,a,ret,h->invoke,h->opaque,&r);
+  else
+   iomalloc_allocator_reference(h->b,target,a,ret,h->invoke,h->opaque,&r);
   h->r->reads+=r.reads;h->r->writes+=r.writes;h->r->actions+=r.actions;h->r->pending=r.pending;
   if(r.status||!r.returned)stop(h,r.status?r.status:4,r.stop,r.missing,r.width);
+  if(h->profile==15){
+   /* IOMallocZero accounts the requested bytes. The typed key uses a
+    * tail branch to kalloc and returns directly to the APFS caller. */
+   if(ret==K(85ed4f4)){
+    if(r.value)add(h,K(85ed500),K(aba38a8),8,a[1]);
+    ret=K(a7090b8);
+   }
+   h->r->value=r.value;
+   h->r->returned=1;
+   stop(h,0,ret,0,0);
+  }
   stop(h,4,ret,ret,0);
  }
  service_table_callee_result r={.status=4,.stop=target,.missing=target};if(h->invoke)h->invoke(h->opaque,&h->r->pending,&r);
@@ -99,6 +114,10 @@ static void build_attribute_key(H *h){
     if(kind!=4)boundary(h,K(a79e984));
     U selector=rd(h,K(a79e9f0),K(a79eb44),4);
     if(selector!=0xd4)boundary(h,K(a79e9fc));
+    if(h->profile==15){
+        h->r->stop=K(a79e804);
+        return;
+    }
     U zone=rd(h,K(a79e804),K(ae14d28),8);
     U args[8]={zone};
     pending(h,K(a79e808),K(808de20),K(a79e80c),1,args);
@@ -540,6 +559,11 @@ int apfs_vnode_prepare_reference(const mapper_bus*b,U entry,const U x[31],U sp,U
  if(!r)return 4;
  memset(r,0,sizeof(*r));H h={.b=b,.r=r,.sp=sp,.profile=profile,.invoke=invoke,.opaque=opaque};
  if(x)memcpy(h.x,x,sizeof(h.x));
- if(!setjmp(h.j)){if(!x)stop(&h,4,entry,entry,0);if(profile!=7)stop(&h,3,entry,profile,0);run(&h,entry);}
+ if(!setjmp(h.j)){
+  if(!x)stop(&h,4,entry,entry,0);
+  if(profile!=7 && !(profile==15 && (entry==K(a7090b4)||entry==K(a7090b8)||entry==K(a79e6dc))))
+   stop(&h,3,entry,profile,0);
+  run(&h,entry);
+ }
  (void)ret;return(int)r->status;
 }

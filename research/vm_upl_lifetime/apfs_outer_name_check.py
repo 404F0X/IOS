@@ -52,6 +52,23 @@ def cached_fields_reference(lib,c):
     return prepare.reference(lib,c,component=component)
 
 
+def descriptor_inventory(c):
+    from apfs_query_check import free
+    zone = free.ZBASE+100*0xc0
+    for address,size in [(zone,0xc0),(free.STATS,16),(free.CACHE,0x40),
+                         (free.SLOTS,64),(NAME_DESC,16)]:
+        ctor.add(c,address,size)
+    for address,width,v in [(zone,8,zone),(zone+8,8,free.STATS),
+                            (zone+0x34,2,16),(zone+0x40,8,free.CACHE),
+                            (free.CACHE+4,2,1),(free.CACHE+8,8,free.SLOTS),
+                            (free.SLOTS,8,NAME_DESC)]:
+        put(c,address,v,width)
+    ctor.add(c,B+0xaba38a8,8)
+    assert value(memory(c['blocks']),B+0xaba38a8)==0
+    c['descriptor_zone_inventory'] = dict(zone=zone,storage=NAME_DESC,bytes=16,
+        stats=free.STATS,cache=free.CACHE,slots=free.SLOTS)
+
+
 def name_inventory(c):
     from apfs_query_cache_check import BUFFER_ZONE
     cells = memory(c['blocks'])
@@ -61,7 +78,6 @@ def name_inventory(c):
     ctor.add(c,NAME_DATA,32)
     put(c,local+4,1,2)
     put(c,slots,NAME_DATA)
-    supplement(c,[dict(address=B+0xaba38a8,data=bytes(8).hex())])
     c['name_zone_inventory'] = dict(zone=hex(BUFFER_ZONE),storage=hex(NAME_DATA),bytes=32)
 
 
@@ -177,25 +193,33 @@ def run(args):
     missing = (B+0x7ad5e74,2)
     for name,pc,address,size in [('descriptor-request',0xa8163ec,NAME_DESC,16),
                                  ('name-request',0xa81643c,NAME_DATA,24)]:
-        if shared and name=='name-request':
+        if shared:
+            inventory = descriptor_inventory if name=='descriptor-request' else name_inventory
             for c in cases.values():
-                name_inventory(c)
+                inventory(c)
             requests,cells = stage(name,B+pc,xf,cached_fields_reference)
-            assert value(cells,B+0xaba38a8)==size
+            assert value(cells,B+0xaba38a8)==(16 if size==16 else 40)
             assert requests['C']['result']['returned'] and not requests['C']['result']['pending']['target']
+            if size==16:
+                pool = cases['C']['descriptor_zone_inventory']
+                assert value(cells,pool['stats'])==16
+                assert value(cells,pool['cache']+4,2)==value(cells,pool['slots'])==0
             for a,c in cases.items():
                 x = resume(c,a,requests[a],B+pc)
                 if a=='C':
+                    if size==16:
+                        x[19],x[20] = x[:2]
                     x[0] = requests[a]['result']['value']
                     x[30] = B+pc
                     c['sp'] = SP-0x30
                 assert x[0]==address
             continue
-        requests,_ = (stage(name,B+0x8026d7c,xf,fields.reference,(B+0xab65a48,8)) if shared else
-                      stage(name,B+0x8026c78,xf,fields.reference,missing))
+        requests,_ = stage(name,B+0x8026c78,xf,fields.reference,missing)
         for a,c in cases.items():
             allocation(c,a,requests[a],B+pc,address,size)
     area,cells = stage('name-storage',B+0xa708f08,xf,fields.reference)
+    if shared:
+        assert value(cells,B+0xaba38a8)==40
     assert value(cells,ACCOUNT)==cases['C'].get('mount_charge',0)+0x1a8+16+24
     for a,c in cases.items():
         resume(c,a,area[a],B+0xa708f08)

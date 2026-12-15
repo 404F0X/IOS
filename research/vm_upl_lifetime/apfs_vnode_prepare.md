@@ -561,7 +561,7 @@ UBC、pager、VM object、缓存名和 gate 均独立。普通复查在 A79BA20 
 第二个空 vnode 取自 `apfs-empty-stock/after`，UBC、pager、VM object
 及第二组名称和 gate 的库存显式提供。
 
-### 同卷未命中到记录解码、创建与复查
+### 同卷未命中到记录解码、创建与复查（0f559af）
 
 从仓库根目录运行 `python -B research/vm_upl_lifetime/apfs_shared_lookup_check.py`。
 在 `apfs-shared-replay/first/miss` 继续 A708DF4，输出在
@@ -586,3 +586,42 @@ UBC、pager、VM object、缓存名和 gate 均独立。普通复查在 A79BA20 
 含 DC ZVA 展开的清零访问。前 26 段到达 A70938C，后 29 段完成创建和复查。
 本例的根叶、zone 库存和时钟来自软件输入。实际磁盘读取、A79D774 普通
 inode 读取、描述符及临时区和键的分配返回仍是边界。
+
+### 从缓存分配查询数据与 ResourceFork 的三个 VM 对象
+
+从仓库根目录续接同一个空 vnode，省略 `--empty` 可从首次未命中起跑。
+默认输出目录为 `apfs-shared-stock-replay`。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_shared_lookup_check.py \
+  --empty ../../sptm-boot-region-transition-live/apfs-shared-lookup/empty
+```
+
+目标指令和 C 实现各自消费同侧的缓存。六次调用都经过 8088EB0，
+后续代码直接使用各自的分配返回值。下表的槽容量来自回放输入。
+
+| 对象 | 分配与消费 | 观察结果 |
+|---|---|---|
+| 名称描述符 | zone 100，16 字节 | I/O 先记 16，再为 24 字节名称增至 40。名称使用 zone 101 的 32 字节槽。 |
+| 查询临时区 | zone 111，1024 字节 | A7090B4 经 IOMallocZero 返回 A7090B8，I/O 增至 1064。退出时原槽清零，分配和释放各 1024。 |
+| 属性键 | zone 102，请求 47 字节，槽长 48 | 读取目标映像中的类型信息，分配返回 A79E6DC。按键长计 APFS，原 zone 分配和释放各 48，归还时整个槽为零。 |
+| UBC | 独立 256 字节槽 | 新 vnode 关联自己的 UBC，初始大小 0，发布后为 65539。 |
+| vnode pager | 独立 32 字节槽 | 引用计数写入顺序为 2、1，反向指针指向新 vnode。 |
+| VM object | 独立 256 字节槽 | 关联 pager 与 UBC，引用计数为 2。普通文件的三个旧对象在本段逐字节相等。 |
+
+后三项在 profile 15 下从 81A3FA0 连续执行至 81A4054，共 1130 条指令、
+349 次对照访问。三个缓存各消耗一个槽，取出后计数和槽指针为零。
+profile 7 沿用分段入口，四次 C 回放的状态、停点、访问和内存均与原现场一致。
+
+本轮取 `apfs-shared-stock` 至 `resource/vnode`，随后取
+`apfs-shared-ubc/mount` 及其后续回放，共 51 段、12631 条动态指令、
+13378 次对照访问（含 DC ZVA 展开）。旧的分段挂载结果也保存在恢复包中，
+计数只取一条路径。最终挂载数 2，普通文件和分叉的 iocount 依次为
+1→1→2、1→2→2，APFS 9840 字节、I/O 80 字节，线程锁归零。
+
+相邻公开源码 xnu-10063.141.1 的 `iokit/Kernel/IOLib.cpp:293–365`
+对照 I/O 请求量，`osfmk/kern/kalloc.c:2390–2431` 对照类型与大小分级，
+`osfmk/kern/zalloc.c:6899` 和 `:6048–6080` 对照缓存取出与归还。
+目标版本为 10063.142.1~1，执行结果取自已对齐的 21G93 指令。
+根叶内容、时间、zone 库存以及三个 VM 对象的槽容量仍由软件给定。
+普通 inode 的 A79D774 读取、容器查找和实际磁盘读取待接。

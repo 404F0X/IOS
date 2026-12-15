@@ -56,12 +56,15 @@ def key_case(args,parent,actor,k):
         c.update(registers=x)
     x = c['registers']
     assert (x[23],x[24],x[27])==(22,47,data.KEY)
-    # Extend the explicit slab range to include the query key supplied by
-    # the earlier caller. Freeing it consumes the padding in its 48-byte slot.
+    # Include the key in the slab range left by workspace release.
     put(c,B+0x79d3ab0,data.KEY)
-    ctor.add(c,data.KEY+47,1,0xcc)
-    root = value(memory(c['blocks']),B+0x79d3b18) if c.get('shared_source') else workspace.META_ROOT
-    release.zone(c,root,2,data.KEY,48)
+    if c.get('stocked_query'):
+        release.check_stocked_zone(memory(c['blocks']),2,data.KEY,48)
+    else:
+        # Older callers supplied 47 bytes without a charged zone slot.
+        ctor.add(c,data.KEY+47,1,0xcc)
+        root = value(memory(c['blocks']),B+0x79d3b18) if c.get('shared_source') else workspace.META_ROOT
+        release.zone(c,root,2,data.KEY,48)
     for addr,n in [(B+0x7f70fc8,4),(B+0x7f70f88,8),(decode.HEAP,8),(decode.HEAP+0x10,1)]:
         if not any(b['address']==addr for b in c['blocks']):
             decode.declare(c,k,addr,n)
@@ -108,6 +111,9 @@ def run(args):
         assert pair['target']['frame']['x'][20]==pair['C']['result']['value']==error
         assert value(m,data.ACCOUNT)==charge+total and value(m,release.free.SLOTS+0x2000)==data.KEY
         assert not any(m[data.KEY+j] for j in range(48))
+        for actor,c in cases.items():
+            if c.get('stocked_query'):
+                release.check_stocked_zone(memory(pair[actor]['blocks']),2,data.KEY,48,returned=True)
         assert value(m,FP-0x68)==0
         if not error:
             decode.check_record(m,data.RECORD)

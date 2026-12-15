@@ -32,7 +32,11 @@ def inputs(args,a,k):
     # Extend the explicit slab range to the previously supplied scratch.
     root = value(m,B+0x79d3b18)
     put(c,B+0x79d3ab0,min(SCRATCH,value(m,B+0x79d3ab0)))
-    release.zone(c,root,SCRATCH_INDEX,SCRATCH,1024)
+    if c.get('stocked_query'):
+        release.check_stocked_zone(m,SCRATCH_INDEX,SCRATCH,1024)
+        release.check_stocked_zone(m,2,data.KEY,48,returned=True)
+    else:
+        release.zone(c,root,SCRATCH_INDEX,SCRATCH,1024)
     # Keep the allocation's original counter, empty allocation magazine
     # and consumed slot. Supply only its missing free-side metadata.
     index = (decode.ZONE-free.ZBASE)//0xc0
@@ -66,6 +70,11 @@ def cleanup(args,k,words):
     assert value(m,free.STATS+SCRATCH_INDEX*0x100+8)==1024
     assert value(m,free.CACHE+SCRATCH_INDEX*0x100+6,2)==1
     assert value(m,free.SLOTS+SCRATCH_INDEX*0x1000)==SCRATCH
+    for actor,c in cases.items():
+        if c.get('stocked_query'):
+            cells = memory(pair[actor]['blocks'])
+            release.check_stocked_zone(cells,SCRATCH_INDEX,SCRATCH,1024,returned=True)
+            release.check_stocked_zone(cells,2,data.KEY,48,returned=True)
     assert not any(m[p+j] for p,n in [(SCRATCH,1024),(data.RECORD,96)] for j in range(n))
     assert value(m,THREAD+0x1a8,4)==value(m,THREAD+0x204,4)==0
 

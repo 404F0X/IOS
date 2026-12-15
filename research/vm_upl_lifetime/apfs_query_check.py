@@ -60,10 +60,13 @@ def reference(lib,c):
 def inputs(args,a,k):
     c = load(args.parent/f'{a}-input.json.gz')
     old = load(args.parent/f'{a}.json.gz')
-    assert old['strict']==[[1,ENTRY,SLOT,8]]
+    if c.get('stocked_query'):
+        assert old['stop']==ENTRY and not old['status'] and not old['strict']
+    else:
+        assert old['strict']==[[1,ENTRY,SLOT,8]]
     c.update(entry=ENTRY,sp=SP,blocks=old['blocks'])
     if a=='target':
-        f = old['strict_before_frame']
+        f = old['frame'] if c.get('stocked_query') else old['strict_before_frame']
         assert f['sp']==SP
         c.update(registers=f['x'],initial_q=f['q'],initial_nzcv=f['nzcv']<<28)
     else:

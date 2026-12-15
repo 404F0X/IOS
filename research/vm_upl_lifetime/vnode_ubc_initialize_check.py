@@ -46,7 +46,8 @@ class Result(C.Structure):
 def build(out):
     sources = ['vnode_ubc_initialize', 'vnode_reference', 'object_lock', 'object_unlock', 'abort_finish',
                'abort_range', 'error_completion', '../vm_bootstrap/object_initialize',
-               'mount_initialize', 'vnode_mount_associate', 'page_release', 'delayed_queue', 'delayed_work']
+               'mount_initialize', 'vnode_mount_associate', 'page_release', 'delayed_queue', 'delayed_work',
+               '../typed_heap/iomalloc_allocator']
     library = out / 'ubc.so'
     subprocess.run(['gcc', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-shared',
                     '-fPIC', *[str(HERE / (s + '.c')) for s in sources], '-o', str(library)], check=True)
@@ -133,11 +134,11 @@ def resume(c, result, stage, declarations, actor, *, stack=SP):
         c['software_inputs'].append('separate explicit vm_pages interval above allocated object')
 
 
-def reference(lib, case, state):
+def reference(lib, case, state, *, profile=7):
     def component(bus):
         result = Result()
         lib.vnode_ubc_initialize_reference(C.byref(bus), case['entry'], (U*31)(*case['registers']),
-                                          case['sp'], 7, C.byref(state), C.byref(result))
+                                          case['sp'], profile, C.byref(state), C.byref(result))
         return result
     g = prepare.reference(lib, case, component=component)
     g['state'] = {name:getattr(state, name) for name, _ in State._fields_}

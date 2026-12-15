@@ -5,6 +5,7 @@ from pathlib import Path
 import apfs_name_select_check as select
 import apfs_outer_lookup_check as outer
 import apfs_query_decode_check as decode
+import apfs_zone_cache_check as zone
 import vnode_mount_handoff_check as mount
 import vnode_ubc_initialize_check as ubc
 from apfs_hash_setup_check import ACTORS, B, KC, LIVE
@@ -27,9 +28,33 @@ def check_caller(cells):
     assert value(cells,VP+0xe0)==ctor.NODE and value(cells,VP+0x70,2)==1
 
 
+def stock_objects(c):
+    inventory = []
+    slots = (0x7a852a8,0x79d6500,0x79d68a0)
+    for i,(slot,stage) in enumerate(zip(slots,ubc.STAGES[1:])):
+        name,_,storage,size = stage[:4]
+        storage += 0x1000
+        view = B+0x19200000+i*0x1000
+        handle,stats,cache,items = (view+n for n in (0x100,0x200,0x300,0x400))
+        for addr,n in [(B+slot,8),(view,16),(handle,0xc0),(stats,16),
+                       (cache,0x40),(items,8),(storage,size)]:
+            ctor.add(c,addr,n)
+        for addr,v in [(B+slot,view),(view,handle),(view+8,stats),(handle,handle),
+                       (handle+8,stats),(handle+0x40,cache),(cache+8,items),(items,storage)]:
+            put(c,addr,v)
+        put(c,handle+0x34,size,2)
+        put(c,cache+4,1,2)
+        inventory.append(dict(name=name,storage=storage,size=size,stats=stats,cache=cache,items=items))
+    c['ubc_inventory'] = inventory
+
+
 def objects(args,k,lib):
     cases = {a:ubc.start(args.parent,a,None,stack=SP) for a in ACTORS}
     shared = cases['C'].get('shared_source',False)
+    stocked = shared and cases['C'].get('stocked_query',False)
+    if stocked:
+        for c in cases.values():
+            stock_objects(c)
     declarations = None
     if not shared:
         declarations = ubc.declarations(k)
@@ -41,12 +66,12 @@ def objects(args,k,lib):
                     assert block['address']==B+0x700da10
                     assert value(held,block['address'])==int.from_bytes(bytes.fromhex(block['data']),'little')
         declarations = [b for b in declarations if b['address']!=B+0x700da10]
-    words = select.source(k,args.output,ubc.SPANS)
+    words = select.source(k,args.output,ubc.SPANS+zone.SPANS if stocked else ubc.SPANS)
     state = ubc.State()
     def reference(library,c):
-        return ubc.reference(library,c,state)
+        return ubc.reference(library,c,state,profile=15 if stocked else 7)
     results = {}
-    for stage in ubc.STAGES:
+    for stage in (ubc.STAGES[-1:] if stocked else ubc.STAGES):
         name,entry,storage,_,_,pc,missing,width = stage
         if shared and storage:
             stage = (name,entry,storage+0x1000,*stage[3:])
@@ -62,6 +87,13 @@ def objects(args,k,lib):
         check_caller(m)
     assert results['C']['result']['ubc_returned'] and results['target']['frame']['sp']==SP
     u,p,obj = state.ubc,state.pager,state.object
+    if stocked:
+        before = memory(cases['C']['blocks'])
+        for item,old in zip(cases['C']['ubc_inventory'],(UBC,PAGER,OBJECT)):
+            assert getattr(state,item['name'])==item['storage']
+            assert value(m,item['stats'])==item['size'] and value(m,item['stats']+8)==0
+            assert value(m,item['cache']+4,2)==value(m,item['items'])==0
+            assert all(m[a]==before[a] for a in range(old,old+item['size']))
     if shared:
         assert value(m,SOURCE+0x78)==UBC and value(m,UBC)==PAGER and value(m,UBC+8)==OBJECT
         assert len({UBC,PAGER,OBJECT,u,p,obj})==6
@@ -129,7 +161,8 @@ def enqueue(args,k,lib,*,folder=None,mounted=None):
     assert value(m,MP+0x20)==0 and value(m,THREAD+0x1a8,4)==0
     save(args.output/'checks.json',dict(ubc=hex(state.ubc),object=hex(state.object),pager_refs=[2,1],
         mount_count=value(m,MP+0x10,4),vnode_hold=1,thread_locks=2,name=EXPECTED.decode(),stop=hex(STRING),
-        native_allocations=False,mount_origin=own.get('volume_origin',str(args.mount))))
+        native_allocations=False,ubc_inventory=own.get('ubc_inventory'),
+        mount_origin=own.get('volume_origin',str(args.mount))))
 
 
 if __name__=='__main__':

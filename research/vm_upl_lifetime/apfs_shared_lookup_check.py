@@ -115,7 +115,8 @@ def create_resource(args):
         assert value(m,stock.STATS)==2*stock.SIZE and value(m,empty.SP+0x38)==VP
         assert value(m,VP+0x74,4)==1041 and value(m,VP+0x64,4)==1
         assert len(m)==sum(len(b['data'])//2 for b in c['blocks'])
-        c.update(prepared_record=str(q.parent),stock_vnode=dict(origin=str(args.output/'empty'),
+        origin = getattr(args,'empty',None) or args.output/'empty'
+        c.update(prepared_record=str(q.parent),stock_vnode=dict(origin=str(origin),
                  vid=value(m,VP+0x74,4),drop_policy=value(m,shared.hit.DROP_POLICY,4)))
     k = KC(args.kernel)
     shared.construct(q,k,cases=cases)
@@ -123,8 +124,12 @@ def create_resource(args):
 
 
 def run(args):
-    allocate(args)
-    name.run(stage_args(args,'empty','name',constructor=LIVE.parent/'apfs-fsnode-initialize'))
+    source = stage_args(args,'empty','name',constructor=LIVE.parent/'apfs-fsnode-initialize')
+    if getattr(args,'empty',None):
+        source.parent = args.empty
+    else:
+        allocate(args)
+    name.run(source)
     key.run(stage_args(args,'name/inner-call','key'))
     read_tree(args)
     read_record(args)
@@ -135,7 +140,8 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kernel',type=Path,default=select.KERNEL)
     parser.add_argument('--parent',type=Path,default=MISS)
+    parser.add_argument('--empty',type=Path,help='resume from a saved empty vnode allocation')
     parser.add_argument('--source-map',type=Path,default=vnode.fmt.SOURCE_MAP)
     parser.add_argument('--ops',type=Path,default=Path('../../vfs-vnode-ops-initialize'))
-    parser.add_argument('--output',type=Path,default=LIVE/'apfs-shared-lookup')
+    parser.add_argument('--output',type=Path,default=LIVE/'apfs-shared-stock-replay')
     run(parser.parse_args())
