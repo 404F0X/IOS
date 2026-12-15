@@ -38,18 +38,24 @@ static void copy(H *h,U dst,U src,U n){
         i+=width;
     }
 }
-static _Noreturn void allocate(H *h,U n){
+static U allocate(H *h,U n){
     h->out->pending=(service_table_call){.pc=K(a816b34),.target=K(85ed478),
         .arguments={n},.defined_argument_mask=1,.return_pc=K(a816b38)};
     U args[4]={K(7ad5e60),n,0x31000,0};
     iomalloc_allocator_result child;
-    iomalloc_allocator_reference(h->bus,K(8026c54),args,K(85ed4a8),NULL,NULL,&child);
+    iomalloc_zone_cache_reference(h->bus,K(8026c54),args,K(85ed4a8),NULL,NULL,&child);
     h->out->reads+=child.reads;h->out->writes+=child.writes;h->out->actions+=child.actions;
     if(child.pending.target)h->out->pending=child.pending;
-    if(child.status)stop(h,child.status,child.stop,child.missing,child.width);
-    boundary(h,K(a816b38));
+    if(child.status||!child.returned)stop(h,child.status?child.status:4,child.stop,child.missing,child.width);
+    if(child.value){
+        U charged=rd(h,K(85ed4b4),K(aba38a8),8);
+        wr(h,K(85ed4b4),K(aba38a8),8,charged+n);
+    }
+    memset(&h->out->pending,0,sizeof(h->out->pending));
+    return child.value;
 }
-static void request(H *h,const U x[31]){
+static void grown(H *,const U [31],U);
+static void request(H *h,const U x[31],U sp){
     U table=x[0];
     U count=rd(h,K(a816878),table,2);
     if(!count)boundary(h,K(a8168d0));
@@ -66,7 +72,14 @@ static void request(H *h,const U x[31]){
     U old=rd(h,K(a8169d0),table+6,2);
     if(used+size<=old)boundary(h,K(a8169f0));
     old=rd(h,K(a816b20),table+6,2);
-    allocate(h,old+size);
+    U preserved[31];
+    memcpy(preserved,x,sizeof(preserved));
+    preserved[0]=allocate(h,old+size);
+    preserved[19]=old+size;
+    preserved[20]=table;
+    preserved[24]=x[3];
+    preserved[26]=count;
+    grown(h,preserved,sp-0x90);
 }
 static void append(H *h,U table,U source,U count){
     U used=rd(h,K(a8169ec),table+4,2);
@@ -124,7 +137,7 @@ int apfs_named_stream_reference(const mapper_bus *bus,U entry,const U x[31],U sp
     if(!x)boundary(&h,entry);
     if(entry==K(a816844)){
         if(x[1]!=8||x[2]!=0x20||x[4]!=40)boundary(&h,entry);
-        request(&h,x);
+        request(&h,x,sp);
     }else if(entry==K(a816b38)){
         if(x[19]!=64||x[22]!=0x20||x[23]!=8||x[26]!=1)boundary(&h,entry);
         grown(&h,x,sp);

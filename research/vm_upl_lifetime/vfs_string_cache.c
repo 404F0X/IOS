@@ -97,16 +97,20 @@ static void publish_table(Host *h, U table){
     h->out->stop=K(818d620);
 }
 
-static _Noreturn void allocate(Host *h, U target, U a, U b, U flags, U ret){
+static U allocate(Host *h, U target, U a, U b, U flags, U ret){
     U args[4]={a,b,flags,0};
     iomalloc_allocator_result child;
-    iomalloc_allocator_reference(h->bus,target,args,ret,NULL,NULL,&child);
+    if(ret==K(818d598))
+        iomalloc_allocator_reference(h->bus,target,args,ret,NULL,NULL,&child);
+    else
+        iomalloc_zone_cache_reference(h->bus,target,args,ret,NULL,NULL,&child);
     h->out->reads+=child.reads;
     h->out->writes+=child.writes;
     h->out->actions+=child.actions;
     h->out->pending=child.pending;
     if(child.status)stop(h,child.status,child.stop,child.missing,child.width);
-    boundary(h,ret);
+    if(!child.returned)boundary(h,ret);
+    return child.value;
 }
 
 /* The length is a byte count. XNU hashes a NUL-terminated string when
@@ -220,6 +224,17 @@ static void finish(Host *h){
     h->out->returned=1;
 }
 
+static void insert(Host *h,U buffer);
+
+static void allocate_name(Host *h,U entry){
+    vfs_string_state *s=h->state;
+    s->entry=entry;
+    if(!read_at(h,K(8189ccc),s->bucket,8))
+        increment(h,K(8189ce0),K(abec7e8));
+    U buffer=allocate(h,K(8026c54),K(7ad5e60),s->length+1,0,K(8189cfc));
+    insert(h,buffer);
+}
+
 static void lookup(Host *h, const U x[31], U sp){
     vfs_string_state *s=h->state;
     uint32_t length=(uint32_t)x[1];
@@ -255,7 +270,8 @@ static void lookup(Host *h, const U x[31], U sp){
     U zone=read_at(h,K(8189cac),K(7a66f20),8);
     U handle=read_at(h,K(8189cb0),zone,8);
     U stats=read_at(h,K(8189cb0),zone+8,8);
-    allocate(h,K(8088eb0),handle,stats,smr ? 0x8004 : 0,K(8189cc8));
+    U entry=allocate(h,K(8088eb0),handle,stats,smr ? 0x8004 : 0,K(8189cc8));
+    allocate_name(h,entry);
 }
 
 static void insert(Host *h, U buffer){
@@ -315,6 +331,7 @@ int vfs_string_cache_reference(const mapper_bus *bus,U entry,const U x[31],
         break;
     case K(818d57c):
         allocate(&h,K(8026c54),K(7aed981),0x4000,4,K(818d598));
+        boundary(&h,K(818d598));
     case K(818d598):
         publish_table(&h,x[0]);
         break;
@@ -322,10 +339,8 @@ int vfs_string_cache_reference(const mapper_bus *bus,U entry,const U x[31],
         lookup(&h,x,sp);
         break;
     case K(8189cc8):
-        state->entry=x[0];
-        if(!read_at(&h,K(8189ccc),state->bucket,8))
-            increment(&h,K(8189ce0),K(abec7e8));
-        allocate(&h,K(8026c54),K(7ad5e60),state->length+1,0,K(8189cfc));
+        allocate_name(&h,x[0]);
+        break;
     case K(8189cfc):
         insert(&h,x[0]);
         break;

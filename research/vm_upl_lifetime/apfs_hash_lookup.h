@@ -17,7 +17,9 @@ typedef struct {
  * Private stack spills and PAC are covered by the function ABI. */
 int apfs_hash_lookup_reference(const mapper_bus *, const mapper_word x[31],
     unsigned profile, apfs_hash_lookup_result *);
-/* A79BED8 takes a 32-byte raw allocation in X0 and returns to A7098F4.
+/* A79BE7C takes the masked bucket in X8 and returns the gate in value at
+ * A79BED8 when the typed view and its cache have supplied storage.
+ * A79BED8 takes that 32-byte allocation in X0 and returns to A7098F4.
  * A7098F4 consumes the returned errno and X28, finishing at A709984. */
 int apfs_hash_publish_reference(const mapper_bus *,mapper_word entry,
     const mapper_word x[31],unsigned profile,apfs_hash_lookup_result *);

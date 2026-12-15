@@ -112,10 +112,11 @@ def resume_inputs(prefix, cases, results, mounts):
     x[23] = read_at(published, 0x81a3f84)
     x[24] = results['C']['state']['params']
     x[26] = read_at(published, 0x81a3f80)
-    x[29] = ubc.SP+0xe0
+    stack = results['C']['state']['stack']
+    x[29] = stack+0xe0
     for index in (8,20,21,22,23,24,26,29):
         assert x[index] == frame['x'][index], index
-    own = dict(cases['C'], registers=x, sp=ubc.SP, entry=B+0x81a4014, blocks=mounts['C']['blocks'])
+    own = dict(cases['C'], registers=x, sp=stack, entry=B+0x81a4014, blocks=mounts['C']['blocks'])
     return target, own
 
 

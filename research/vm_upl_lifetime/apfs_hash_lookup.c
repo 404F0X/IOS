@@ -41,14 +41,14 @@ static void lock_bucket(Host *h,U lock,U ret) {
         stop(h,child.status?child.status:4,child.stop,child.missing,child.width);
     }
 }
-static _Noreturn void request_node(Host *h) {
+static void request_node(Host *h) {
     h->out->pending=(service_table_call){.pc=K(a79bed4),.target=K(85eccdc),
         .arguments={K(7f6d970)},.defined_argument_mask=1,.return_pc=K(a79bed8)};
     iomalloc_type_result typed;
     iomalloc_allocator_result allocated={0};
     iomalloc_allocator_context context={.bus=h->bus,.result=&allocated};
     iomalloc_type_reference(h->bus,K(85eccdc),K(7f6d970),0,K(a79bed8),
-        iomalloc_allocator_invoke,&context,&typed);
+        iomalloc_zone_cache_invoke,&context,&typed);
     h->out->reads+=typed.reads+context.reads;
     h->out->writes+=context.writes;
     h->out->actions+=typed.actions+context.actions;
@@ -56,8 +56,9 @@ static _Noreturn void request_node(Host *h) {
     else if(typed.pending.target)h->out->pending=typed.pending;
     if(typed.status || !typed.returned)
         stop(h,typed.status?typed.status:4,typed.stop,typed.missing,typed.width);
-    /* A returned allocation needs its distinct post-call registration ABI. */
-    boundary(h,K(a79bed8));
+    h->out->value=typed.value;
+    h->out->stop=typed.stop;
+    memset(&h->out->pending,0,sizeof(h->out->pending));
 }
 static void require_empty_bucket(Host *h,uint32_t sum) {
     U table=rd(h,K(a79ba0c),K(ae14d48),8);
@@ -66,9 +67,7 @@ static void require_empty_bucket(Host *h,uint32_t sum) {
     if(bucket)boundary(h,K(a79ba28));
 }
 
-static void run(Host *h,const U x[31]) {
-    U mask=rd(h,K(a79be74),x[24]+0xd44,4);
-    U hash=x[8]&mask;
+static void lookup_bucket(Host *h,const U x[31],U hash) {
     U divisor=(U)(int64_t)(int32_t)rd(h,K(a79be80),K(ae14d08),4);
     U quotient=divisor?hash/divisor:0;
     U remainder=hash-quotient*divisor;
@@ -93,7 +92,8 @@ int apfs_hash_lookup_reference(const mapper_bus *bus,const U x[31],
     if(!setjmp(h.escape)) {
         if(!x)boundary(&h,K(a79be74));
         if(profile!=7)stop(&h,3,K(a79be74),profile,0);
-        run(&h,x);
+        U mask=rd(&h,K(a79be74),x[24]+0xd44,4);
+        lookup_bucket(&h,x,x[8]&mask);
     }
     return (int)out->status;
 }
@@ -325,7 +325,8 @@ int apfs_hash_publish_reference(const mapper_bus *bus,U entry,const U x[31],
     if(setjmp(h.escape))return (int)out->status;
     if(!x)boundary(&h,entry);
     if(profile!=7)stop(&h,3,entry,profile,0);
-    if(entry==K(a79bed8))publish(&h,x);
+    if(entry==K(a79be7c))lookup_bucket(&h,x,x[8]);
+    else if(entry==K(a79bed8))publish(&h,x);
     else if(entry==K(a7098f4)){
         if((uint32_t)x[0])boundary(&h,K(a7098f8));
         finish(&h,x[28]);

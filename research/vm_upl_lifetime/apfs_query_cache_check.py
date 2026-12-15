@@ -1,0 +1,106 @@
+"""Insert the mounted ResourceFork's name using both real cached allocation paths."""
+import argparse
+import copy
+from pathlib import Path
+
+import apfs_name_select_check as select
+import apfs_outer_lookup_check as outer
+import vfs_string_cache_check as cache
+from apfs_hash_setup_check import ACTORS, B, KC, LIVE
+from apfs_name_select_check import THREAD, ctor, load, memory, put, save, value
+from apfs_query_check import free
+from apfs_query_decode_check import HEAP, ZONE_START, declare
+from apfs_query_mount_check import EXPECTED, INNER, RETIRED, SP, VP, check_caller
+from vfs_string_cache_check import BUFFER, ENTRY, MASK, TABLE
+
+ENTRY_SLOT = B+0x7a66f20
+ENTRY_ZONE = free.ZBASE+202*0xc0
+BUFFER_ZONE = free.ZBASE+(ZONE_START+1)*0xc0
+BASE = B+0x18b00000
+POLICY = B+0x8090af4
+SPANS = cache.SPANS+[(0x8026c98,0x8026e1c),(0x8088eb0,0x8089050),(0x7fc6720,0x7fc67f0)]
+TABLE_FIELDS = {cache.CRC,cache.LOCK,B+0xab82998,MASK,B+0x7a67c64,TABLE}
+
+
+def caller(args,actor):
+    c = cache.caller(args.parent,actor,name=EXPECTED,stack=SP)
+    ready = load(args.table/f'{actor}.json.gz')
+    assert ready['stop']==B+0x818d620 and not ready['status']
+    current = memory(c['blocks'])
+    blocks = [b for b in ready['blocks'] if b['address'] in TABLE_FIELDS]
+    assert {b['address'] for b in blocks}==TABLE_FIELDS
+    for b in blocks:
+        assert not any(b['address']+i in current for i in range(len(b['data'])//2))
+    c['blocks'].extend(blocks)
+    ctor.add(c,THREAD+0x514,1)
+    c.update(table_source=str(args.table),software_deferred_unlock_flag=0)
+    return c
+
+
+def inventory(c,k):
+    assert value(memory(c['blocks']),HEAP+0x16,2)==ZONE_START
+    declare(c,k,HEAP+0x14,2)
+    ctor.add(c,ENTRY_SLOT,8)
+    put(c,ENTRY_SLOT,ENTRY_ZONE)
+    for i,(zone,storage) in enumerate(((ENTRY_ZONE,ENTRY),(BUFFER_ZONE,BUFFER))):
+        base = BASE+0x1000*i
+        stats,local,slots = base,base+0x100,base+0x200
+        for addr,n in [(zone,0xc0),(stats,16),(local,0x40),(slots,64),(slots+0x100,64),(storage,32)]:
+            ctor.add(c,addr,n)
+        for addr,n,v in [(zone,8,zone),(zone+8,8,stats),(zone+0x34,2,32),(zone+0x40,8,local),
+                         (local+4,2,1),(local+8,8,slots),(local+16,8,slots+0x100),(slots,8,storage)]:
+            put(c,addr,v,n)
+    c.update(native_zone_inventory=False,entry_zone_index=202,data_zone_index=ZONE_START+1)
+
+
+def run(args):
+    out = args.output
+    out.mkdir(parents=True,exist_ok=True)
+    lib = cache.build(out)
+    k = KC(args.kernel)
+    words = select.source(k,out,SPANS)
+    calls = {a:caller(args,a) for a in ACTORS}
+    state = cache.State()
+    def reference(library,c):
+        return cache.reference(library,c,state)
+    def stage(name,cases,end,**kwargs):
+        return outer.stage(out,name,cases,words,lib,reference,end,private_end=INNER,
+                           retired_stack=RETIRED,**kwargs)
+    stage('request',copy.deepcopy(calls),B+0x8189cac,missing=(ENTRY_SLOT,8))
+    for c in calls.values():
+        inventory(c,k)
+    results,m = stage('insert',calls,cache.CALLER)
+    check_caller(m)
+    expected_hash = cache.scalar_hash(EXPECTED)
+    assert state.hash==expected_hash and state.bucket==TABLE+8*(expected_hash&2047)
+    assert value(m,state.bucket)==ENTRY and value(m,ENTRY+8)==state.bucket
+    assert value(m,ENTRY+16)==BUFFER and value(m,ENTRY+24,4)==len(EXPECTED)+1
+    assert value(m,ENTRY+28,4)==1 and value(m,MASK+16,4)==1
+    assert value(m,state.mutex+8)==0 and value(m,THREAD+0x1a8,4)==0
+    assert bytes(m[BUFFER+j] for j in range(len(EXPECTED)+1))==EXPECTED+b'\0'
+    for base in (BASE,BASE+0x1000):
+        assert value(m,base)==32 and value(m,base+0x104,2)==0 and value(m,base+0x200)==0
+    for a,c in calls.items():
+        old = results[a]
+        c.update(entry=cache.CALLER,blocks=old['blocks'])
+        if a=='target':
+            f = old['frame']
+            assert f['sp']==SP
+            c.update(registers=f['x'],initial_q=f['q'],initial_nzcv=f['nzcv']<<28)
+        else:
+            c['registers'][0] = old['result']['value']
+        assert c['registers'][0]==BUFFER
+    _,m = stage('vnode-publication',calls,POLICY,pending=True)
+    assert value(m,VP+0xb8)==BUFFER
+    check_caller(m)
+    save(out/'checks.json',dict(stop=hex(POLICY),hash=hex(expected_hash),bucket=expected_hash&2047,
+         name=EXPECTED.decode(),refs=1,stats=[32,32],native_zone_inventory=False))
+
+
+if __name__=='__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--kernel',type=Path,default=select.KERNEL)
+    parser.add_argument('--parent',type=Path,default=LIVE/'apfs-query-mount/queue')
+    parser.add_argument('--table',type=Path,default=LIVE/'vfs-string-cache/table')
+    parser.add_argument('--output',type=Path,default=LIVE/'apfs-query-cache')
+    run(parser.parse_args())

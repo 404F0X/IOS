@@ -20,7 +20,7 @@ SPANS = [(0x8090af4,0x8090b88), (0x81a4760,0x81a4818), (0x81a4868,0x81a4870),
          (0x802dc10,0x802dcbc), (0x802e72c,0x802e8ac)]
 
 
-def inputs(k, args, actor, process_flags, thread_flags):
+def inputs(k, args, actor, process_flags, thread_flags, *, prefix=None, stack=ubc.SP):
     parent = args.parent/'vnode-publication'
     c = load(parent/f'{actor}-input.json.gz')
     old = load(parent/f'{actor}.json.gz')
@@ -35,19 +35,28 @@ def inputs(k, args, actor, process_flags, thread_flags):
         c['registers'][30] = call['return_pc']
         # 81A9170 clears W4 before the tail branch, 81A3530 saves it in X19.
         c['registers'][19] = 0
-        prefix = load(args.mount/'prefix/C-input.json.gz')
-        c['saved_caller'] = prefix['registers'][30]
+        entry = load((prefix or args.mount/'prefix')/'C-input.json.gz')
+        c['saved_caller'] = entry['registers'][30]
         assert c['saved_caller'] == RETURN
-    assert c['registers'][19] == 0 and c['registers'][21] == VP and c['sp'] == ubc.SP
+    assert c['registers'][19] == 0 and c['registers'][21] == VP and c['sp'] == stack
     fresh = vr.pager_input(k,vr.fresh())
     cells = memory(c['blocks'])
     assert value(cells,THREAD+0x3e0) == 0
     row = vr.META+((vr.TRO>>14)&0xffffffff)*16
+    root = value(cells,B+0x79d3b18) if B+0x79d3b18 in cells else None
     for block in fresh['blocks']:
         if block['address'] in (vr.TRO_PAGE,B+0x79d3ac0,B+0x79d8850,B+0x79d3b18,row):
+            if root is not None:
+                if block['address']==B+0x79d3b18:
+                    continue
+                if block['address']==row:
+                    block = dict(block,address=root+(row-vr.META))
             assert not any(block['address']+i in cells for i in range(len(block['data'])//2))
             c['blocks'].append(block)
     c['thread_ro_input'] = fresh['thread_ro_input']
+    if root is not None:
+        c['thread_ro_metadata_root'] = root
+        c['thread_ro_input'] = dict(c['thread_ro_input'],metadata_row=hex(root+(row-vr.META)))
     c['software_inputs'] = ['thread_ro mapped to the existing VFS thread',
                             'process and uthread rapid-aging flag bytes supplied at context entry']
     ctor.add(c,PROC+0x45a,1,process_flags)

@@ -36,4 +36,6 @@ typedef struct {
  * this context explicitly with this same Bus and result storage. Known actual
  * allocator calls execute C; other calls forward or strictly stop. */
 int iomalloc_allocator_invoke(void*,const service_table_call*,service_table_callee_result*);
+/* Opt into consuming stocked magazines for calls through typed views. */
+int iomalloc_zone_cache_invoke(void*,const service_table_call*,service_table_callee_result*);
 #endif

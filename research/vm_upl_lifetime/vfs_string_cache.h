@@ -15,7 +15,8 @@ typedef struct {
 
 /* 87303B4 initializes the table lock from the startup descriptor.
  * 818D57C requests the hash table, 818D598 takes its raw zeroed storage.
- * 8189944 starts a lookup. 8189CC8 and 8189CFC resume with X0 holding
+ * 8189944 starts a lookup and consumes the entry and byte-buffer magazines
+ * on a miss when stocked. 8189CC8 and 8189CFC resume with X0 holding
  * caller-supplied raw entry and name storage respectively. 81A4730
  * consumes the returned string in the VREG caller. Software profile 7. */
 int vfs_string_cache_reference(const mapper_bus *, mapper_word entry,

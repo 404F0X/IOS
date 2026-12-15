@@ -82,7 +82,7 @@ def declarations(k):
     return admissions
 
 
-def start(parent, actor, size_override):
+def start(parent, actor, size_override, *, stack=SP):
     c = load(parent / f'{actor}-input.json.gz')
     result = load(parent / f'{actor}.json.gz')
     assert result['stop'] == END
@@ -97,7 +97,7 @@ def start(parent, actor, size_override):
         c.update(registers=x, sp=c['sp']-0xf0)
     c.update(blocks=result['blocks'], entry=END, return_sentinel=ctor.END, native_allocations=False,
              software_inputs=['empty vnode union cleared before UBC attachment'])
-    assert c['sp'] == SP and c['registers'][21] == VNODE
+    assert c['sp'] == stack and c['registers'][21] == VNODE
     put(c, VNODE+0x78, 0)
     if size_override is not None:
         put(c, c['registers'][24]+0x40, size_override)
@@ -105,7 +105,7 @@ def start(parent, actor, size_override):
     return c
 
 
-def resume(c, result, stage, declarations, actor):
+def resume(c, result, stage, declarations, actor, *, stack=SP):
     name, pc, storage, length, fill, *_ = stage
     c.update(entry=pc, blocks=result['blocks'])
     if actor == 'target':
@@ -113,7 +113,7 @@ def resume(c, result, stage, declarations, actor):
         c.update(registers=list(frame['x']), sp=frame['sp'], initial_q=frame['q'], initial_nzcv=frame['nzcv'] << 28)
         c['registers'][30] = pc
     else:
-        c.update(registers=[0]*31, sp=SP-0x240-(0x70 if name == 'object' else 0))
+        c.update(registers=[0]*31, sp=stack-0x240-(0x70 if name == 'object' else 0))
     c['registers'][0] = storage
     ctor.add(c, storage, length, fill)
     c['software_inputs'].append(f'{name} raw allocation ABI at {pc:#x}, {length} bytes, fill {fill:#x}')

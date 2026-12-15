@@ -203,16 +203,26 @@ int iomalloc_zone_cache_reference(const mapper_bus*bus,U entry,const U arguments
     r->stop=ret;
     return (int)r->status;
 }
-int iomalloc_allocator_invoke(void*opaque,const service_table_call*call,service_table_callee_result*out){
+static int invoke_allocator(void*opaque,const service_table_call*call,
+                            service_table_callee_result*out,unsigned cached){
     iomalloc_allocator_context*c=opaque;
     if(call->target!=B+0x8026c54&&call->target!=B+0x8088eb0){
         if(c->next)return c->next(c->opaque,call,out);
         memset(out,0,sizeof(*out));out->stop=call->target;out->status=4;return 0;
     }
     c->calls++;iomalloc_allocator_result*r=c->result;
-    iomalloc_allocator_reference(c->bus,call->target,call->arguments,call->return_pc,c->next,c->opaque,r);
+    if(cached)
+        iomalloc_zone_cache_reference(c->bus,call->target,call->arguments,call->return_pc,c->next,c->opaque,r);
+    else
+        iomalloc_allocator_reference(c->bus,call->target,call->arguments,call->return_pc,c->next,c->opaque,r);
     c->reads+=r->reads;c->writes+=r->writes;c->actions+=r->actions;
     memset(out,0,sizeof(*out));out->value=r->value;out->stop=r->stop;out->missing=r->missing;
     out->width=r->width;out->status=r->status;out->returned=r->returned;
     return r->status==0&&r->returned;
+}
+int iomalloc_allocator_invoke(void*opaque,const service_table_call*call,service_table_callee_result*out){
+    return invoke_allocator(opaque,call,out,0);
+}
+int iomalloc_zone_cache_invoke(void*opaque,const service_table_call*call,service_table_callee_result*out){
+    return invoke_allocator(opaque,call,out,1);
 }
