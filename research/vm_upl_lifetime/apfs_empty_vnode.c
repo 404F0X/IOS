@@ -248,6 +248,8 @@ static _Noreturn void reclaim_local(Host *h,U vp,U sp) {
     U ctx=vnode_call(h,K(819f998),K(8090af4),0);
     local=read_word(h,K(819f9a4),vp+0x58,2);
     U active=read_word(h,K(819f9a8),vp+0x60,4);
+    /* vclean consumes this saved VL_NEEDINACTIVE after VNOP_FSYNC. */
+    write_word(h,K(819f9ac),sp-0x2c0+0x1c,4,local);
     write_word(h,K(819f9b8),vp+0x58,2,(local&~UINT64_C(0x80))|4);
     (void)read_word(h,K(819f9bc),vp+0x54,4);
     th=mrs(h,K(819f9c0),UINT64_C(0xd538d095));

@@ -6,6 +6,7 @@ import apfs_name_select_check as select
 import apfs_outer_lookup_check as outer
 import apfs_query_decode_check as decode
 import apfs_zone_cache_check as zone
+import context_free_check as free
 import vnode_mount_handoff_check as mount
 import vnode_ubc_initialize_check as ubc
 from apfs_hash_setup_check import ACTORS, B, KC, LIVE
@@ -62,6 +63,44 @@ def stock_objects(c,*,storage_offset=0x1000):
         put(c,cache+4,1,2)
         inventory.append(dict(name=name,storage=storage,size=size,stats=stats,cache=cache,items=items))
     c['ubc_inventory'] = inventory
+
+
+def supply_release_zones(c,*,object_ptr=None):
+    """Extend the allocation-only inventory before vclean reads either view."""
+    cells = memory(c['blocks'])
+    root = value(cells,B+0x79d3b18)
+    low = value(cells,B+0x79d3ab0)
+    if object_ptr is None:
+        ubc_ptr = value(cells,SOURCE+0x78)
+        zones = [(210,0x7a852a8,ubc_ptr),(211,0x79d6500,value(cells,ubc_ptr))]
+    else:
+        zones = [(212,0x79d68a0,object_ptr)]
+    rows = list(c.get('explicit_release_zones',[]))
+    for index,slot,ptr in zones:
+        view = value(cells,B+slot)
+        old = value(cells,view)
+        stats = value(cells,view+8)
+        cache = value(cells,old+0x40)
+        size = value(cells,old+0x34,2)
+        assert value(cells,old+8)==stats and value(cells,cache+0x10)==0
+        zone_ptr = free.ZBASE+index*0xc0
+        meta = root+((ptr>>14)&0xffffffff)*16
+        slots = view+0x500
+        for addr,n in [(zone_ptr,0xc0),(meta,2),(slots,64)]:
+            ctor.add(c,addr,n)
+        put(c,view,zone_ptr)
+        put(c,zone_ptr,zone_ptr)
+        put(c,zone_ptr+8,stats)
+        put(c,zone_ptr+0x30,((1<<32)+size-1)//size,4)
+        put(c,zone_ptr+0x34,size,2)
+        put(c,zone_ptr+0x40,cache)
+        put(c,cache+0x10,slots)
+        put(c,meta,index,2)
+        low = min(low,ptr&~0x3fff)
+        rows.append(dict(index=index,storage=ptr,size=size,zone=zone_ptr,original=old,
+                         stats=stats,cache=cache,slots=slots,metadata=meta))
+    put(c,B+0x79d3ab0,low)
+    c.update(explicit_release_zones=rows)
 
 
 def objects(args,k,lib):

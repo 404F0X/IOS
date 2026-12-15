@@ -12,6 +12,9 @@ typedef struct {
  * regular file with no queued cluster writeback, on an existing mount. */
 int apfs_fsync_reference(const mapper_bus *,mapper_word args,mapper_word sp,
     mapper_word ret,unsigned profile,apfs_hash_lookup_result *);
+/* 819FC04 in vclean after vm_object_destroy, with live X20/X22 and SP. */
+int apfs_reclaim_reference(const mapper_bus *,mapper_word vnode,mapper_word context,
+    mapper_word sp,unsigned profile,apfs_hash_lookup_result *);
 
 /* Ordinary registration prefix at 21G93 A79BE74, software profile 7.
  * Input x8=id+volume_id, x19=fsnode, x20=attribute name, x21=volume,

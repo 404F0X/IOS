@@ -20,6 +20,10 @@ typedef struct {
  * view 7F6D970. The caller has already destroyed the gate and released
  * its owning thread. Return at A79C2D4 precedes the caller's byte counter
  * decrement; this function neither repeats that prefix nor runs the caller.
+ * 7FC0C00 with LR=84AF0E0 continues ubc_info_free through both zone
+ * returns to vm_object_deallocate. Requires the live FP, saved X19 and
+ * saved return addresses in the UBC and vnode pager frames.
+ * 80E7ED8 releases a reaped VM object in X19 with its saved LR in X30.
  * Private software frames/PAC are excluded; persistent accesses retain
  * their exact PCs. Missing slab/heap/CPU state stops strictly, preserving
  * every preceding accounting write and zero. DC ZVA has no implicit CPU.

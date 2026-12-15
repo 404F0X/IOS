@@ -842,3 +842,45 @@ fsync 原现场、锁初始化、空文件返回共 3 段，456 条、68 次。�
 python -B research/vm_upl_lifetime/apfs_vnode_pressure_check.py
 python -B research/vm_upl_lifetime/apfs_fsync_check.py
 ```
+
+## 从空文件 fsync 返回到 VM 对象回收
+
+从 `apfs-fsync/empty-file` 的 819FAC4 继续。21G101 和 21G93 已对齐的
+内核执行词是行为依据。公开的 xnu-10063.141.1 用于命名和核对调用次序，
+目标内核版本为 10063.142.1~1。参见 bsd/vfs/vfs_subr.c:3098、3103、3149、
+3169，bsd/vfs/vfs_bio.c:1686，bsd/kern/ubc_subr.c:1206、1784、2101，
+osfmk/vm/vm_object.c:631、1238、1371、1915。
+
+* 819F9AC 把 vnode 原标志 0xE004 保存在 vclean 栈上。原空文件两条
+  缓冲链均空，buf_invalidateblks 收到 5，ubc_msync 收到 0xE，区间为空。
+  单独以已挂载的 ResourceFork 调用 ubc_msync，65539 字节按 16 KiB
+  页取整到 81920，空驻留队列下 paging 为 0→1→0，返回 0。
+* 显式放入一个空闲干净缓冲时到 buf_brelse。延迟写对照取自原操作表的
+  v_op[2]，81C5FE8 返回 ENOTSUP，复扫发现同一缓冲仍忙，进入 847121C。
+  此处保存等待调用参数。统计采用 dirty-rescan，较早的 dirty 截点单独留存。
+* vm_object_destroy 清 named、can_persist 并断开 pager 和 control。
+  paging 或 activity 为 1 时均在对象锁内到 802EDE0。pager 引用从 2 减到 1
+  时保留 UBC。最后一个引用触发 vnode 回调，清除 vnode+0x78，标志变成 0xC004。
+* 原有分配样本的 UBC 地址低于所提供的 slab 下界，清零 256 字节后到
+  8732A50。独立 stocked 对照在 vclean 前为 UBC、pager 显式提供 zone
+  210、211、页元数据和空闲槽，继承原统计和缓存。两项分别归还 256、32
+  字节。继续到 vm_object_reap 时缺少 AB5CFBC 的四字节计数。此时对象已置
+  terminating，引用仍为 1，线程持有对象锁。
+* 以显式初值 0 和对象 zone 212 继续回放。引用在 80E7C78 由 1 降到 0，
+  锁组计数 2→1，第三个空闲槽收到 256 字节对象，vm_object_destroy 返回
+  0 到 819FC04。命名流的 UBC、pager 和 VM 对象逐字节保留。三组 zone
+  编号、元数据和计数初值是软件输入。原执行词和 C 分别继承各自的内存，
+  比对有序访问、指定栈槽、可见内存、架构事件、停止点和已定义调用参数。
+
+```sh
+python -B research/vm_upl_lifetime/vnode_cleanup_check.py
+python -B research/vm_upl_lifetime/vnode_cache_return_check.py
+python -B research/vm_upl_lifetime/vnode_object_reap_check.py
+python -B research/vm_upl_lifetime/apfs_reclaim_check.py
+```
+
+819FC04 之后，vnode+0xF0、+0xF8 均空。各端从 8198400 写出的操作序号
+取 42，v_op[42] 指向 A746534。VNOP_RECLAIM 收到原 vnode 和上下文，
+取回 mount、volume 和 fsnode，卷锁共享计数增至 1，A746694 以该 fsnode
+调用 A79C3A8。此时 vnode 和 fsnode 仍互指，后续回收待接。
+上述四个入口共 13 段，3102 条动态指令、1045 次对照访问，含显式条件分支。

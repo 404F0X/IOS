@@ -830,6 +830,60 @@ int apfs_fsync_reference(const mapper_bus *bus,U args,U sp,U ret,
     return 0;
 }
 
+int apfs_reclaim_reference(const mapper_bus *bus,U vnode,U context,U sp,
+                           unsigned profile,apfs_hash_lookup_result *out) {
+    if(!out)return 4;
+    memset(out,0,sizeof(*out));
+    Host host={.bus=bus,.out=out};
+    Host *h=&host;
+    if(setjmp(h->escape))return (int)out->status;
+    if(profile!=7)stop(h,3,K(819fc04),profile,0);
+    if(rd(h,K(819fc04),vnode+0xf0,8))boundary(h,K(819fc0c));
+    if(rd(h,K(819fd10),vnode+0xf8,8))boundary(h,K(819fd18));
+    U args=sp+0x20;
+    wr(h,K(819fd28),args,8,K(ab37c70));
+    wr(h,K(819fd28),args+8,8,vnode);
+    wr(h,K(819fd2c),args+16,8,context);
+    U ops=rd(h,K(819fd30),vnode+0xd0,8);
+    int64_t ordinal=(int32_t)rd(h,K(819fd38),K(ab37c70),4);
+    U target=rd(h,K(819fd3c),ops+(U)(ordinal*8),8);
+    if(target!=K(a746534)){
+        out->pending=(service_table_call){.pc=K(819fd48),.target=target,
+            .arguments={args},.defined_argument_mask=1,.return_pc=K(819fd4c)};
+        boundary(h,target);
+    }
+    U frame=sp-0xf0;
+    U guard=rd(h,K(a746560),K(7f64ef8),8);
+    wr(h,K(a746568),frame+0x88,8,rd(h,K(a746564),guard,8));
+    U vp=rd(h,K(a74656c),args+8,8);
+    U mount=rd(h,K(81d0fb4),vp+0xd8,8);
+    if(!mount)boundary(h,K(81d0fd0));
+    U volume=rd(h,K(81cff50),mount+0x8f8,8);
+    vp=rd(h,K(a74657c),args+8,8);
+    U inode=rd(h,K(81d10b4),vp+0xe0,8);
+    wr(h,K(a746588),frame+0x77,1,0);
+    U service=rd(h,K(a74658c),volume+0x2170,8);
+    if(service && rd(h,K(a746594),service+0x1f0,8))boundary(h,K(a74659c));
+    vp=rd(h,K(a7465c4),args+8,8);
+    if(vp==rd(h,K(a7465c8),volume+0x810,8))boundary(h,K(a7465d4));
+    if(!rd(h,K(a7465e8),inode+0x20,8))boundary(h,K(a7466f0));
+    if(rd(h,K(a7465f4),inode+0x9d,1)&0x40)boundary(h,K(a746720));
+    if(!rd(h,K(a746600),volume+0x354,4)){
+        U owner=rd(h,K(a746610),volume+0x2030,8);
+        U thread=current_thread(h,K(815b5a4),0xd538d080);
+        if(owner!=thread)shared_lock(h,volume+0x2010,frame,frame+0xe0,K(a74662c));
+    }
+    U mode=rd(h,K(a74662c),inode+0x88,2);
+    wr(h,K(a746638),frame+0x68,8,inode+0x98);
+    if((mode&0xf000)==0x4000)boundary(h,K(a746640));
+    wr(h,K(a746684),frame+0x58,4,1);
+    wr(h,K(a746688),frame+0x4c,4,0);
+    wr(h,K(a74668c),frame+0x50,8,0);
+    out->pending=(service_table_call){.pc=K(a746694),.target=K(a79c3a8),
+        .arguments={inode},.defined_argument_mask=1,.return_pc=K(a746698)};
+    boundary(h,K(a79c3a8));
+}
+
 int apfs_source_lookup_reference(const mapper_bus *bus,U entry,const U x[31],
     U sp,unsigned profile,apfs_hash_lookup_result *out) {
     if(!out)return 4;

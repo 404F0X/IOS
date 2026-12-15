@@ -82,8 +82,8 @@ static U slab(H*h,U p,U*zone,U*offset){
     return size;
 }
 
-static void zero(H*h,U p,U size){
-    pending(h,K(80273c4),K(7fc0c00),K(80273c8),3,p,size,0,0);
+static void zero(H*h,U pc,U p,U size){
+    pending(h,pc,K(7fc0c00),pc+4,3,p,size,0,0);
     if(size<0x80){
         U words=size>>3;
         for(U i=0;i<words;i++)wr(h,K(7fc0cfc),p+8*i,8,0);
@@ -91,9 +91,36 @@ static void zero(H*h,U p,U size){
         memset(&h->out->pending,0,sizeof(h->out->pending));
     }else{
         upl_context_free_result child;
-        upl_kernel_bzero_reference_cpu(h->bus,p,size,K(80273c8),h->cpu,NULL,NULL,&child);
+        upl_kernel_bzero_reference_cpu(h->bus,p,size,pc+4,h->cpu,NULL,NULL,&child);
         merge(h,&child);
     }
+}
+static void zone_return(H*h,U pc,U zone,U stats,U p,U size,U ret){
+    U a[4]={zone,stats,p,size};
+    upl_context_free_result child;
+    pending(h,pc,K(808838c),ret,15,zone,stats,p,size);
+    upl_context_free_reference(h->bus,K(808838c),a,ret,NULL,NULL,&child);
+    merge(h,&child);
+}
+static void vnode_cache_return(H*h,const U x[31],U sp){
+    zero(h,K(84af0dc),x[0],x[1]);
+    zone_return(h,K(84af0f0),x[20],x[21],x[19],x[22],K(84af0f4));
+    U guard=rd(h,K(84af0f4),x[29]-0x60,8);
+    if(guard!=rd(h,K(84af100),K(ab4d000),8))
+        unknown(h,K(84af12c),K(7fc826c),K(84af130),0,0,0,0,0);
+    U resume=rd(h,K(84af10c),sp+0x148,8);
+    U pager=rd(h,K(84af110),sp+0x138,8);
+    if(resume!=K(80aad50))boundary(h,resume);
+    U view=rd(h,K(80aad54),K(79d6500),8);
+    U zone=rd(h,K(80aad58),view,8);
+    U stats=rd(h,K(80aad58),view+8,8);
+    U size=rd(h,K(80aad5c),zone+0x34,2);
+    zero(h,K(80aad68),pager,size);
+    resume=rd(h,K(80aad7c),sp+0x178,8);
+    U object=rd(h,K(80aad80),sp+0x168,8);
+    zone_return(h,K(80aad8c),zone,stats,pager,size,resume);
+    if(resume!=K(80ebd38))boundary(h,resume);
+    unknown(h,K(80ebd3c),K(80e7f84),K(80ebd40),1,object,0,0,0);
 }
 static void kfree(H*h,U heap,U p,U requested,U ret){
     if(!p)return;
@@ -129,12 +156,9 @@ static void kfree(H*h,U heap,U p,U requested,U ret){
     if((heap==K(7ad5e60)&&kind!=expected)||
        (heap!=K(7ad5e60)&&kind!=1&&kind!=expected))
         unknown(h,K(802740c),K(872fd90),K(8027410),15,heap,p,requested,zone);
-    zero(h,p,size);
+    zero(h,K(80273c4),p,size);
     if(!stats)stats=rd(h,K(80273cc),zone+8,8);
-    U a[4]={zone,stats,p,size};upl_context_free_result child;
-    pending(h,K(80273f0),K(808838c),ret,15,zone,stats,p,size);
-    upl_context_free_reference(h->bus,K(808838c),a,ret,NULL,NULL,&child);
-    merge(h,&child);
+    zone_return(h,K(80273f0),zone,stats,p,size,ret);
 }
 static void scratch(H*h,U p,U size){
     if(!p)return;
@@ -185,7 +209,16 @@ int apfs_release_reference(const mapper_bus*bus,U entry,const U x[31],U sp,
     if(profile!=7)stop(&h,3,entry,profile,0);
     if(!x)boundary(&h,entry);
     U ret=x[30];
-    if(entry==K(a79e73c)){
+    if(entry==K(7fc0c00)&&ret==K(84af0e0)){
+        vnode_cache_return(&h,x,sp);
+    }else if(entry==K(80e7ed8)){
+        U view=rd(&h,K(80e7edc),K(79d68a0),8);
+        U zone=rd(&h,K(80e7ee0),view,8);
+        U stats=rd(&h,K(80e7ee0),view+8,8);
+        U size=rd(&h,K(80e7ee4),zone+0x34,2);
+        zero(&h,K(80e7ef0),x[19],size);
+        zone_return(&h,K(80e7f18),zone,stats,x[19],size,ret);
+    }else if(entry==K(a79e73c)){
         add(&h,K(a79e750),K(ae14de0),0-x[23]-25);
         kfree(&h,K(7f70f80)|1,x[27],x[24],K(a79e768));
         out->value=x[0];

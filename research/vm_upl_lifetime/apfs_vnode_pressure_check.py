@@ -87,7 +87,8 @@ def check_case(args,name,lib,words):
     pair,m = outer.stage(args.output,name,cases,words,lib,empty.reference,end,
                          private_end=SP,retired_stack=mounted.RETIRED,pending=True,
                          stack_pcs=(B+0x81a0f10,B+0x81a10ec,B+0x81a3a2c,
-                                    B+0x81a3a78,B+0x81a3a7c,B+0x819faa0,B+0x819faa4))
+                                    B+0x81a3a78,B+0x81a3a7c,B+0x819f9ac,
+                                    B+0x819faa0,B+0x819faa4))
     assert not pair['C']['result']['returned'] and value(m,SP+0x38)==0
     assert value(m,CALLS)==3+busy and value(m,ATTEMPTS)==min(busy+1,2)
     assert value(m,B+0xab9a3f0)==2

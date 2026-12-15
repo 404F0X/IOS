@@ -214,7 +214,7 @@ def zva_original(c,words,decoded,*,end=None):
  raw=dict(c,blocks=[dict(address=p['address'],data=bytes.fromhex(p['data']))for p in c['blocks']])
  return ns['original'](raw,words,decoded)
 
-def zva_reference(lib,c,*,component=None):
+def zva_reference(lib,c,*,component=None,tpidr_sites=()):
  cells=memory(c['blocks']);accesses=[];strict=[];events=[];calls=[];errors=[]
  @Read
  def read(_,pc,a,n,out):
@@ -226,7 +226,8 @@ def zva_reference(lib,c,*,component=None):
   d=v.to_bytes(n,'little');cells.update(enumerate(d,a));accesses.append(['w',pc,a,n,d.hex()]);return 1
  @Action
  def action(_,kind,pc,word,out):
-  if(kind,pc,word)!=(8,B+0x8088418,0xd538d088):errors.append([kind,pc,word]);return 0
+  if kind!=8 or ((pc,word)!=(B+0x8088418,0xd538d088) and (pc,word) not in tpidr_sites):
+   errors.append([kind,pc,word]);return 0
   if'tpidr_el1'not in c['architecture']:strict.append([3,pc,word,0]);return 0
   out[0]=c['architecture']['tpidr_el1'];events.append(dict(kind=kind,pc=pc,operand=word,value=out[0]));return 1
  @Zva
