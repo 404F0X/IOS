@@ -8,6 +8,11 @@ typedef struct {
     unsigned status, returned;
 } apfs_hash_lookup_result;
 
+/* 21G93 A74DF50. VNOP_FSYNC arguments supplied by vclean. Profile 7,
+ * regular file with no queued cluster writeback, on an existing mount. */
+int apfs_fsync_reference(const mapper_bus *,mapper_word args,mapper_word sp,
+    mapper_word ret,unsigned profile,apfs_hash_lookup_result *);
+
 /* Ordinary registration prefix at 21G93 A79BE74, software profile 7.
  * Input x8=id+volume_id, x19=fsnode, x20=attribute name, x21=volume,
  * x24=AE14000. Acquires the actual initialized bucket rwlock and performs

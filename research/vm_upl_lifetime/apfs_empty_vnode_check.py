@@ -23,8 +23,8 @@ SPANS = [(0xa708df4,0xa708e00),(0x81a9138,0x81a9158),(0x81a350c,0x81a354c),
 
 def build(out):
     path = out/'empty.so'
-    units = ['apfs_empty_vnode','vnode_reference','page_release','delayed_queue',
-             'delayed_work','../typed_heap/iomalloc_allocator']
+    units = ['apfs_empty_vnode','vnode_reference','vnode_getwithvid','page_release','delayed_queue',
+             'delayed_work','vnode_wakeup','../typed_heap/iomalloc_allocator']
     subprocess.run(['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',
                     *[str(HERE/(n+'.c')) for n in units],'-o',str(path)],check=True)
     lib = C.CDLL(str(path.resolve()))
@@ -36,7 +36,7 @@ def build(out):
 def reference(lib,c):
     def component(bus):
         r = Result()
-        lib.apfs_empty_vnode_reference(C.byref(bus),(U*31)(*c['registers']),SP,7,C.byref(r))
+        lib.apfs_empty_vnode_reference(C.byref(bus),(U*31)(*c['registers']),c['sp'],7,C.byref(r))
         return r
     return prepare.reference(lib,c,component=component)
 

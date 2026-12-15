@@ -172,7 +172,12 @@ int apfs_inode_finish_reference(const mapper_bus *bus,U entry,const U x[31],
     if(setjmp(h.escape))return (int)out->status;
     if(!x)boundary(&h,entry);
     if(profile!=7)stop(&h,3,entry,profile,0);
-    if(entry==K(a79d804))run(&h,x,sp);
+    if(entry==K(802d334)) {
+        rwinit(&h,x[0],x[1],x[2]);
+        out->stop=x[30];
+        out->returned=1;
+    }
+    else if(entry==K(a79d804))run(&h,x,sp);
     else if(entry==K(a79da2c))xattr_return(&h,x,sp);
     else boundary(&h,entry);
     return 0;

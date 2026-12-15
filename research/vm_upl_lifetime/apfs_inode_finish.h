@@ -11,6 +11,7 @@
  * selector-2 volumes with no secondary records, and an absent inode with
  * query status 0 or 2. Unresolved xattr reads, record lists, logging and
  * other inode types stop strictly at their native call/branch boundary.
+ * 802D334 exposes the same rwinit with lock, group and attribute in X0..2.
  * A79DA2C is also accepted to consume an actual xattr-query result in X0;
  * X19-X22 and SP must be the live values at that continuation. A miss
  * completes directly; an allocated xattr record stops at its release.

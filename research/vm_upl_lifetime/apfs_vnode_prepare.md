@@ -789,3 +789,56 @@ python -B research/vm_upl_lifetime/apfs_mounted_put_check.py
 python -B research/vm_upl_lifetime/apfs_vnode_reuse_check.py
 python -B research/vm_upl_lifetime/apfs_vnode_reuse_check.py --dirty-tail
 ```
+
+### 已达目标数量时，XNU 怎样处理两个已挂载节点
+
+从 `apfs-vnode-reuse/24-put` 继续，普通文件在队首，命名流在队尾。
+两个节点的挂载、UBC、哈希关系和各 1 个 hold 都来自前序结果。
+本次显式发起下一次 A708DF4 请求。软件池的目标数量和当前数量均为 2，
+RAGE 和异步队列初始为空。依据相邻公开版 xnu-10063.141.1 的
+`bsd/vfs/vfs_subr.c` 第 2406、5353、5689、5894、5953 行对照实机版本指令。
+
+| 输入 | 81A0EE4 选取及复查 | 请求暂止点 |
+| --- | --- | --- |
+| 原挂载标志 0xA04081 | 普通文件从自由链摘下，转入异步队列 | 80442F0 |
+| 先对普通文件 getwithvid | 摘下后发现 iocount 为 1，归还临时 hold，重试并将命名流转入异步队列 | 80442F0 |
+| 两者都先 getwithvid | 两次摘下后均拒绝，列表解锁，两个在用节点仍各有 1 个 I/O 引用 | 7FF83D8(1, 1000000) |
+| 显式增加 MNT_LOCAL | 普通文件进入同步回收，设置 VL_TERMINATE，完成无竞争 drain，进入 vclean | APFS A74DF50 |
+| 同上并给队首设 VISDIRTY | 转入异步队列 | 80442F0 |
+
+复查关心当前 VID、usecount、iocount、链表归属和终止状态。
+队首已有的累计引用值 1 允许回收。实际执行 get 后的在用引用触发重试。
+普通可复用节点转入异步队列时，freevnodes 减 1，reusablevnodes 先减后加。
+这里的挂载标志是回放输入，不能用来推断某台 iPad 的卷配置。
+
+在显式 64 槽等待表中，8047C54 以异步队列地址为事件，选中第 55 号槽
+（从 0 起算，字节偏移 0x528）。显式 DAIF=0x80，该槽为空。票据的两端
+各推进 1，临时 hold 从 2 降回 1。调用方记录初始时间 1 秒 1 微秒，
+在列表锁内递增 waited 和 wanted，进入 80442F0，四个参数为
+`&dead_vnode_wanted, 1, 10000, 1000`。10 毫秒是请求的超时时间。
+实际阻塞、清理线程执行以及有等待者的调度仍待实现。
+
+### 从同步回收到 APFS 空文件 fsync 返回
+
+同步对照显式使用空策略列表。每个执行方各自从
+`vfs-vnode-ops-initialize` 的 8198400 写入取得 vnop_fsync_desc 的序号 25，
+读取已挂载 vnode 的 v_op[25]。819FAC0 将描述符、普通文件 vnode、MNT_WAIT
+和当前上下文构成的 32 字节实参块传给 A74DF50。
+
+原始卷对象的 +0x2010 尚未初始化。在抢占深度为 0 的现场，802DCBC
+进入 872D078 断言入口。另从同一派发现场显式调用 802D334，复用 APFS
+组和属性初始化该锁，组内读写锁计数 6→7。卷创建时的自然调用方尚待定位。
+接入 A7436D0 后，卷和 inode 先后取得共享锁。81979D8 读到 UBC+0x38
+为空，清零错误输出，两个共享锁逆序释放，线程读写锁深度回到 0。
+空文件 fsync 返回 0 到 819FAC4。此时 vnode 仍处于终止状态且 hold 为 2。
+待接 818523C 的缓冲失效、后续回收及有待写数据的路径。
+
+本轮压力分支含取用前置调用共 8 段，3832 条动态指令、866 次访问。
+fsync 原现场、锁初始化、空文件返回共 3 段，456 条、68 次。比对原始执行词
+和 C 的有序访问、可见内存、架构事件、调用参数与停止位置。原始执行词来自
+21G93 与 21G101 已对齐的内核，运行环境为 WSL 软件 CPU。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_vnode_pressure_check.py
+python -B research/vm_upl_lifetime/apfs_fsync_check.py
+```

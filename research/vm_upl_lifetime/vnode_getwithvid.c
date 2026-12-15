@@ -96,6 +96,19 @@ static void remove_free(Host *h,U vnode) {
     if(rd(h,K(819eab0),vnode+0x57,1)&1)boundary(h,K(819eab8));
 }
 
+int vnode_remove_free_reference(const mapper_bus *bus,U vnode,U return_pc,
+                                apfs_hash_lookup_result *out) {
+    if(!out)return 4;
+    memset(out,0,sizeof(*out));
+    Host h={.bus=bus,.out=out,.profile=7};
+    if(!setjmp(h.escape)) {
+        remove_free(&h,vnode);
+        out->returned=1;
+        out->stop=return_pc;
+    }
+    return (int)out->status;
+}
+
 static void unage(Host *h,U vnode) {
     U lock=K(abec9f8);
     U thread=mrs(h,K(819e118),UINT64_C(0xd538d081));

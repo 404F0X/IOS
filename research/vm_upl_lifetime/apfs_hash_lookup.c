@@ -211,15 +211,9 @@ static U acquire_vnode(Host *h,U node,U index,U volume,U id) {
     return vnode;
 }
 
-static U shared_lookup(Host *h,U volume,uint32_t volume_id,U id,U name,U sp) {
-    uint32_t sum=volume_id+(uint32_t)id;
-    U hash=sum&rd(h,K(a79b7fc),K(ae14d44),4);
-    U count=(U)(int64_t)(int32_t)rd(h,K(a79b808),K(ae14d08),4);
-    U index=(U)(int64_t)(int32_t)(count?hash%count:hash);
-    U vector=rd(h,K(a79b818),K(ae14d00),8);
-    U lock=rd(h,K(a79b824),vector+8*index,8);
+static void shared_lock(Host *h,U lock,U sp,U fp,U ret) {
     vfs_mount_initialize_result child;
-    vfs_shared_lock_reference(h->bus,lock,sp-0x80,sp-0x10,K(a79b82c),7,&child);
+    vfs_shared_lock_reference(h->bus,lock,sp,fp,ret,7,&child);
     h->out->reads+=child.reads;
     h->out->writes+=child.writes;
     h->out->actions+=child.actions;
@@ -227,6 +221,16 @@ static U shared_lookup(Host *h,U volume,uint32_t volume_id,U id,U name,U sp) {
         h->out->pending=child.pending;
         stop(h,child.status?child.status:4,child.stop,child.missing,child.width);
     }
+}
+
+static U shared_lookup(Host *h,U volume,uint32_t volume_id,U id,U name,U sp) {
+    uint32_t sum=volume_id+(uint32_t)id;
+    U hash=sum&rd(h,K(a79b7fc),K(ae14d44),4);
+    U count=(U)(int64_t)(int32_t)rd(h,K(a79b808),K(ae14d08),4);
+    U index=(U)(int64_t)(int32_t)(count?hash%count:hash);
+    U vector=rd(h,K(a79b818),K(ae14d00),8);
+    U lock=rd(h,K(a79b824),vector+8*index,8);
+    shared_lock(h,lock,sp-0x80,sp-0x10,K(a79b82c));
     U node=find_node(h,volume,volume_id,id,3,name);
     if(node)return acquire_vnode(h,node,index,volume,id);
     unlock_bucket(h,vector_lock(h,index,K(a79b8e4)),0);
@@ -506,12 +510,15 @@ static void source_lookup(Host *h,const U x[31],U sp) {
     boundary(h,K(a79d774));
 }
 
-static U source_thread(Host *h,U pc) {
+static U current_thread(Host *h,U pc,U instruction) {
     U thread=0;
-    if(!h->bus->action || !h->bus->action(h->bus->opaque,MAPPER_MRS,pc,0xd538d081,&thread))
-        stop(h,3,pc,0xd538d081,0);
+    if(!h->bus->action || !h->bus->action(h->bus->opaque,MAPPER_MRS,pc,instruction,&thread))
+        stop(h,3,pc,instruction,0);
     h->out->actions++;
     return thread;
+}
+static U source_thread(Host *h,U pc) {
+    return current_thread(h,pc,0xd538d081);
 }
 
 /* A7E8BB0, selector 2. The ordinary volume has no secondary record list. */
@@ -749,6 +756,78 @@ static void source_unlink(Host *h,const U x[31],U source_sp) {
     h->out->pending=(service_table_call){.pc=K(a79c2d0),.target=K(85eced0),
         .arguments={K(7f6d9b0),gate},.defined_argument_mask=3,.return_pc=K(a79c2d4)};
     boundary(h,K(85eced0));
+}
+
+/* A7436D0 -> cluster_push_ext. This path has no pending cluster state,
+ * so the error output is cleared without starting a writeback. */
+static void push_empty(Host *h,U vp,U flags,U error) {
+    wr(h,K(8197a18),error,4,0);
+    if(!vp || rd(h,K(8197a20),vp+0x70,2)!=1)return;
+    U ubc=rd(h,K(8197a30),vp+0x78,8);
+    if(!ubc)return;
+    U mp=rd(h,K(8197a50),vp+0xd8,8);
+    if((flags&0x2000) && (rd(h,K(8197a64),mp+0x70,4)&0x2000000))return;
+    if(rd(h,K(8197a6c),ubc+0x38,8))boundary(h,K(8197a74));
+}
+
+static U sync_inode(Host *h,U volume,U vp,U waitfor,U sp) {
+    U node=rd(h,K(81d10b4),vp+0xe0,8);
+    U error=sp+0x30;
+    wr(h,K(a74370c),error,4,0);
+    U flags=rd(h,K(a743710),node+0x98,8);
+    if(flags&1)return 0;
+    if(rd(h,K(a743718),volume+0x354,4) || (flags&UINT64_C(0xc00000000000)))return 0;
+    if(flags&0x1000000)boundary(h,K(a743804));
+    if(rd(h,K(81d10a8),vp+0x70,2)!=1)boundary(h,K(a743c2c));
+    flags=rd(h,K(a743748),node+0x98,8);
+    if(flags&0x10)boundary(h,K(a743c2c));
+    if(flags&8)boundary(h,K(a743754));
+    if(rd(h,K(a743760),node+0x7c,1)&0x20)boundary(h,K(a743c2c));
+    U owner=rd(h,K(a743768),node+0x190,8);
+    U thread=current_thread(h,K(815b5a4),0xd538d080);
+    if(owner!=thread)shared_lock(h,node+0x170,sp,sp+0x80,K(a743794));
+    push_empty(h,vp,(waitfor&5)?4:0,error);
+    if(rd(h,K(a7437b0),error,4))boundary(h,K(a743a44));
+    if(!(rd(h,K(81d1108),vp+0x54,4)&0x10000) &&
+       !(rd(h,K(a7437c4),node+0x9c,1)&4) &&
+       rd(h,K(a7437cc),node+0x11c,4))boundary(h,K(a7437d4));
+    flags=rd(h,K(a743b4c),node+0x98,8);
+    if(flags&(UINT64_C(1)<<42))boundary(h,K(a743b54));
+    if(flags&0x100)boundary(h,K(a743b94));
+    if(owner!=thread && rd(h,K(a743c14),node+0x190,8)!=thread)
+        unlock_bucket(h,node+0x170,0);
+    flags=rd(h,K(a743c2c),node+0x98,8);
+    if((flags&0x40010)==0x40000)boundary(h,K(a743c40));
+    if(flags&(UINT64_C(1)<<35))boundary(h,K(a743cc0));
+    return rd(h,K(a743ce0),error,4);
+}
+
+int apfs_fsync_reference(const mapper_bus *bus,U args,U sp,U ret,
+                         unsigned profile,apfs_hash_lookup_result *out) {
+    if(!out)return 4;
+    memset(out,0,sizeof(*out));
+    Host host={.bus=bus,.out=out};
+    Host *h=&host;
+    if(setjmp(h->escape))return (int)out->status;
+    if(profile!=7)stop(h,3,K(a74df50),profile,0);
+    U vp=rd(h,K(a74df68),args+8,8);
+    U mount=rd(h,K(81d0fb4),vp+0xd8,8);
+    if(!mount)boundary(h,K(81d0fd0));
+    U volume=rd(h,K(81cff50),mount+0x8f8,8);
+    U service=rd(h,K(a74df78),volume+0x2170,8);
+    if(service && rd(h,K(a74df80),service+0x1b0,8))boundary(h,K(a74df88));
+    U owner=rd(h,K(a74dfb0),volume+0x2030,8);
+    U thread=current_thread(h,K(815b5a4),0xd538d080);
+    if(owner!=thread)shared_lock(h,volume+0x2010,sp-0x30,sp-0x10,K(a74dfd0));
+    vp=rd(h,K(a74dfd0),args+8,8);
+    U waitfor=rd(h,K(a74dfd4),args+0x10,4);
+    U result=sync_inode(h,volume,vp,waitfor,sp-0xc0);
+    if(rd(h,K(a74dfe4),volume+0x2030,8)!=thread)
+        unlock_bucket(h,volume+0x2010,0);
+    out->value=result;
+    out->stop=ret;
+    out->returned=1;
+    return 0;
 }
 
 int apfs_source_lookup_reference(const mapper_bus *bus,U entry,const U x[31],

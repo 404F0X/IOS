@@ -72,7 +72,7 @@
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新lock-regs分支库存539780词，表2577598访问/149518事件/13287个不同物理页，区域11区16375页。二次DT、CPU0及十核栈后20564B设备树、88条I/O范围；范围表216891词、SART、NVMe均通过。UAT回调5959词，四棵静态子树三处完整。组合配置入口与两种长度复制独立通过。证据Q/sptm-boot-region-transition-live/{lock-regs-io,dt-config-services}。
 - AP CPU6/pmap_data5988词已过，仍8727330缺IO表；XNU24972906词/source GENTER1+维护5/SPTM133词已闭合，594F8 mask0真实拒绝94A64。X28=10000000由I/O89F14自产mem_size，需8AC2C/8AC3C/8AC44恢复outer-frame回74FC4；新增74FC4..75084的49词C仅绑定/编译。750F8→8ED24原登记mask2仍待该真实main连接；证据sptm_xnu_startup.md、sptm_main_io_return.h。
-- VFS/APFS 混合根叶普通 inode＋ResourceFork 已接挂载、发布、回查、归还及空闲队列摘链。APFS 10264，两个 iocount 归零，引用阈值 25/显式 VISDIRTY 6。见 apfs_vnode_prepare.md、20261215-apfs-mixed-resource-vnode-put-and-reuse.tar.gz。下一从 apfs-vnode-reuse/24-put 接已有空闲队列下的新 vnode 分配，跟进队首选择、引用与回收。跨叶、磁盘读写与等待唤醒待接。
+- VFS/APFS 混合根叶双节点已接满池选择、在用重试、异步入队和空 waitq 唤醒至 80442F0。显式 MNT_LOCAL 和空策略列表经 v_op[25] 进入 APFS；卷锁原样到断言，显式 802D334 初始化后空文件 fsync 返回 0。见 apfs_vnode_prepare.md、20261215-apfs-vnode-pressure-and-fsync.tar.gz。下一从 apfs-fsync/empty-file 的 819FAC4 接 818523C 缓冲失效和回收；卷锁自然初始化、实际挂起调度、跨叶及磁盘写回待接。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办

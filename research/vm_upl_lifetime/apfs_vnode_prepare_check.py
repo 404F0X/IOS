@@ -101,7 +101,7 @@ def reference(lib,c,*,component=None,profile=7):
   b=(v&((1<<(n*8))-1)).to_bytes(n,'little');cells.update(enumerate(b,a));accesses.append(['w',pc,a,n,b.hex()]);return 1
  @Action
  def action(_,kind,pc,w,out):
-  register={0xd538d080:'tpidr_el1',0xd53be0c0:'cntvctss_el0'}.get(w&~31)
+  register={0xd538d080:'tpidr_el1',0xd53be0c0:'cntvctss_el0',0xd53b4220:'daif'}.get(w&~31)
   if kind!=8 or register not in c['architecture']:strict.append([3,pc,w,0]);return 0
   out[0]=c['architecture'][register];events.append(dict(kind=kind,pc=pc,operand=w,value=out[0]));return 1
  @Invoke

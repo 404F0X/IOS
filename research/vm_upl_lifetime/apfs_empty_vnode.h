@@ -7,9 +7,12 @@
  * The result slot is the outer caller's SP+38. The ordinary under-capacity
  * path executes vfs_context_current, takes/releases vnode_list_mtx and
  * takes a stocked zone slot with flags 0x8004, derives v_id from the
- * timer, and publishes a VBAD vnode at A708E00. Refill, recycling,
- * pressure/sleep and contended paths retain their exact stops.
- * Private callee frames below SP are excluded from this function ABI.
+ * timer, and publishes a VBAD vnode at A708E00. At capacity, ordinary
+ * candidates are unlinked and checked again under the vnode lock.
+ * Deferral on an empty waitq stops before assert_wait_timeout, and
+ * local cleanup dispatches the live VNOP_FSYNC vector as a pending call.
+ * Frames below SP are private except the deferred flag, first-deferral
+ * time and the argument record handed to the file system.
  * X0..X30 are input registers at A708DF4. Only actual success sets returned.
  */
 int apfs_empty_vnode_reference(const mapper_bus *,const mapper_word x[31],
