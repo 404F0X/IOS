@@ -121,7 +121,8 @@ def append(args,k):
         growth.check(c,pair[a],memory(c['blocks']),c['old_name'])
     assert pair['target']['frame']['x'][0]==pair['C']['result']['value']==0
     assert value(m,BASE+0x1000)==value(m,BASE+0x1008)==32
-    assert value(m,data.ACCOUNT)==1623 and value(m,growth.named.release.IO_BYTES)==1104
+    assert value(m,data.ACCOUNT)==1623+cases['C'].get('mount_charge',0)
+    assert value(m,growth.named.release.IO_BYTES)==1104
     assert bytes(m[growth.NEW_DATA+24+i] for i in range(40))==data.STREAM[8:]
     check_caller(m)
 

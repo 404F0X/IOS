@@ -41,9 +41,13 @@ def restart(args,a):
     assert value(m,output.OUTPUT)==VP and value(m,VP+0xe0)==NODE
     assert value(m,NODE+0x20)==VP and value(m,NODE+8)==value(m,INODE+8)
     assert value(m,value(m,GLOBAL+0xd48)+13*8)==NODE
-    assert value(m,VP+0xd8)==MP and value(m,VOLUME+0x370)==0
-    put(c,VOLUME+0x370,value(m,VP+0xd8))
-    c.update(mount_backlink_from_vnode=True)
+    assert value(m,VP+0xd8)==MP
+    if c.get('volume_origin'):
+        assert value(m,VOLUME+0x370)==MP and value(m,MP+0x8f8)==VOLUME
+    else:
+        assert value(m,VOLUME+0x370)==0
+        put(c,VOLUME+0x370,value(m,VP+0xd8))
+        c.update(mount_backlink_from_vnode=True)
     if c.get('stock_vnode'):
         assert value(m,VP+0x74,4)==c['stock_vnode']['vid']
         assert value(m,VP+0x64,4)==1 and value(m,VP+0x5b,1)==0
@@ -92,9 +96,9 @@ def query_cases(args,name):
     return cases
 
 
-def check_balanced(m):
+def check_balanced(m,cases):
     assert value(m,VP+8)==value(m,THREAD+0x204,4)==value(m,THREAD+0x1a8,4)==0
-    assert value(m,VP+0xb4,4)==1 and value(m,data.ACCOUNT)==536
+    assert value(m,VP+0xb4,4)==1 and value(m,data.ACCOUNT)==536+cases['C'].get('mount_charge',0)
     assert value(m,UBC+0x20)==65539 and value(m,NODE+0x20)==VP
     assert value(m,value(m,NODE+0x18))==NODE and value(m,NODE+0x2c,4)==8
 
@@ -106,7 +110,7 @@ def collision(args,words,lib):
     assert data.read_access(pair['C'],0xa79ba20)==NODE
     assert data.read_access(pair['C'],0xa79bac0)==0
     assert value(m,VP+0x64,4)==1 and value(m,output.OUTPUT)==0
-    check_balanced(m)
+    check_balanced(m,cases)
 
 
 def hit(args,words,lib):
@@ -126,7 +130,7 @@ def hit(args,words,lib):
              if op=='w' and p==VP+0xb4]
     assert holds==[2,1] and value(m,VP+0x64,4)==2 and value(m,VP+0x5b,1)==1
     assert value(m,output.OUTPUT)==0
-    check_balanced(m)
+    check_balanced(m,cases)
 
 
 def finish(args,words,lib):
@@ -137,7 +141,7 @@ def finish(args,words,lib):
         caller = load(args.caller/f'{a}-input.json.gz')
         assert f['x'][0]==0 and f['x'][19:]==caller['registers'][19:] and f['sp']==SP+0xa0
     assert value(m,output.OUTPUT)==VP and value(m,VP+0x64,4)==2
-    check_balanced(m)
+    check_balanced(m,cases)
 
 
 def duplicate(args,words,lib):
@@ -158,7 +162,7 @@ def duplicate(args,words,lib):
     assert pair['target']['frame']['x'][19:]==cases['C']['registers'][19:]
     assert pair['C']['result']['returned'] and pair['target']['frame']['sp']==SP
     assert value(m,CANDIDATE+0x18)==value(m,CANDIDATE+0x30)==0
-    check_balanced(m)
+    check_balanced(m,cases)
 
 
 def vid_reference(lib,c):
@@ -185,7 +189,7 @@ def vid_cases(args,words,lib):
         assert pair['target']['frame']['x'][0]==pair['C']['result']['value']==errno
         assert value(m,VP+0x64,4)==(1 if errno else 2) and value(m,VP+0x5b,1)==0
         assert value(m,VP+0x18)==0xdeadb
-        check_balanced(m)
+        check_balanced(m,cases)
 
 
 if __name__=='__main__':
@@ -214,9 +218,9 @@ if __name__=='__main__':
     duplicate(args,words,cache)
     vid_cases(args,words,cache)
     entry = load(args.output/'entry/C-input.json.gz')
-    fields = ['volume mount']
+    fields = [] if entry.get('volume_origin') else ['volume mount']
     if not entry.get('stock_vnode'):
         fields.extend(['v_id','v_iocount','v_references','drop policy'])
     save(args.output/'checks.json',dict(bucket=13,vnode=hex(VP),hold=[1,2,1],iocount=[1,2],
-         errno=0,duplicate=17,stale_vid=2,collision_bit=32,charged=536,
+         errno=0,duplicate=17,stale_vid=2,collision_bit=32,charged=536+entry.get('mount_charge',0),
          vid=value(memory(entry['blocks']),VP+0x74,4),explicit_fields=fields))

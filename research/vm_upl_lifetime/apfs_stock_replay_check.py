@@ -46,17 +46,24 @@ def publish(args):
 def run(args):
     root = args.output
     root.mkdir(parents=True,exist_ok=True)
-    def replay(name,parent,*extra):
-        path = HERE/f'apfs_query_{name}_check.py'
-        subprocess.run([sys.executable,'-B','-u',str(path),'--kernel',str(args.kernel),
-                        '--parent',str(root/parent),'--output',str(root/name),*extra],check=True)
     publish(args)
-    replay('mount','vnode')
-    replay('cache','mount/queue')
-    replay('stream','cache','--mount',str(root/'mount/queue'),'--vnode',str(args.parent.parent))
-    replay('register','stream/size')
-    replay('unwind','register/release')
-    replay('hit','unwind/outer')
+    replay(args,'mount','vnode')
+    replay_tail(args)
+
+
+def replay(args,name,parent,*extra):
+    path = HERE/f'apfs_query_{name}_check.py'
+    subprocess.run([sys.executable,'-B','-u',str(path),'--kernel',str(args.kernel),
+                    '--parent',str(args.output/parent),'--output',str(args.output/name),*extra],check=True)
+
+
+def replay_tail(args):
+    root = args.output
+    replay(args,'cache','mount/queue')
+    replay(args,'stream','cache','--mount',str(root/'mount/queue'),'--vnode',str(args.parent.parent))
+    replay(args,'register','stream/size')
+    replay(args,'unwind','register/release')
+    replay(args,'hit','unwind/outer')
     for a in ACTORS:
         empty = memory(load(args.empty/f'{a}.json.gz')['blocks'])
         first = memory(load(root/'unwind/outer'/f'{a}.json.gz')['blocks'])

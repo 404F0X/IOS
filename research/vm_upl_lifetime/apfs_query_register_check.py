@@ -100,12 +100,14 @@ def handoff(args,words,lib):
         temporary = value(m,INNER+0x40)
         assert value(m,temporary)==NODE and value(m,INNER+0x68)==output.OUTPUT
         assert value(m,output.OUTPUT)==0
-        # The source vnode has v_data. Its reciprocal field was absent
-        # from the original source fixture, so supply it explicitly here.
         vnode = value(m,INNER+0x58)
-        assert value(m,vnode+0xe0)==INODE and value(m,INODE+0x20)==0
-        put(c,INODE+0x20,vnode)
-        c.update(source_backlink_from_caller=True)
+        assert value(m,vnode+0xe0)==INODE
+        if c.get('source_link_origin'):
+            assert value(m,INODE+0x20)==vnode and value(m,vnode+0x72,2)==25
+        else:
+            assert value(m,INODE+0x20)==0
+            put(c,INODE+0x20,vnode)
+            c.update(source_backlink_from_caller=True)
     pair,m = stage(out,'output',cases,words,lib,output_reference,OUTPUT)
     assert pair['target']['frame']['x'][19]==pair['C']['result']['value']==NODE
     assert value(m,temporary)==0 and value(m,output.OUTPUT)==VP and value(m,source.DEPTH,4)==1
@@ -129,7 +131,8 @@ def release(args,k,words,lib):
     assert value(m,output.OUTPUT)==VP and value(m,VP+0xe0)==NODE
     save(out/'checks.json',dict(stop=hex(CLEANUP),bucket=13,flags=[10,8],gate_bytes=value(m,STATS),
          output=hex(value(m,output.OUTPUT)),charged=value(m,data.ACCOUNT),thread_locks=0,
-         source_backlink_from_caller=True,native_zone_inventory=False))
+         source_backlink_from_caller=cases['C'].get('source_backlink_from_caller',False),
+         native_zone_inventory=False))
 
 
 if __name__=='__main__':

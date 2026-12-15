@@ -79,11 +79,15 @@ def mount_storage(args,actor,old):
     return joined
 
 
-def enqueue(args,k,lib):
-    folder = args.output/'object'
+def enqueue(args,k,lib,*,folder=None,mounted=None):
+    folder = folder or args.output/'object'
     cases = {a:load(folder/f'{a}-input.json.gz') for a in ACTORS}
     results = {a:load(folder/f'{a}.json.gz') for a in ACTORS}
-    mounted = {a:mount_storage(args,a,results[a]) for a in ACTORS}
+    if mounted is None:
+        mounted = {a:mount_storage(args,a,results[a]) for a in ACTORS}
+    else:
+        for a,c in cases.items():
+            c.update(mounted[a])
     target,own = mount.resume_inputs(args.parent,cases,results,mounted)
     state = ubc.State(**results['C']['state'])
     def reference(library,c):

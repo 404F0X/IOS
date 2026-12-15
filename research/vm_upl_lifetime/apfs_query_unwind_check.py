@@ -60,7 +60,7 @@ def cleanup(args,k,words):
     pair,m = outer.stage(out,'cleanup',cases,words,release.build(out),release.reference,
                          release.END,private_end=INNER,retired_stack=RETIRED,original=original)
     assert pair['C']['result']['returned'] and pair['target']['frame']['sp']==INNER
-    assert value(m,data.ACCOUNT)==value(before,data.ACCOUNT)-1024-95==536
+    assert value(m,data.ACCOUNT)==value(before,data.ACCOUNT)-1024-95==536+cases['C'].get('mount_charge',0)
     assert value(m,release.IO_BYTES)==value(before,release.IO_BYTES)-1024==80
     assert value(m,decode.STATS)==value(m,decode.STATS+8)==96
     assert value(m,decode.CACHE+6,2)==1 and value(m,FREE_RECORD)==data.RECORD
