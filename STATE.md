@@ -72,7 +72,7 @@
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新lock-regs分支库存539780词，表2577598访问/149518事件/13287个不同物理页，区域11区16375页。二次DT、CPU0及十核栈后20564B设备树、88条I/O范围；范围表216891词、SART、NVMe均通过。UAT回调5959词，四棵静态子树三处完整。组合配置入口与两种长度复制独立通过。证据Q/sptm-boot-region-transition-live/{lock-regs-io,dt-config-services}。
 - AP CPU6/pmap_data5988词已过，仍8727330缺IO表；XNU24972906词/source GENTER1+维护5/SPTM133词已闭合，594F8 mask0真实拒绝94A64。X28=10000000由I/O89F14自产mem_size，需8AC2C/8AC3C/8AC44恢复outer-frame回74FC4；新增74FC4..75084的49词C仅绑定/编译。750F8→8ED24原登记mask2仍待该真实main连接；证据sptm_xnu_startup.md、sptm_main_io_return.h。
-- VFS/APFS已从选名经VREG、UBC、pager、VM对象、挂载和名称首插返回APFS，二次查找引用1→2。三种老化场景通过，VT_APFS=25，vnode+E0与fsnode+20互指，停A709694。证据apfs_vnode_prepare.md、Q/sptm-boot-region-transition-live/apfs-vnode-link。下一接元数据分支X21/X27，仍缺原生分配、B-tree、完整挂载及外层槽连续传递。
+- VFS/APFS选名、VREG、UBC、pager、VM对象、挂载及名称写回已接入。查询后0/11/65539字节样本通过，独立流已登记到fsnode桶13，锁释放，X2输出槽取回同一vnode并读回v_data。证据apfs_vnode_prepare.md、Q/sptm-boot-region-transition-live/apfs-vnode-output。下一接A709528跟踪标志、源inode锁和回收；仍缺B-tree、原生分配、完整挂载和连续外层栈。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办

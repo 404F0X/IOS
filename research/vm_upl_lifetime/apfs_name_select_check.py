@@ -22,7 +22,7 @@ KERNEL = Path('../recovered-artifacts/firmware/build-21G93/kernel/kernelcache.re
 
 def build(out):
     libpath = out / 'prepare.so'
-    sources = ['apfs_vnode_prepare.c', 'object_lock.c', '../typed_heap/iomalloc_allocator.c']
+    sources = ['apfs_vnode_prepare.c', 'ubc_setsize.c', 'object_lock.c', '../typed_heap/iomalloc_allocator.c']
     subprocess.run(['gcc', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
                     '-shared', '-fPIC', *[str(HERE / f) for f in sources],
                     '-o', str(libpath)], check=True)
@@ -80,8 +80,10 @@ def value(cells, address, size=8):
     return int.from_bytes(bytes(cells[address + i] for i in range(size)), 'little')
 
 
-def compare_memory(t, g, private=None, *, stack_pcs=()):
+def compare_memory(t, g, private=None, *, stack_pcs=(), retired_lr=None):
     def visible(a):
+        if retired_lr is not None and retired_lr <= a < retired_lr+8:
+            return False
         return not private or not private[0] <= a < private[1]
 
     def beats(rows):

@@ -176,7 +176,7 @@ def main():
   targets.append(t)
  if a.targets_only:print([dict(name=c['name'],words=t['instructions'],stop=hex(t['stop']),strict=t['strict'])for c,t in zip(cases,targets)]);return
  co=out/a.reference_name;co.mkdir(exist_ok=True);so=co/'reference.so'
- build=subprocess.run(['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',*[str(HERE/(n+'.c'))for n in ['apfs_vnode_prepare','apfs_fsnode_initialize','object_lock']],str(HERE.parent/'typed_heap/iomalloc_allocator.c'),'-o',str(so)],capture_output=True,text=True)
+ build=subprocess.run(['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',*[str(HERE/(n+'.c'))for n in ['apfs_vnode_prepare','apfs_fsnode_initialize','object_lock','ubc_setsize']],str(HERE.parent/'typed_heap/iomalloc_allocator.c'),'-o',str(so)],capture_output=True,text=True)
  (co/'build.log').write_text(build.stdout+build.stderr);assert not build.returncode,build.stderr
  lib=C.CDLL(str(so.resolve()));lib.apfs_vnode_prepare_reference.argtypes=[C.POINTER(Bus),U,C.POINTER(U),U,U,C.c_uint,Invoke,C.c_void_p,C.POINTER(Result)]
  lib.apfs_fsnode_initialize_reference.argtypes=[C.POINTER(Bus),U,C.POINTER(U),U,C.c_uint,Invoke,C.c_void_p,C.POINTER(ctor.Result)]

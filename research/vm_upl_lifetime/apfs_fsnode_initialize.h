@@ -9,6 +9,9 @@ typedef struct {
 /* Actual A708E00 preallocation read and A708E0C..A708EEC postallocation
  * interior. X0 is caller-owned raw1A8 storage only for the POST entry.
  * Globals/lock groups remain explicit prior dependencies on the same Bus.
+ * For hash locks, 802D294 reaches the typed allocation view. 802D2BC
+ * consumes raw X0 storage and saved X19 group, X20 attributes. X30
+ * carries the outer return PC in this post-allocation C interface.
  * profile1 serializes LSE;2 declares PAuth inactive;4 opaque caller returns.
  * The end boundary is not completed vnode/inode creation. */
 int apfs_fsnode_initialize_reference(const mapper_bus*,mapper_word entry,

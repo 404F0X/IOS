@@ -20,6 +20,13 @@ typedef struct {
  * at 81A3F9C. Success here has stop=81A3FA0 and returned=0.
  * A70949C consumes the errno and SP+A0 vnode slot, tags and links the
  * vnode to X28, then stops at A709694 with value=vnode, returned=0.
+ * A79E6DC accepts raw attribute-key storage. A79E76C resumes a successful
+ * lookup with the result pair at SP and the saved caller's X19..X29.
+ * A709694 consumes that record after linking. A709750 resumes after
+ * attaching a data-stream xfield. Both paths update the UBC size before
+ * the fsnode registration lookup.
+ * A708C8C and A708DB0 expose the outer result pointer in value at their
+ * interior stops. A7090C4 saves X23 in the local result-pointer slot.
  * Profile7 is the inherited inactive-PAuth software
  * CPU ABI, not native authentication or allocation success.
  */

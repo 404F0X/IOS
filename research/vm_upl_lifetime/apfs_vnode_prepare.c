@@ -1,6 +1,7 @@
 /* 21G93 APFS source-inode producer. Native allocations retain their real ABI. */
 #include "apfs_vnode_prepare.h"
 #include "object_lock.h"
+#include "ubc_setsize.h"
 #include "../typed_heap/iomalloc_allocator.h"
 #include <setjmp.h>
 #include <string.h>
@@ -69,6 +70,67 @@ static void metadata(H*h,U volume,U objectid,U tree,U key,U filename,U out){
  pending(h,K(85ed574),K(8026c54),K(a79e6dc),15,a);
  (void)volume;(void)objectid;(void)tree;(void)key;
 }
+static void boundary(H *h,U pc){
+    stop(h,4,pc,pc,0);
+}
+
+/* Post-allocation A79E6DC. The key uses the attribute name, independently
+ * of the display name selected later from the source inode's xfields. */
+static void build_attribute_key(H *h){
+    U key=h->x[0], name=h->x[26], capacity=h->x[28];
+    if(!key)boundary(h,K(a79e778));
+    wr(h,K(a79e6e8),h->sp,8,h->x[19]);
+    add(h,K(a79e6f4),K(ae14de0),8,h->x[23]+0x19);
+    wr(h,K(a79e6fc),key,2,4);
+    wr(h,K(a79e700),key+8,8,h->x[25]);
+    U count=length(h,name);
+    if(count+1<capacity)boundary(h,K(8126004));
+    if(capacity){
+        U n=capacity-1;
+        if(n>=64)boundary(h,K(7fc0a74));
+        for(U i=0;i<n;){
+            unsigned size=n-i>=8 ? 8 : 1;
+            U data=rd(h,size==8 ? K(7fc0af8) : K(7fc0b10),name+i,size);
+            wr(h,size==8 ? K(7fc0afc) : K(7fc0b14),key+0x18+i,size,data);
+            i+=size;
+        }
+        wr(h,K(812602c),key+0x18+n,1,0);
+    }
+    wr(h,K(a79e714),key+0x14,2,capacity);
+    U kind=rd(h,K(a79e7f4),key,1);
+    if(kind!=4)boundary(h,K(a79e984));
+    U selector=rd(h,K(a79e9f0),K(a79eb44),4);
+    if(selector!=0xd4)boundary(h,K(a79e9fc));
+    U zone=rd(h,K(a79e804),K(ae14d28),8);
+    U args[8]={zone};
+    pending(h,K(a79e808),K(808de20),K(a79e80c),1,args);
+}
+
+/* A79E76C takes the completed query pair at SP. X19..X29 are the
+ * caller's saved registers, restored in the target's private epilogue. */
+static void attribute_result(H *h){
+    U out=rd(h,K(a79e76c),h->sp,8);
+    U found=rd(h,K(a79e76c),h->sp+8,8);
+    wr(h,K(a79e770),out,8,found);
+    U record=rd(h,K(a7092b4),h->x[29]-0x68,8);
+    U caller_sp=h->sp+0x70;
+    if(record){
+        U flags=rd(h,K(a7092c4),record+0x10,4);
+        if(flags&4)boundary(h,K(a709378));
+        wr(h,K(a7092cc),caller_sp+0x3c,4,h->x[24]);
+        if(flags&2){
+            U bits=rd(h,K(a709380),h->x[28]+0x98,8);
+            wr(h,K(a709388),h->x[28]+0x98,8,bits|UINT64_C(0x2000000000));
+        }else if(!(flags&1))boundary(h,K(a7092d8));
+    }else{
+        wr(h,K(a70935c),caller_sp+0x3c,4,h->x[24]);
+        if(!(uint32_t)h->x[21])boundary(h,K(a7094dc));
+        if(rd(h,K(a70936c),caller_sp+0x3c,4)&4)boundary(h,K(a7094dc));
+    }
+    h->r->value=record;
+    h->r->stop=K(a70938c);
+}
+
 /* A70938C, after the metadata decision. The descriptor length includes
  * the terminator. A short first name stops the scan even if more follow. */
 static void select_resource_name(H *h){
@@ -185,8 +247,123 @@ static void link_resource_vnode(H *h){
     h->r->stop=K(a709694);
 }
 
+static void set_resource_size(H *h,U size,U ret){
+    ubc_setsize_result child;
+    ubc_setsize_reference(h->b,h->x[26],size,ret,h->profile,&child);
+    h->r->reads+=child.reads;
+    h->r->writes+=child.writes;
+    if(child.status || !child.returned){
+        h->r->pending=child.pending;
+        stop(h,child.status ? child.status : 4,child.stop,child.missing,child.width);
+    }
+}
+
+static void register_resource(H *h){
+    U inode=h->x[25], node=h->x[28];
+    if(rd(h,K(a7098b0),inode+0x9e,1)&1){
+        U bits=rd(h,K(a7098b8),node+0x98,8);
+        wr(h,K(a7098c0),node+0x98,8,bits|UINT64_C(0x1000000000000));
+        U args[8]={h->x[20]};
+        pending(h,K(a7098c8),K(a7cc3c8),K(a7098cc),1,args);
+    }
+    (void)rd(h,K(a7098ec),h->sp+0x80,8);
+    if(rd(h,K(a79be54),node+0x18,8))boundary(h,K(a79c030));
+    U volume_id=rd(h,K(a79be5c),node+0x28,4);
+    if(!volume_id)boundary(h,K(a79c07c));
+    U id=rd(h,K(a79be68),node+8,4);
+    U mask=rd(h,K(a79be74),K(ae14d44),4);
+    h->r->value=(uint32_t)(id+volume_id)&mask;
+    h->r->node=node;
+    h->r->stop=K(a79be7c);
+}
+
+static void resource_data(H *h){
+    U *x=h->x, record=x[27], node=x[28], sp=h->sp;
+    if((uint32_t)x[21] && !record){
+        U args[8]={x[20],x[25],node,0};
+        pending(h,K(a7096ac),K(a7078b8),K(a7096b0),15,args);
+    }
+    U options=rd(h,K(a709700),sp+0x3c,4);
+    U create=rd(h,K(a709708),sp+0x4c,4);
+    x[22]=(options>>1)&create&1;
+    if(rd(h,K(a709710),node+0x9c,1)&0x20){
+        U size=rd(h,K(a709864),record+0x16,2);
+        set_resource_size(h,size,K(a709870));
+        register_resource(h);
+        return;
+    }
+    U offset=rd(h,K(a709718),record+0x14,2);
+    U data=record+offset+0x18;
+    U stream[4];
+    for(unsigned j=0;j<4;j++)
+        stream[j]=rd(h,j<2 ? K(a709720) : K(a709724),data+j*8,8);
+    for(unsigned j=0;j<4;j++)wr(h,K(a709728),sp+0xc0+j*8,8,stream[j]);
+    U first=rd(h,K(a70972c),data+32,8);
+    U last=rd(h,K(a70972c),data+40,8);
+    pair(h,K(a709730),sp+0xe0,first,last);
+    U args[8]={node+0x148,8,0x20,sp+0xc8,0x28};
+    pending(h,K(a70974c),K(a816844),K(a709750),31,args);
+}
+
+static void stream_attached(H *h){
+    if((uint32_t)h->x[0])boundary(h,K(a709754));
+    U node=h->x[28];
+    wr(h,K(a70987c),node+8,8,h->x[19]);
+    U stream_id=rd(h,K(a709880),h->sp+0xc0,8);
+    U size=rd(h,K(a709880),h->sp+0xc8,8);
+    wr(h,K(a709884),node+0x40,8,stream_id);
+    wr(h,K(a709888),node+0xe0,8,size);
+    wr(h,K(a70988c),node+0xf8,8,size);
+    set_resource_size(h,size,K(a709898));
+    if(rd(h,K(a709898),h->x[25]+0x9a,1)&2){
+        U bits=rd(h,K(a7098a0),node+0x98,8);
+        wr(h,K(a7098a8),node+0x98,8,bits|0x20000);
+    }
+    wr(h,K(a7098ac),h->sp+0xb8,8,0);
+    register_resource(h);
+}
+
+static void outer_start(H *h){
+    U sp=h->sp-0xa0;
+    wr(h,K(a708cb4),sp+0x20,4,h->x[4]);
+    pair(h,K(a708cc8),sp+0x28,0,0);
+    wr(h,K(a708ccc),h->x[2],8,0);
+    wr(h,K(a708cd0),sp+0x38,8,0);
+    h->r->value=h->x[2];
+    h->r->stop=K(a708cd4);
+}
+
+/* The outer caller passes the result pointer in X6, distinct from X3
+ * (the constructed fsnode) and X4 (the empty vnode). */
+static void outer_call(H *h){
+    U sp=h->sp;
+    wr(h,K(a708db0),sp+0x27,1,0);
+    pair(h,K(a708db4),sp+8,h->x[20],h->x[28]);
+    U flags=rd(h,K(a708dc0),sp+0x20,4);
+    wr(h,K(a708dc4),sp,4,flags);
+    U workspace=sp-0x210;
+    wr(h,K(a70908c),workspace+0x80,8,h->x[23]);
+    (void)rd(h,K(a709098),sp+0x10,8);
+    wr(h,K(a7090a0),workspace+0x198,8,0);
+    zero(h,K(a7090a8),workspace+0x170,32);
+    zero(h,K(a7090ac),workspace+0x150,32);
+    h->r->value=h->x[19];
+    h->r->stop=K(a7090b4);
+}
+
 static void run(H*h,U entry){
  U*s=h->x;
+ if(entry==K(a708c8c)){outer_start(h);return;}
+ if(entry==K(a708db0)){outer_call(h);return;}
+ if(entry==K(a7090c4)){
+  wr(h,entry,h->sp+0x68,8,s[23]);
+  h->r->stop=K(a7090c8);
+  return;
+ }
+ if(entry==K(a79e6dc)){build_attribute_key(h);return;}
+ if(entry==K(a79e76c)){attribute_result(h);return;}
+ if(entry==K(a709694)){resource_data(h);return;}
+ if(entry==K(a709750)){stream_attached(h);return;}
  if(entry==K(a70949c)){link_resource_vnode(h);return;}
  if(entry==K(81a9158)){publish_vnode(h);return;}
  if(entry==K(a70938c)){select_resource_name(h);return;}

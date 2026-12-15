@@ -21,15 +21,23 @@ static void callee(H*h,U pc,U target,U a,U b,U c,unsigned mask){callee_return(h,
 static void refgroup(H*h,U pc,U group){
  U previous=add(h,pc,group,4,1);
  if((uint32_t)(previous+UINT32_C(0xf0000001))<=UINT32_C(0xf0000001))
-  callee(h,pc==K(802d390)?K(802d3b0):K(802bc4c),K(8738138),group,0,0,1);
+  callee(h,pc==K(802bc2c) ? K(802bc4c) : pc==K(802d30c) ? K(802d330) : K(802d3b0),
+         K(8738138),group,0,0,1);
+}
+/* lck_rw_init and lck_rw_alloc_init have the same store sequence. */
+static void rwinit_at(H*h,U pc,U address,U group,U attr){
+ U bits=rd(h,pc,attr?attr:K(79d1cc0),4);
+ U tag=rd(h,pc+0x18,K(700da10),8);
+ wr(h,pc+0x1c,address,8,tag);
+ wr(h,pc+0x20,address+8,2,0);
+ wr(h,pc+0x24,address+0xa,2,0x42^((bits>>15)&2));
+ wr(h,pc+0x28,address+0xc,4,0);
+ (void)add(h,pc+0x34,group+0x14,4,1);
+ U flags=rd(h,pc+0x38,group+4,4);
+ if(flags>>31)refgroup(h,pc+0x40,group);
 }
 static void rwinit(H*h,U address,U group,U attr){
- U bits=rd(h,K(802d350),attr?attr:K(79d1cc0),4);
- U tag=rd(h,K(802d368),K(700da10),8);
- wr(h,K(802d36c),address,8,tag);wr(h,K(802d370),address+8,2,0);
- wr(h,K(802d374),address+0xa,2,0x42^((bits>>15)&2));wr(h,K(802d378),address+0xc,4,0);
- (void)add(h,K(802d384),group+0x14,4,1);
- U flags=rd(h,K(802d388),group+4,4);if(flags>>31)refgroup(h,K(802d390),group);
+ rwinit_at(h,K(802d350),address,group,attr);
 }
 static void mtxinit(H*h,U address,U group){
  U bits=rd(h,K(802bc08),group+4,4);
@@ -38,6 +46,18 @@ static void mtxinit(H*h,U address,U group){
  U flags=rd(h,K(802bc24),group+4,4);if(flags>>31)refgroup(h,K(802bc2c),group);
 }
 static void run(H*h,U entry,const U x[31]){
+ if(entry==K(802d294)){
+  (void)rd(h,K(802760c),K(7ad6fe0),8);
+  (void)rd(h,K(802760c),K(7ad6fe8),8);
+  stop(h,4,K(8027614),K(8027614),0);
+ }
+ if(entry==K(802d2bc)){
+  rwinit_at(h,K(802d2cc),x[0],x[19],x[20]);
+  h->r->value=x[0];
+  h->r->stop=x[30];
+  h->r->returned=1;
+  return;
+ }
  if(entry==K(a708e00)){
   U zone=rd(h,K(a708e04),K(ae14d20),8),z=rd(h,K(808de24),zone,8),stats=rd(h,K(808de24),zone+8,8);
   callee_return(h,K(808de30),K(8088eb0),K(a708e0c),z,stats,0,7);return;
