@@ -12,8 +12,14 @@ typedef struct {
  * scratch pointer at SP+78, A709834 releases the type-4 record in X27.
  * A79E73C releases the query key (x27, size x24, name length x23),
  * preserving x0 and selecting publication or the error epilogue.
- * Also accepts the actual function entries A79DAB8, 85ED510, 85ED578 and
- * 80271B4 with their native X0..X2 arguments and X30 return address.
+ * Also accepts the actual function entries A79DAB8, 85ECED0, 85ED510,
+ * 85ED578 and 80271B4 with native X0..X2 and X30 return address.
+ * 85ECED0 releases a typed temporary gate (X0=release view, X1=gate),
+ * including the zone/stats/metadata checks and small-zone magazine free.
+ * The release view 7F6D9B0 may share zone 203 and stats with allocation
+ * view 7F6D970. The caller has already destroyed the gate and released
+ * its owning thread. Return at A79C2D4 precedes the caller's byte counter
+ * decrement; this function neither repeats that prefix nor runs the caller.
  * Private software frames/PAC are excluded; persistent accesses retain
  * their exact PCs. Missing slab/heap/CPU state stops strictly, preserving
  * every preceding accounting write and zero. DC ZVA has no implicit CPU.

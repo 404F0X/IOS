@@ -43,8 +43,13 @@ int apfs_outer_lookup_reference(const mapper_bus *,const mapper_word x[31],
  * A742774 and A742D58 take the active APFS frame SP.
  * A bucket miss returns the pending inode read. A null result with an
  * empty vnode enters vnode_put and stops at its internal locked call.
- * The published object replaces
- * the same temporary list node after vnode initialization. */
+ * The published object replaces the same temporary list node after vnode
+ * initialization. A742CBC takes the active lookup SP and unregisters that
+ * temporary node, returning its ordinary unowned gate to the raw typed-free
+ * boundary (pending X0=7F6D9B0, X1=gate, LR=A79C2D4).
+ * Resume A79C2D4 with the unlink SP (lookup SP-0x50), X19=temporary node,
+ * X21=bucket index and preserved X23. Its actual register-save slots restore
+ * the lookup caller before the bucket unlock and A742CC4..A742E4C return. */
 int apfs_source_lookup_reference(const mapper_bus *,mapper_word entry,
     const mapper_word x[31],mapper_word sp,unsigned profile,apfs_hash_lookup_result *);
 #endif

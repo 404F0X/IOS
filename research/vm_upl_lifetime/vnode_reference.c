@@ -64,6 +64,16 @@ static void getwithref(S*s,U node){
  U token=get(s,K(81a512c),th+0x4a0,4),old=cas(s,K(81a5134),UINT64_C(0x88a2fedf),node+8,token,0,4);
  if(old!=token)unlock(s,node,th,old,K(81a5174));
 }
+static void drop_and_unlock(S*s,U node){
+ U holds=add32(s,K(819e1d8),UINT64_C(0xb8290114),node+0xb4,UINT32_MAX);
+ s->r->holds=(uint32_t)(holds-1);
+ if((int32_t)holds<=0)boundary(s,K(819e490));
+ U level=get(s,K(819e1e8),K(abed448),4);
+ if(level&&holds==1&&(get(s,K(819e1f8),node+0x57,1)&1)&&(get(s,K(819e200),node+0x58,2)&16))boundary(s,K(819e234));
+ U th=thread(s,K(819e20c),UINT64_C(0xd538d081));
+ U token=get(s,K(819e264),th+0x4a0,4),old=cas(s,K(819e26c),UINT64_C(0x88a2fd1f),node+8,token,0,4);
+ if(old!=token)unlock(s,node,th,old,K(819e35c));
+}
 static void put_pager(S*s,U node){
  U th;acquire(s,node,1,&th);
  U holds=add32(s,K(81a8fc4),UINT64_C(0xb8290108),node+0xb4,1);
@@ -77,13 +87,7 @@ static void put_pager(S*s,U node){
  s->r->iocount=(uint32_t)(count-1);put(s,K(819e67c),node+0x64,4,s->r->iocount);
  U flags=get(s,K(819e680),node+0x58,2);
  if((flags&3)&&(uint32_t)count<=2)boundary(s,K(819e748));
- holds=add32(s,K(819e1d8),UINT64_C(0xb8290114),node+0xb4,UINT32_MAX);s->r->holds=(uint32_t)(holds-1);
- if((int32_t)holds<=0)boundary(s,K(819e490));
- U level=get(s,K(819e1e8),K(abed448),4);
- if(level&&holds==1&&(get(s,K(819e1f8),node+0x57,1)&1)&&(get(s,K(819e200),node+0x58,2)&16))boundary(s,K(819e234));
- th=thread(s,K(819e20c),UINT64_C(0xd538d081));
- U token=get(s,K(819e264),th+0x4a0,4),old=cas(s,K(819e26c),UINT64_C(0x88a2fd1f),node+8,token,0,4);
- if(old!=token)unlock(s,node,th,old,K(819e35c));
+ drop_and_unlock(s,node);
 }
 int vfs_vnode_reference(const mapper_bus*b,U entry,U vnode,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,vfs_vnode_reference_result*r){
  if(!r)return 4;
@@ -92,6 +96,7 @@ int vfs_vnode_reference(const mapper_bus*b,U entry,U vnode,U ret,unsigned profil
  U value=0;
  if(entry==K(81a50d4))getwithref(&s,vnode);
  else if(entry==K(81a8f78))put_pager(&s,vnode);
+ else if(entry==K(819e1b4))drop_and_unlock(&s,vnode);
  else if(entry==K(8090af4))value=current_context(&s);
  else boundary(&s,entry);
  r->value=value;r->stop=ret;r->returned=1;return 0;

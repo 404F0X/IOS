@@ -14,4 +14,8 @@
  */
 int apfs_empty_vnode_reference(const mapper_bus *,const mapper_word x[31],
     mapper_word sp,unsigned profile,apfs_release_result *);
+/* 819E554, locked last-I/O-reference path entered from 81A1B88 with
+ * W1=0. Completes the caller's drop and unlock before A742CBC. */
+int apfs_empty_put_reference(const mapper_bus *,const mapper_word x[31],
+    unsigned profile,apfs_release_result *);
 #endif

@@ -159,6 +159,24 @@ static void record(H*h,U p,U ret){
     kfree(h,K(7f70b70)|1,p,size,ret);
     memset(&h->out->pending,0,sizeof(h->out->pending));
 }
+/* Typed temporary-gate free. The allocation and release descriptors are
+ * distinct views of the same zone/stats; read the release view itself.
+ * The wrapper checks the view even when the pointer is null. */
+static void gate(H*h,U view,U p,U ret){
+    U zone=rd(h,K(85eced4),view,8);
+    if(zone){
+        U a[4]={view,p,0,0};upl_context_free_result child;
+        pending(h,K(85ecedc),K(808d6a0),ret,3,view,p,0,0);
+        upl_context_free_reference_cpu(h->bus,K(808d6a0),a,ret,h->cpu,
+            NULL,NULL,&child);
+        merge(h,&child);
+    }else{
+        U size=rd(h,K(85ecee0),view+0x2c,4)&UINT64_C(0xffffff);
+        pending(h,K(85ecef0),K(80271b4),ret,7,K(7a93b10),p,size,0);
+        kfree(h,K(7a93b10),p,size,ret);
+        memset(&h->out->pending,0,sizeof(h->out->pending));
+    }
+}
 int apfs_release_reference(const mapper_bus*bus,U entry,const U x[31],U sp,
     unsigned profile,const upl_context_free_cpu*cpu,apfs_release_result*out){
     if(!out)return 4;
@@ -182,6 +200,7 @@ int apfs_release_reference(const mapper_bus*bus,U entry,const U x[31],U sp,
     }else if(entry==K(a709834)){
         record(&h,x[27],K(a709840));ret=K(a709840);
     }else if(entry==K(a79dab8))record(&h,x[0],ret);
+    else if(entry==K(85eced0))gate(&h,x[0],x[1],ret);
     else if(entry==K(85ed510))scratch(&h,x[0],x[1]);
     else if(entry==K(85ed578))kfree(&h,x[0]|1,x[1],x[2],ret);
     else if(entry==K(80271b4))kfree(&h,x[0],x[1],x[2],ret);

@@ -52,11 +52,11 @@ static void pending(Host *h,U pc,U target,U ret,U mask,const U args[8]) {
                               .defined_argument_mask=mask};
     memcpy(call->arguments,args,sizeof(call->arguments));
 }
-static U context(Host *h) {
+static U vnode_call(Host *h,U pc,U target,U vnode) {
     vfs_vnode_reference_result child;
-    U args[8]={0};
-    pending(h,K(81a3670),K(8090af4),K(81a3674),0,args);
-    vfs_vnode_reference(h->bus,K(8090af4),0,K(81a3674),1,NULL,NULL,&child);
+    U args[8]={vnode,1};
+    pending(h,pc,target,pc+4,target==K(819e1b4)?3:0,args);
+    vfs_vnode_reference(h->bus,target,vnode,pc+4,1,NULL,NULL,&child);
     h->out->reads+=child.reads;
     h->out->writes+=child.writes;
     h->out->actions+=child.actions;
@@ -67,23 +67,23 @@ static U context(Host *h) {
     memset(&h->out->pending,0,sizeof(h->out->pending));
     return child.value;
 }
-static void list_lock(Host *h,U th) {
-    U depth=read_word(h,K(81a36bc),th+0x1a8,4);
-    write_word(h,K(81a36c4),th+0x1a8,4,(uint32_t)(depth+1));
+static void list_lock(Host *h,U th,U depth_pc,U load_pc,U wait_pc) {
+    U depth=read_word(h,depth_pc,th+0x1a8,4);
+    write_word(h,depth_pc+8,th+0x1a8,4,(uint32_t)(depth+1));
     U lock=K(abec9f8);
-    if(read_word(h,K(81a36c8),lock,8)) {
+    if(read_word(h,load_pc,lock,8)) {
         /* WFE is the first unsupported architectural operation. */
-        stop(h,3,K(81a39e8),UINT64_C(0xd503205f),0);
+        stop(h,3,wait_pc,UINT64_C(0xd503205f),0);
     }
-    U owner=read_word(h,K(81a36d0),lock,8);
-    write_word(h,K(81a36d0),lock,8,owner ? owner : th);
+    U owner=read_word(h,load_pc+8,lock,8);
+    write_word(h,load_pc+8,lock,8,owner ? owner : th);
     if(owner) {
         U args[8]={lock,th,K(79d1d10)};
-        pending(h,K(81a39fc),K(802f9cc),K(81a3a00),7,args);
+        pending(h,wait_pc+0x14,K(802f9cc),wait_pc+0x18,7,args);
         boundary(h,K(802f9cc));
     }
 }
-static void list_unlock(Host *h) {
+static void list_unlock(Host *h,U ret) {
     write_word(h,K(802fb90),K(abec9f8),8,0);
     U th=mrs(h,K(802fb94),UINT64_C(0xd538d088));
     U depth=read_word(h,K(802fb98),th+0x1a8,4);
@@ -98,7 +98,7 @@ static void list_unlock(Host *h) {
         U cpu=read_word(h,K(802fbac),th+0x1a0,8);
         if(read_word(h,K(802fbb0),cpu+0x44,1)&4) {
             U args[8]={0};
-            pending(h,K(802fbcc),K(815e44c),K(81a3dc0),0,args);
+            pending(h,K(802fbcc),K(815e44c),ret,0,args);
             boundary(h,K(815e44c));
         }
     }
@@ -182,12 +182,12 @@ static void run(Host *h,U sp) {
     write_word(h,K(81a9140),slot,8,0);
     U vnode=read_word(h,K(81a353c),slot,8);
     if(vnode)boundary(h,K(81a3544));
-    U ctx=context(h);
+    U ctx=vnode_call(h,K(81a3670),K(8090af4),0);
     U process=read_word(h,K(81a3674),ctx+0x18,8);
     if(!process)(void)read_word(h,K(81a4a14),K(7ad6100),8);
     U disabled=read_word(h,K(81a3694),K(abed448),4);
     U th=mrs(h,K(81a36a8),UINT64_C(0xd538d098));
-    list_lock(h,th);
+    list_lock(h,th,K(81a36bc),K(81a36c8),K(81a39e8));
     U calls=read_word(h,K(81a36e0),K(ab86a28),8);
     write_word(h,K(81a36e8),K(ab86a28),8,calls+1);
     int32_t desired=(int32_t)read_word(h,K(81a3708),K(aba0e84),4);
@@ -215,10 +215,100 @@ static void run(Host *h,U sp) {
         int64_t desired_target=(int32_t)read_word(h,K(81a3d78),K(ab86a20),4);
         if((int64_t)count>=desired_target)boundary(h,K(81a3d84));
     }
-    list_unlock(h);
+    list_unlock(h,K(81a3dc0));
     U vp=allocate(h);
     initialize_empty(h,vp,th,slot);
 }
+/* vnode_lock_convert changes the spin owner to an ordinary mutex owner
+ * before the final iocount is dropped. The pending-work list is empty. */
+static void convert_lock(Host *h,U vp) {
+    U lock=read_word(h,K(802cc24),vp+8,8);
+    U th=mrs(h,K(802cc28),UINT64_C(0xd538d081));
+    U token=read_word(h,K(802cc2c),th+0x4a0,4);
+    if((lock&0xfffffff)!=token)boundary(h,K(802cc88));
+    if(!(lock&0x20000000))return;
+    write_word(h,K(802cc4c),vp+8,4,lock&0xcfffffff);
+    U depth=read_word(h,K(802cc50),th+0x1a8,4);
+    if(!depth)boundary(h,K(802cc7c));
+    write_word(h,K(802cc5c),th+0x1a8,4,depth-1);
+    if(depth==1) {
+        U cpu=read_word(h,K(802cc64),th+0x1a0,8);
+        if(read_word(h,K(802cc68),cpu+0x44,1)&4)boundary(h,K(802cc80));
+    }
+    th=mrs(h,K(807f06c),UINT64_C(0xd538d088));
+    U work=read_word(h,K(807f070),th+0x38,8);
+    (void)read_word(h,K(807f074),th+0x514,1);
+    write_word(h,K(807f078),th+0x38,8,0);
+    write_word(h,K(807f07c),th+0x514,1,0);
+    if(work)boundary(h,K(807f084));
+}
+
+static void enqueue_dead(Host *h,U vp) {
+    if(read_word(h,K(819f2fc),vp+0x18,8)!=0xdeadb)return;
+    (void)mrs(h,K(819f32c),UINT64_C(0xd538d095));
+    if(read_word(h,K(819f340),vp+0x60,4) || read_word(h,K(819f348),vp+0x64,4))return;
+    U flags=read_word(h,K(819f350),vp+0x58,2);
+    if(flags&4)return;
+    if((flags&0x10) && (read_word(h,K(819f35c),vp+0x80,8) ||
+                        read_word(h,K(819f364),vp+0x88,8)))boundary(h,K(819f36c));
+    U th=mrs(h,K(819f414),UINT64_C(0xd538d081));
+    list_lock(h,th,K(819f418),K(819f42c),K(819f690));
+    if(!(read_word(h,K(819f440),vp+0x58,2)&0x10))boundary(h,K(819f448));
+    if(read_word(h,K(819f6b0),vp+0x57,1)&1)boundary(h,K(819f6f4));
+    U head=K(ab86a58);
+    U first=read_word(h,K(819f6c4),head,8);
+    U backlink=first?first+0x18:head+8;
+    if(first && read_word(h,K(819f6d0),backlink,8)!=head)boundary(h,K(819f7c4));
+    write_word(h,K(819f6dc),vp+0x10,8,first);
+    write_word(h,K(819f6e0),backlink,8,vp+0x10);
+    write_word(h,K(819f6e4),head,8,vp);
+    write_word(h,K(819f6e8),vp+0x18,8,head);
+    U list_flags=read_word(h,K(819f6ec),vp+0x50,4);
+    write_word(h,K(819f724),vp+0x50,4,list_flags|2);
+    U count=read_word(h,K(819f72c),K(ab86b00),8);
+    write_word(h,K(819f734),K(ab86b00),8,count+1);
+    U wanted=read_word(h,K(819f73c),K(ab86ad0),4);
+    if(wanted)write_word(h,K(819f748),K(ab86ad0),4,wanted-1);
+    if(read_word(h,wanted?K(819f750):K(819f780),vp+0x57,1)&1)boundary(h,K(819f758));
+    list_unlock(h,K(819f794));
+    if(wanted) {
+        U args[8]={K(ab86ad0),1,0};
+        pending(h,K(819f7c0),K(8047c54),K(81a1b8c),7,args);
+        boundary(h,K(8047c54));
+    }
+}
+
+int apfs_empty_put_reference(const mapper_bus *bus,const U x[31],unsigned profile,
+                             apfs_release_result *out) {
+    if(!out)return 4;
+    memset(out,0,sizeof(*out));
+    Host h={.bus=bus,.out=out};
+    if(setjmp(h.escape))return (int)out->status;
+    if(!x || x[1] || x[30]!=K(81a1b8c))boundary(&h,K(819e554));
+    if(profile!=7)stop(&h,3,K(819e554),profile,0);
+    U vp=x[0];
+    (void)vnode_call(&h,K(819e57c),K(8090af4),0);
+    U count=read_word(&h,K(819e584),vp+0x64,4);
+    if((int32_t)count<1)boundary(&h,K(819e800));
+    (void)mrs(&h,K(819e59c),UINT64_C(0xd538d097));
+    U use=read_word(&h,K(819e5a0),vp+0x60,4);
+    if((int32_t)use>0 || count>1)boundary(&h,K(819e678));
+    U flags=read_word(&h,K(819e5b0),vp+0x58,2);
+    write_word(&h,K(819e5bc),vp+0x58,2,flags&~UINT64_C(0x80));
+    if((flags&0x90)==0x80)boundary(&h,K(819e5c8));
+    convert_lock(&h,vp);
+    if((read_word(&h,K(819e6b8),vp+0x58,2)&0x34)==0x20)boundary(&h,K(819e774));
+    count=read_word(&h,K(819e788),vp+0x64,4);
+    if((int32_t)count<=0)boundary(&h,K(819e820));
+    write_word(&h,K(819e798),vp+0x64,4,count-1);
+    if((read_word(&h,K(819e79c),vp+0x58,2)&3) && count<=2)boundary(&h,K(819e7b0));
+    enqueue_dead(&h,vp);
+    (void)vnode_call(&h,K(81a1b94),K(819e1b4),vp);
+    out->returned=1;
+    out->stop=K(a742cbc);
+    return 0;
+}
+
 int apfs_empty_vnode_reference(const mapper_bus *bus,const U x[31],U sp,
                                unsigned profile,apfs_release_result *out) {
     if(!out)return 4;

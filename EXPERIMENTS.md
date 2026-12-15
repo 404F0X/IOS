@@ -2265,3 +2265,5 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 - 已接入 912 字节临时区的实际分配和释放，原槽 1024/1024，I/O 和树引用归零。下一实验复用同侧分配返回，将叶页中间记录换为下一对象，预期仍定位索引 1，跳过 type 3 解码，释放临时区并由 A79D804 写 ENOENT，APFS 回到 9304。若得到任何 inode 或下一对象被解码则排除此模型。
 - 缺失对照返回空 inode、errno 2，未创建节点，APFS 回到 9304。继续从 A742774 追踪调用方，预期剩余的空 vnode 从 X22 传给 81A1B24，持有计数加一后进入 vnode_put_internal_locked 形态的 819E554；此时临时哈希节点仍在桶内。
 - 缺失回放 A742774→819E554 共 49 条指令通过。空 vnode 持有数升至 1，iocount 仍为 1，临时节点在桶中。两条路径加名称表缺项对照共 31 段 7628 条指令、3695 次对照访问。原 ResourceFork 的分配、树选择、下降、查找、读取、返回六个 C 入口对照旧现场通过。下一接 819E554 与 A79C178，再将新普通 inode 与命名流共用树和分配库存。
+- 从 apfs-inode-stock/absent/put 恢复 819E554。沿用此空 vnode 对应的 apfs-empty-stock/before 的同侧队列和线程元数据。预期 819F6B0 头插到 vnode_dead_list，计数 0→1，819E1B4 解除临时 hold，A742CBC 前 iocount、锁和线程深度归零；随后 A79C178 摘除临时节点，归还 32 字节 gate 后 APFS 为 9272，外层返回 ENOENT。对照首个不符的访问或停点。
+- ENOENT 回收从 819E554 到 A708EEC 通过，4 段 688 条指令、185 次对照访问。失效队列 0→1、iocount/hold 归零，桶 13 清空，gate 先归还 zone 203 再扣 APFS 32 字节至 9272。外层 X0=2，锁计数归零。证据 apfs-inode-miss/{recycle,unlink,free,return}/checks.json。

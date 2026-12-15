@@ -621,6 +621,133 @@ static void source_replace(Host *h,const U x[31],U sp) {
     source_return(h,sp,rd(h,K(a742e2c),x[29]-0xe4,4));
 }
 
+/* lck_rw_gate_destroy's ordinary, unowned gate. Its private stack is ABI
+ * storage; the gate interlock and the thread preemption depth are visible. */
+static void destroy_source_gate(Host *h,U gate) {
+    U flags=rd(h,K(80316fc),gate+0x10,4);
+    if((flags&0x60000)!=0x60000)boundary(h,K(803173c));
+    U owner=rd(h,K(803170c),gate,8);
+    if((owner>>2)==UINT64_C(0x37ab6fbbf7ab6fbb))boundary(h,K(8031744));
+    if(flags&0x10000)boundary(h,K(8031748));
+    U thread=0;
+    if(!h->bus->action || !h->bus->action(h->bus->opaque,MAPPER_MRS,
+        K(8031764),UINT64_C(0xd538d094),&thread))
+        stop(h,3,K(8031764),UINT64_C(0xd538d094),0);
+    h->out->actions++;
+    uint32_t depth=rd(h,K(8031768),thread+0x1a8,4);
+    wr(h,K(8031770),thread+0x1a8,4,depth+1u);
+    U interlock=rd(h,K(8031774),gate,4);
+    if(interlock&1)boundary(h,K(80317f8));
+    interlock=rd(h,K(8031780),gate,4);
+    wr(h,K(8031780),gate,4,interlock|1);
+    if(interlock&1)boundary(h,K(80317fc));
+    owner=rd(h,K(8031788),gate,8);
+    if(owner&~UINT64_C(3))boundary(h,K(8031824));
+    if(owner&2)boundary(h,K(803182c));
+    flags=rd(h,K(8031798),gate+0x10,4);
+    wr(h,K(80317a4),gate+0x10,2,(flags-1)&0xffff);
+    wr(h,K(80317b8),gate,8,UINT64_C(0xdeadbeefdeadbeed));
+    interlock=rd(h,K(80317c0),gate,4);
+    wr(h,K(80317c0),gate,4,interlock&~UINT64_C(1));
+    depth=rd(h,K(80317c4),thread+0x1a8,4);
+    if(!depth)boundary(h,K(8031818));
+    wr(h,K(80317d0),thread+0x1a8,4,depth-1u);
+    if(depth==1){
+        U processor=rd(h,K(80317d8),thread+0x1a0,8);
+        if(rd(h,K(80317dc),processor+0x44,1)&4)boundary(h,K(815e44c));
+    }
+}
+
+/* Return from A79C178, whose final branch releases the bucket lock after
+ * restoring the APFS caller's registers. SP here is the unlink frame. */
+static void source_unlink_return(Host *h,U sp,U index,U active23) {
+    U lock=vector_lock(h,index,K(a79c2e8));
+    U parent_fp=rd(h,K(a79c2f0),sp+0x40,8);
+    U ret=rd(h,K(a79c2f0),sp+0x48,8);
+    (void)rd(h,K(a79c2f4),sp+0x30,8);
+    U name=rd(h,K(a79c2f4),sp+0x38,8);
+    (void)rd(h,K(a79c2f8),sp+0x20,8);
+    U inode=rd(h,K(a79c2f8),sp+0x28,8);
+    unlock_exclusive(h,lock);
+    if(ret!=K(a742cc4))boundary(h,ret);
+    if(inode)boundary(h,K(a742cc8));
+    U source_sp=sp+0x50;
+    if((uint32_t)active23)boundary(h,K(a742cdc));
+    if(name==source_sp+0xa0 && rd(h,K(a742e0c),source_sp+0xb8,8))
+        boundary(h,K(a742e14));
+    source_return(h,source_sp,rd(h,K(a742e2c),parent_fp-0xe4,4));
+}
+
+static void source_unlink_after_free(Host *h,const U x[31],U sp) {
+    U used=rd(h,K(a79c2e0),K(ae14de0),8);
+    wr(h,K(a79c2e0),K(ae14de0),8,used-32);
+    wr(h,K(a79c2e4),x[19]+0x30,8,0);
+    source_unlink_return(h,sp,x[21],x[23]);
+}
+
+/* A742CBC unregisters the stack-resident temporary entry even when the
+ * inode read failed. Storage release is a raw typed-allocator boundary. */
+static void source_unlink(Host *h,const U x[31],U source_sp) {
+    U sp=source_sp-0x50,node=source_sp+0x68;
+    pair_store(h,K(a79c180),sp+0x20,x[22],x[21]);
+    pair_store(h,K(a79c184),sp+0x30,x[20],x[19]);
+    pair_store(h,K(a79c188),sp+0x40,x[29],K(a742cc4));
+    U id=rd(h,K(a79c194),node+8,8);
+    U flags=rd(h,K(a79c198),node+0x2c,1);
+    if(!(flags&0x20) && rd(h,K(a79c1a0),node,1)==3 &&
+       (rd(h,K(a79c1ac),node+0x98,4)&0x01000001) &&
+       !rd(h,K(a79c1c0),node+0x18,8))boundary(h,K(a79c314));
+    uint32_t device=rd(h,K(a79c1c8),node+0x28,4);
+    uint32_t sum=(uint32_t)id+device;
+    U hash=sum&rd(h,K(a79c1d4),K(ae14d44),4);
+    U count=(U)(int64_t)(int32_t)rd(h,K(a79c1e0),K(ae14d08),4);
+    U index=(U)(int64_t)(int32_t)(count?hash%count:hash);
+    U vector=rd(h,K(a79c1f0),K(ae14d00),8);
+    lock_bucket(h,rd(h,K(a79c1f8),vector+8*index,8),K(a79c200));
+    if(!rd(h,K(a79c200),node+0x28,4))boundary(h,K(a79c368));
+    U next=rd(h,K(a79c20c),node+0x10,8),prev;
+    if(next){
+        if(rd(h,K(a79c214),next+0x18,8)!=node+0x10)boundary(h,K(a79c348));
+        prev=rd(h,K(a79c220),node+0x18,8);
+        if(rd(h,K(a79c224),prev,8)!=node)boundary(h,K(a79c328));
+        wr(h,K(a79c230),next+0x18,8,prev);
+        prev=rd(h,K(a79c234),node+0x18,8);
+    }else{
+        prev=rd(h,K(a79c23c),node+0x18,8);
+        if(rd(h,K(a79c240),prev,8)!=node)boundary(h,K(a79c328));
+    }
+    wr(h,K(a79c24c),prev,8,next);
+    wr(h,K(a79c250),node+0x18,8,0);
+    flags=rd(h,K(a79c254),node+0x2c,4);
+    if(flags&1){
+        U old=rd(h,K(a79c264),node+0x2c,4);
+        wr(h,K(a79c264),node+0x2c,4,old&~UINT64_C(1));
+        flags=rd(h,K(a79c268),node+0x2c,4);
+    }
+    if(rd(h,K(a79c26c),node,1)==3){
+        flags&=~UINT64_C(0x18);
+        wr(h,K(a79c27c),node+0x2c,4,flags);
+    }
+    if(flags&2){
+        (void)vector_lock(h,index,K(a79c288));
+        change_owner(h,rd(h,K(a79c290),node+0x30,8),0);
+    }
+    U gate=rd(h,K(a79c298),node+0x30,8);
+    if(rd(h,K(a79c29c),gate+0x18,4))boundary(h,K(a79c2a4));
+    (void)vector_lock(h,index,K(a79c2b0));
+    destroy_source_gate(h,gate);
+    gate=rd(h,K(a79c2bc),node+0x30,8);
+    if(!gate){
+        wr(h,K(a79c2e4),node+0x30,8,0);
+        source_unlink_return(h,sp,index,x[23]);
+        return;
+    }
+    wr(h,K(a79c2c4),node+0x30,8,0);
+    h->out->pending=(service_table_call){.pc=K(a79c2d0),.target=K(85eced0),
+        .arguments={K(7f6d9b0),gate},.defined_argument_mask=3,.return_pc=K(a79c2d4)};
+    boundary(h,K(85eced0));
+}
+
 int apfs_source_lookup_reference(const mapper_bus *bus,U entry,const U x[31],
     U sp,unsigned profile,apfs_hash_lookup_result *out) {
     if(!out)return 4;
@@ -632,6 +759,8 @@ int apfs_source_lookup_reference(const mapper_bus *bus,U entry,const U x[31],
     if(entry==K(a7425cc))source_lookup(&h,x,sp-0x1e0);
     else if(entry==K(a742774))source_after_read(&h,x,sp);
     else if(entry==K(a742d58))source_replace(&h,x,sp);
+    else if(entry==K(a742cbc))source_unlink(&h,x,sp);
+    else if(entry==K(a79c2d4))source_unlink_after_free(&h,x,sp);
     else boundary(&h,entry);
     return 0;
 }
