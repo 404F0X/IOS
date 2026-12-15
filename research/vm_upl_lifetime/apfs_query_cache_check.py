@@ -10,7 +10,7 @@ from apfs_hash_setup_check import ACTORS, B, KC, LIVE
 from apfs_name_select_check import THREAD, ctor, load, memory, put, save, value
 from apfs_query_check import free
 from apfs_query_decode_check import HEAP, ZONE_START, declare
-from apfs_query_mount_check import EXPECTED, INNER, RETIRED, SP, VP, check_caller
+from apfs_query_mount_check import EXPECTED, RETIRED, SP, check_caller
 from vfs_string_cache_check import BUFFER, ENTRY, MASK, TABLE
 
 ENTRY_SLOT = B+0x7a66f20
@@ -24,7 +24,12 @@ TABLE_FIELDS = {cache.CRC,cache.LOCK,B+0xab82998,MASK,B+0x7a67c64,TABLE}
 
 def caller(args,actor):
     c = cache.caller(args.parent,actor,name=EXPECTED,stack=SP)
-    ready = load(args.table/f'{actor}.json.gz')
+    add_table(c,args.table,actor)
+    return c
+
+
+def add_table(c,table,actor):
+    ready = load(table/f'{actor}.json.gz')
     assert ready['stop']==B+0x818d620 and not ready['status']
     current = memory(c['blocks'])
     blocks = [b for b in ready['blocks'] if b['address'] in TABLE_FIELDS]
@@ -33,8 +38,7 @@ def caller(args,actor):
         assert not any(b['address']+i in current for i in range(len(b['data'])//2))
     c['blocks'].extend(blocks)
     ctor.add(c,THREAD+0x514,1)
-    c.update(table_source=str(args.table),software_deferred_unlock_flag=0)
-    return c
+    c.update(table_source=str(table),software_deferred_unlock_flag=0)
 
 
 def inventory(c,k):
@@ -54,30 +58,34 @@ def inventory(c,k):
 
 
 def run(args):
-    out = args.output
+    calls = {a:caller(args,a) for a in ACTORS}
+    populate(args.output,KC(args.kernel),calls,EXPECTED,check_caller,retired=RETIRED)
+
+
+def populate(out,k,calls,filename,check,*,retired=None):
     out.mkdir(parents=True,exist_ok=True)
     lib = cache.build(out)
-    k = KC(args.kernel)
     words = select.source(k,out,SPANS)
-    calls = {a:caller(args,a) for a in ACTORS}
+    stack = calls['C']['sp']
+    vnode = calls['C']['registers'][21]
     state = cache.State()
     def reference(library,c):
         return cache.reference(library,c,state)
     def stage(name,cases,end,**kwargs):
-        return outer.stage(out,name,cases,words,lib,reference,end,private_end=INNER,
-                           retired_stack=RETIRED,**kwargs)
+        return outer.stage(out,name,cases,words,lib,reference,end,private_end=stack+0xf0,
+                           retired_stack=retired,**kwargs)
     stage('request',copy.deepcopy(calls),B+0x8189cac,missing=(ENTRY_SLOT,8))
     for c in calls.values():
         inventory(c,k)
     results,m = stage('insert',calls,cache.CALLER)
-    check_caller(m)
-    expected_hash = cache.scalar_hash(EXPECTED)
+    check(m)
+    expected_hash = cache.scalar_hash(filename)
     assert state.hash==expected_hash and state.bucket==TABLE+8*(expected_hash&2047)
     assert value(m,state.bucket)==ENTRY and value(m,ENTRY+8)==state.bucket
-    assert value(m,ENTRY+16)==BUFFER and value(m,ENTRY+24,4)==len(EXPECTED)+1
+    assert value(m,ENTRY+16)==BUFFER and value(m,ENTRY+24,4)==len(filename)+1
     assert value(m,ENTRY+28,4)==1 and value(m,MASK+16,4)==1
     assert value(m,state.mutex+8)==0 and value(m,THREAD+0x1a8,4)==0
-    assert bytes(m[BUFFER+j] for j in range(len(EXPECTED)+1))==EXPECTED+b'\0'
+    assert bytes(m[BUFFER+j] for j in range(len(filename)+1))==filename+b'\0'
     for base in (BASE,BASE+0x1000):
         assert value(m,base)==32 and value(m,base+0x104,2)==0 and value(m,base+0x200)==0
     for a,c in calls.items():
@@ -85,16 +93,16 @@ def run(args):
         c.update(entry=cache.CALLER,blocks=old['blocks'])
         if a=='target':
             f = old['frame']
-            assert f['sp']==SP
+            assert f['sp']==stack
             c.update(registers=f['x'],initial_q=f['q'],initial_nzcv=f['nzcv']<<28)
         else:
             c['registers'][0] = old['result']['value']
         assert c['registers'][0]==BUFFER
     _,m = stage('vnode-publication',calls,POLICY,pending=True)
-    assert value(m,VP+0xb8)==BUFFER
-    check_caller(m)
+    assert value(m,vnode+0xb8)==BUFFER
+    check(m)
     save(out/'checks.json',dict(stop=hex(POLICY),hash=hex(expected_hash),bucket=expected_hash&2047,
-         name=EXPECTED.decode(),refs=1,stats=[32,32],native_zone_inventory=False))
+         name=filename.decode(),refs=1,stats=[32,32],native_zone_inventory=False))
 
 
 if __name__=='__main__':

@@ -494,3 +494,40 @@ v_iocount 依次为 1、2。卷与文件路径合计记账 9272 + 536 = 9808 字
 覆盖 W21 低位为 1、SP+300 为空、四个可选描述符为空、挂载队列为空的分支。
 源 vnode 已有 v_data，调用者持有 inode 锁，普通文件链接数小于 2。
 容器查找、源 vnode 的创建、非空挂载队列遍历和挂载后续逻辑仍待接入。
+
+## 普通源文件的首次创建和再次查找
+
+本节补上上一节使用的普通源 vnode 创建路径。样本为 `ordinary-file.txt`，
+对象号 `0x12345`，设备号 `0x12345678`，无父 vnode 和扩展字段。调用者传入
+空 vnode 和 componentname。普通文件使用注册表 `AE14DD8`，命名流使用
+`AE14880`。前者的向量来自 `vfs-vnode-pageout-registered` 的注册快照。
+
+| 阶段 | 对照到的状态变化 |
+| --- | --- |
+| A7425CC → A79D774 | 创建 0x1e0 字节栈帧，FP=SP+1D0。在 13 号桶未命中后，SP+68 临时节点入桶，标志为 0x22，当前线程持有 32 字节 gate。 |
+| A742774 → A7429BC | 取回 inode 后检查类型和链接数。原样本的链接数 0 进入 A79DAB8 清理调用。单链接样本经过卷的互斥锁和空扩展字段查询，继续准备参数。 |
+| A7429BC → 81A9158 | 从卷取 mount，从模式跳表得到 VREG，写 0x58 字节参数块，取得 inode 锁。FP+10 指向空 vnode，X24 指向独立的调用方输出槽。 |
+| 81A3544 → 81A3F9C | 先清空 FP+10 的临时槽，再将操作向量、类型和 inode 写入 vnode。此时 v_data 已经指向 inode，inode+20 仍为空。 |
+| 81A3FA0 → A742C64 | UBC 关联 pager 和 VM object，读取已挂载卷的 I/O 标志，81A4678 恢复临时槽，入队并登记名称。文件的 v_flag 为 0x84800。 |
+| A742C64 → A742D58 | 返回码写入 FP−E4，A742C6C 发布到调用方输出槽，写入 tag 25 和 inode+20 的回链。 |
+| A742D58 → 返回 | 持桶锁用 inode 换掉临时节点，清空临时链指针，将 gate 交给 inode 并清除所有者，释放桶锁和 inode 锁。 |
+| 再入 A7425CC | 调用者传空的第九参数，直接命中同一 vnode。VID 为 999999958，iocount 从 1 到 2，挂载队列中仍有 1 个节点。 |
+
+XNU 对应公开代码为 `bsd/vfs/vfs_subr.c:6912` 的 vnode_create_internal、
+6993–6995 行的字段写入和 7318 行的 vnode_initialize。APFS 路径依据目标
+指令。两次返回的 APFS 计数器均为 9304 字节，包含 9272 字节卷对象及
+32 字节 gate。该计数器的口径只覆盖接入的 APFS 分配。
+
+按顺序运行 `apfs_source_params_check.py`、`apfs_source_create_check.py`。
+独立对照 `apfs_source_link_check.py --finish` 还覆盖 A742D04 直接创建后的
+返回、临时名称恢复和 errno 5 的错误分支入口。三组输出分别在
+`apfs-source-params`、`apfs-source-vnode`、`apfs-source-finish`，
+合计 25 段、4168 条目标指令、1072 次可见访问，含分支对照和重复地址。
+其中 65539 字节的缓存大小只在参数测试中使用，串联查询使用零长度普通文件。
+
+**回放输入与断点**。A79D774 的 inode 读取仍用已有记录，从 A742774 恢复。
+原查询快照提供已释放的 inode，显式清空旧回链、设置普通节点首字及单链接数。
+挂载线程的初始读写锁深度设为 0。空 vnode 取自 `apfs-empty-stock/before`，
+重定位对象内的自指针。UBC、pager、VM object 各自从显式存储继续。
+零链接分支停于 A79DAB8，错误码 5 停于 A742C80。源文件与命名流仍各自
+回放，后续需要让它们共享同一挂载队列、哈希桶和存储分配状态。

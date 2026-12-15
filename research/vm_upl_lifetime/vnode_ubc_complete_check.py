@@ -20,11 +20,12 @@ SPANS = [(0x8090af4,0x8090b88), (0x81a4760,0x81a4818), (0x81a4868,0x81a4870),
          (0x802dc10,0x802dcbc), (0x802e72c,0x802e8ac)]
 
 
-def inputs(k, args, actor, process_flags, thread_flags, *, prefix=None, stack=ubc.SP):
+def inputs(k, args, actor, process_flags, thread_flags, *, prefix=None, stack=ubc.SP,
+           vnode=VP, return_pc=RETURN):
     parent = args.parent/'vnode-publication'
     c = load(parent/f'{actor}-input.json.gz')
     old = load(parent/f'{actor}.json.gz')
-    c.update(entry=B+0x8090af4, blocks=old['blocks'], return_sentinel=RETURN)
+    c.update(entry=B+0x8090af4, blocks=old['blocks'], return_sentinel=return_pc)
     if actor == 'target':
         f = old['frame']
         assert f['pc'] == c['entry']
@@ -37,8 +38,8 @@ def inputs(k, args, actor, process_flags, thread_flags, *, prefix=None, stack=ub
         c['registers'][19] = 0
         entry = load((prefix or args.mount/'prefix')/'C-input.json.gz')
         c['saved_caller'] = entry['registers'][30]
-        assert c['saved_caller'] == RETURN
-    assert c['registers'][19] == 0 and c['registers'][21] == VP and c['sp'] == stack
+        assert c['saved_caller'] == return_pc
+    assert c['registers'][19] == 0 and c['registers'][21] == vnode and c['sp'] == stack
     fresh = vr.pager_input(k,vr.fresh())
     cells = memory(c['blocks'])
     assert value(cells,THREAD+0x3e0) == 0

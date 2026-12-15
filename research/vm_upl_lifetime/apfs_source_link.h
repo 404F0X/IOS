@@ -12,4 +12,14 @@
  */
 int apfs_source_link_reference(const mapper_bus *,const mapper_word registers[31],
  mapper_word sp,unsigned profile,apfs_vnode_prepare_result *);
+
+/* Continue the actual vnode_initialize (A742C64) or vnode_create_ext
+ * (A742D04) return. W0 is the returned errno, X29 the caller frame,
+ * X19 the vnode parameters, X24 the vnode output slot. A742C64 copies
+ * X29+10 to that slot. Nonzero X27 restores name/length/hash using
+ * X27/W23/W28. Errors stop at A742C80 with all preceding writes retained.
+ * The successful path then runs the ordinary inode backlink above. */
+int apfs_source_finish_reference(const mapper_bus *,mapper_word entry,
+ const mapper_word registers[31],mapper_word sp,unsigned profile,
+ apfs_vnode_prepare_result *);
 #endif

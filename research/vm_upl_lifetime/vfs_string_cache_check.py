@@ -97,7 +97,7 @@ def reference(lib, c, state):
     return g
 
 
-def caller(parent, actor, *, name=NAME, stack=SP):
+def caller(parent, actor, *, name=NAME, stack=SP, name_address=SCRATCH, vnode=VP):
     c = load(parent/f'{actor}-input.json.gz')
     old = load(parent/f'{actor}.json.gz')
     c.update(entry=B+0x8189944, return_sentinel=CALLER, blocks=old['blocks'])
@@ -108,8 +108,8 @@ def caller(parent, actor, *, name=NAME, stack=SP):
         call = old['result']['pending']
         c['registers'][:4] = call['arguments'][:4]
         c['registers'][30] = call['return_pc']
-    assert c['registers'][:4] == [SCRATCH,len(name),0,0] and c['registers'][30] == CALLER
-    assert c['sp'] == stack and c['registers'][21] == VP
+    assert c['registers'][:4] == [name_address,len(name),0,0] and c['registers'][30] == CALLER
+    assert c['sp'] == stack and c['registers'][21] == vnode
     return c
 
 

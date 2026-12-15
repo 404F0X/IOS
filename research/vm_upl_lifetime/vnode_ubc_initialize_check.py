@@ -82,7 +82,7 @@ def declarations(k):
     return admissions
 
 
-def start(parent, actor, size_override, *, stack=SP):
+def start(parent, actor, size_override, *, stack=SP, vnode_address=VNODE):
     c = load(parent / f'{actor}-input.json.gz')
     result = load(parent / f'{actor}.json.gz')
     assert result['stop'] == END
@@ -97,11 +97,11 @@ def start(parent, actor, size_override, *, stack=SP):
         c.update(registers=x, sp=c['sp']-0xf0)
     c.update(blocks=result['blocks'], entry=END, return_sentinel=ctor.END, native_allocations=False,
              software_inputs=[])
-    assert c['sp'] == stack and c['registers'][21] == VNODE
+    assert c['sp'] == stack and c['registers'][21] == vnode_address
     if c.get('stock_vnode'):
-        assert value(memory(c['blocks']),VNODE+0x78)==0
+        assert value(memory(c['blocks']),vnode_address+0x78)==0
     else:
-        put(c, VNODE+0x78, 0)
+        put(c, vnode_address+0x78, 0)
         c['software_inputs'].append('empty vnode union cleared before UBC attachment')
     if size_override is not None:
         put(c, c['registers'][24]+0x40, size_override)

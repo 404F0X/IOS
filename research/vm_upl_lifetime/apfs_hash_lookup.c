@@ -401,6 +401,16 @@ int apfs_output_vnode_reference(const mapper_bus *bus,const U x[31],
     return 0;
 }
 
+static void register_node(Host *h,U volume,U node,U name,U ret) {
+    if(rd(h,K(a79be54),node+0x18,8))boundary(h,K(a79c030));
+    U volume_id=rd(h,K(a79be5c),node+0x28,4);
+    if(!volume_id)boundary(h,K(a79c07c));
+    uint32_t sum=volume_id+rd(h,K(a79be68),node+8,4);
+    U mask=rd(h,K(a79be74),K(ae14d44),4);
+    U index=lookup_bucket(h,node,name,volume,sum&mask,ret);
+    if(!h->out->returned)publish(h,h->out->value,node,name,index,ret);
+}
+
 int apfs_hash_publish_reference(const mapper_bus *bus,U entry,const U x[31],
     unsigned profile,apfs_hash_lookup_result *out) {
     if(!out)return 4;
@@ -410,13 +420,7 @@ int apfs_hash_publish_reference(const mapper_bus *bus,U entry,const U x[31],
     if(!x)boundary(&h,entry);
     if(profile!=7)stop(&h,3,entry,profile,0);
     if(entry==K(a79be30)){
-        if(rd(&h,K(a79be54),x[1]+0x18,8))boundary(&h,K(a79c030));
-        U volume_id=rd(&h,K(a79be5c),x[1]+0x28,4);
-        if(!volume_id)boundary(&h,K(a79c07c));
-        uint32_t sum=volume_id+rd(&h,K(a79be68),x[1]+8,4);
-        U mask=rd(&h,K(a79be74),K(ae14d44),4);
-        U index=lookup_bucket(&h,x[1],x[2],x[0],sum&mask,x[30]);
-        if(!out->returned)publish(&h,out->value,x[1],x[2],index,x[30]);
+        register_node(&h,x[0],x[1],x[2],x[30]);
     }else if(entry==K(a79be7c)){
         lookup_bucket(&h,x[19],x[20],x[21],x[8],x[30]);
     }else if(entry==K(a79bed8)){
@@ -430,5 +434,178 @@ int apfs_hash_publish_reference(const mapper_bus *bus,U entry,const U x[31],
         if((uint32_t)x[0])boundary(&h,K(a7098f8));
         finish(&h,x[28]);
     }else boundary(&h,entry);
+    return 0;
+}
+
+/* The lookup frame survives the inode read and the vnode_initialize call.
+ * Its saved registers, temporary hash entry and caller slot are all visible. */
+static void pair_store(Host *h,U pc,U addr,U first,U second) {
+    wr(h,pc,addr,8,first);
+    wr(h,pc,addr+8,8,second);
+}
+
+static void clear_quad_pair(Host *h,U pc,U addr) {
+    pair_store(h,pc,addr,0,0);
+    pair_store(h,pc,addr+16,0,0);
+}
+
+static void source_return(Host *h,U sp,U code) {
+    (void)rd(h,K(a742e30),sp+0x1d0,8);
+    U caller=rd(h,K(a742e30),sp+0x1d8,8);
+    for(unsigned i=0;i<5;i++){
+        U addr=sp+0x1c0-16*i;
+        (void)rd(h,K(a742e34)+4*i,addr,8);
+        (void)rd(h,K(a742e34)+4*i,addr+8,8);
+    }
+    h->out->value=code;
+    h->out->returned=1;
+    h->out->stop=caller;
+}
+
+static void source_lookup(Host *h,const U x[31],U sp) {
+    for(unsigned i=0;i<5;i++){
+        pair_store(h,K(a7425d4)+4*i,sp+0x180+16*i,x[28-2*i],x[27-2*i]);
+    }
+    pair_store(h,K(a7425e8),sp+0x1d0,x[29],x[30]);
+    U flags=rd(h,K(a742610),sp+0x1e8,1);
+    wr(h,K(a742614),sp+0x4c,4,flags);
+    U empty=rd(h,K(a742618),sp+0x1e0,8);
+    wr(h,K(a74261c),sp+0x140,8,0);
+    clear_quad_pair(h,K(a742624),sp+0x120);
+    clear_quad_pair(h,K(a74262c),sp+0x100);
+    pair_store(h,K(a742630),sp+0xf0,0,0);
+    wr(h,K(a742634),sp+0xec,4,0);
+    clear_quad_pair(h,K(a742638),sp+0xc0);
+    clear_quad_pair(h,K(a74263c),sp+0xa0);
+    pair_store(h,K(a742644),sp+0x68,0x103,x[5]);
+    pair_store(h,K(a742648),sp+0x80,0,0);
+    wr(h,K(a74264c),sp+0x78,8,0);
+    U device=rd(h,K(a742650),x[0]+0x3a8,4);
+    wr(h,K(a742658),sp+0x90,4,device);
+    wr(h,K(a742658),sp+0x94,4,0x20);
+    wr(h,K(a74265c),sp+0x98,8,0);
+    U vnode=shared_lookup(h,x[0],device,x[5],0,sp);
+    wr(h,K(a742678),x[7],8,vnode);
+    if(vnode){
+        U node=rd(h,K(81d10b4),vnode+0xe0,8);
+        U mode=rd(h,K(a7426b0),node+0x88,2);
+        if((mode&0xf000)==0x8000 && x[6])boundary(h,K(a7426c4));
+        if(empty)boundary(h,K(a7426f8));
+        source_return(h,sp,0);
+        return;
+    }
+    if(rd(h,K(a79c460),x[0]+0x125,1)&0x20)boundary(h,K(a79c468));
+    register_node(h,x[0],sp+0x68,0,K(a742698));
+    h->out->returned=0;
+    if(h->out->value)boundary(h,K(a74269c));
+    pair_store(h,K(a742708),sp+0x50,0,0);
+    wr(h,K(a74270c),sp+0x40,8,x[1]);
+    if(x[2])boundary(h,K(a742714));
+    h->out->pending=(service_table_call){.pc=K(a742770),.target=K(a79d774),
+        .return_pc=K(a742774),.arguments={x[0],x[5],0,sp+0xec},.defined_argument_mask=15};
+    boundary(h,K(a79d774));
+}
+
+static U source_thread(Host *h,U pc) {
+    U thread=0;
+    if(!h->bus->action || !h->bus->action(h->bus->opaque,MAPPER_MRS,pc,0xd538d081,&thread))
+        stop(h,3,pc,0xd538d081,0);
+    h->out->actions++;
+    return thread;
+}
+
+/* A7E8BB0, selector 2. The ordinary volume has no secondary record list. */
+static void source_records(Host *h,U volume,U id,U sp) {
+    U local=sp-0x38;
+    wr(h,K(a7e8bd4),local,8,0);
+    if(rd(h,K(a7e7c30),volume+0x138,8))boundary(h,K(a7e7c38));
+    U thread=source_thread(h,K(802bd74));
+    U token=rd(h,K(802bd78),thread+0x4a0,4);
+    U old=rd(h,K(802bd80),volume+0x338,8);
+    wr(h,K(802bd80),volume+0x338,8,old?old:token);
+    if(old)boundary(h,K(802bd90));
+    U records=rd(h,K(a7e7c68),volume+0x328,8);
+    wr(h,K(a7e7c6c),local,8,records);
+    if(id && rd(h,K(a7e8be8),local,8))boundary(h,K(a7e8bf0));
+    if(rd(h,K(a7e7d08),volume+0x138,8))boundary(h,K(a7e7d10));
+    thread=source_thread(h,K(802c9dc));
+    token=rd(h,K(802c9e4),thread+0x4a0,4);
+    old=rd(h,K(802c9ec),volume+0x338,4);
+    wr(h,K(802c9ec),volume+0x338,4,old==token?0:old);
+    if(old!=token)boundary(h,K(802c9fc));
+}
+
+static void source_after_read(Host *h,const U x[31],U sp) {
+    U node=x[0],volume=x[20];
+    if(!node)boundary(h,K(a7427b4));
+    if(rd(h,K(a74277c),volume+0x124,1)&8)boundary(h,K(a7427d4));
+    if((rd(h,K(a742784),node+0x88,2)&0xf000)==0x4000)boundary(h,K(a742794));
+    if(rd(h,K(a79c4bc),volume+0x125,1)&0x20)boundary(h,K(a79c4c4));
+    U mode=rd(h,K(a7427ec),node+0x88,2);
+    if((mode&0xf000)==0x8000){
+        if(!rd(h,K(a7427fc),node+0x70,4)){
+            h->out->pending=(service_table_call){.pc=K(a742968),.target=K(a79dab8),
+                .return_pc=K(a74296c),.arguments={node},.defined_argument_mask=1};
+            boundary(h,K(a79dab8));
+        }
+        if(rd(h,K(a742804),volume+0x2178,8))boundary(h,K(a74280c));
+    }
+    wr(h,K(a742868),sp+0x38,8,x[23]);
+    U id=rd(h,K(a74286c),node+8,8);
+    source_records(h,volume,id,sp);
+    if(!rd(h,K(a742918),volume+0x138,8) && !rd(h,K(a742920),volume+0x354,4)){
+        wr(h,K(a742928),x[29]-0x80,8,0);
+        if(rd(h,K(a816bd8),node+0x148,2))boundary(h,K(a816be0));
+    }
+    if(x[28])boundary(h,K(a76cce0));
+    if((rd(h,K(a76cd20),node+0x88,2)&0xf000)==0x4000)boundary(h,K(a76cd30));
+    h->out->value=node;
+    h->out->stop=K(a7429bc);
+}
+
+static void source_replace(Host *h,const U x[31],U sp) {
+    U node=x[21];
+    uint32_t device=rd(h,K(a742d58),sp+0x90,4);
+    U actual=rd(h,K(a742d5c),node+0x28,4);
+    if(!device || !actual)boundary(h,K(a742ebc));
+    uint32_t sum=device+(uint32_t)rd(h,K(a742d68),sp+0x70,4);
+    U hash=sum&rd(h,K(a742d74),K(ae14d44),4);
+    U count=(U)(int64_t)(int32_t)rd(h,K(a742d80),K(ae14d08),4);
+    U index=(U)(int64_t)(int32_t)(count?hash%count:hash);
+    U vector=rd(h,K(a742d90),K(ae14d00),8);
+    lock_bucket(h,rd(h,K(a742d98),vector+8*index,8),K(a742da0));
+    U next=rd(h,K(a742da0),sp+0x78,8);
+    if(next){
+        wr(h,K(a742dac),node+0x10,8,next);
+        wr(h,K(a742db0),next+0x18,8,node+0x10);
+    }
+    U prev=rd(h,K(a742db8),sp+0x80,8);
+    wr(h,K(a742dbc),node+0x18,8,prev);
+    wr(h,K(a742dc0),prev,8,node);
+    pair_store(h,K(a742dc4),sp+0x78,0,0);
+    if(rd(h,K(a742dc8),sp+0x94,1)&2){
+        (void)vector_lock(h,index,K(a742dd0));
+        change_owner(h,rd(h,K(a742dd8),sp+0x98,8),0);
+    }
+    wr(h,K(a742de4),node+0x30,8,rd(h,K(a742de0),sp+0x98,8));
+    wr(h,K(a742de8),sp+0x98,8,0);
+    unlock_exclusive(h,vector_lock(h,index,K(a742dec)));
+    unlock_exclusive(h,x[26]);
+    if(x[19]==sp+0xa0 && rd(h,K(a742e0c),sp+0xb8,8))boundary(h,K(a742e14));
+    source_return(h,sp,rd(h,K(a742e2c),x[29]-0xe4,4));
+}
+
+int apfs_source_lookup_reference(const mapper_bus *bus,U entry,const U x[31],
+    U sp,unsigned profile,apfs_hash_lookup_result *out) {
+    if(!out)return 4;
+    memset(out,0,sizeof(*out));
+    Host h={.bus=bus,.out=out};
+    if(setjmp(h.escape))return (int)out->status;
+    if(!x)boundary(&h,entry);
+    if(profile!=7)stop(&h,3,entry,profile,0);
+    if(entry==K(a7425cc))source_lookup(&h,x,sp-0x1e0);
+    else if(entry==K(a742774))source_after_read(&h,x,sp);
+    else if(entry==K(a742d58))source_replace(&h,x,sp);
+    else boundary(&h,entry);
     return 0;
 }

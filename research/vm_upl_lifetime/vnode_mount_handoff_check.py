@@ -97,7 +97,9 @@ def initialize_mount(k, lib, out, cases, results):
 
 
 def resume_inputs(prefix, cases, results, mounts):
-    frame = results['target']['strict_before_frame']
+    # An already published mount lets the constructor consume the I/O flags.
+    mounted = results['C']['stop']==B+0x81a4054
+    frame = results['target']['frame' if mounted else 'strict_before_frame']
     target = dict(cases['target'], registers=frame['x'], sp=frame['sp'], entry=frame['pc'],
                   initial_q=frame['q'], initial_nzcv=frame['nzcv'] << 28, blocks=mounts['target']['blocks'])
     published = load(prefix / 'C.json.gz')
@@ -106,7 +108,7 @@ def resume_inputs(prefix, cases, results, mounts):
         data, = [raw for mode, address, _, _, raw in result['accesses'] if mode == 'r' and address == B+pc]
         return int.from_bytes(bytes.fromhex(data), 'little')
     x = [0] * 31
-    x[8] = read_at(results['C'], 0x81a4010)
+    x[8] = read_at(results['C'], 0x81a4014 if mounted else 0x81a4010)
     x[20] = entry['registers'][3]
     x[21] = results['C']['state']['vnode']
     x[23] = read_at(published, 0x81a3f84)
@@ -116,7 +118,7 @@ def resume_inputs(prefix, cases, results, mounts):
     x[29] = stack+0xe0
     for index in (8,20,21,22,23,24,26,29):
         assert x[index] == frame['x'][index], index
-    own = dict(cases['C'], registers=x, sp=stack, entry=B+0x81a4014, blocks=mounts['C']['blocks'])
+    own = dict(cases['C'], registers=x, sp=stack, entry=results['C']['stop'], blocks=mounts['C']['blocks'])
     return target, own
 
 

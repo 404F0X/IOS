@@ -245,8 +245,6 @@ static void finish_vreg(Host *h){
 /* Resume the VREG caller after the mount initialization writer has run. */
 static void mount_vreg(Host *h, const U x[31], U sp){
     U vp=x[21],params=x[24],cnp=x[23];
-    U io=read_at(h,K(81a4014),x[8]+0x928,1);
-    if(io&4)boundary(h,K(81a401c));
     U flags=read_at(h,K(81a4054),vp+0x54,4);
     write_at(h,K(81a405c),vp+0x54,4,flags&~UINT64_C(0x20000000));
     U type=read_at(h,K(81a4060),vp+0x70,2);
@@ -366,6 +364,9 @@ int vnode_ubc_initialize_reference(const mapper_bus *bus, U entry,
     if(profile!=7)stop(&h,3,entry,profile,0);
     switch(entry){
     case K(81a4014):
+        if(read_at(&h,K(81a4014),x[8]+0x928,1)&4)boundary(&h,K(81a401c));
+        /* fall through */
+    case K(81a4054):
         mount_vreg(&h,x,sp);
         return 0;
     case K(81a3fa0):

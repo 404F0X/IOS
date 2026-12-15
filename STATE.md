@@ -72,7 +72,7 @@
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新lock-regs分支库存539780词，表2577598访问/149518事件/13287个不同物理页，区域11区16375页。二次DT、CPU0及十核栈后20564B设备树、88条I/O范围；范围表216891词、SART、NVMe均通过。UAT回调5959词，四棵静态子树三处完整。组合配置入口与两种长度复制独立通过。证据Q/sptm-boot-region-transition-live/{lock-regs-io,dt-config-services}。
 - AP CPU6/pmap_data5988词已过，仍8727330缺IO表；XNU24972906词/source GENTER1+维护5/SPTM133词已闭合，594F8 mask0真实拒绝94A64。X28=10000000由I/O89F14自产mem_size，需8AC2C/8AC3C/8AC44恢复outer-frame回74FC4；新增74FC4..75084的49词C仅绑定/编译。750F8→8ED24原登记mask2仍待该真实main连接；证据sptm_xnu_startup.md、sptm_main_io_return.h。
-- VFS/APFS 旧 sample 外层 ENOATTR。ResourceFork 95 字节记录贯通 UBC、挂载、type8、13 号桶。A780E94 已有容器→设备引用→卷双向发布，接 A742D54 普通源回链与入队，VLOCKLOCAL 生效。两次返回 VID 1041、大小 65539，iocount 1→1→2，记账 9808。见 apfs_vnode_prepare.md、Q/sptm-boot-region-transition-live/apfs-container-replay。下一接源 vnode 创建；容器查找、非缓存树、8089564 补充和原生分配待接。
+- VFS/APFS 旧 sample 为 ENOATTR。A780E94 已有容器→卷双向发布。普通源文件 A7425CC 未命中占桶，A79D774 取 inode 用显式记录，单链接创建经 XNU/UBC/挂载/回链/替换后再次命中，VID 999999958、iocount 1→2、锁归零；零链接走清理。另一路 ResourceFork 95 字节记录 VID 1041、大小 65539。见 apfs_vnode_prepare.md、Q/sptm-boot-region-transition-live/apfs-source-vnode。下一接同卷两 vnode 共用桶和挂载队列；inode 读取、容器查找、原生分配待接。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办
