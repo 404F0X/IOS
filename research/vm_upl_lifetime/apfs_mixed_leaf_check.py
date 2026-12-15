@@ -125,6 +125,13 @@ def mounted(args,k,*,expect_absent):
     lookup.key.run(lookup.stage_args(stream,'name/inner-call','key'))
     lookup.read_tree(stream)
     lookup.read_record(stream)
+    resource(stream)
+
+
+def resource(stream,*,destination=None):
+    stream.source_map = lookup.vnode.fmt.SOURCE_MAP
+    stream.ops = LIVE.parent/'vfs-vnode-ops-initialize'
+    lookup.create_resource(stream,destination=destination)
 
 
 def stream_name(args):
@@ -162,7 +169,12 @@ if __name__=='__main__':
     parser.add_argument('--request',type=Path,default=LIVE/'apfs-inode-read/request')
     parser.add_argument('--named',type=Path,default=LIVE/'apfs-shared-stock/leaf/present')
     parser.add_argument('--output',type=Path,default=LIVE/'apfs-mixed-leaf')
+    parser.add_argument('--resume-stream',type=Path,help='resume at a saved stream/publish/publish via its stream directory')
     args = parser.parse_args()
+    if args.resume_stream:
+        stream = argparse.Namespace(kernel=args.kernel,output=args.resume_stream)
+        resource(stream,destination=args.output/'resource')
+        raise SystemExit(0)
     args.output.mkdir(parents=True,exist_ok=True)
     k = KC(args.kernel)
     lib = query.build(args.output)

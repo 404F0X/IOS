@@ -711,4 +711,81 @@ A70938C 收到记录指针，此时 APFS 记账为 11311 字节。
 `first/absent-return/` 为 0x8000 的外层返回，`present/stream/` 为 0x4000 的命名流路径。
 合计 78 段、18438 条动态指令、15792 次对照访问，含两种标志和独立对照。
 缓存页、分配库存、补入的第二个 fsnode 槽和时间基准为显式软件输入。
-同一挂载现场从 A70938C 往后的格式化、命名流 vnode 发布和最终归还仍待衔接。
+
+### 混合根叶续接命名流挂载、返回和回查
+
+从 A70938C 的两侧现场继续，命名流使用普通文件扫描归还后重新取得的 1024 字节槽。
+格式化结果为 `NO-NAME/..namedfork/rsrc`。挂载队列和字符串缓存读取的正是该槽。
+UBC、pager 和 VM object 分别沿用普通文件的分配器，显式为每组空缓存补入第二项，
+由目标代码取出并记账。两个 vnode 有各自的 UBC、名称与 gate，共用卷和第 13 号桶。
+旧现场中的两份 AB4D000 同值字在接入时合并；新建普通 vnode 时直接沿用已有字。
+
+| 对象 | VID | UBC 大小 | 初次返回 → 查命名流 → 查普通文件时的 iocount |
+| --- | ---: | ---: | --- |
+| 普通文件 | 999999958 | 0 | 1 → 1 → 2 |
+| ResourceFork | 1041 | 65539 | 1 → 2 → 2 |
+
+两个调用帧都恢复了 X19–X30 与 SP，外层 errno 为 0。1024 字节槽累计分配和归还
+各 2048 字节，指针归入交换后的空闲侧。95 字节记录所在的 96 字节槽也已清零归还。
+APFS 记账为 10264 字节，其中普通文件挂载现场 9728，命名流新增 536。
+从格式化参数选择到两次回查合计 26 段、6457 条动态指令、2510 次对照访问。
+
+完整入口 `apfs_mixed_leaf_check.py` 会在 0x4000 分支继续构造命名流。
+从上一恢复点开始可直接执行以下命令，输出位于 `apfs-mixed-resource/resource/`。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_mixed_leaf_check.py \
+    --resume-stream ../../sptm-boot-region-transition-live/apfs-mixed-leaf/present/stream \
+    --output ../../sptm-boot-region-transition-live/apfs-mixed-resource
+```
+
+### 归还挂载中 vnode 的 I/O 引用
+
+`apfs_mounted_put_check.py` 从上节 `ordinary/` 回查结束处开始，显式发起四次
+`vnode_put`。使用同一挂载的两个 vnode 和现有线程，按相邻公开基线
+`bsd/vfs/vfs_subr.c:410` 的初始化方式补入空闲队列、两个零计数与低水位。
+软件池的 desiredvnodes 为 2，deadvnodes_low 为 0。
+
+| 归还的引用 | 普通文件 iocount | 命名流 iocount | 空闲队列，从头到尾 |
+| --- | ---: | ---: | --- |
+| 普通文件回查 | 1 | 2 | 空 |
+| 命名流回查 | 1 | 1 | 空 |
+| 命名流首次取得 | 1 | 0 | 命名流 |
+| 普通文件首次取得 | 0 | 0 | 命名流、普通文件 |
+
+前两次从 819E678 扣减 iocount 后释放锁。最后一次引用走 819F45C 尾插，
+freevnodes 与 reusablevnodes 都升到 2，deadvnodes 为 0。两者各保留 1 个 hold，
+挂载队列、哈希、VID、UBC 与 APFS 余额仍可从原对象读取。
+对照源位置为 `vfs_subr.c:2563`、`:5570`、`:6432`，目标回放为
+`apfs-mounted-put/` 的 8 段、918 条动态指令与 204 次对照访问。
+
+### 再次引用与空闲队列顺序
+
+`apfs_vnode_reuse_check.py` 从上节 `ordinary-last/` 继续，使用挂载时取得的
+VID 1041 和已有的 v_references=1，显式调用 24 轮 `vnode_getwithvid` 与
+`vnode_put`。每侧从自己的上一轮输出继续，循环中由目标指令与对应 C 操作更新计数。
+
+前 23 轮 v_references 递增至 24。每次取得时 iocount 由 0 升为 1，空闲队列长度
+仍为 2，随后归还时已有的反向链接避免了重复插入。第 24 轮累计至第 25 次引用，
+819E104 将 v_references 清零，819E840 持列表锁从队首摘除命名流，更新普通文件的
+反向链接。freevnodes 和 reusablevnodes 各从 2 降到 1。随后的 put 将命名流插到队尾，
+两项计数均回到 2，顺序改为普通文件、命名流。两项 iocount 都归零。
+
+公开对照见 `vfs_subr.c:6733`、`:2586`。无竞争、未置脏标志、命名流位于队首
+的现场 `apfs-vnode-reuse/` 共 72 段、8029 条
+动态指令和 1544 次对照访问，最后一轮位于 `24-get/`、`24-put-lock/`、`24-put/`。
+
+`--dirty-tail` 从同一初始队列给普通文件显式设置 VISDIRTY，依据
+`bsd/sys/vnode_internal.h:311`。第 5 轮新增引用达到累计第 6 次，目标代码从
+819EA2C 修正尾指针，摘除队尾的普通文件，随后 put 再将其加回队尾。
+这两个阈值与相邻基线 `vfs_subr.c:6628` 一致。该对照使用显式标志，实际数据页
+变脏、回写、等待者唤醒及回收仍待接入。`dirty-tail/` 另计 15 段、1811 条、
+364 次对照访问。本节与前两节总计 121 段、17215 条动态指令、4622 次访问。
+
+从上节命名流恢复点继续的命令如下。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_mounted_put_check.py
+python -B research/vm_upl_lifetime/apfs_vnode_reuse_check.py
+python -B research/vm_upl_lifetime/apfs_vnode_reuse_check.py --dirty-tail
+```

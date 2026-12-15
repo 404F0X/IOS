@@ -535,14 +535,7 @@ static void source_records(Host *h,U volume,U id,U sp) {
     if(old!=token)boundary(h,K(802c9fc));
 }
 
-/* The caller still owns the empty vnode on an inode miss. The temporary
- * hash node remains registered until the subsequent A79C178 call. */
-static void source_miss(Host *h,const U x[31]) {
-    if(rd(h,K(a79c4bc),x[20]+0x125,1)&0x20)boundary(h,K(a79c4c4));
-    U code=rd(h,K(a7427c0),x[29]-0xe4,4);
-    wr(h,K(a742978),x[29]-0xe4,4,code?code:2);
-    U vnode=x[22];
-    if(!vnode)boundary(h,K(a742cbc));
+static void vnode_put_begin(Host *h,U vnode) {
     U thread=source_thread(h,K(81a1b40));
     U owner=rd(h,K(81a1b44),thread+0x4a0,4);
     U depth=rd(h,K(81a1b48),thread+0x1a8,4);
@@ -556,6 +549,16 @@ static void source_miss(Host *h,const U x[31]) {
     h->out->pending=(service_table_call){.pc=K(81a1b88),.target=K(819e554),
         .return_pc=K(81a1b8c),.arguments={vnode,0},.defined_argument_mask=3};
     boundary(h,K(819e554));
+}
+
+/* The caller still owns the empty vnode on an inode miss. The temporary
+ * hash node remains registered until the subsequent A79C178 call. */
+static void source_miss(Host *h,const U x[31]) {
+    if(rd(h,K(a79c4bc),x[20]+0x125,1)&0x20)boundary(h,K(a79c4c4));
+    U code=rd(h,K(a7427c0),x[29]-0xe4,4);
+    wr(h,K(a742978),x[29]-0xe4,4,code?code:2);
+    if(!x[22])boundary(h,K(a742cbc));
+    vnode_put_begin(h,x[22]);
 }
 
 static void source_after_read(Host *h,const U x[31],U sp) {
@@ -761,6 +764,7 @@ int apfs_source_lookup_reference(const mapper_bus *bus,U entry,const U x[31],
     else if(entry==K(a742d58))source_replace(&h,x,sp);
     else if(entry==K(a742cbc))source_unlink(&h,x,sp);
     else if(entry==K(a79c2d4))source_unlink_after_free(&h,x,sp);
+    else if(entry==K(81a1b24))vnode_put_begin(&h,x[0]);
     else boundary(&h,entry);
     return 0;
 }

@@ -104,11 +104,22 @@ def resource_args(args):
                       source_map=args.source_map,ops=args.ops)
 
 
-def create_resource(args):
+def create_resource(args,*,destination=None):
     q = resource_args(args)
-    q.output.mkdir(exist_ok=True)
+    if destination is not None:
+        q.output = destination
+    q.output.mkdir(parents=True,exist_ok=True)
     cases = {a:vnode.name_input(q,a) for a in ACTORS}
     for a,c in cases.items():
+        if c.get('decoded_inode'):
+            origin = load(Path(c['source_link_origin'])/f'{a}-input.json.gz')
+            c['ubc_inventory'] = origin['ubc_inventory']
+            # Earlier mixed-leaf checkpoints declared the same guard twice
+            # at inode entry and at UBC creation. Retain one identical word.
+            guards = [b for b in c['blocks'] if b['address']==vnode.fmt.GUARD]
+            if len(guards)==2:
+                assert guards[0]['data']==guards[1]['data'] and len(guards[0]['data'])==16
+                c['blocks'] = [b for b in c['blocks'] if b is not guards[1]]
         m = memory(c['blocks'])
         assert value(m,data.ACCOUNT)==c['mount_charge']+1583
         assert value(m,INODE+0x20)==SOURCE and value(m,MP+0x40)==SOURCE

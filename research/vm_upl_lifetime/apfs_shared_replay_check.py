@@ -170,7 +170,7 @@ def ordinary_hit(args,k):
     assert value(m,ordinary.bucket(m))==NODE and value(m,NODE+0x10)==INODE
     assert value(m,MP+0x40)==VP and value(m,VP+0x20)==SOURCE and value(m,MP+0x10,4)==2
     assert value(m,THREAD+0x204,4)==value(m,THREAD+0x1a8,4)==0
-    assert value(m,data.ACCOUNT)==9304+536
+    assert value(m,data.ACCOUNT)==cases['C']['mount_charge']+536
     first = memory(load(root/'unwind/outer/C.json.gz')['blocks'])
     second = memory(cases['C']['blocks'])
     report = {}

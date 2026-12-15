@@ -36,6 +36,22 @@ def stock_objects(c,*,storage_offset=0x1000):
         storage += storage_offset
         view = B+0x19200000+i*0x1000
         handle,stats,cache,items = (view+n for n in (0x100,0x200,0x300,0x400))
+        cells = memory(c['blocks'])
+        if B+slot in cells:
+            original = next(item for item in c['ubc_inventory'] if item['name']==name)
+            assert original['storage']!=storage and original['size']==size
+            assert value(cells,B+slot)==view and value(cells,view)==handle
+            assert value(cells,view+8)==value(cells,handle+8)==stats
+            assert value(cells,handle)==handle and value(cells,handle+0x34,2)==size
+            assert value(cells,handle+0x40)==cache and value(cells,cache+8)==items
+            assert value(cells,stats)==size and value(cells,stats+8)==0
+            assert value(cells,cache+4,2)==value(cells,items)==0
+            ctor.add(c,storage,size)
+            put(c,items,storage)
+            put(c,cache+4,1,2)
+            inventory.append(dict(name=name,storage=storage,size=size,stats=stats,
+                                  cache=cache,items=items,prior_allocated=size))
+            continue
         for addr,n in [(B+slot,8),(view,16),(handle,0xc0),(stats,16),
                        (cache,0x40),(items,8),(storage,size)]:
             ctor.add(c,addr,n)
@@ -91,7 +107,8 @@ def objects(args,k,lib):
         before = memory(cases['C']['blocks'])
         for item,old in zip(cases['C']['ubc_inventory'],(UBC,PAGER,OBJECT)):
             assert getattr(state,item['name'])==item['storage']
-            assert value(m,item['stats'])==item['size'] and value(m,item['stats']+8)==0
+            assert value(m,item['stats'])==item.get('prior_allocated',0)+item['size']
+            assert value(m,item['stats']+8)==0
             assert value(m,item['cache']+4,2)==value(m,item['items'])==0
             assert all(m[a]==before[a] for a in range(old,old+item['size']))
     if shared:
@@ -148,8 +165,10 @@ def enqueue(args,k,lib,*,folder=None,mounted=None):
     pair,m = outer.stage(args.output,'queue',dict(target=target,C=own),(words,decoded),lib,
                          reference,STRING,private_end=INNER,retired_stack=RETIRED,pending=True)
     check_caller(m)
-    assert pair['target']['frame']['x'][:4]==[SCRATCH,len(EXPECTED),0,0]
-    assert bytes(m[SCRATCH+i] for i in range(len(EXPECTED)+1))==EXPECTED+b'\0'
+    scratch = own.get('reused_scratch',SCRATCH)
+    assert pair['target']['frame']['x'][:4]==[scratch,len(EXPECTED),0,0]
+    assert value(m,INNER+0x78)==scratch
+    assert bytes(m[scratch+i] for i in range(len(EXPECTED)+1))==EXPECTED+b'\0'
     assert value(m,INNER+0xa0)==value(m,MP+0x40)==VP and value(m,VP+0xd8)==MP
     assert value(m,VP+0x28)==MP+0x40 and value(m,VP+0xb4,4)==1
     if shared:

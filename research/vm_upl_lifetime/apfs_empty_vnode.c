@@ -243,7 +243,35 @@ static void convert_lock(Host *h,U vp) {
     if(work)boundary(h,K(807f084));
 }
 
-static void enqueue_dead(Host *h,U vp) {
+/* vfs_subr.c vnode_list_add and wakeup_laundry_thread. A mounted,
+ * non-aged regular vnode is appended to the ordinary free queue. */
+static void enqueue_free(Host *h,U vp) {
+    if(read_word(h,K(819f448),vp+0x50,4)&8)boundary(h,K(819f474));
+    U flags=read_word(h,K(819f450),vp+0x54,4);
+    if(flags&0x10)boundary(h,K(819f4a4));
+    if(flags&0x1000)boundary(h,K(819f4c0));
+    U tail=read_word(h,K(819f460),K(ab86a40),8);
+    write_word(h,K(819f464),vp+0x10,8,0);
+    write_word(h,K(819f464),vp+0x18,8,tail);
+    write_word(h,K(819f468),tail,8,vp);
+    write_word(h,K(819f46c),K(ab86a40),8,vp+0x10);
+    U free_count=read_word(h,K(819f5fc),K(ab9a400),8);
+    write_word(h,K(819f604),K(ab9a400),8,free_count+1);
+    U reusable=read_word(h,K(819f60c),K(ab86a10),8);
+    write_word(h,K(819f614),K(ab86a10),8,reusable+1);
+    if(read_word(h,K(819f61c),K(ab86aa8),8))boundary(h,K(819f624));
+    int64_t count=(int64_t)read_word(h,K(819f640),K(ab9a3f0),8);
+    int32_t minimum=(int32_t)read_word(h,K(819f648),K(ab86a20),4);
+    if(count>=minimum) {
+        int64_t dead=(int64_t)read_word(h,K(819f658),K(ab86b00),8);
+        int32_t low=(int32_t)read_word(h,K(819f660),K(ab86a18),4);
+        if(dead<low)boundary(h,K(819f66c));
+    }
+    if(read_word(h,K(819f780),vp+0x57,1)&1)boundary(h,K(819f758));
+    list_unlock(h,K(819f794));
+}
+
+static void enqueue_idle(Host *h,U vp) {
     if(read_word(h,K(819f2fc),vp+0x18,8)!=0xdeadb)return;
     (void)mrs(h,K(819f32c),UINT64_C(0xd538d095));
     if(read_word(h,K(819f340),vp+0x60,4) || read_word(h,K(819f348),vp+0x64,4))return;
@@ -253,7 +281,10 @@ static void enqueue_dead(Host *h,U vp) {
                         read_word(h,K(819f364),vp+0x88,8)))boundary(h,K(819f36c));
     U th=mrs(h,K(819f414),UINT64_C(0xd538d081));
     list_lock(h,th,K(819f418),K(819f42c),K(819f690));
-    if(!(read_word(h,K(819f440),vp+0x58,2)&0x10))boundary(h,K(819f448));
+    if(!(read_word(h,K(819f440),vp+0x58,2)&0x10)) {
+        enqueue_free(h,vp);
+        return;
+    }
     if(read_word(h,K(819f6b0),vp+0x57,1)&1)boundary(h,K(819f6f4));
     U head=K(ab86a58);
     U first=read_word(h,K(819f6c4),head,8);
@@ -278,8 +309,21 @@ static void enqueue_dead(Host *h,U vp) {
     }
 }
 
-int apfs_empty_put_reference(const mapper_bus *bus,const U x[31],unsigned profile,
-                             apfs_release_result *out) {
+static void last_put(Host *host,U vp) {
+    U flags=read_word(host,K(819e5b0),vp+0x58,2);
+    write_word(host,K(819e5bc),vp+0x58,2,flags&~UINT64_C(0x80));
+    if((flags&0x90)==0x80)boundary(host,K(819e5c8));
+    convert_lock(host,vp);
+    if((read_word(host,K(819e6b8),vp+0x58,2)&0x34)==0x20)boundary(host,K(819e774));
+    U count=read_word(host,K(819e788),vp+0x64,4);
+    if((int32_t)count<=0)boundary(host,K(819e820));
+    write_word(host,K(819e798),vp+0x64,4,count-1);
+    if((read_word(host,K(819e79c),vp+0x58,2)&3) && count<=2)boundary(host,K(819e7b0));
+    enqueue_idle(host,vp);
+}
+
+int apfs_vnode_put_locked_reference(const mapper_bus *bus,const U x[31],U caller_return,
+                                    unsigned profile,apfs_release_result *out) {
     if(!out)return 4;
     memset(out,0,sizeof(*out));
     Host h={.bus=bus,.out=out};
@@ -292,21 +336,21 @@ int apfs_empty_put_reference(const mapper_bus *bus,const U x[31],unsigned profil
     if((int32_t)count<1)boundary(&h,K(819e800));
     (void)mrs(&h,K(819e59c),UINT64_C(0xd538d097));
     U use=read_word(&h,K(819e5a0),vp+0x60,4);
-    if((int32_t)use>0 || count>1)boundary(&h,K(819e678));
-    U flags=read_word(&h,K(819e5b0),vp+0x58,2);
-    write_word(&h,K(819e5bc),vp+0x58,2,flags&~UINT64_C(0x80));
-    if((flags&0x90)==0x80)boundary(&h,K(819e5c8));
-    convert_lock(&h,vp);
-    if((read_word(&h,K(819e6b8),vp+0x58,2)&0x34)==0x20)boundary(&h,K(819e774));
-    count=read_word(&h,K(819e788),vp+0x64,4);
-    if((int32_t)count<=0)boundary(&h,K(819e820));
-    write_word(&h,K(819e798),vp+0x64,4,count-1);
-    if((read_word(&h,K(819e79c),vp+0x58,2)&3) && count<=2)boundary(&h,K(819e7b0));
-    enqueue_dead(&h,vp);
+    if((int32_t)use>0 || count>1) {
+        write_word(&h,K(819e67c),vp+0x64,4,count-1);
+        if((read_word(&h,K(819e680),vp+0x58,2)&3) && count<=2)boundary(&h,K(819e748));
+    }else{
+        last_put(&h,vp);
+    }
     (void)vnode_call(&h,K(81a1b94),K(819e1b4),vp);
     out->returned=1;
-    out->stop=K(a742cbc);
+    out->stop=caller_return;
     return 0;
+}
+
+int apfs_empty_put_reference(const mapper_bus *bus,const U x[31],unsigned profile,
+                             apfs_release_result *out) {
+    return apfs_vnode_put_locked_reference(bus,x,K(a742cbc),profile,out);
 }
 
 int apfs_empty_vnode_reference(const mapper_bus *bus,const U x[31],U sp,

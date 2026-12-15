@@ -7,7 +7,7 @@ import apfs_name_select_check as select
 import apfs_outer_lookup_check as outer
 import vfs_string_cache_check as cache
 from apfs_hash_setup_check import ACTORS, B, KC, LIVE
-from apfs_name_select_check import THREAD, ctor, load, memory, put, save, value
+from apfs_name_select_check import SCRATCH, THREAD, ctor, load, memory, put, save, value
 from apfs_query_check import free
 from apfs_query_decode_check import HEAP, ZONE_START, declare
 from apfs_query_mount_check import EXPECTED, RETIRED, SP, check_caller
@@ -24,7 +24,9 @@ TABLE_FIELDS = {cache.CRC,cache.LOCK,B+0xab82998,MASK,B+0x7a67c64,TABLE}
 
 
 def caller(args,actor):
-    c = cache.caller(args.parent,actor,name=EXPECTED,stack=SP)
+    origin = load(args.parent/f'{actor}-input.json.gz')
+    c = cache.caller(args.parent,actor,name=EXPECTED,stack=SP,
+                     name_address=origin.get('reused_scratch',SCRATCH))
     if c.get('shared_source'):
         m = memory(c['blocks'])
         assert all(address in m for address in TABLE_FIELDS)

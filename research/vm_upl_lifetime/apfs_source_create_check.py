@@ -190,7 +190,8 @@ def objects(args,k,lib):
     out = args.output
     cases = {a:ubc.start(out/'initialize',a,None,stack=VFS_SP,vnode_address=SOURCE) for a in ACTORS}
     for c in cases.values():
-        declare(c,k,B+0xab4d000,8)
+        if B+0xab4d000 not in memory(c['blocks']):
+            declare(c,k,B+0xab4d000,8)
     declarations = ubc.declarations(k)
     stocked = cases['C'].get('decoded_inode',False)
     if stocked:

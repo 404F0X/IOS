@@ -66,8 +66,54 @@ static void unlock(Host *h,U vnode,U thread,U observed) {
         halt(h,child.status?child.status:4,child.stop,child.missing,child.width);
     }
 }
-/* 819DF64(vnode, vid, 0x828). Locking and unlock remain in the caller.
- * Reclaim/drain sleeps and removal of linked vnodes are strict boundaries. */
+/* 819E840, ordinary TAILQ_REMOVE. The backlink points to the pointer
+ * that names this vnode, either the list head or the predecessor's next. */
+static void remove_free(Host *h,U vnode) {
+    U prev=rd(h,K(819e85c),vnode+0x18,8);
+    if(prev==0xdeadb)return;
+    U flags=rd(h,K(819e870),vnode+0x50,4);
+    if(flags&1)boundary(h,K(819e8ac));
+    if(flags&2)boundary(h,K(819e8d8));
+    U next=rd(h,K(819e87c),vnode+0x10,8);
+    if(flags&4)boundary(h,K(819e944));
+    if(next) {
+        if(rd(h,K(819e888),next+0x18,8)!=vnode+0x10)boundary(h,K(819eb20));
+        if(rd(h,K(819e894),prev,8)!=vnode)boundary(h,K(819eaf8));
+        wr(h,K(819e8a0),next+0x18,8,prev);
+        next=rd(h,K(819e8a4),vnode+0x10,8);
+        prev=rd(h,K(819e8a4),vnode+0x18,8);
+    }else{
+        if(rd(h,K(819ea2c),prev,8)!=vnode)boundary(h,K(819eaf8));
+        wr(h,K(819ea40),K(ab86a40),8,prev);
+    }
+    wr(h,K(819ea44),prev,8,next);
+    wr(h,K(819ea48),vnode+0x10,8,0);
+    wr(h,K(819ea48),vnode+0x18,8,0xdeadb);
+    U count=rd(h,K(819ea50),K(ab9a400),8);
+    wr(h,K(819ea58),K(ab9a400),8,count-1);
+    U reusable=rd(h,K(819eaa4),K(ab86a10),8);
+    wr(h,K(819eaac),K(ab86a10),8,reusable-1);
+    if(rd(h,K(819eab0),vnode+0x57,1)&1)boundary(h,K(819eab8));
+}
+
+static void unage(Host *h,U vnode) {
+    U lock=K(abec9f8);
+    U thread=mrs(h,K(819e118),UINT64_C(0xd538d081));
+    U depth=rd(h,K(819e11c),thread+0x1a8,4);
+    wr(h,K(819e124),thread+0x1a8,4,depth+1);
+    if(rd(h,K(819e130),lock,8))halt(h,3,K(819e198),UINT64_C(0xd503205f),0);
+    if(cas(h,K(819e138),lock,8,0,thread))boundary(h,K(819e19c));
+    remove_free(h,vnode);
+    wr(h,K(802fb90),lock,8,0);
+    thread=mrs(h,K(802fb94),UINT64_C(0xd538d088));
+    depth=rd(h,K(802fb98),thread+0x1a8,4);
+    if(!depth)boundary(h,K(802fbc0));
+    wr(h,K(802fba4),thread+0x1a8,4,depth-1);
+    /* The caller still holds its vnode spin lock. */
+    if(depth==1)boundary(h,K(802fbac));
+}
+
+/* 819DF64(vnode, vid, 0x828). Locking and unlock remain in the caller. */
 static U get_locked(Host *h,U vnode,U vid) {
     (void)mrs(h,K(819dfac),UINT64_C(0xd538d096));
     U flags=rd(h,K(819dfd8),vnode+0x58,2);
@@ -81,7 +127,7 @@ static U get_locked(Host *h,U vnode,U vid) {
     wr(h,K(819e0e4),vnode+0x5b,1,hits);
     if(hits>24 || ((rd(h,K(819e0f0),vnode+0x57,1)&4) && hits>=6)){
         wr(h,K(819e104),vnode+0x5b,1,0);
-        if(rd(h,K(819e108),vnode+0x18,8)!=0xdeadb)boundary(h,K(819e118));
+        if(rd(h,K(819e108),vnode+0x18,8)!=0xdeadb)unage(h,vnode);
     }
     U count=rd(h,K(819e15c),vnode+0x64,4);
     wr(h,K(819e164),vnode+0x64,4,count+1);

@@ -23,20 +23,23 @@ SPANS = release.SPANS+returns.SPANS[3:]
 def inputs(args,a,k):
     c = resume(args.parent,a,release.START,INNER)
     m = memory(c['blocks'])
+    scratch = c.get('reused_scratch',SCRATCH)
     decode.check_record(m,data.RECORD,slot=FP-0x68)
-    assert c['registers'][24]==data.RECORD and value(m,INNER+0x78)==SCRATCH
+    assert c['registers'][24]==data.RECORD and value(m,INNER+0x78)==scratch
     assert value(m,decode.CACHE+0x10)==0 and value(m,decode.ZONE+0x34,2)==96
     assert value(m,decode.HEAP+0x16,2)==decode.ZONE_START
     for addr,n in [(B+0xa79df08,4),(B+0x7f70bb8,4),(B+0x7f70b78,8)]:
         decode.declare(c,k,addr,n)
     # Extend the explicit slab range to the previously supplied scratch.
     root = value(m,B+0x79d3b18)
-    put(c,B+0x79d3ab0,min(SCRATCH,value(m,B+0x79d3ab0)))
+    put(c,B+0x79d3ab0,min(scratch,value(m,B+0x79d3ab0)))
     if c.get('stocked_query'):
-        release.check_stocked_zone(m,SCRATCH_INDEX,SCRATCH,1024)
+        release.check_stocked_zone(m,SCRATCH_INDEX,scratch,1024,
+                                   allocations=2 if c.get('reused_scratch') else 1,
+                                   swapped=bool(c.get('reused_scratch')))
         release.check_stocked_zone(m,2,data.KEY,48,returned=True)
     else:
-        release.zone(c,root,SCRATCH_INDEX,SCRATCH,1024)
+        release.zone(c,root,SCRATCH_INDEX,scratch,1024)
     # Keep the allocation's original counter, empty allocation magazine
     # and consumed slot. Supply only its missing free-side metadata.
     index = (decode.ZONE-free.ZBASE)//0xc0
@@ -58,6 +61,8 @@ def cleanup(args,k,words):
     out = args.output
     cases = {a:inputs(args,a,k) for a in ACTORS}
     before = memory(cases['C']['blocks'])
+    scratch = cases['C'].get('reused_scratch',SCRATCH)
+    allocations = 2 if cases['C'].get('reused_scratch') else 1
     def original(c,*w):
         return free.zva_original(c,*w,end=release.END)
     pair,m = outer.stage(out,'cleanup',cases,words,release.build(out),release.reference,
@@ -67,15 +72,17 @@ def cleanup(args,k,words):
     assert value(m,release.IO_BYTES)==value(before,release.IO_BYTES)-1024==80
     assert value(m,decode.STATS)==value(m,decode.STATS+8)==96
     assert value(m,decode.CACHE+6,2)==1 and value(m,FREE_RECORD)==data.RECORD
-    assert value(m,free.STATS+SCRATCH_INDEX*0x100+8)==1024
+    assert value(m,free.STATS+SCRATCH_INDEX*0x100+8)==allocations*1024
     assert value(m,free.CACHE+SCRATCH_INDEX*0x100+6,2)==1
-    assert value(m,free.SLOTS+SCRATCH_INDEX*0x1000)==SCRATCH
+    free_slots = value(m,free.CACHE+SCRATCH_INDEX*0x100+0x10)
+    assert value(m,free_slots)==scratch
     for actor,c in cases.items():
         if c.get('stocked_query'):
             cells = memory(pair[actor]['blocks'])
-            release.check_stocked_zone(cells,SCRATCH_INDEX,SCRATCH,1024,returned=True)
+            release.check_stocked_zone(cells,SCRATCH_INDEX,scratch,1024,returned=True,
+                                       allocations=allocations,swapped=bool(c.get('reused_scratch')))
             release.check_stocked_zone(cells,2,data.KEY,48,returned=True)
-    assert not any(m[p+j] for p,n in [(SCRATCH,1024),(data.RECORD,96)] for j in range(n))
+    assert not any(m[p+j] for p,n in [(scratch,1024),(data.RECORD,96)] for j in range(n))
     assert value(m,THREAD+0x1a8,4)==value(m,THREAD+0x204,4)==0
 
 

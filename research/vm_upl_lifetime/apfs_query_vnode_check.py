@@ -42,7 +42,9 @@ def format_name(args,inputs,selected):
         cases,results = {},{}
         for a in ACTORS:
             c = names.format_input(inputs[a],selected[a],template,a,EXPECTED)
-            c['writable'] = [[SCRATCH,SCRATCH+1024],[ctor.STACK,INNER]]
+            scratch = inputs[a].get('reused_scratch',SCRATCH)
+            assert c['registers'][:2]==[scratch,1024]
+            c['writable'] = [[scratch,scratch+1024],[ctor.STACK,INNER]]
             c['software_canary'] = dict(address=fmt.GUARD,value=value(memory(c['blocks']),fmt.GUARD),
                                         origin='retained query guard')
             cases[a] = c
@@ -69,7 +71,8 @@ def format_name(args,inputs,selected):
             else:
                 assert bytes(m[addr+i] for i in range(n))==bytes.fromhex(raw),hex(pc)
         assert memory(row['blocks'])==m
-        assert bytes(m[SCRATCH+i] for i in range(len(EXPECTED)+1))==EXPECTED+b'\0'
+        scratch = c['registers'][0]
+        assert bytes(m[scratch+i] for i in range(len(EXPECTED)+1))==EXPECTED+b'\0'
     save(out/'checks.json',dict(words=t['instructions'],accesses=len(t['accesses']),
                                  path=EXPECTED.decode(),stop=hex(t['stop'])))
     print('format',t['instructions'],EXPECTED,flush=True)

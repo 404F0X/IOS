@@ -18,4 +18,8 @@ int apfs_empty_vnode_reference(const mapper_bus *,const mapper_word x[31],
  * W1=0. Completes the caller's drop and unlock before A742CBC. */
 int apfs_empty_put_reference(const mapper_bus *,const mapper_word x[31],
     unsigned profile,apfs_release_result *);
+/* Same locked call for vnode_put on a mounted file. The supplied return
+ * address is the link register of the outer caller before 81A1B24. */
+int apfs_vnode_put_locked_reference(const mapper_bus *,const mapper_word x[31],
+    mapper_word caller_return,unsigned profile,apfs_release_result *);
 #endif

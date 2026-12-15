@@ -84,22 +84,24 @@ def zone(c,root,i,p,size):
     put(c,cache+0x10,slots)
 
 
-def check_stocked_zone(cells,i,p,size,*,returned=False):
+def check_stocked_zone(cells,i,p,size,*,returned=False,allocations=1,swapped=False):
     index = 100+i
     z = free.ZBASE+index*0xc0
     cache = free.CACHE+i*0x100
     stats = free.STATS+i*0x100
     slots = free.SLOTS+i*0x1000
+    allocation_slots,free_slots = (slots,slots+0x100) if swapped else (slots+0x100,slots)
     root = value(cells,B+0x79d3b18)
     assert value(cells,root+((p>>14)&0xffffffff)*16,2)==index
     assert value(cells,z)==z and value(cells,z+8)==stats
     assert value(cells,z+0x34,2)==size and value(cells,z+0x40)==cache
-    assert value(cells,stats)==size
-    assert value(cells,stats+8)==(size if returned else 0)
+    assert allocations>=1
+    assert value(cells,stats)==allocations*size
+    assert value(cells,stats+8)==(allocations-1+int(returned))*size
     assert value(cells,cache+4,2)==0 and value(cells,cache+6,2)==int(returned)
-    assert value(cells,cache+8)==slots+0x100 and value(cells,cache+0x10)==slots
-    assert value(cells,slots+0x100)==0
-    assert value(cells,slots)==(p if returned else 0)
+    assert value(cells,cache+8)==allocation_slots and value(cells,cache+0x10)==free_slots
+    assert value(cells,allocation_slots)==0
+    assert value(cells,free_slots)==(p if returned else 0)
     assert all(p+j in cells for j in range(size))
     if returned:
         assert not any(cells[p+j] for j in range(size))
