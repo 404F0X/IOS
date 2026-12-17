@@ -1,0 +1,45 @@
+#ifndef TXM_MONITOR_SESSION_H
+#define TXM_MONITOR_SESSION_H
+#include "model_layout.h"
+#include "../vm_bootstrap/monitor_publication.h"
+#include "../vm_bootstrap/monitor_boot_cpu.h"
+#include "../vm_bootstrap/monitor_kernel_config.h"
+#include "../vm_bootstrap/monitor_tree.h"
+
+typedef struct {
+    uint64_t features,extra,list;
+    uint32_t records,entries;
+    txm_read_scalar list_read;
+    void *list_context;
+} txm_session_input;
+
+enum txm_session_path {
+    TXM_SESSION_PRODUCER=1, TXM_SESSION_KERNEL=2, TXM_SESSION_TXM=4,
+    TXM_SESSION_TREE=8, TXM_SESSION_CPU=16, TXM_SESSION_LAYOUT=32
+};
+
+typedef struct {
+    vm_monitor_prefix prefix;
+    vm_monitor_publish_result publication;
+    vm_monitor_kernel_config_result kernel;
+    txm_monitor_run txm;
+    txm_monitor_pending record;
+    txm_model_layout layout;
+    struct vm_monitor_tree_result tree;
+    vm_monitor_boot_cpu_result cpu;
+    struct vm_monitor_slot slots[10];
+    unsigned char kernel_config[0x90],kernel_written[0x90];
+    uint32_t attempted,failed;
+    int32_t producer_status,tree_status,layout_status;
+} txm_session_state;
+
+/* 21G101 j717ap. The two entry offsets select an existing input ABI.
+ * The producer runs once. XNU, TXM and the CPU and device tree readers
+ * consume a shared private view. Child failures do not erase siblings.
+ * Zero means the attempted fragments ran. See the component stops for
+ * pending list, page service and clock/constructor boundaries. */
+int txm_monitor_session(const vm_monitor_source *,uint32_t entry_offset,
+                        const sptm_boot_allocate_state *,const txm_session_input *,
+                        unsigned char log[TXM_LOG_BYTES],unsigned char *table,size_t room,
+                        txm_session_state *);
+#endif

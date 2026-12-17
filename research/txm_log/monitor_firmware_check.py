@@ -12,13 +12,13 @@ from monitor_ap_input_check import ROOT,exits
 from monitor_start_check import MonitorRead,Run,Options,install
 
 
-def physical_run(fn,template,dt):
+def physical_run(fn,template,dt,*,after=None):
     reader,options,_=install('exit','C')
     with closing(reader):
         # The same public fixture parameters as the procedure-based oracle.
         options.list=log.BOOT+0x800
         options.extra=0x6162636465666768
-        assert len(template)<=dt['allocation']
+        assert template is None or len(template)<=dt['allocation']
         root=dt['base']
         end=root+dt['allocation']
         touched=[]
@@ -26,7 +26,7 @@ def physical_run(fn,template,dt):
         @MonitorRead
         def read(_,addr,out,width):
             try:
-                if addr<end and addr+width>root:
+                if template is not None and addr<end and addr+width>root:
                     offset=addr-root
                     if offset<0 or offset+width>len(template): return 0
                     touched.append((offset,width))
@@ -44,8 +44,14 @@ def physical_run(fn,template,dt):
         arena=(Y*0x14000).from_buffer_copy(b'\xa5'*0x14000)
         rc=fn(C.byref(options),read,None,arena,C.byref(arena,log.N),len(arena)-log.N,C.byref(result))
         assert not errors and rc==0 and result.stage==4,(errors,rc,result.stage,result.memory_status)
-        assert result.model.found and result.model.identity==2
-        assert touched and max(i+n for i,n in touched)==1008
+        if template is None:
+            assert not result.model.found and result.model.identity==1
+        else:
+            assert result.model.found and result.model.identity==2
+            assert touched and max(i+n for i,n in touched)==1008
+        if after is not None:
+            after(options,result,read)
+            assert not errors
         return result,bytes(arena),touched
 
 

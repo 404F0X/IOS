@@ -2,7 +2,6 @@
 from contextlib import closing
 import ctypes as C
 from pathlib import Path
-import sys
 import tempfile
 
 import cold_check as cold
@@ -29,12 +28,13 @@ class Publication(C.Structure):
               ('stage',I),('memory_status',I)]
 
 
-def build(tmp):
+def build(tmp,extra_units=()):
     modules=('monitor_regions','monitor_caller','monitor_preamble','monitor_image_args',
              'sptm_debug_header','sptm_shared_export_relocated','monitor_publication',
-             'monitor_slots','monitor_physical_slots')
+             'monitor_slots','monitor_physical_slots','sptm_boot_args_state',
+             'sptm_io_ranges','sptm_physical_record_va')
     cold.build(tmp,('boot_input.c','model_bus.c','monitor_start.c',
-                    *('../vm_bootstrap/'+n+'.c' for n in modules)))
+                    *('../vm_bootstrap/'+n+'.c' for n in modules),*extra_units))
     lib=C.CDLL(str(Path(tmp)/'cold.so'))
     lib.vm_monitor_publish.argtypes=[C.POINTER(Source),C.POINTER(caller.State),
                                     C.POINTER(Publication),C.POINTER(P)]
@@ -47,7 +47,7 @@ def build(tmp):
     return lib
 
 
-def consume(lib,view,src,pub):
+def consume(lib,view,src,pub,used_pages=100):
     read=MonitorRead(('vm_monitor_published_read',lib))
     out=(slots.Slot*10)()
     topology=slots.Result()
@@ -71,7 +71,7 @@ def consume(lib,view,src,pub):
         mem=(Y*0x14000).from_buffer_copy(b'\xa5'*0x14000)
         rc=lib.txm_monitor_start_list(C.byref(o),read,view,mem,C.byref(mem,log.N),0xc000,
                                       C.byref(run),vector,None,C.byref(request))
-        assert rc==run.memory_status==0 and run.inventory.used_pages==100
+        assert rc==run.memory_status==0 and run.inventory.used_pages==used_pages
         assert run.cold.config[0]==1 and run.rows==11 and not request.waiting
         if not count:
             assert run.stage==4 and run.cold.stop==0x20894 and run.model.identity==1

@@ -72,10 +72,15 @@ def prepare(case, actor):
                        SP=hex(frame["sp"]), actual_main=False)
 
 
-def observed_actions(domain, events, errors):
+def observed_actions(domain, events, errors, register_read=None):
     @Action
     def action(_, kind, pc, operand, output):
         try:
+            if kind == 12 and register_read is not None:
+                event = register_read(domain, pc, operand)
+                events.append(event)
+                output[0] = event["value"]
+                return 1
             assert kind in (17, 18)
             modifier = output[0]
             value = cpu.dt.pauth_step(domain, kind, pc, operand, modifier)

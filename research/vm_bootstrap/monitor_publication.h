@@ -3,6 +3,7 @@
 #include "monitor_caller.h"
 #include "monitor_regions.h"
 #include "sptm_shared_export_relocated.h"
+#include "sptm_boot_args_state.h"
 
 typedef struct vm_monitor_publication vm_monitor_publication;
 typedef void (*vm_monitor_observe)(void *,unsigned write,uint64_t pc,uint64_t va,
@@ -28,6 +29,15 @@ typedef struct {
  * An incomplete fragment reports its dependency and publishes no view. */
 int vm_monitor_publish(const vm_monitor_source *,const sptm_boot_allocate_state *,
                        vm_monitor_publish_result *,vm_monitor_publication **);
+typedef struct {
+    sptm_io_ranges_result result;
+    sptm_boot_allocate_state entry;
+} vm_monitor_prefix;
+/* The saved 75D50 caller owns its register inputs. Its first eight stack
+ * writes and the fragments above use one private view throughout. */
+int vm_monitor_publish_constructor(const vm_monitor_source *,const sptm_boot_allocate_state *,
+                                   vm_monitor_prefix *,vm_monitor_publish_result *,
+                                   vm_monitor_publication **);
 int vm_monitor_published_read(void *,uint64_t,void *,size_t);
 void vm_monitor_publication_release(vm_monitor_publication *);
 #endif

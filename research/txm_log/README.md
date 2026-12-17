@@ -5,6 +5,53 @@ Target UUID `fa924a54-3f38-3e38-9ffc-b8eb6fcc9f34`, image base
 
 ## Cold log initialization and SPTM image input
 
+### Run from a saved producer input
+
+In the existing analysis WSL environment, run one of the retained software
+inputs with [monitor_session.py](monitor_session.py). This command builds
+a temporary C library, calls [txm_monitor_session](monitor_session.h) and
+prints a compact JSON summary. It requires the external firmware and
+snapshot directories, including the predecessor's software CPU context.
+
+```sh
+python -B research/txm_log/monitor_session.py --phase handoff
+```
+
+| Phase | SPTM entry | Stores | Serialized tree | Nodes | Properties |
+| --- | --- | ---: | ---: | ---: | ---: |
+| caller | explicit current CPU at `75e3c` | 95 | 12,420 B | 17 | 267 |
+| constructor | saved `75d50` call | 103 | 18,728 B | 21 | 344 |
+| handoff | saved `75d50` call in the handoff series | 103 | 18,832 B | 21 | 346 |
+
+Each of the two longer inputs preserves its initial registers. The first
+eight stack stores and the remaining 95 stores share one private view.
+The observed 595 memory operations match 2,715 original instructions per
+input. All 392 bytes of the resulting argument block match. The publisher
+rewrites 128 bytes of its 144-byte shared region and retains the other 16.
+
+The session reads the complete tree up to the end of the serialized root.
+Its extent and the current record from the producer feed the CPU reader.
+The record matches slot 0 and the unique CPU node with ID 0. The tree
+declares `waiting`. Runtime status of the other nine slots is unknown.
+XNU and TXM independently publish the same 124 configuration bytes and
+one ready byte. Only bytes marked in `kernel_written` belong to this copy.
+
+The default command uses an empty list, zero feature and extra fields,
+and 2,049 entries. With a known nonempty caller list the first record
+request stays pending. A missing list is reported separately. The session
+stops the producer before the timer and runs the consumer ABIs against that
+view. XNU's full boot copy and cross-domain entry are separate operations.
+The AP baseline uses the matching 21G93 kernel instructions pinned in
+[`research/recovery`](../recovery). SPTM and TXM are bound to 21G101.
+
+```sh
+python -B research/txm_log/monitor_constructor_publication_check.py
+python -B research/vm_bootstrap/monitor_boot_cpu_check.py
+python -B research/vm_bootstrap/monitor_boot_cpu_c_check.py
+python -B research/vm_bootstrap/monitor_kernel_config_check.py
+python -B research/txm_log/monitor_session_check.py
+```
+
 ### Entry, region lookup and following allocation
 
 `cold.c` adds the caller at `2077c`, the member copies at `41e30`, the
@@ -244,10 +291,18 @@ clearing 86 property-length marker bits leaves the model bytes unchanged.
 The actual iPad16,3 string selects class 2. No missing property is copied
 into the saved analysis tree. The intervening constructor calls are pending.
 
+[`model_layout.c`](model_layout.c) continues the two observed device
+classes for 24 instructions to the next helper at `1b324`. The saved
+tree and private j717ap template select different file-backed tables.
+The comparison covers all 69 read bytes and 80 written bytes in order,
+including both links and a full 384-byte state window. An unavailable
+final vector leaves the first 32-byte pair committed and both links absent.
+
 ```sh
 python -B research/vm_bootstrap/monitor_tree_check.py
 python -B research/txm_log/cold_check.py
 python -B research/txm_log/model_check.py
+python -B research/txm_log/model_layout_check.py
 python -B research/vm_bootstrap/monitor_shared_check.py
 ```
 

@@ -101,8 +101,9 @@ static int action(void *ctx,unsigned kind,uint64_t pc,uint64_t operand,uint64_t 
     return p->source->action && p->source->action(p->source->context,kind,pc,operand,value);
 }
 
-int vm_monitor_publish(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
-                       vm_monitor_publish_result *r,vm_monitor_publication **out) {
+static int publish(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
+                   vm_monitor_prefix *prefix,vm_monitor_publish_result *r,
+                   vm_monitor_publication **out) {
     if (!out) return -1;
     *out=NULL;
     if (!s || !entry || !r || !s->physical) return -1;
@@ -115,6 +116,13 @@ int vm_monitor_publish(const vm_monitor_source *s,const sptm_boot_allocate_state
     mapper_bus bus={.opaque=&p,.read=read_word,.write=private_store,.action=action};
     int rc=vm_monitor_regions_open(&p.memory,vm_monitor_published_read,v,s->count_pa,s->rows_pa);
     if (rc) goto done;
+    if (prefix) {
+        r->stage=5;
+        rc=vm_sptm_boot_args_state_reference(&bus,s->base,s->base+0x75d50,entry,
+                                             s->base+0x75e3c,&prefix->result,&prefix->entry);
+        if (rc || prefix->result.stop!=s->base+0x75e3c) goto done;
+        entry=&prefix->entry;
+    }
     r->stage=2;
     rc=vm_monitor_caller(&bus,s->base,entry,&r->args,&r->handoff);
     if (rc || r->args.stop!=s->base+0x76024) goto done;
@@ -133,4 +141,20 @@ done:
     vm_monitor_regions_close(&p.memory);
     if (!*out) vm_monitor_publication_release(v);
     return rc ? rc : (*out ? 0 : -3);
+}
+
+int vm_monitor_publish(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
+                       vm_monitor_publish_result *r,vm_monitor_publication **out) {
+    return publish(s,entry,NULL,r,out);
+}
+
+int vm_monitor_publish_constructor(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
+                                   vm_monitor_prefix *prefix,vm_monitor_publish_result *r,
+                                   vm_monitor_publication **out) {
+    if (!prefix) {
+        if (out) *out=NULL;
+        return -1;
+    }
+    *prefix=(vm_monitor_prefix){0};
+    return publish(s,entry,prefix,r,out);
 }
