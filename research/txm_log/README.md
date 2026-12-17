@@ -28,8 +28,43 @@ For a zero input list the caller reaches `20894`. The second allocation
 rounds 2,048 elements to 16 KiB and 2,049 elements to 32 KiB. The largest
 accepted count of 65,535 uses 512 KiB. The array and log start filled with
 0xa5 so the comparison covers zeroing. The array count, base and allocation
-cursor come from separate stores. A nonempty input list stops at `20808`.
+cursor come from separate stores. The cold prefix hands nonempty lists to
+`records.c` at `20808`.
 The supplied counts, start address and boot object remain software inputs.
+
+### Shared slot table and caller-owned startup records
+
+The later j717ap snapshot contains a 12,420-byte serialized tree and 100
+previously allocated pages. The fixture starts its arena after those pages.
+`monitor_topology.py` ties the firmware CPU subtree to the saved bytes and
+the ten table writes. CPU 0 is the registered boot processor in this snapshot.
+The shared publisher stores a pointer and the literal 10. The import copies
+both into the version 3 configuration. `monitor_slots.c` follows this
+publication in each saved image. Forty reads recover ten entries and their
+three previously stored fields. This is an offline reader of the SPTM table.
+
+The TXM list count comes from a separate caller field. With the shared word
+fixed at 10, input lengths 1 and 10 produced 1 and 10 initialized records
+respectively. Both tests use software list storage. Each record request ends
+at `2084c`. A distinct post-service fragment at `20850` clears 944 bytes,
+reserves a 16 KiB workspace and stores four fields including the byte index.
+The ten-item sample compares 163,840 bytes of caller storage and accounts for
+224 KiB of arena use across the log, ten workspaces and the final array.
+The record service and the earlier page service remain external.
+
+For one record, execution continues from the array return through the next
+1,599 instructions to `1cf9c`. The reference reads the saved runtime tree
+under the chosen memory map. Its 64 KiB range agrees with the four-page
+descriptor in each SPTM image. The comparison covers 97 original tree reads,
+48 bytes of initialized global state and the next call arguments. The range
+contents and the next service are outside this comparison.
+
+```sh
+python -B research/vm_bootstrap/monitor_topology.py
+python -B research/txm_log/records_check.py
+python -B research/txm_log/boot_range_check.py
+python -B research/vm_bootstrap/monitor_slots_check.py
+```
 
 ### Device model
 

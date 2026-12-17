@@ -46,7 +46,12 @@ int apfs_device_dispatch_reference(const mapper_bus *bus,U x[31],U *sp,
     if(!x[8])edge(&h,K(81d3154));
     x[8]=rd(&h,K(81d3148),x[8]+0x66a,1);
     if(x[8]&1)edge(&h,K(81d3160));
-    if(x[22]!=0x40046418 && x[22]!=0x40086419)edge(&h,K(81d317c));
+    if(x[22]!=0x40046418 && x[22]!=0x40086419 && x[22]!=0x4004644c &&
+       x[22]!=0x4004641d && x[22]!=0x4004644f)edge(&h,K(81d317c));
+    if(x[22]==0x4004644f){
+        x[8]=rd(&h,K(81d3188),K(aba0e60),8);
+        if(x[8]==x[21])edge(&h,K(81d3194));
+    }
     x[8]=K(ab313e8);
     wr(&h,K(81d31bc),*sp,8,x[8]);wr(&h,K(81d31bc),*sp+8,8,x[21]);
     wr(&h,K(81d31c0),*sp+0x10,8,x[22]);wr(&h,K(81d31c0),*sp+0x18,8,x[19]);
@@ -87,7 +92,8 @@ int apfs_device_dispatch_return(const mapper_bus *bus,U x[31],U *sp,
     if(setjmp(h.escape))return (int)out->status;
     if(!(uint32_t)x[0]){
         x[8]=rd(&h,K(81dfd54),x[19]+0x10,8);x[9]=0x80046418;
-        if(x[8]!=0x40046418 && x[8]!=0x40086419)edge(&h,K(81dfd64));
+        if(x[8]!=0x40046418 && x[8]!=0x40086419 && x[8]!=0x4004644c &&
+           x[8]!=0x4004641d && x[8]!=0x4004644f)edge(&h,K(81dfd64));
         x[0]=0;
     }
     x[29]=rd(&h,K(81dfd94),*sp+0x20,8);x[30]=rd(&h,K(81dfd94),*sp+0x28,8);

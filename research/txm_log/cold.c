@@ -83,11 +83,16 @@ int txm_cold_start(txm_cold_state *s,const txm_cold_input *in,txm_read_scalar re
         /* Retain the list consumer as a distinct boundary. */
         return finish(s,0x20808,0);
     }
-    if (s->table) return finish(s,0x209b4,0x8092);
-    if (!count || count>=0x10000) return finish(s,0x20bdc,count?0x14:0x13);
-    const uint32_t bytes=(count*8u+0x3fffu)&~0x3fffu;
+    return txm_cold_table(s,read,ctx,count,table,room);
+}
+
+int txm_cold_allocate(txm_cold_state *s,txm_read_scalar read,void *ctx,uint32_t bytes,
+                      unsigned char *storage,size_t room,uint64_t *out) {
+    if (!storage || !out || room<bytes || !bytes || (bytes&0x3fff) ||
+        bytes/0x4000>34 || s->page_count>34-bytes/0x4000 || s->query_count>=2) return -2;
+    *out=0;
     uint64_t p=s->log.cursor,va=0;
-    rc=txm_log_range_error(p,bytes);
+    int rc=txm_log_range_error(p,bytes);
     if (rc) return finish(s,0x20bdc,rc);
     for (uint32_t i=0;i<bytes;i+=0x4000)
         s->pages[s->page_count++]=p+i;
@@ -99,10 +104,21 @@ int txm_cold_start(txm_cold_state *s,const txm_cold_input *in,txm_read_scalar re
     }
     rc=txm_log_range_error(va,bytes);
     if (rc) return finish(s,0x20bdc,rc);
-    if (!table || room<bytes) return -2;
-    memset(table,0,bytes);
+    memset(storage,0,bytes);
     s->log.cursor+=bytes;
     s->log.allocated+=bytes;
+    *out=va;
+    return 0;
+}
+
+int txm_cold_table(txm_cold_state *s,txm_read_scalar read,void *ctx,uint32_t count,
+                   unsigned char *table,size_t room) {
+    if (s->table) return finish(s,0x209b4,0x8092);
+    if (!count || count>=0x10000) return finish(s,0x20bdc,count?0x14:0x13);
+    const uint32_t bytes=(count*8u+0x3fffu)&~0x3fffu;
+    uint64_t va;
+    int rc=txm_cold_allocate(s,read,ctx,bytes,table,room,&va);
+    if (rc || !va) return rc;
     s->table_bytes=bytes;
     s->table=va;
     s->entries=count;

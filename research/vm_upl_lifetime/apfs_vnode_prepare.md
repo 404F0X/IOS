@@ -1213,3 +1213,22 @@ python -B "$V/apfs_reclaim_unlink_check.py" --cases blocksize-512 blocksize-4096
 ```sh
 python -B research/vm_upl_lifetime/apfs_device_count_check.py
 ```
+
+### 设备属性与 IORegistry
+
+第三回调从 A6FA798 进入 A6FA150。512 和 4096 字节两种现场都执行
+406 条到首次读取 gIOServicePlane。单独的可写查询分别从 IOMedia
+读取 0 和 1 并正常返回。特性和固态介质查询都依赖注册表。
+
+服务平面分三个入口对照，分别构造五个键、填充对象和发布全局指针。
+符号对象、对象初始化成功和工厂返回值由样本提供，注册锁及登记过程
+仍待接入。两份特性现场和一份固态介质现场用各自发布的对象继续
+43 条，分别携带 IOStorageFeatures 和 Device Characteristics，选项为 3。
+停在 85C191C 的 OSSymbol 入口。属性表查找、父节点遍历与设备
++4F8、+4FC、+500、+504 的发布仍待接入。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_device_limits_check.py
+python -B research/vm_upl_lifetime/apfs_plane_check.py
+python -B research/vm_upl_lifetime/apfs_property_check.py
+```

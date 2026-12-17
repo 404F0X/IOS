@@ -27,8 +27,14 @@ returns. The fragment reaches its boundary rather than returning to X30.
 |130 |760B4:S+594D0 →760C0 | sparse16-byte rows pointer |
 |138 |760BC:S+59130 →760C0 | IO ranges pointer |
 |140 |760C8:S+59138 →760CC | IO ranges count |
-|148 /150 |760E4: S+9C014 / S+59280 | exported static object pointers |
-|158 |760EC: constant10 | exported descriptor count |
+|148 /150 |760E4: S+9C014 / S+59280 | static object / preallocated slot table |
+|158 |760EC: constant10 | slot table count |
+
+The later j717ap phase supplies backing for the second pointer.
+`monitor_slots_check.py` follows the actual publication into both saved
+images, recovering the values written by the allocation loop for all ten
+slots. The TXM startup list length is independently supplied. See the
+[single-record and ten-record comparisons](../txm_log/README.md#shared-slot-table-and-caller-owned-startup-records).
 
 Args+130 is the sparse-table pointer. AP's ready state is produced by its own
 `libsptm_init`, which receives the copied Args+D0. The real sparse allocator

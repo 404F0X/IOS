@@ -21,7 +21,7 @@ import start_check as log
 
 class Phase:
     """Use only this actor's own coalesced region rows and physical backing."""
-    def __init__(self,case,saved,reader):
+    def __init__(self,case,saved,reader,*,root_children=3):
         self.reader=reader
         for span in saved['overlays']:
             reader.write(span['address'],bytes.fromhex(span['data']))
@@ -56,7 +56,7 @@ class Phase:
         self.present=sum(max(0,min(self.tree_pa+self.length,a+len(data))-max(a,self.tree_pa))
                          for a,data in reader.overlays)
         assert 0<self.present<self.length
-        assert self.read(self.tree,8)==struct.pack('<II',1,3)
+        assert self.read(self.tree,8)==struct.pack('<II',1,root_children)
 
     def pa(self,va,n):
         hits=[p+va-v for p,v,pages in self.rows if v and v<=va and va+n<=v+pages*0x4000]

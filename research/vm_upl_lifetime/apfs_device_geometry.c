@@ -25,6 +25,61 @@ static void context(Host *h,U pc,U x[31],U *sp,const upl_context_free_cpu *cpu){
     apfs_query_result r;apfs_device_context_reference(h->b,pc,x,sp,cpu,&r);merge(h,&r);
     if(!r.returned)halt(h,4,r.stop,r.stop,0);
 }
+/* Generic IOMedia ioctl: the property queries require the live service-plane
+ * object. Its missing global is retained as an exact Bus read boundary. */
+static void media_info(Host *h,U x[31],U *sp){
+    *sp-=0x130;
+    const unsigned regs[]={28,26,24,22,20,29};
+    for(unsigned j=0;j<6;j++){
+        unsigned reg=regs[j];U pc=K(a15d1f4)+j*4;
+        wr(h,pc,*sp+0xd0+j*16,8,x[reg]);wr(h,pc,*sp+0xd8+j*16,8,x[reg==29?30:reg-1]);
+    }
+    x[29]=*sp+0x120;x[8]=rd(h,K(a15d214),K(7e9a218),8);
+    x[8]=rd(h,K(a15d218),x[8],8);wr(h,K(a15d21c),x[29]-0x60,8,x[8]);
+    x[8]=(uint32_t)x[0]&0xffffff;x[22]=K(adf6000);
+    x[9]=rd(h,K(a15d228),x[22]+0x68,8);x[10]=rd(h,K(a15d22c),x[9]+8,4);
+    if(x[10]<=x[8])halt(h,4,K(a15d314),K(a15d314),0);
+    x[21]=x[0];x[9]=rd(h,K(a15d23c),x[9],8);x[8]>>=6;
+    x[27]=rd(h,K(a15d244),x[9]+x[8]*8,8);x[28]=(uint32_t)x[0]&0x3f;
+    x[23]=x[27]+x[28]*0x50;x[8]=rd(h,K(a15d254),x[23],1);x[9]=x[8]&5;
+    if(x[9]!=1)halt(h,4,K(a15d314),K(a15d314),0);
+    x[20]=x[4];x[4]=x[3];x[19]=x[2];x[2]=x[1];
+    U pc,branch;
+    if(x[2]==0x4004641d){
+        x[16]=x[2]-0x40046417;x[17]=K(a15f20c);
+        x[16]=(U)(int64_t)(int32_t)rd(h,K(a15d4d8),x[17]+x[16]*4,4);x[17]=K(a15d4dc);x[16]+=x[17];
+        if(x[16]!=K(a15dae8))halt(h,4,K(a15d4e4),x[16],0);
+        x[8]=x[27]+x[28]*0x50;x[0]=rd(h,K(a15daf4),x[8]+0x10,8);
+        x[16]=rd(h,K(a15daf8),x[0],8);x[17]=(x[0]&UINT64_C(0xffffffffffff))|UINT64_C(0xcda1000000000000);
+        x[17]=0x5d0;x[16]+=x[17];x[8]=rd(h,K(a15db10),x[16],8);x[9]=x[16];
+        x[17]=(x[9]&UINT64_C(0xffffffffffff))|UINT64_C(0x4391000000000000);x[30]=K(a15db24);
+        if(x[8]!=K(a159978))halt(h,4,K(a15db20),x[8],0);
+        x[0]=rd(h,K(a15997c),x[0]+0x9d,1);
+        x[21]=0;wr(h,K(a15e160),x[19],4,x[0]);
+        x[8]=rd(h,K(a15d318),x[29]-0x60,8);x[9]=rd(h,K(a15d320),K(7e9a218),8);
+        x[9]=rd(h,K(a15d324),x[9],8);
+        if(x[9]!=x[8])halt(h,4,K(a15f200),K(a15f200),0);
+        x[0]=x[21];
+        x[29]=rd(h,K(a15d334),*sp+0x120,8);x[30]=rd(h,K(a15d334),*sp+0x128,8);
+        x[20]=rd(h,K(a15d338),*sp+0x110,8);x[19]=rd(h,K(a15d338),*sp+0x118,8);
+        x[22]=rd(h,K(a15d33c),*sp+0x100,8);x[21]=rd(h,K(a15d33c),*sp+0x108,8);
+        x[24]=rd(h,K(a15d340),*sp+0xf0,8);x[23]=rd(h,K(a15d340),*sp+0xf8,8);
+        x[26]=rd(h,K(a15d344),*sp+0xe0,8);x[25]=rd(h,K(a15d344),*sp+0xe8,8);
+        x[28]=rd(h,K(a15d348),*sp+0xd0,8);x[27]=rd(h,K(a15d348),*sp+0xd8,8);*sp+=0x130;
+        return;
+    }
+    x[16]=x[2]-0x40046448;x[17]=K(a15f228);
+    x[16]=(U)(int64_t)(int32_t)rd(h,K(a15d388),x[17]+x[16]*4,4);x[17]=K(a15d38c);x[16]+=x[17];
+    if(x[2]==0x4004644c){pc=K(a15db28);branch=K(a15db40);}
+    else if(x[2]==0x4004644f){pc=K(a15dde8);branch=K(a15de00);}
+    else {halt(h,4,K(a15d394),x[16],0);}
+    if(x[16]!=pc)halt(h,4,K(a15d394),x[16],0);
+    x[8]=x[27]+x[28]*0x50;x[9]=rd(h,pc+0x10,K(7e9a238),8);
+    x[0]=rd(h,pc+0x14,x[8]+0x10,8);x[2]=rd(h,branch,x[9],8);
+    /* A supplied service-plane object must next enter the actual registry
+     * property method; this slice never fabricates an absent property. */
+    halt(h,4,branch+4,branch+4,0);
+}
 /* DKIOCGETBLOCKSIZE reads the minor entry's configured block size;
  * DKIOCGETBLOCKCOUNT divides the actual getSize field by that block size.
  * Every saved register is read back from the actual driver frame. */
@@ -43,6 +98,15 @@ static void media(Host *h,U x[31],U *sp){
     x[8]=rd(h,K(a15f3a8),x[24]+x[25]*0x50,1);x[9]=5;x[8]&=5;
     if(x[8]!=1)goto inactive;
     x[20]=x[4];x[19]=x[2];
+    if(x[1]==0x4004644c || x[1]==0x4004641d || x[1]==0x4004644f){
+        x[2]=x[19];x[4]=x[20];
+        x[29]=rd(h,K(a15f760),*sp+0x40,8);x[30]=rd(h,K(a15f760),*sp+0x48,8);
+        x[20]=rd(h,K(a15f764),*sp+0x30,8);x[19]=rd(h,K(a15f764),*sp+0x38,8);
+        x[22]=rd(h,K(a15f768),*sp+0x20,8);x[21]=rd(h,K(a15f768),*sp+0x28,8);
+        x[24]=rd(h,K(a15f76c),*sp+0x10,8);x[23]=rd(h,K(a15f76c),*sp+0x18,8);
+        x[26]=rd(h,K(a15f770),*sp,8);x[25]=rd(h,K(a15f770),*sp+8,8);*sp+=0x50;
+        media_info(h,x,sp);return;
+    }
     if(x[1]==0x40086419){
         x[8]=0x50;x[21]=x[24]+x[25]*x[8]+0x20;
         x[8]=rd(h,K(a15f62c),x[21],8);

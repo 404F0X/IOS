@@ -1,0 +1,64 @@
+/* Third APFS device callback up to its first live IORegistry dependency. */
+#include "apfs_device_limits.h"
+#include <setjmp.h>
+typedef mapper_word U;
+#define K(x) (UINT64_C(0xfffffe0000000000)+UINT64_C(0x##x))
+typedef struct {const mapper_bus *b;apfs_query_result *r;jmp_buf escape;} Host;
+static _Noreturn void halt(Host *h,unsigned s,U pc,U a,U n){
+    h->r->status=s;h->r->stop=pc;h->r->missing=a;h->r->width=n;longjmp(h->escape,1);
+}
+static U rd(Host *h,U pc,U a,unsigned n){
+    U v=0;if(!h->b || !h->b->read || !h->b->read(h->b->opaque,pc,a,n,&v))halt(h,1,pc,a,n);
+    h->r->reads++;return n==8?v:v&((UINT64_C(1)<<(8*n))-1);
+}
+static void wr(Host *h,U pc,U a,unsigned n,U v){
+    if(n<8)v&=(UINT64_C(1)<<(8*n))-1;
+    if(!h->b || !h->b->write || !h->b->write(h->b->opaque,pc,a,n,v))halt(h,2,pc,a,n);
+    h->r->writes++;
+}
+static void merge(Host *h,const apfs_query_result *r){
+    h->r->reads+=r->reads;h->r->writes+=r->writes;h->r->actions+=r->actions;
+    if(r->status){h->r->pending=r->pending;halt(h,r->status,r->stop,r->missing,r->width);}
+}
+static void query(Host *h,U x[31],U *sp,const upl_context_free_cpu *cpu){
+    apfs_query_result part;apfs_device_dispatch_reference(h->b,x,sp,cpu,&part);merge(h,&part);
+    if(part.stop!=K(a15f35c))halt(h,4,part.stop,part.stop,0);
+    apfs_device_media_reference(h->b,x,sp,cpu,&part);merge(h,&part);
+    if(!part.returned || part.stop!=K(81dfd50))halt(h,4,part.stop,part.stop,0);
+    apfs_device_dispatch_return(h->b,x,sp,cpu,&part);merge(h,&part);
+    if(!part.returned)halt(h,4,part.stop,part.stop,0);
+    h->r->stop=part.stop;h->r->value=part.value;h->r->returned=1;
+}
+int apfs_device_limits_query_reference(const mapper_bus *b,U x[31],U *sp,
+    const upl_context_free_cpu *cpu,apfs_query_result *r){
+    if(!r || !x || !sp)return 4;
+    *r=(apfs_query_result){0};Host h={.b=b,.r=r};if(setjmp(h.escape))return (int)r->status;
+    query(&h,x,sp,cpu);return 0;
+}
+int apfs_device_limits_reference(const mapper_bus *b,U x[31],U *sp,
+    const upl_context_free_cpu *cpu,apfs_query_result *r){
+    if(!r || !x || !sp)return 4;
+    *r=(apfs_query_result){0};Host h={.b=b,.r=r};if(setjmp(h.escape))return (int)r->status;
+    if(!x[0]){r->stop=K(a6fa80c);return 0;}
+    x[8]=rd(&h,K(a6fa79c),x[19]+0x4d8,8);x[8]=rd(&h,K(a6fa7a0),x[8]+0x10,8);
+    x[1]=x[29]-0x54;x[2]=x[29]-0x58;x[3]=x[29]-0x5c;x[4]=*sp+0x5c;
+    x[0]=x[19];x[17]=0xbd41;x[30]=K(a6fa7c0);
+    if(x[8]!=K(a6fa150))halt(&h,4,K(a6fa7bc),x[8],0);
+    *sp-=0x80;
+    const unsigned regs[]={26,24,22,20,29};
+    for(unsigned j=0;j<5;j++){
+        unsigned reg=regs[j];U pc=K(a6fa158)+j*4;
+        wr(&h,pc,*sp+0x30+j*16,8,x[reg]);wr(&h,pc,*sp+0x38+j*16,8,x[reg==29?30:reg-1]);
+    }
+    x[29]=*sp+0x70;x[19]=x[4];x[20]=x[3];x[21]=x[2];x[22]=x[1];x[24]=x[0];
+    wr(&h,K(a6fa184),*sp+0x28,8,0);x[25]=0x4004641d;wr(&h,K(a6fa190),*sp+0x24,4,0);
+    x[0]=0;x[30]=K(a6fa19c);
+    apfs_query_result part;apfs_device_context_reference(b,K(81d0c30),x,sp,cpu,&part);merge(&h,&part);
+    if(!part.returned)halt(&h,4,part.stop,part.stop,0);
+    x[23]=x[0];x[0]=rd(&h,K(a6fa1a0),x[24],8);x[1]=x[25]+0x2f;
+    x[2]=*sp+0x2c;x[3]=0;x[4]=x[23];x[30]=K(a6fa1b8);
+    query(&h,x,sp,cpu);
+    /* A live registry producer is required before consuming this result or
+     * performing the subsequent queries and four caller stores. */
+    r->returned=0;halt(&h,4,K(a6fa1b8),K(a6fa1b8),0);
+}

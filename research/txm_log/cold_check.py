@@ -28,30 +28,32 @@ class Cold(C.Structure):
               ('started',Y),('config',Y*0x90)]
 
 
-def build(tmp):
+def build(tmp,extra_units=()):
     so=Path(tmp)/'cold.so'
     subprocess.run(['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-fPIC','-shared',
-                    str(log.HERE/'start.c'),str(log.HERE/'cold.c'),'-o',str(so)],check=True)
+                    str(log.HERE/'start.c'),str(log.HERE/'cold.c'),
+                    *[str(log.HERE/name) for name in extra_units],'-o',str(so)],check=True)
     fn=C.CDLL(str(so)).txm_cold_start
     fn.argtypes=[C.POINTER(Cold),C.c_void_p,Read,C.c_void_p,C.c_void_p,C.c_void_p,C.c_size_t]
     return fn
 
 
-def allocation(ram,case):
+def allocation(ram,case,used_pages=0):
     # Select storage in the source AVAILABLE region. The exact choice of the
     # first physical page is a fixture input, not an observed TXM argument.
-    p=case['source_top_constraint']
+    p=case['source_top_constraint']+used_pages*PAGE
     (mapped,)=[v+p-a for a,v,n in ram.rows if v and a<=p and p+0x84000<=a+n*PAGE]
     assert ram.pa(mapped,0x84000)==p
     return p,mapped
 
 
 def run(fn,case,ram,raw,parsed,*,entries,version=3,started=0,prior_table=0,
-        list_count=0,features=0,unmapped=False,tree_bytes=None,consumer=None,shared=None):
+        list_count=0,features=0,unmapped=False,tree_bytes=None,consumer=None,shared=None,
+        records=None,used_pages=0):
     image=int.from_bytes(ram.read(ram.header+32,8),'little')-PAGE
     assert ram.pa(image+PAGE,4)==next(
         r['base'] for r in case['plan']['rows'] if r['name']=='TXM-ro')
-    arena,backing=allocation(ram,case)
+    arena,backing=allocation(ram,case,used_pages)
     if unmapped:
         arena=case['fields']['phys_base']+case['fields']['mem_size']
     # Recover both referenced fields directly from the phase's own RAM.
@@ -94,6 +96,10 @@ def run(fn,case,ram,raw,parsed,*,entries,version=3,started=0,prior_table=0,
         u.mem_map(ram.tree,(len(tree_bytes)+PAGE-1)&-PAGE)
         u.mem_write(ram.tree,tree_bytes)
     room=max(0xc000,((entries*8+PAGE-1)&-PAGE)+PAGE) if entries<0x10000 else 0xc000
+    if records is not None:
+        assert list_count and not unmapped
+        room+=list_count*PAGE
+        records.prepare(u,boot,backing,room,ram)
     data=(Y*(log.N+room)).from_buffer_copy(b'\xa5'*(log.N+room))
     u.mem_map(backing,len(data))
     u.mem_write(backing,bytes(data))
@@ -110,13 +116,14 @@ def run(fn,case,ram,raw,parsed,*,entries,version=3,started=0,prior_table=0,
     u.reg_write(arm.UC_ARM64_REG_LR,0x9830)
     seen,requests,queries,actual_reads,model_reads=set(),[],[],[],[]
     retired=0
+    stops={0x209b4,0x20bdc,0x20808,0x20894}
     def read_row(m,access,a,width,value,_):
         assert count_at<=a and a+width<=table_end
         actual_reads.append((a,width))
     def hook(m,pc,n,_):
         nonlocal retired
         off=pc-image
-        if off in (0x209b4,0x20bdc,0x20808,0x20894):
+        if off in stops or (records is not None and off==records.boundary):
             m.emu_stop()
             return
         if off==0x215fc:
@@ -171,18 +178,33 @@ def run(fn,case,ram,raw,parsed,*,entries,version=3,started=0,prior_table=0,
             assert s.log.allocated==log.N+s.table_bytes and s.log.cursor==arena+s.log.allocated
             assert get(0x10438)==s.results[1]
     extra={}
-    if consumer is not None:
+    if consumer is not None and records is None:
         assert stop==0x20894
         before=retired
         extra['consumer']=consumer(u,image,s,data,tree_bytes)
         extra['consumer']['instructions']=retired-before
-    return dict(entry=hex(image+0x2077c),stop=hex(stop),diagnostic=hex(s.diagnostic),
+    result=dict(entry=hex(image+0x2077c),stop=hex(stop),diagnostic=hex(s.diagnostic),
                 detail=s.detail,retired=retired,unique=len(seen),version=version,requested=entries,
                 entries=s.entries,bytes=s.table_bytes,table=hex(s.table),arena=hex(arena),
                 cursor=hex(s.log.cursor),allocated=s.log.allocated,log=hex(s.log.base),
                 completed=s.log.completed,external_page_requests=list(map(hex,requests)),
                 lookups=list(zip(map(hex,queries),map(hex,s.results))),row_reads=actual_reads,
-                compared_bytes=len(data),known_tree_bytes=len(tree_bytes or b''),**extra),seen
+                compared_bytes=len(data),known_tree_bytes=len(tree_bytes or b''),**extra)
+    if records is not None:
+        assert stop==0x20808
+        stops.remove(stop)
+        before=retired
+        result['records']=records.compare(u,image,s,bytes(boot),data,read,requests,queries)
+        assert actual_reads==model_reads
+        result['records']['instructions']=retired-before
+        result['records']['row_reads']=len(actual_reads)
+        if consumer is not None:
+            assert s.stop==0x20894
+            stops.remove(s.stop)
+            before=retired
+            result['consumer']=consumer(u,image,s,data,tree_bytes)
+            result['consumer']['instructions']=retired-before
+    return result,seen
 
 
 def main():

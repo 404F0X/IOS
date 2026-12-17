@@ -21,4 +21,9 @@ typedef struct {
 
 int txm_cold_start(txm_cold_state *, const txm_cold_input *, txm_read_scalar, void *,
                    unsigned char [TXM_LOG_BYTES], unsigned char *, size_t);
+/* Reusable post-list allocation and publication. Trace storage is per stage. */
+int txm_cold_allocate(txm_cold_state *,txm_read_scalar,void *,uint32_t,
+                      unsigned char *,size_t,uint64_t *);
+int txm_cold_table(txm_cold_state *,txm_read_scalar,void *,uint32_t,
+                   unsigned char *,size_t);
 #endif

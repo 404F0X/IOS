@@ -23,4 +23,8 @@ int apfs_device_geometry_reference(const mapper_bus *,mapper_word x[31],mapper_w
  * stopping at A6FA798 with the APFS caller frame still live. */
 int apfs_device_count_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
     const upl_context_free_cpu *,apfs_query_result *);
+/* A6FA798 into the third default callback, retaining its real frame and
+ * stopping at the first unavailable live IORegistry property input. */
+int apfs_device_limits_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
+    const upl_context_free_cpu *,apfs_query_result *);
 #endif
