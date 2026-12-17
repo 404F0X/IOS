@@ -18,6 +18,9 @@
  */
 int apfs_empty_vnode_reference(const mapper_bus *,const mapper_word x[31],
     mapper_word sp,unsigned profile,apfs_release_result *);
+/* Full outer frame on the same bus, including the VFS save and reload. */
+int apfs_empty_vnode_live_reference(const mapper_bus *,mapper_word x[31],
+    mapper_word sp,apfs_release_result *);
 /* 819EDF0 after vclean on the ordinary process_vp(want_vp=1) path.
  * SP points to the reclaim frame. The caller's slot is published only
  * after the locked candidate has passed the process_vp checks. */

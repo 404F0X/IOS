@@ -18,7 +18,7 @@ SPANS = [(0xa79be74,0xa79bed8),(0x802dc10,0x802dcbc),(0xa79b9e4,0xa79ba28),
          (0xa79bad0,0xa79baf0),(0x85eccdc,0x85eccf8),(0x8027108,0x8027124)]
 
 
-def build(out,*,extra_units=()):
+def build(out,*,extra_units=(),libraries=()):
     path = out/'lookup.so'
     units = ['apfs_hash_lookup','vnode_getwithvid','object_lock','object_unlock','abort_finish','abort_range',
              'error_completion','mount_initialize','page_release','delayed_queue','delayed_work',
@@ -26,7 +26,7 @@ def build(out,*,extra_units=()):
              '../typed_heap/iomalloc_type',
              '../typed_heap/iomalloc_allocator',*extra_units]
     subprocess.run(['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',
-                    *[str(HERE/(s+'.c')) for s in units],'-o',str(path)],check=True)
+                    *[str(HERE/(s+'.c')) for s in units],*map(str,libraries),'-o',str(path)],check=True)
     lib = C.CDLL(str(path.resolve()))
     lib.apfs_hash_lookup_reference.argtypes = [C.POINTER(Bus),C.POINTER(U),C.c_uint,C.POINTER(Result)]
     lib.apfs_hash_publish_reference.argtypes = [C.POINTER(Bus),U,C.POINTER(U),C.c_uint,C.POINTER(Result)]

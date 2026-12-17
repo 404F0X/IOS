@@ -224,7 +224,7 @@ def continuous_key(args,k,root,words,lib,execute):
     assert value(m,key.data.ACCOUNT)==value(memory(cases['C']['blocks']),key.data.ACCOUNT)+464+1024+47
 
 
-def joined_reference(words,fn):
+def joined_reference(words,fn,*,formatter=None):
     q = lookup_path.query
     fn.argtypes = [
         C.POINTER(Bus),C.POINTER(U),C.POINTER(U),C.POINTER(q.free.CPUProfile),C.POINTER(Result)]
@@ -236,8 +236,11 @@ def joined_reference(words,fn):
             r = Result()
             fn(C.byref(bus),x,C.byref(sp),C.byref(cpu),C.byref(r))
             return r
-        g = q.free.zva_reference(library,c,component=component,tpidr_sites=tpidr)
+        g = q.free.zva_reference(library,c,component=component,tpidr_sites=tpidr,formatter=formatter)
         assert not g['errors'] and not g['calls'],g['errors']
+        if not g['strict'] and g['result']['status']:
+            r = g['result']
+            g['strict'].append([r['status'],r['stop'],r['missing'],r['width']])
         g.update(status=g['result']['status'],stop=g['result']['stop'],Device=[],
                  frame=dict(x=list(x),sp=sp.value,pc=g['result']['stop']))
         return g
@@ -384,15 +387,9 @@ def continuous_publish(args,k,root,words,lib):
         for field in ('trace','accesses','architecture_events'):
             result[field] = prefix[field]+result[field]
         return result
-    leaf = lookup_path.leaf
-    stack = leaf.ARG_PCS+leaf.READ_PCS+p.decode.STACK_PCS+(0xa7d9e24,0xa7d9e3c,0xa7e1190,
-            0xa79e940,0xa79e76c,0xa79e770,0xa7092b4,0xa7092cc)
-    spills = tree_spills()|{B+pc for pc in stack}
-    for pc in (0xa79e8f4,0xa79e798):
-        spills.update(range(B+pc,B+pc+24,4))
     execute = joined_reference(words,lib.apfs_resource_publish_reference)
     pair,m = outer.stage(root,'publish',cases,words,lib,execute,p.DECISION,
-                         private_end=SP,stack_pcs=spills,original=original)
+                         private_end=SP,stack_pcs=publish_spills(),original=original)
     prior = load(args.output/'publish/publish/target.json.gz')
     oracle = memory(prior['blocks'])
     for a,row in pair.items():
@@ -409,6 +406,22 @@ def continuous_publish(args,k,root,words,lib):
     assert value(m,THREAD+0x204,4)==1 and value(m,q.REF)==0
 
 
+def publish_spills():
+    leaf = lookup_path.leaf
+    stack = leaf.ARG_PCS+leaf.READ_PCS+lookup_path.decode.STACK_PCS+(0xa7d9e24,0xa7d9e3c,0xa7e1190,
+            0xa79e940,0xa79e76c,0xa79e770,0xa7092b4,0xa7092cc)
+    spills = tree_spills()|{B+pc for pc in stack}
+    for pc in (0xa79e8f4,0xa79e798):
+        spills.update(range(B+pc,B+pc+24,4))
+    return spills
+
+
+def build_continuous(root,units,*,libraries=()):
+    return hash_lookup.build(root,extra_units=('apfs_vnode_prepare','apfs_resource_lookup','ubc_setsize',
+        'apfs_empty_vnode','apfs_fsnode_initialize','apfs_xfield_append','vnode_reference','vnode_wakeup',*units),
+        libraries=libraries)
+
+
 def continuous(args,words,k,root):
     root.mkdir(parents=True,exist_ok=True)
     units = ()
@@ -416,8 +429,7 @@ def continuous(args,words,k,root):
         units = ('apfs_resource_tree','apfs_query','context_free')
     if 'publish-joined' in args.cases:
         units += ('apfs_resource_publish','apfs_workspace_release','apfs_release')
-    lib = hash_lookup.build(root,extra_units=('apfs_vnode_prepare','apfs_resource_lookup','ubc_setsize',
-        'apfs_empty_vnode','apfs_fsnode_initialize','apfs_xfield_append','vnode_reference','vnode_wakeup',*units))
+    lib = build_continuous(root,units)
     lib.apfs_resource_lookup_reference.argtypes = [
         C.POINTER(Bus),C.POINTER(U),C.POINTER(U),C.c_uint,C.POINTER(prepare.Result)]
     lib.apfs_resource_construct_reference.argtypes = lib.apfs_resource_lookup_reference.argtypes

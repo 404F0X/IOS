@@ -65,6 +65,12 @@ def inventory(k,c):
     old,capacity = value(cells,table+16),value(cells,table+6,2)
     assert capacity==24 and value(cells,table,2)==1
     assert bytes(cells[x[3]+j] for j in range(40))
+    return stock_growth(k,c,old,capacity)
+
+
+def stock_growth(k,c,old,capacity):
+    """Provide the growth zone independently of the later table contents."""
+    cells = memory(c['blocks'])
     ensure(c,old+capacity,8,0xcc)
     declaration(c,k,HEAP,8)
     declaration(c,k,HEAP+0x10,1)

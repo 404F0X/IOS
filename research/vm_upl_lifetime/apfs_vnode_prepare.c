@@ -62,9 +62,20 @@ static unsigned cached_inode(H*h,unsigned second,U volume,U vnode,U out){
  wr(h,second?K(a738764):K(a7386d0),out,8,node);return 1;
 }
 static void lock_inode(H*h,U lock,U resume){
+ if(h->joined){
+  pair(h,K(802dc18),h->sp-0x20,h->x[20],h->x[19]);
+  pair(h,K(802dc1c),h->sp-0x10,h->x[29],resume);
+ }
  upl_object_lock_result r;upl_object_lock_reference(h->b,K(802dc10),lock,resume,h->profile&1,h->invoke,h->opaque,&r);
  h->r->reads+=r.reads;h->r->writes+=r.writes;h->r->actions+=r.actions;
  if(r.status||!r.returned){h->r->pending=r.pending;stop(h,r.status?r.status:4,r.stop,r.missing,r.width);}
+ if(h->joined){
+  h->x[29]=rd(h,K(802dcac),h->sp-0x10,8);
+  h->x[30]=rd(h,K(802dcac),h->sp-8,8);
+  h->x[20]=rd(h,K(802dcb0),h->sp-0x20,8);
+  h->x[19]=rd(h,K(802dcb0),h->sp-0x18,8);
+  if(h->x[30]!=resume)stop(h,4,h->x[30],h->x[30],0);
+ }
 }
 /* Actual SIMD strlen read order, including its image-resident mask tables. */
 static U string_read(void *host,U pc,U address,unsigned width){
@@ -210,6 +221,13 @@ static void select_resource_name(H *h){
  }
  pair(h,K(a7093fc),h->sp,name,K(79716f9));
  U args[8]={scratch,0x400,K(797235a)};
+ if(h->joined){
+  memcpy(h->x,args,3*sizeof(U));
+  h->x[24]=scratch;
+  h->x[30]=K(a709414);
+  h->r->stop=K(8497994);
+  return;
+ }
  pending(h,K(a709410),K(8497994),K(a709414),7,args);
 }
 
@@ -240,6 +258,13 @@ static void resource_params(H *h){
  h->r->prepared=1;
  lock_inode(h,node+0xa0,K(a709488));
  U args[8]={0,0x58,h->sp+0xf0,h->sp+0xa0};
+ if(h->joined){
+  memcpy(h->x,args,4*sizeof(U));
+  h->x[26]=node+0xa0;
+  h->x[30]=K(a70949c);
+  h->r->stop=K(81a9158);
+  return;
+ }
  pending(h,K(a709498),K(81a9158),K(a70949c),15,args);
 }
 
@@ -247,7 +272,16 @@ static void resource_params(H *h){
  * VNCREATE_FLAVOR. Stop immediately after publishing v_data. */
 static void publish_vnode(H *h){
  U *x=h->x,params=x[2],slot=x[3];
+ if(h->joined)pair(h,K(81a9160),h->sp-0x10,x[29],x[30]);
  if(!rd(h,K(81a9168),slot,8))stop(h,4,K(81a9184),K(81a9184),0);
+ if(h->joined){
+  x[4]=0;
+  x[29]=rd(h,K(81a9174),h->sp-0x10,8);
+  x[30]=rd(h,K(81a9174),h->sp-8,8);
+  h->sp-=0xf0;
+  save_frame(h,K(81a3514),h->sp+0x90,x[30]);
+  x[29]=h->sp+0xe0;
+ }
  U vnode=rd(h,K(81a353c),slot,8);
  if(vnode)wr(h,K(81a3544),slot,8,0);
  if(!params||rd(h,K(81a3550),params+8,4)==8)
@@ -270,19 +304,46 @@ static void publish_vnode(H *h){
  wr(h,K(81a3648),vnode+8,4,old==owner?0:old);
  if(old!=owner)stop(h,4,K(81a3654),K(81a3654),0);
 
- (void)rd(h,K(81a3f80),params+0x18,8);
- (void)rd(h,K(81a3f84),params+0x48,8);
+ x[26]=rd(h,K(81a3f80),params+0x18,8);
+ x[23]=rd(h,K(81a3f84),params+0x48,8);
  U ops=rd(h,K(81a3f88),params+0x28,8);
  wr(h,K(81a3f8c),vnode+0xd0,8,ops);
  U type=rd(h,K(81a3f90),params+8,4);
  wr(h,K(81a3f94),vnode+0x70,2,type);
  U node=rd(h,K(81a3f98),params+0x20,8);
  wr(h,K(81a3f9c),vnode+0xe0,8,node);
+ if(h->joined){
+  x[2]=old;x[8]=type;x[9]=node;
+  x[19]=vnode+8;x[20]=slot;x[21]=vnode;x[22]=0;x[24]=params;
+ }
  h->r->params=params;
  h->r->node=node;
  h->r->vtype=(uint16_t)type;
  h->r->prepared=1;
  h->r->stop=K(81a3fa0);
+}
+
+static void resource_data(H *h);
+static void stream_attached(H *h);
+
+/* Carry the caller's callee-saves across the snprintf call and the tail
+ * branch from vnode_initialize into vnode_create_internal. */
+int apfs_vnode_constructor_step(const mapper_bus *bus,U pc,U x[31],U *sp,
+                                apfs_vnode_prepare_result *out){
+    if(!out || !sp || !x)return 4;
+    memset(out,0,sizeof(*out));
+    H h={.b=bus,.r=out,.sp=*sp,.profile=7,.joined=1};
+    memcpy(h.x,x,sizeof(h.x));
+    if(setjmp(h.j))return (int)out->status;
+    if(pc==K(a70938c))select_resource_name(&h);
+    else if(pc==K(a709414))resource_params(&h);
+    else if(pc==K(81a9158))publish_vnode(&h);
+    else if(pc==K(a709694))resource_data(&h);
+    else if(pc==K(a709750))stream_attached(&h);
+    else boundary(&h,pc);
+    memcpy(x,h.x,sizeof(h.x));
+    *sp=h.sp;
+    return 0;
 }
 
 /* vnode_initialize returns an errno, with the vnode in the stack slot. */
@@ -318,13 +379,28 @@ static void register_resource(H *h){
         U args[8]={h->x[20]};
         pending(h,K(a7098c8),K(a7cc3c8),K(a7098cc),1,args);
     }
-    (void)rd(h,K(a7098ec),h->sp+0x80,8);
+    U name=rd(h,K(a7098ec),h->sp+0x80,8);
+    if(h->joined){
+        U *x=h->x;
+        x[0]=x[20];x[1]=node;x[2]=name;x[30]=K(a7098f4);
+        h->sp-=0x70;
+        pair(h,K(a79be38),h->sp+0x30,x[24],x[23]);
+        pair(h,K(a79be3c),h->sp+0x40,x[22],x[21]);
+        pair(h,K(a79be40),h->sp+0x50,x[20],x[19]);
+        pair(h,K(a79be44),h->sp+0x60,x[29],x[30]);
+        x[29]=h->sp+0x60;
+        x[19]=node;x[21]=x[0];x[20]=name;x[24]=K(ae14000);
+    }
     if(rd(h,K(a79be54),node+0x18,8))boundary(h,K(a79c030));
     U volume_id=rd(h,K(a79be5c),node+0x28,4);
     if(!volume_id)boundary(h,K(a79c07c));
     U id=rd(h,K(a79be68),node+8,4);
     U mask=rd(h,K(a79be74),K(ae14d44),4);
     h->r->value=(uint32_t)(id+volume_id)&mask;
+    if(h->joined){
+        h->x[8]=h->r->value;
+        h->x[9]=mask;
+    }
     h->r->node=node;
     h->r->stop=K(a79be7c);
 }
@@ -354,6 +430,12 @@ static void resource_data(H *h){
     U last=rd(h,K(a70972c),data+40,8);
     pair(h,K(a709730),sp+0xe0,first,last);
     U args[8]={node+0x148,8,0x20,sp+0xc8,0x28};
+    if(h->joined){
+        memcpy(x,args,5*sizeof(U));
+        x[30]=K(a709750);
+        h->r->stop=K(a816844);
+        return;
+    }
     pending(h,K(a70974c),K(a816844),K(a709750),31,args);
 }
 
@@ -481,6 +563,16 @@ int apfs_resource_unwind_reference(const mapper_bus *bus,U entry,U x[31],U *sp,
     }else if(entry==K(a79e76c)){
         attribute_result(&h);
         *sp+=0x70;
+    }else if(entry==K(81a4a8c)){
+        h.x[0]=h.x[25];
+        restore_frame(&h,K(81a4a90),h.sp+0x90,h.x);
+        if(h.x[30]!=K(a70949c))boundary(&h,h.x[30]);
+        h.sp+=0xf0;
+        link_resource_vnode(&h);
+        h.x[0]=h.x[26]=out->value;
+        h.x[1]=25;
+        h.x[30]=K(a709690);
+        *sp=h.sp;
     }else boundary(&h,entry);
     memcpy(x,h.x,sizeof(h.x));
     return 0;

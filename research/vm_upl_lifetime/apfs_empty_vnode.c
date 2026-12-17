@@ -477,7 +477,6 @@ static U dead_candidate(Host *h,U count,U can_free) {
 
 static void run(Host *h,U sp) {
     U slot=sp+0x38;
-    write_word(h,K(81a9140),slot,8,0);
     U vnode=read_word(h,K(81a353c),slot,8);
     if(vnode)boundary(h,K(81a3544));
     U frame=sp-0xf0;
@@ -687,6 +686,37 @@ int apfs_empty_vnode_reference(const mapper_bus *bus,const U x[31],U sp,
     if(setjmp(h.escape))return (int)out->status;
     if(!x)boundary(&h,K(a708df4));
     if(profile!=7)stop(&h,3,K(a708df4),profile,0);
+    write_word(&h,K(81a9140),sp+0x38,8,0);
     run(&h,sp);
     return (int)out->status;
+}
+
+int apfs_empty_vnode_live_reference(const mapper_bus *bus,U x[31],U sp,apfs_release_result *out){
+    if(!out || !x)return 4;
+    memset(out,0,sizeof(*out));
+    Host h={.bus=bus,.out=out};
+    if(setjmp(h.escape))return (int)out->status;
+    write_word(&h,K(81a9140),sp+0x38,8,0);
+    /* vnode_create_empty tail-branches into the same VFS prologue later
+     * used by vnode_initialize, but with the outer APFS frame still live. */
+    for(unsigned i=0;i<5;i++){
+        U pc=K(81a3514)+i*4,base=sp-0x60+i*16;
+        write_word(&h,pc,base,8,x[28-2*i]);
+        write_word(&h,pc,base+8,8,x[27-2*i]);
+    }
+    write_word(&h,K(81a3528),sp-0x10,8,x[29]);
+    write_word(&h,K(81a3528),sp-8,8,K(a708dfc));
+    run(&h,sp);
+    out->returned=0;
+    x[29]=read_word(&h,K(81a4a90),sp-0x10,8);
+    x[30]=read_word(&h,K(81a4a90),sp-8,8);
+    for(unsigned i=0;i<5;i++){
+        U pc=K(81a4a94)+i*4,base=sp-0x20-i*16;
+        x[20+2*i]=read_word(&h,pc,base,8);
+        x[19+2*i]=read_word(&h,pc,base+8,8);
+    }
+    if(x[30]!=K(a708dfc))boundary(&h,x[30]);
+    x[0]=0;
+    out->returned=1;
+    return 0;
 }

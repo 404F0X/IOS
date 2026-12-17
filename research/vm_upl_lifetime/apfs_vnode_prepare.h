@@ -66,7 +66,10 @@ int apfs_resource_key_continue(const mapper_bus*,mapper_word registers[31],
 int apfs_resource_key_reference(const mapper_bus*,mapper_word registers[31],
  mapper_word *sp,unsigned profile,apfs_vnode_prepare_result*);
 /* A79E8F0 restores the query's caller. A79E76C publishes the record,
- * restores the constructor's frame and continues its flag decision. */
+ * restores the constructor's frame and continues its flag decision.
+ * 81A4A8C restores the saved APFS frame and binds the returned vnode. */
 int apfs_resource_unwind_reference(const mapper_bus*,mapper_word entry,
+ mapper_word registers[31],mapper_word *sp,apfs_vnode_prepare_result*);
+int apfs_vnode_constructor_step(const mapper_bus*,mapper_word entry,
  mapper_word registers[31],mapper_word *sp,apfs_vnode_prepare_result*);
 #endif

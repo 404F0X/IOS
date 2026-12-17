@@ -1059,10 +1059,39 @@ X0、X19–X30、SP、两层保存区和工作区，并与此前分段原指令�
 `vnode-handoff` 从双方各自恢复的 A70938C 帧继续。选择名称、格式化、
 构造参数、初始化 vnode 分别执行 18、936、71、62 条原指令。格式化结果为
 `NO-NAME/..namedfork/rsrc`，81A3FA0 的 vnode.v_data 指向新 fsnode，
-线程锁计数为 2。这四步仍按函数分段。构造入口现名
+线程锁计数为 2。这组早期回放按函数分段。构造入口现名
 `apfs_resource_construct_reference`，原 `apfs_resource_name_reference`
 专用于 snprintf，二者可一起链接。
 
 复现依赖 `20261217-apfs-resource-key-joined.tar.gz` 及前序归档。
 运行 `python -B research/vm_upl_lifetime/apfs_resource_caller_check.py --cases record-joined publish-joined vnode-handoff`。
 结果位于 `apfs-resource-record/{record,publish,constructor}`。
+
+## 从资源叉调用点连续执行到流大小更新
+
+混合叶样本从 A758170 调用一次 C，沿用同一份寄存器、栈和内存。
+下表按停止地址列累计值。原指令侧为适配格式化和分配器分段续跑，
+最后一行共七段。沿用前缀时检查新增库存与前缀的访存范围无交集。
+
+| 停止地址 | 原指令 | 可见访存 | 到达时的状态 |
+|---|---:|---:|---|
+| 81A3FA0 | 8309 | 11542 | 格式化得到 24 字节名称，v_data 指向新 fsnode，持锁数 2 |
+| 8189944 | 9582 | 11912 | 同一挂载有两个 vnode，各自持有独立的 UBC、pager 和 VM object |
+| A709694 | 10528 | 12140 | 两个 32 字节槽依次供名称扩展字段和 VFS 名称缓存使用，vnode 与 fsnode 已互绑 |
+| A79BE7C | 11225 | 12300 | 扩展字段区从 24 增至 64 字节，旧槽清零回收，桶号 13 |
+
+type 4 字段保存 `com.apple.ResourceFork`，type 8 流描述从偏移 24 开始，
+共 40 字节。流号为 `0x13579`，fsnode 的两处大小与 UBC 大小均为 65539。
+这里已计算出桶号，插入和解锁见后续阶段。挂载、混合叶与分配器库存由离线样本提供。
+
+恢复 `20261217-apfs-resource-record.tar.gz` 及前序依赖后，在仓库根目录按顺序运行
+
+```sh
+python -B research/vm_upl_lifetime/apfs_resource_initialize_check.py
+python -B research/vm_upl_lifetime/apfs_resource_initialize_check.py --mount
+python -B research/vm_upl_lifetime/apfs_resource_link_check.py
+python -B research/vm_upl_lifetime/apfs_resource_link_check.py --stream
+```
+
+归档 `20261217-apfs-resource-initialize-link.tar.gz` 包含以上两组回放，
+终点数据见 `apfs-resource-link/size/{checks,handoff}.json`。

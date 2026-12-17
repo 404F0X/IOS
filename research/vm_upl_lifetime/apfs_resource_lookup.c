@@ -71,7 +71,7 @@ static int prepare_step(const mapper_bus *bus,U pc,U x[31],U sp,
 
 static int allocate_pair(const mapper_bus *bus,U x[31],U sp,apfs_vnode_prepare_result *out){
     apfs_release_result empty;
-    apfs_empty_vnode_reference(bus,x,sp,7,&empty);
+    apfs_empty_vnode_live_reference(bus,x,sp,&empty);
     out->reads+=empty.reads;
     out->writes+=empty.writes;
     out->actions+=empty.actions;

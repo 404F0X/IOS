@@ -44,4 +44,22 @@ int apfs_resource_record_reference(const mapper_bus *,mapper_word x[31],mapper_w
  * key release, with the original constructor frame restored. */
 int apfs_resource_publish_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
     const upl_context_free_cpu *,apfs_query_result *);
+/* A758170 through 81A3FA0. At the v_data store X21 is the vnode,
+ * X24 is the parameter block and SP points into vnode_create_internal. */
+int apfs_resource_initialize_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
+    const upl_context_free_cpu *,apfs_query_result *);
+/* Continue at the constructor PC carried by the accumulated query result. */
+int apfs_resource_constructor_step(const mapper_bus *,mapper_word x[31],mapper_word *sp,
+    apfs_query_result *);
+/* Continue the same lookup through UBC, pager and VM object creation and
+ * mount insertion. The next call at 8189944 takes the component name. */
+int apfs_resource_mount_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
+    const upl_context_free_cpu *,apfs_query_result *);
+/* A758170 through name insertion, VFS return and the A709690 back-link. */
+int apfs_resource_link_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
+    const upl_context_free_cpu *,apfs_query_result *);
+/* The type-8 data stream has been appended and sized at A79BE7C.
+ * X8 is the bucket index and the registration frame is live. */
+int apfs_resource_stream_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
+    const upl_context_free_cpu *,apfs_query_result *);
 #endif
