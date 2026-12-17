@@ -20,12 +20,16 @@ def caller_phase(case,actor,reader):
     assert caller['ready_for_shared_suffix'] and not caller['actual_main']
     base=case['barrier_image_base']
     start=base+0xa5018
+    ram.monitor_base,ram.args_va=base,start
     args=bytearray(ram.read(start,0x188))
     for store in caller['args_writes']:
         off=int(store['offset'],16)
         value=bytes.fromhex(store['data'])
         assert start+off==int(store['address'],16) and off+len(value)<=len(args)
         args[off:off+len(value)]=value
+        # Replay only this caller's own retired stores in its private
+        # backing so downstream C readers can use the original VA.
+        reader.write(ram.pa(start+off,len(value)),value)
     ram.args=bytes(args)
     ram.shared=shared_input(actor)
     assert ram.shared==ram.args[0xd0:0x160]

@@ -23,4 +23,5 @@ typedef struct {
 int txm_command_publish(txm_command_read,txm_command_write,void *,uint64_t,uint64_t,
                         txm_command_result *);
 int txm_command_length(txm_command_read,void *,uint64_t,uint64_t,txm_command_result *);
+int txm_vector_length(txm_command_read,void *,uint64_t,uint64_t,txm_command_result *);
 #endif

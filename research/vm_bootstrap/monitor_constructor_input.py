@@ -35,6 +35,8 @@ class ConstructorPhase(handoff.Phase):
         saved=load(root/('target.json.gz' if actor=='target' else 'C-v1/C.json.gz'))
         assert not saved['actual_main'] and not saved['constructor_caller_connected']
         base=case['barrier_image_base']
+        self.monitor_base=base
+        self.args_va=base+0xa5018
         assert saved.get('stop',saved.get('result',{}).get('stop'))==base+0x760f0
         self.reader=reader
         # A later exit carries all overlays, including the post-constructor

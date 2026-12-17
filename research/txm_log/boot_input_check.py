@@ -8,12 +8,18 @@ import tempfile
 import cold_check as cold
 from cold_check import U, Y, PAGE, arm, uc, handoff, log, load, write, LoaderBacking
 from monitor_constructor_input import ROOT, ConstructorPhase
+from monitor_image_catalog_check import Catalog, Read as MonitorRead, image_dict
 from model_check import diagnostic
 
 
-def provider(lib,ram):
-    build=lib.txm_loader_input
-    build.argtypes=[C.c_void_p,C.c_void_p,C.c_void_p,C.c_void_p,C.c_void_p,C.POINTER(C.c_size_t)]
+class MonitorReport(C.Structure):
+    _fields_=[('catalog',Catalog)]+[(name,U) for name in (
+        'count','selected','resolved','used_pages','command_length','failed_address','failed_width')]
+
+
+def provider(lib,ram,report=None):
+    build=lib.txm_monitor_input
+    build.argtypes=[C.c_void_p,MonitorRead,C.c_void_p,U,U,C.POINTER(MonitorReport)]
 
     def publish(u,boot):
         # The independent reference gets only the fixture-specific inputs.
@@ -21,13 +27,39 @@ def provider(lib,ram):
         reference=bytearray(len(boot))
         for lo,hi in ((8,16),(0x20,0x28),(0x40,0x48),(0x60,0x68)):
             reference[lo:hi]=boot[lo:hi]
-        length=C.c_size_t()
-        images=b''.join(struct.pack('<QQI',*ram.images[k]) for k in ('BootArgs','DeviceTree'))
-        rc=build((Y*len(boot)).from_buffer(reference),ram.args,ram.boot,images,
-                 ram.pool,C.byref(length))
-        assert rc==0 and length.value==ram.command_bytes,(rc,length.value)
+        errors=[]
+        fields=[]
+        @MonitorRead
+        def read(_,address,out,n):
+            try:
+                if address<ram.args_va+0x188 and ram.args_va<address+n:
+                    off=address-ram.args_va
+                    assert 0<=off and off+n<=0x160
+                    fields.append((off,n))
+                data=ram.read(address,n)
+                assert len(data)==n
+                C.memmove(out,data,n)
+                return 1
+            except Exception as exc:
+                errors.append((type(exc).__name__,n))
+                return 0
+        status=MonitorReport()
+        rc=build((Y*len(boot)).from_buffer(reference),read,None,
+                 ram.monitor_base,ram.args_va,C.byref(status))
+        assert not errors and rc==0,(rc,status.count,status.selected,status.resolved,
+                                     hex(status.failed_address),status.failed_width,errors)
+        assert status.count==len(ram.images) and status.resolved==5
+        assert status.command_length==ram.command_bytes and status.used_pages==ram.used
+        assert status.catalog.debug_header==ram.header
+        assert fields==[(8,8),(0x18,8),(0xd0,0x90),(0x60,8)]
+        if report is not None:
+            report.update(count=status.count,selected=status.resolved,fields=fields,
+                          used_pages=status.used_pages,command_length=status.command_length,
+                          images={key:image_dict(obj) for key,obj in zip(
+                              ('SPTM','TXM'),status.catalog.images,strict=True)})
         struct.pack_into('<Q',boot,0x58,ram.boot_va+108)
         assert reference==boot
+        boot[:]=reference
         u.mem_map(ram.boot_va,PAGE)
         u.mem_write(ram.boot_va,ram.boot)
         arena=struct.unpack_from('<Q',boot,0x30)[0]

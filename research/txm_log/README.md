@@ -160,6 +160,45 @@ python -B research/vm_bootstrap/monitor_carrier_ap_check.py
 python -B research/txm_log/command_check.py
 ```
 
+### Read-only physical snapshot API
+
+[`txm_monitor_start`](monitor_start.h) takes a physical byte reader, the
+monitor base and argument address, and two physical locations from the
+producer's count and first region reads. It opens the saved 24-byte region
+records, follows the named image inventory and builds the TXM input. Features,
+the extra argument, list address, record count and table size belong to the
+caller. The reader never writes backing memory.
+
+The caller, constructor and exit snapshots each have 11 regions and 22
+images. The caller view includes 95 retired writes from its two fragments.
+Both file identities match the in-memory Mach-O headers on 21G101.
+
+| Image | LC_SOURCE_VERSION | Header and commands | UUID |
+| --- | --- | ---: | --- |
+| SPTM | 194.140.9.0.1 | 1,848 B | d7b130b0-aa5f-3650-9f39-44c9a423826e |
+| TXM | 89.120.2.0.0 | 1,936 B | fa924a54-3f38-3e38-9ffc-b8eb6fcc9f34 |
+
+With zero records the startup fragment reaches `20894`. The model lookup
+then runs at its separate ABI. A nonempty list stops at `20808` with two
+page requests recorded and the unused table intact. Inspect the stage,
+component result, memory status and stop in the returned structure.
+
+The private j717ap projection compares the 248-byte input and 576-byte C
+state against an independent component run, including its guest field
+checks. All 81,920 bytes of log and table storage, including unused space,
+match the target execution. The model lookup reports identity 2. On the
+AP side, the preceding clock call requires an absent `arm-io/device_type`
+in the saved tree or a runtime helper input in the projected case. The
+separate name lookups above are still downstream of that call.
+
+```sh
+python -B research/txm_log/monitor_input_check.py
+python -B research/txm_log/model_bus_check.py
+python -B research/txm_log/monitor_start_check.py
+python -B research/txm_log/monitor_firmware_check.py
+python -B research/vm_bootstrap/monitor_platform_clock_check.py
+```
+
 ### Device model
 
 `monitor_tree_check.py` reads an entire 1,888-byte analysis tree within

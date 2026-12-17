@@ -55,12 +55,21 @@ int txm_command_length(txm_command_read read,void *ctx,uint64_t image,
                        uint64_t query,txm_command_result *s) {
     if (!s || !read) return -1;
     *s=(txm_command_result){0};
-    uint8_t data[16],index[16],mask[16];
+    uint8_t data[8];
 #define READ(pc,a,n,dest) do { if (!read(ctx,pc,a,n,dest)) return missing(s,pc,a,n); } while (0)
     READ(0x18488,query,1,data);
     if (data[0]!='-') {s->stop=0x185b0;return 2;}
     READ(0x184a0,image+0x10670,8,data);
-    s->address=scalar(data);
+    int rc=txm_vector_length(read,ctx,image,scalar(data),s);
+    if (!rc) s->stop=0x184ac;
+    return rc;
+}
+
+int txm_vector_length(txm_command_read read,void *ctx,uint64_t image,
+                      uint64_t address,txm_command_result *s) {
+    if (!s || !read) return -1;
+    *s=(txm_command_result){.address=address};
+    uint8_t data[16],index[16],mask[16];
     uint64_t offset=s->address&15,block=s->address-offset;
     READ(0x23a08,block,16,data);
     READ(0x23a10,image+0x23940,16,index);
@@ -73,7 +82,7 @@ int txm_command_length(txm_command_read read,void *ctx,uint64_t image,
             if (!data[i] && index[i]<best) best=index[i];
         if (best!=255) {
             s->length=block-s->address+best;
-            s->stop=0x184ac;
+            s->stop=0x23a5c;
             return 0;
         }
         block+=16;

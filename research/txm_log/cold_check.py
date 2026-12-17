@@ -30,8 +30,10 @@ class Cold(C.Structure):
 
 def build(tmp,extra_units=()):
     so=Path(tmp)/'cold.so'
-    if 'boot_input.c' in extra_units and 'command.c' not in extra_units:
-        extra_units=(*extra_units,'command.c')
+    if 'boot_input.c' in extra_units:
+        for source in ('command.c','../vm_bootstrap/monitor_image_catalog.c'):
+            if source not in extra_units:
+                extra_units=(*extra_units,source)
     subprocess.run(['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-fPIC','-shared',
                     str(log.HERE/'start.c'),str(log.HERE/'cold.c'),
                     *[str(log.HERE/name) for name in extra_units],'-o',str(so)],check=True)
