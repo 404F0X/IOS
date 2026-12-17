@@ -25,6 +25,8 @@ typedef struct {
     uint32_t stop, page_count;
 } txm_log_trace;
 
+int txm_log_range_error(uint64_t addr,uint64_t size);
+int txm_log_publish(txm_log_state *,unsigned char *buf,const char *text);
 int txm_log_start(txm_log_state *, const txm_log_inputs *, const txm_log_services *,
                   unsigned char [TXM_LOG_BYTES], txm_log_trace *);
 #endif

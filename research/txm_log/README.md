@@ -5,6 +5,56 @@ Target UUID `fa924a54-3f38-3e38-9ffc-b8eb6fcc9f34`, image base
 
 ## Cold log initialization and SPTM image input
 
+### Entry, region lookup and following allocation
+
+`cold.c` adds the caller at `2077c`, the member copies at `41e30`, the
+region lookup at `42218` and the eight-byte element array at `18b38`.
+The first and second allocations use the saved SPTM region table directly.
+The 11 rows are read independently from each physical phase. The test
+compares the original and C reads in order. It supplies a starting location
+in the AVAILABLE region. The lookup result is computed on both sides.
+The external page service at `215fc` is still a recorded request boundary.
+
+The integrated run in `monitor_shared_check.py` executes the SPTM
+`76024..760f0` publisher on the saved physical slot phase. The independent
+C publisher consumes its own phase. Both yield identical output and 34
+ordered memory accesses. The harness transfers 144 bytes from SPTM Args
+at +0xd0 to the TXM object at +0x68. The version and region pointers thus
+come from the producer. Its three input registers and the transfer itself
+remain explicit. This run covers 51 SPTM instructions and 9,170 TXM
+instructions for the 2,049-element case.
+
+For a zero input list the caller reaches `20894`. The second allocation
+rounds 2,048 elements to 16 KiB and 2,049 elements to 32 KiB. The largest
+accepted count of 65,535 uses 512 KiB. The array and log start filled with
+0xa5 so the comparison covers zeroing. The array count, base and allocation
+cursor come from separate stores. A nonempty input list stops at `20808`.
+The supplied counts, start address and boot object remain software inputs.
+
+### Device model
+
+`monitor_tree_check.py` reads an entire 1,888-byte analysis tree within
+the 3,664 known bytes in the SPTM reservation. Its six nodes and 33 properties
+omit the root model. The independent j717ap file has 371 nodes and 4,576
+properties. Repeated paths count as separate nodes on the wire.
+
+`model_check.py` uses the cold state at `20894` for a separate constructor
+call at `1b23c`, ending at `1b258`. Its original and C consumers read the
+root and append to the existing log. Missing model emits a diagnostic
+and produces the default value 1. In a separate copy of the 21G101 template,
+clearing 86 property-length marker bits leaves the model bytes unchanged.
+The actual iPad16,3 string selects class 2. No missing property is copied
+into the saved analysis tree. The intervening constructor calls are pending.
+
+```sh
+python -B research/vm_bootstrap/monitor_tree_check.py
+python -B research/txm_log/cold_check.py
+python -B research/txm_log/model_check.py
+python -B research/vm_bootstrap/monitor_shared_check.py
+```
+
+### Earlier isolated log entry
+
 `start.c` covers the serial path from TXM offset `207b0` through `207f0`.
 The caller supplies a boot object, a backing mapping and two service responses.
 The initializer reads the arena at +0x30, requests two 16 KiB pages, clears

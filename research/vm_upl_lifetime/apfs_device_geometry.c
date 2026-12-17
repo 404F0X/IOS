@@ -25,8 +25,9 @@ static void context(Host *h,U pc,U x[31],U *sp,const upl_context_free_cpu *cpu){
     apfs_query_result r;apfs_device_context_reference(h->b,pc,x,sp,cpu,&r);merge(h,&r);
     if(!r.returned)halt(h,4,r.stop,r.stop,0);
 }
-/* Only DKIOCGETBLOCKSIZE is part of this callback. Every saved register is
- * read back from the same actual driver frame before returning to specfs. */
+/* DKIOCGETBLOCKSIZE reads the minor entry's configured block size;
+ * DKIOCGETBLOCKCOUNT divides the actual getSize field by that block size.
+ * Every saved register is read back from the actual driver frame. */
 static void media(Host *h,U x[31],U *sp){
     *sp-=0x50;
     const unsigned regs[]={26,24,22,20,29};
@@ -42,6 +43,29 @@ static void media(Host *h,U x[31],U *sp){
     x[8]=rd(h,K(a15f3a8),x[24]+x[25]*0x50,1);x[9]=5;x[8]&=5;
     if(x[8]!=1)goto inactive;
     x[20]=x[4];x[19]=x[2];
+    if(x[1]==0x40086419){
+        x[8]=0x50;x[21]=x[24]+x[25]*x[8]+0x20;
+        x[8]=rd(h,K(a15f62c),x[21],8);
+        if(!x[8]){
+            x[20]=0;wr(h,K(a15f78c),x[19],8,0);goto restore;
+        }
+        x[8]=x[24]+x[25]*0x50;
+        x[0]=rd(h,K(a15f63c),x[8]+0x10,8);
+        x[16]=rd(h,K(a15f640),x[0],8);
+        x[17]=(x[0]&UINT64_C(0xffffffffffff))|UINT64_C(0xcda1000000000000);
+        x[17]=0x5a8;x[16]+=x[17];x[8]=rd(h,K(a15f658),x[16],8);x[9]=x[16];
+        x[17]=(x[9]&UINT64_C(0xffffffffffff))|UINT64_C(0x6a9c000000000000);
+        x[30]=K(a15f66c);
+        if(x[8]!=K(a15992c)){
+            h->r->pending=(service_table_call){.pc=K(a15f668),.target=x[8],
+                .return_pc=x[30],.defined_argument_mask=1,.arguments={x[0]}};
+            halt(h,4,x[8],x[8],0);
+        }
+        x[0]=rd(h,K(a159930),x[0]+0xa8,8);
+        x[20]=0;x[8]=rd(h,K(a15f670),x[21],8);
+        x[8]=x[8]?x[0]/x[8]:0;
+        wr(h,K(a15f678),x[19],8,x[8]);goto restore;
+    }
     if(x[1]!=0x40046418)halt(h,4,K(a15f46c),K(a15f46c),0);
     x[20]=0;x[8]=x[24]+x[25]*0x50;
     x[8]=rd(h,K(a15f47c),x[8]+0x20,8);wr(h,K(a15f480),x[19],4,x[8]);
@@ -56,6 +80,13 @@ restore:
     x[24]=rd(h,K(a15f434),*sp+0x10,8);x[23]=rd(h,K(a15f434),*sp+0x18,8);
     x[26]=rd(h,K(a15f438),*sp,8);x[25]=rd(h,K(a15f438),*sp+8,8);*sp+=0x50;
     if(x[30]!=K(81dfd50))halt(h,4,K(a15f43c),x[30],0);
+}
+int apfs_device_media_reference(const mapper_bus *b,U x[31],U *sp,
+    const upl_context_free_cpu *cpu,apfs_query_result *r){
+    (void)cpu;
+    if(!r || !x || !sp)return 4;
+    *r=(apfs_query_result){0};Host h={.b=b,.r=r};if(setjmp(h.escape))return (int)r->status;
+    media(&h,x,sp);r->value=x[0];r->stop=x[30];r->returned=1;return 0;
 }
 int apfs_device_geometry_reference(const mapper_bus *b,U x[31],U *sp,
     const upl_context_free_cpu *cpu,apfs_query_result *r){

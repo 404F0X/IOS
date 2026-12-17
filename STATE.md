@@ -61,7 +61,7 @@
 - 完整软件KC→Args→VM/PE/DT→保护→BootKC→pmap组合178015词已通过，native仍缺IO/DRAM并在7FC0C20写FFFFFE0040200000缺backing；证据Q/arm-vm-pmap-composed/checks.json。
 - typed heap view/DRBG/permanent zone1等已实现，真实expander停80859E0缺submap0；zone4 stats和UPL原生分配均依赖真实VM库存；证据typed_heap/data_heap_producer.md、mac_label_zone.md、delayed_context_view.md。
 - VFS注册→mount→关联→pageout已接APFS，APFS inode属性/锁/metadata kalloc已推进，native分配/B-tree仍待typed heap；证据vnode_pageout_mounted.md、apfs_vnode_prepare.md。
-- SPTM phase 自产11项区域表与 DEBG 已从两侧直接读出，AP 镜像目录一致。TXM 207B0→207F0 原指令6790条，C 对齐32KiB日志、DT及bootargs发布，13例通过。重定位现场DT已知3664/311296，入口与两内存服务仍外供。见 research/txm_log/README.md。fatal5805C SVC与pre-TXM60B14 world/MMU输入仍缺，SPTM93E14旧scope缺metadata；新source-layout实际76024导出51词通过，Args108=root30086A8000、110=自产dense VA/PA3009080000，34新访问/874193B全RAM/knownCPU一致；后续aliases/AP world尚待；证据sptm_shared_export_relocated.md及research/txm_exception_entry/。
+- SPTM 同现场 DEBG、11项区域表及共享描述发布已接 TXM 2077C→20894。51+9170条，34次发布访问，TXM自查表，32KiB日志和第二次分配一致。入口参数、描述复制与215FC仍外供。1888B分析树缺 model 返回默认1，j717ap模板长度投影返回2。机型调用独立，非空列表停20808。见 research/txm_log/README.md。fatal5805C SVC与pre-TXM60B14 world/MMU输入仍缺，SPTM93E14旧scope缺metadata；新source-layout实际76024导出51词通过，Args108=root30086A8000、110=自产dense VA/PA3009080000，34新访问/874193B全RAM/knownCPU一致；后续aliases/AP world尚待；证据sptm_shared_export_relocated.md及research/txm_exception_entry/。
 - SEP/iBoot正文加密，SEP AP原协议/构造/发现/发送已接，原生映射/共享buffer待产；DART三实例DIAG_LOCK/等待重试及社区walker已实现，实际寄存器/页表仍缺；证据research/{sep_ap,boot,dart}/。
 - ANE真实AP start/握手与固件reset/MMU/调度已有局部实现，native停GPIO7/cache record及派生channel表/共享buffer，kernel_task仍需真实zone；AVD原仿真器两reset34665词到WFI；证据research/{ane_ap_notify,avd}/各md。
 - 旧apfs-available-retype/shared-export continued RAM及r26-upl-complete原fixture已确认未恢复，不再搜索；可用祖先和仍缺路径见Git457cdb2:STATE.md与对应组件md。
@@ -72,7 +72,7 @@
 - 新物理入口库存539780新词到88F14，BootArgs/AVAILABLE末页分属kind11/0；34798次reserve、20次commit后真实13287个叶槽对应13287个不同PA，之前的重复已消除。2577598次访问、149518事件、1039198B RAM一致；证据Q/sptm-entry-slot-tables/C-v1/{inventory-checks,checks,page-inventory}.json。
 - 新lock-regs分支库存539780词，表2577598访问/149518事件/13287个不同物理页，区域11区16375页。二次DT、CPU0及十核栈后20564B设备树、88条I/O范围；范围表216891词、SART、NVMe均通过。UAT回调5959词，四棵静态子树三处完整。组合配置入口与两种长度复制独立通过。证据Q/sptm-boot-region-transition-live/{lock-regs-io,dt-config-services}。
 - AP CPU6/pmap_data5988词已过，仍8727330缺IO表；XNU24972906词/source GENTER1+维护5/SPTM133词已闭合，594F8 mask0真实拒绝94A64。X28=10000000由I/O89F14自产mem_size，需8AC2C/8AC3C/8AC44恢复outer-frame回74FC4；新增74FC4..75084的49词C仅绑定/编译。750F8→8ED24原登记mask2仍待该真实main连接；证据sptm_xnu_startup.md、sptm_main_io_return.h。
-- VFS/APFS 已取 21G101 系统映像 APSB（XID 423，+108=1）。卷构造至 A7CBD9C 单次 C 2124 条，生成卷锁交给 fsync 返回 0。构造卷头接入混合叶资源叉 A758170→A758194 首次 12626 条、重查 882 条，默认设备回调经 VFS/specfs/IOMedia 查询 512、4096 各514条，A6FA778 发布至 +4F4；reclaim 各593条读到对应值并到 85ECED0。见 apfs_vnode_prepare.md、20261217-monitor-diagnostics-and-device-geometry.tar.gz。下一接块计数和实际媒体记录来源。原压力样本 X23、A758054 卷字段、构造后半段、库存与锁组来源、非空驻留页及等待写回仍待接。
+- VFS/APFS 已取 21G101 系统映像 APSB（XID 423，+108=1）。卷构造至 A7CBD9C 单次 C 2124 条，生成卷锁交给 fsync 返回 0。构造卷头接入混合叶资源叉 A758170→A758194 首次 12626 条、重查 882 条，默认设备回调经 VFS/specfs/IOMedia 查询 512、4096 各514条，A6FA778 发布至 +4F4；reclaim 各593条读到对应值并到 85ECED0。见 apfs_vnode_prepare.md、20261217-monitor-diagnostics-and-device-geometry.tar.gz。块计数 A6FA780→798 已接 getSize，成功各530条，6例通过。下一接第三个设备回调与实际媒体记录来源。原压力样本 X23、A758054 卷字段、构造后半段、库存与锁组来源、非空驻留页及等待写回仍待接。
 - 等M4换回通知后按已授权身份先行只读采集；不重跑已结束的历史日志/sysdiagnose。
 
 ## 待办

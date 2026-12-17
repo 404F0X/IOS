@@ -1199,3 +1199,17 @@ python -B "$V/apfs_device_geometry_check.py"
 python -B "$V/apfs_reclaim_unlink_check.py" --cases blocksize-512 blocksize-4096 \
   --output "$R/apfs-device-geometry/reclaim"
 ```
+
+### 设备块计数
+
+`apfs_device_count_check.py` 接续上面的两份设备现场，从 A6FA780 执行
+默认回调 A6FA498。IOMedia 的 getSize 读取容量，驱动按逻辑块大小
+做无符号整数除法，A6FA794 写入设备 +0x510，停在 A6FA798。
+软件容量 4,295,041,861 字节分别得到 8,388,753 个 512 字节块和
+1,048,594 个 4,096 字节块。两个正常样本、零容量及最大无符号容量
+各执行 530 条。缺失媒体指针或容量字段时，原指令与 C 在同一读取处
+停下。真实媒体映射和容量来源仍待接入。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_device_count_check.py
+```
