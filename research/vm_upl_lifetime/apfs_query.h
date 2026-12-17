@@ -36,4 +36,12 @@ int apfs_query_reference(const mapper_bus *,mapper_word entry,
  * a cached tree. The root is held in X26, with SP and X19..30 live. */
 int apfs_resource_tree_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
     const upl_context_free_cpu *,apfs_query_result *);
+/* A758170 through A79E92C on a matching type-4 root leaf. The lookup
+ * releases its tree references and publishes the decoded record at *X19. */
+int apfs_resource_record_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
+    const upl_context_free_cpu *,apfs_query_result *);
+/* A758170 through A70938C. X27 carries the record after workspace and
+ * key release, with the original constructor frame restored. */
+int apfs_resource_publish_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
+    const upl_context_free_cpu *,apfs_query_result *);
 #endif

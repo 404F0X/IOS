@@ -147,15 +147,26 @@ static void build_attribute_key(H *h){
     pending(h,K(a79e808),K(808de20),K(a79e80c),1,args);
 }
 
-/* A79E76C takes the completed query pair at SP. X19..X29 are the
- * caller's saved registers, restored in the target's private epilogue. */
+static void restore_frame(H *h,U pc,U base,U x[31]);
+/* The staged caller supplies restored registers. A joined caller consumes
+ * the saved pairs from the live bus after publishing the output pointer. */
 static void attribute_result(H *h){
     U out=rd(h,K(a79e76c),h->sp,8);
     U found=rd(h,K(a79e76c),h->sp+8,8);
     wr(h,K(a79e770),out,8,found);
+    if(h->joined){
+        h->x[0]=h->x[20];
+        restore_frame(h,K(a79e798),h->sp+0x10,h->x);
+        if(h->x[30]!=K(a7092b4))boundary(h,h->x[30]);
+    }
     U record=rd(h,K(a7092b4),h->x[29]-0x68,8);
     U caller_sp=h->sp+0x70;
+    h->x[27]=record;
     if(record){
+        if(h->joined){
+            h->x[23]=h->x[0];
+            if((uint32_t)h->x[0])boundary(h,K(a7094d8));
+        }
         U flags=rd(h,K(a7092c4),record+0x10,4);
         if(flags&4)boundary(h,K(a709378));
         wr(h,K(a7092cc),caller_sp+0x3c,4,h->x[24]);
@@ -451,6 +462,28 @@ static void restore_frame(H *h,U pc,U base,U x[31]){
         x[r]=rd(h,pc+4*i,address,8);
         x[r-1]=rd(h,pc+4*i,address+8,8);
     }
+}
+
+int apfs_resource_unwind_reference(const mapper_bus *bus,U entry,U x[31],U *sp,
+                                  apfs_vnode_prepare_result *out){
+    if(!out || !sp || !x)return 4;
+    memset(out,0,sizeof(*out));
+    H h={.b=bus,.r=out,.sp=*sp,.profile=7,.joined=1};
+    memcpy(h.x,x,sizeof(h.x));
+    if(setjmp(h.j))return (int)out->status;
+    if(entry==K(a79e8f0)){
+        h.x[0]=h.x[24];
+        restore_frame(&h,K(a79e8f4),h.sp+0x20,h.x);
+        if(h.x[30]!=K(a79e73c))boundary(&h,h.x[30]);
+        *sp+=0x80;
+        out->stop=h.x[30];
+        out->value=h.x[0];
+    }else if(entry==K(a79e76c)){
+        attribute_result(&h);
+        *sp+=0x70;
+    }else boundary(&h,entry);
+    memcpy(x,h.x,sizeof(h.x));
+    return 0;
 }
 
 /* Both inode probes spill into the future lookup frame. Restore these

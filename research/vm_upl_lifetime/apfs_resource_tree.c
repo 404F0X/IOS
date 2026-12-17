@@ -39,3 +39,33 @@ int apfs_resource_tree_reference(const mapper_bus *bus,U x[31],U *sp,
     x[26]=out->value;
     return 0;
 }
+
+/* Keep the outer register file live while the two private lookup frames
+ * borrow X19..X28. All pointer arguments and outputs use the same bus. */
+int apfs_resource_record_reference(const mapper_bus *bus,U x[31],U *sp,
+                                   const upl_context_free_cpu *cpu,apfs_query_result *out){
+    int status=apfs_resource_tree_reference(bus,x,sp,cpu,out);
+    if(status || out->stop!=K(a79e8a0))return status;
+    U lookup=*sp-0x80,search=lookup-0x120;
+    if(query_step(bus,x,*sp,cpu,out) || out->stop!=K(a7d9c88))return (int)out->status;
+    U leaf[31]={x[26],x[21],out->value,search+0x44,search+0x40};
+    leaf[25]=x[21];
+    leaf[26]=x[26];
+    leaf[29]=search+0x110;
+    leaf[30]=K(a7e13a4);
+    if(query_step(bus,leaf,search,cpu,out) || out->stop!=K(a7e13a4))return (int)out->status;
+    leaf[0]=out->value;
+    if(query_step(bus,leaf,search,cpu,out) || out->stop!=K(a7e1014))return (int)out->status;
+    /* On this root-leaf path the held node and the tree are identical.
+     * The hint slot belongs to the source inode, not the record buffer. */
+    U finish[31]={[0]=out->value,[19]=x[26],[26]=x[23],[28]=x[26]};
+    if(query_step(bus,finish,lookup,cpu,out) || out->stop!=K(a79e8cc))return (int)out->status;
+    x[0]=out->value;
+    x[24]=x[0];
+    x[30]=K(a79e8cc);
+    if(query_step(bus,x,*sp,cpu,out) || out->stop!=K(a79e914))return (int)out->status;
+    if(query_step(bus,x,*sp,cpu,out) || out->stop!=K(a79e92c))return (int)out->status;
+    x[0]=out->value;
+    x[30]=K(a79e928);
+    return 0;
+}

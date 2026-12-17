@@ -38,7 +38,7 @@ def reference(lib,c,*,continuous=False):
         if continuous and c.get('construct_resource_key'):
             lib.apfs_resource_key_reference(C.byref(bus),x,C.byref(sp),7,C.byref(r))
         elif continuous and c.get('construct_resource_name'):
-            lib.apfs_resource_name_reference(C.byref(bus),x,C.byref(sp),7,C.byref(r))
+            lib.apfs_resource_construct_reference(C.byref(bus),x,C.byref(sp),7,C.byref(r))
         elif continuous:
             lib.apfs_resource_lookup_reference(C.byref(bus),x,C.byref(sp),7,C.byref(r))
         else:
@@ -224,6 +224,30 @@ def continuous_key(args,k,root,words,lib,execute):
     assert value(m,key.data.ACCOUNT)==value(memory(cases['C']['blocks']),key.data.ACCOUNT)+464+1024+47
 
 
+def joined_reference(words,fn):
+    q = lookup_path.query
+    fn.argtypes = [
+        C.POINTER(Bus),C.POINTER(U),C.POINTER(U),C.POINTER(q.free.CPUProfile),C.POINTER(Result)]
+    tpidr = {(pc,int.from_bytes(word,'little')) for pc,word in words[0].items()
+             if int.from_bytes(word,'little')&~31==0xd538d080}
+    def execute(library,c):
+        x,sp = (U*31)(*c['registers']),U(c['sp'])
+        def component(bus,cpu):
+            r = Result()
+            fn(C.byref(bus),x,C.byref(sp),C.byref(cpu),C.byref(r))
+            return r
+        g = q.free.zva_reference(library,c,component=component,tpidr_sites=tpidr)
+        assert not g['errors'] and not g['calls'],g['errors']
+        g.update(status=g['result']['status'],stop=g['result']['stop'],Device=[],
+                 frame=dict(x=list(x),sp=sp.value,pc=g['result']['stop']))
+        return g
+    return execute
+
+
+def tree_spills():
+    return key_spills()|{B+p for p in (0xa79e834,0xa79edf0,0xa79e84c,0xa79f26c,0xa79e89c)}
+
+
 def continuous_tree(args,k,root,words,lib):
     q = lookup_path.query
     cases = {a:load(root/'joined'/f'{a}-input.json.gz') for a in ACTORS}
@@ -235,21 +259,7 @@ def continuous_tree(args,k,root,words,lib):
                 declare(c,k,addr,4)
         c.update(unicorn_cpu_model=3,opaque_return_pac=True,
                  cpu_profile=dict(dczid_el0=4,zva_el1_allowed=True,native_observation=False))
-    lib.apfs_resource_tree_reference.argtypes = [
-        C.POINTER(Bus),C.POINTER(U),C.POINTER(U),C.POINTER(q.free.CPUProfile),C.POINTER(Result)]
-    tpidr = {(pc,int.from_bytes(word,'little')) for pc,word in words[0].items()
-             if int.from_bytes(word,'little')&~31==0xd538d080}
-    def execute(library,c):
-        x,sp = (U*31)(*c['registers']),U(c['sp'])
-        def component(bus,cpu):
-            r = Result()
-            library.apfs_resource_tree_reference(C.byref(bus),x,C.byref(sp),C.byref(cpu),C.byref(r))
-            return r
-        g = q.free.zva_reference(library,c,component=component,tpidr_sites=tpidr)
-        assert not g['errors'] and not g['calls'],g['errors']
-        g.update(status=g['result']['status'],stop=g['result']['stop'],Device=[],
-                 frame=dict(x=list(x),sp=sp.value,pc=g['result']['stop']))
-        return g
+    execute = joined_reference(words,lib.apfs_resource_tree_reference)
     def zva(c,*code):
         # The ZVA executor expects a different pointer representation in the
         # earlier vnode helpers. Resume from the original key handoff instead.
@@ -266,9 +276,8 @@ def continuous_tree(args,k,root,words,lib):
         for field in ('trace','accesses','architecture_events'):
             result[field] = prefix[field]+result[field]
         return result
-    spills = key_spills()|{B+p for p in (0xa79e834,0xa79edf0,0xa79e84c,0xa79f26c,0xa79e89c)}
     pair,m = outer.stage(root,'tree',cases,words,lib,execute,q.FOUND,
-                         private_end=SP,stack_pcs=spills,original=zva)
+                         private_end=SP,stack_pcs=tree_spills(),original=zva)
     prior = load(args.output/'query/cached/target.json.gz')
     oracle = memory(prior['blocks'])
     for row in pair.values():
@@ -284,14 +293,134 @@ def continuous_tree(args,k,root,words,lib):
     assert value(m,q.data.ACCOUNT)==cases['C']['mount_charge']+1535+q.SIZE
 
 
+def continuous_record(args,k,root,words,lib):
+    q,leaf,decode = lookup_path.query,lookup_path.leaf,lookup_path.decode
+    parent = args.output.parent/'apfs-resource-key/tree'
+    cases = {a:load(parent/f'{a}-input.json.gz') for a in ACTORS}
+    extras = leaf.fixture(k)
+    for c in cases.values():
+        assert c['entry']==ENTRY and c['decoded_inode']
+        lookup_path.key.supplement(c,extras)
+        for pc in (0xa7a0290,0xa7a02c8,0xa7a0314):
+            if B+pc not in memory(c['blocks']):
+                declare(c,k,B+pc,4)
+        decode.inventory(c,k)
+    def original(c,*code):
+        prefix = load(parent/'target.json.gz')
+        assert prefix['stop']==q.FOUND and not prefix['strict'] and not prefix['Device']
+        f = prefix['frame']
+        tail = dict(c,entry=q.FOUND,sp=f['sp'],registers=f['x'],initial_q=f['q'],
+                    initial_nzcv=f['nzcv']<<28,blocks=list(prefix['blocks']))
+        lookup_path.key.supplement(tail,c['blocks'])
+        result = select.prior.raw(tail,*code)
+        result['segments'] = prefix['segments']+[result['instructions']]
+        result['instructions'] += prefix['instructions']
+        for field in ('trace','accesses','architecture_events'):
+            result[field] = prefix[field]+result[field]
+        return result
+    stack = leaf.ARG_PCS+leaf.READ_PCS+decode.STACK_PCS+(0xa7d9e24,0xa7d9e3c,0xa7e1190)
+    execute = joined_reference(words,lib.apfs_resource_record_reference)
+    pair,m = outer.stage(root,'record',cases,words,lib,execute,decode.END,private_end=SP,
+                         stack_pcs=tree_spills()|{B+p for p in stack},original=original)
+    check_record_path(args,pair,m,cases)
+
+
+def check_record_path(args,pair,m,cases):
+    q,leaf,decode = lookup_path.query,lookup_path.leaf,lookup_path.decode
+    prior = load(args.output/'decode/record/target.json.gz')
+    oracle = memory(prior['blocks'])
+    for a,row in pair.items():
+        cells = memory(row['blocks'])
+        f = row['frame']
+        assert f['sp']==q.SP and f['x'][19:]==prior['frame']['x'][19:]
+        decode.check_record(cells,f['x'][0])
+        for address,n in [(q.WORK,q.SIZE),(q.SP+0x10,0xe0),(INODE+0xb8,16),(q.ROOT,0x108)]:
+            assert value(cells,address,n)==value(oracle,address,n),hex(address)
+        refs = [int.from_bytes(bytes.fromhex(data),'little') for op,_,addr,_,data in row['accesses']
+                if op=='w' and addr==q.REF]
+        assert refs==[1<<40,2<<40,1<<40,value(cells,THREAD+0x4a0,4),0],refs
+        # The search frame has retired by decode, so check its live stores.
+        hit = [(addr,n,int.from_bytes(bytes.fromhex(data),'little'))
+               for op,pc,addr,n,data in row['accesses']
+               if op=='w' and pc in (B+0xa7d9e24,B+0xa7d9e3c)]
+        assert hit==[(leaf.SEARCH_SP+0x44,4,2),(leaf.SEARCH_SP+0x40,4,1)],hit
+        assert value(cells,q.data.ACCOUNT)==cases[a]['mount_charge']+6270
+    assert value(m,q.SP+0x1c,4)==len(leaf.STREAM_RECORD)
+    assert bytes(m[q.WORK+0x340+i] for i in range(52))==leaf.STREAM_RECORD
+    assert value(m,q.ROOT+0xb8,2)==value(m,q.REF)==0 and value(m,THREAD+0x204,4)==1
+    assert value(m,INODE+0xc0)==q.ROOT
+
+
+def continuous_publish(args,k,root,words,lib):
+    p,q = lookup_path.publish,lookup_path.query
+    parent = root/'record'
+    cases = {a:load(parent/f'{a}-input.json.gz') for a in ACTORS}
+    def stock(c):
+        p.workspace.inventory(c,False)
+        lower = B+0x79d3ab0
+        put(c,lower,min(value(memory(c['blocks']),lower),q.data.KEY))
+        for addr,n in [(B+0x7f70fc8,4),(B+0x7f70f88,8),(p.decode.HEAP,8),(p.decode.HEAP+0x10,1)]:
+            if addr not in memory(c['blocks']):
+                declare(c,k,addr,n)
+    for c in cases.values():
+        stock(c)
+    def original(c,*code):
+        prefix = load(parent/'target.json.gz')
+        assert prefix['stop']==p.decode.END and not prefix['strict'] and not prefix['Device']
+        f = prefix['frame']
+        tail = dict(c,entry=prefix['stop'],sp=f['sp'],registers=f['x'],initial_q=f['q'],
+                    initial_nzcv=f['nzcv']<<28,blocks=prefix['blocks'])
+        # The added free-side inventory must be invisible to the recorded
+        # prefix and identical to the inventory on the C bus from entry.
+        before = memory(tail['blocks'])
+        stock(tail)
+        ready,initial = memory(tail['blocks']),memory(c['blocks'])
+        changed = {a for a,v in ready.items() if before.get(a)!=v}
+        assert all(ready[a]==initial[a] for a in changed)
+        assert not any(addr+i in changed for _,_,addr,n,_ in prefix['accesses'] for i in range(n))
+        result = q.free.zva_original(tail,*code,end=p.DECISION)
+        result['segments'] = prefix['segments']+[result['instructions']]
+        result['instructions'] += prefix['instructions']
+        for field in ('trace','accesses','architecture_events'):
+            result[field] = prefix[field]+result[field]
+        return result
+    leaf = lookup_path.leaf
+    stack = leaf.ARG_PCS+leaf.READ_PCS+p.decode.STACK_PCS+(0xa7d9e24,0xa7d9e3c,0xa7e1190,
+            0xa79e940,0xa79e76c,0xa79e770,0xa7092b4,0xa7092cc)
+    spills = tree_spills()|{B+pc for pc in stack}
+    for pc in (0xa79e8f4,0xa79e798):
+        spills.update(range(B+pc,B+pc+24,4))
+    execute = joined_reference(words,lib.apfs_resource_publish_reference)
+    pair,m = outer.stage(root,'publish',cases,words,lib,execute,p.DECISION,
+                         private_end=SP,stack_pcs=spills,original=original)
+    prior = load(args.output/'publish/publish/target.json.gz')
+    oracle = memory(prior['blocks'])
+    for a,row in pair.items():
+        f,cells = row['frame'],memory(row['blocks'])
+        assert f['sp']==p.INNER and f['x'][0]==0 and f['x'][19:]==prior['frame']['x'][19:]
+        p.decode.check_record(cells,f['x'][27],slot=p.FP-0x68)
+        p.release.check_stocked_zone(cells,2,q.data.KEY,48,returned=True)
+        assert value(cells,p.workspace.FREE_SLOTS)==q.WORK
+        assert value(cells,q.WORK,q.SIZE)==value(cells,q.data.KEY,48)==0
+        assert value(cells,q.data.ACCOUNT)==cases[a]['mount_charge']+1583
+        for addr,n in [(ctor.NODE,0x1b0),(INODE+0xb8,16),(p.INNER+0x78,16),(SP-0x60,0x60)]:
+            assert value(cells,addr,n)==value(oracle,addr,n),hex(addr)
+        assert sum(e['kind']=='dc_zva' for e in row['architecture_events'])==142
+    assert value(m,THREAD+0x204,4)==1 and value(m,q.REF)==0
+
+
 def continuous(args,words,k,root):
     root.mkdir(parents=True,exist_ok=True)
-    units = ('apfs_resource_tree','apfs_query','context_free') if 'tree-joined' in args.cases else ()
+    units = ()
+    if set(args.cases)&{'tree-joined','record-joined','publish-joined'}:
+        units = ('apfs_resource_tree','apfs_query','context_free')
+    if 'publish-joined' in args.cases:
+        units += ('apfs_resource_publish','apfs_workspace_release','apfs_release')
     lib = hash_lookup.build(root,extra_units=('apfs_vnode_prepare','apfs_resource_lookup','ubc_setsize',
         'apfs_empty_vnode','apfs_fsnode_initialize','apfs_xfield_append','vnode_reference','vnode_wakeup',*units))
     lib.apfs_resource_lookup_reference.argtypes = [
         C.POINTER(Bus),C.POINTER(U),C.POINTER(U),C.c_uint,C.POINTER(prepare.Result)]
-    lib.apfs_resource_name_reference.argtypes = lib.apfs_resource_lookup_reference.argtypes
+    lib.apfs_resource_construct_reference.argtypes = lib.apfs_resource_lookup_reference.argtypes
     lib.apfs_resource_key_reference.argtypes = lib.apfs_resource_lookup_reference.argtypes
     def execute(library,c):
         return reference(library,c,continuous=True)
@@ -301,6 +430,10 @@ def continuous(args,words,k,root):
         continuous_key(args,k,args.output.parent/'apfs-resource-key',words,lib,execute)
     if 'tree-joined' in args.cases:
         continuous_tree(args,k,args.output.parent/'apfs-resource-key',words,lib)
+    if 'record-joined' in args.cases:
+        continuous_record(args,k,args.output.parent/'apfs-resource-record',words,lib)
+    if 'publish-joined' in args.cases:
+        continuous_publish(args,k,args.output.parent/'apfs-resource-record',words,lib)
     if 'continuous' not in args.cases:
         return
     for name in ('repeat','absent','miss'):
@@ -341,16 +474,26 @@ def continuous(args,words,k,root):
 def run(args):
     args.output.mkdir(parents=True,exist_ok=True)
     k = KC(args.kernel)
+    if args.cases==['vnode-handoff']:
+        vnode_handoff(args,k)
+        return
     root = args.output/'continuous'
     spans = SPANS
     source_root = args.output
-    if set(args.cases).intersection(('key-joined','tree-joined')):
-        source_root = args.output.parent/'apfs-resource-key'
+    records = {'record-joined','publish-joined'}
+    joined = {'key-joined','tree-joined'}|records
+    if set(args.cases)&joined:
+        source_root = args.output.parent/('apfs-resource-record' if set(args.cases)&records else 'apfs-resource-key')
         source_root.mkdir(parents=True,exist_ok=True)
         spans = SPANS+lookup_path.key.SPANS+[(0x85ed4f4,0x85ed510),(0x8088eb0,0x8089050)]
-        if 'tree-joined' in args.cases:
+        if set(args.cases)&(records|{'tree-joined'}):
             spans += lookup_path.query.SPANS
-        if set(args.cases)<= {'key-joined','tree-joined'}:
+        if set(args.cases)&records:
+            spans += lookup_path.leaf.SPANS+[(0xa7a0388,0xa7a03e0)]+lookup_path.returns.SPANS
+            spans += lookup_path.drop.SPANS+lookup_path.decode.SPANS
+        if 'publish-joined' in args.cases:
+            spans += lookup_path.publish.SPANS
+        if set(args.cases)<=joined:
             root = source_root
     words = select.source(k,source_root,spans)
     if set(args.cases).intersection(('hit','put','miss','return')):
@@ -379,8 +522,26 @@ def run(args):
         lookup_path.create_resource(args,caller=args.output/'miss/entry')
     if 'return' in args.cases:
         finish(args.output/'miss',args.output/'resource/unwind/outer',words,lib)
-    if set(args.cases).intersection(('continuous','construct','key-joined','tree-joined')):
+    if set(args.cases)&(joined|{'continuous','construct'}):
         continuous(args,words,k,root)
+    if 'vnode-handoff' in args.cases:
+        vnode_handoff(args,k)
+
+
+def vnode_handoff(args,k):
+    root = args.output.parent/'apfs-resource-record'
+    args.source_map = lookup_path.vnode.fmt.SOURCE_MAP
+    args.ops = LIVE.parent/'vfs-vnode-ops-initialize'
+    q = lookup_path.resource_args(args)
+    q.parent,q.output = root/'publish',root/'constructor'
+    q.output.mkdir(parents=True,exist_ok=True)
+    cases = {a:resume(q.parent,a,lookup_path.publish.DECISION,lookup_path.publish.INNER)
+             for a in ACTORS}
+    for c in cases.values():
+        x = c['registers']
+        assert x[25:30]==[INODE,c['sp']+0xf0,hit.data.RECORD,ctor.NODE,lookup_path.key.FP]
+    lookup_path.prepare_resource_cases(args,q,cases)
+    shared.construct(q,k,cases=cases)
 
 
 if __name__=='__main__':
@@ -391,6 +552,6 @@ if __name__=='__main__':
     p.add_argument('--output',type=Path,default=LIVE/'apfs-resource-caller')
     p.add_argument('--absent',type=Path,default=LIVE/'apfs-mixed-leaf/first/absent-return')
     stages = ('hit','put','miss','empty','name','mount','return','continuous','construct',
-              'key-joined','tree-joined')
+              'key-joined','tree-joined','record-joined','publish-joined','vnode-handoff')
     p.add_argument('--cases',nargs='+',default=stages,choices=stages)
     run(p.parse_args())

@@ -988,7 +988,7 @@ SP+0x20 为输出。A709A0C 的两次 inode 查询使用下一层栈帧将覆盖
 | 普通 inode 内部标志 0x8000 | 225 条指令后返回 ENOATTR（93），输出槽清零，跳过查桶。 |
 
 `apfs_resource_lookup_reference` 单次执行命中、ENOATTR 或未命中到 A708DF4。
-`apfs_resource_name_reference` 在同一总线上继续未命中路径。连续执行 2335 条
+`apfs_resource_construct_reference` 在同一总线上继续未命中路径。连续执行 2335 条
 指令到 A7090B4，核对 X0、X19–X30、SP、保存区、两个对象、名称与记账。
 此后的查询键和缓存树已经连通，详见下节。运行入口为
 `python -B research/vm_upl_lifetime/apfs_resource_caller_check.py`。
@@ -1011,7 +1011,7 @@ SP+0x20 为输出。A709A0C 的两次 inode 查询使用下一层栈帧将覆盖
 查询区，执行清零，打包成 8 字节类型与对象号、2 字节长度和 23 字节名称。
 打包后键长 33，值容量 0xEE0。A79E8A0 时 X21 指向工作区，X25 指向值区，
 X26 持有缓存树根，引用字从 0 增至 1<<40，APFS 计费为 15903。
-根锁和叶记录读取目前由已有分段实现承担。
+后续根锁、叶记录读取和发布已接到同一总线，见下节。
 
 | C 单次调用终点 | 原指令回放 | 对齐的可见访存 |
 | --- | ---: | ---: |
@@ -1030,3 +1030,39 @@ X0、X19–X30、SP、两层保存区和工作区，并与此前分段原指令�
 `continuous/constructed` 输入，在分析环境中执行
 `python -B research/vm_upl_lifetime/apfs_resource_caller_check.py --cases key-joined tree-joined`。
 回放分别保存在 `apfs-resource-key/joined` 和 `apfs-resource-key/tree`。
+
+### 混合根叶读取、解码与构造器交接
+
+`apfs_resource_record_reference` 从 A758170 进入，保留外层查询的寄存器，
+在 A79E8A0 获取根读锁并增加一次引用。四条记录的混合根叶经过两次比较，
+在索引 2 命中。命中位和索引在 A7D9E3C、A7D9E24 写入时检查，搜索栈在
+解码时已被复用。工作区中的 33 字节键对应 52 字节值，其中 4 字节为头，
+48 字节为数据流描述。释放根锁并回写源 inode 的查询提示后，引用字依次为
+`1<<40`、`2<<40`、`1<<40`、线程号、0。解码器把 24 字节头、23 字节
+名称和 48 字节描述写进独立的 96 字节槽，按 95 字节计费。
+
+`apfs_resource_publish_reference` 继续归还 4640 字节查询区和 48 字节键槽。
+到 A70938C 时两个槽均清零，APFS 计费从 15998 降到 11311，源锁仍由原线程
+持有。两次函数返回从当前栈恢复六对寄存器，X27 和构造器 FP−0x68 指向
+同一条记录。分配器的空闲槽、元数据与范围在 C 入口给定。原指令续跑时
+检查新增库存与入口一致，且前段从未读写过这些变化的字节。
+
+| 单次 C 调用终点 | 原指令累计条数 | 可见访存累计次数 |
+| --- | ---: | ---: |
+| A79E92C 解码结束 | 6544 | 6513 |
+| A70938C 构造器取得记录 | 7222 | 11173 |
+
+两行有重叠。原指令分四段回放，依次执行 3242、1276、2026、678 条。
+比较覆盖有序可见访存、指定栈读写、架构事件及交接寄存器。软件现场使用
+混合根叶和显式库存，原指令来自与 21G101 执行字已对齐的 21G93 内核。
+
+`vnode-handoff` 从双方各自恢复的 A70938C 帧继续。选择名称、格式化、
+构造参数、初始化 vnode 分别执行 18、936、71、62 条原指令。格式化结果为
+`NO-NAME/..namedfork/rsrc`，81A3FA0 的 vnode.v_data 指向新 fsnode，
+线程锁计数为 2。这四步仍按函数分段。构造入口现名
+`apfs_resource_construct_reference`，原 `apfs_resource_name_reference`
+专用于 snprintf，二者可一起链接。
+
+复现依赖 `20261217-apfs-resource-key-joined.tar.gz` 及前序归档。
+运行 `python -B research/vm_upl_lifetime/apfs_resource_caller_check.py --cases record-joined publish-joined vnode-handoff`。
+结果位于 `apfs-resource-record/{record,publish,constructor}`。

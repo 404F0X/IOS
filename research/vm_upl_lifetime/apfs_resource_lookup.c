@@ -140,7 +140,7 @@ static int construct_name(const mapper_bus *bus,U x[31],U sp,apfs_vnode_prepare_
     return prepare_step(bus,out->stop,x,sp,out);
 }
 
-int apfs_resource_name_reference(const mapper_bus *bus,U x[31],U *sp,
+int apfs_resource_construct_reference(const mapper_bus *bus,U x[31],U *sp,
                                  unsigned profile,apfs_vnode_prepare_result *out){
     int status=apfs_resource_lookup_reference(bus,x,sp,profile,out);
     if(status || out->stop!=K(a708df4))return status;
@@ -171,7 +171,7 @@ int apfs_resource_name_reference(const mapper_bus *bus,U x[31],U *sp,
 
 int apfs_resource_key_reference(const mapper_bus *bus,U x[31],U *sp,
                                 unsigned profile,apfs_vnode_prepare_result *out){
-    int status=apfs_resource_name_reference(bus,x,sp,profile,out);
+    int status=apfs_resource_construct_reference(bus,x,sp,profile,out);
     if(status || out->stop!=K(a7090b4))return status;
     return apfs_resource_key_continue(bus,x,sp,out);
 }

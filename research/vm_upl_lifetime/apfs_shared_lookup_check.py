@@ -110,6 +110,13 @@ def create_resource(args,*,destination=None,caller=None):
         q.output = destination
     q.output.mkdir(parents=True,exist_ok=True)
     cases = {a:vnode.name_input(q,a) for a in ACTORS}
+    prepare_resource_cases(args,q,cases)
+    k = KC(args.kernel)
+    shared.construct(q,k,cases=cases)
+    shared.finish(q,k,inner=args.output/'name/inner-call',caller=caller)
+
+
+def prepare_resource_cases(args,q,cases):
     for a,c in cases.items():
         if c.get('decoded_inode'):
             origin = load(Path(c['source_link_origin'])/f'{a}-input.json.gz')
@@ -129,9 +136,6 @@ def create_resource(args,*,destination=None,caller=None):
         origin = getattr(args,'empty',None) or args.output/'empty'
         c.update(prepared_record=str(q.parent),stock_vnode=dict(origin=str(origin),
                  vid=value(m,VP+0x74,4),drop_policy=value(m,shared.hit.DROP_POLICY,4)))
-    k = KC(args.kernel)
-    shared.construct(q,k,cases=cases)
-    shared.finish(q,k,inner=args.output/'name/inner-call',caller=caller)
 
 
 def run(args):
