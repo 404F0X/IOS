@@ -32,4 +32,8 @@ typedef struct {
 int apfs_query_reference(const mapper_bus *,mapper_word entry,
     const mapper_word x[31],mapper_word sp,unsigned profile,
     const upl_context_free_cpu *,apfs_query_result *);
+/* A758170 through A79E8A0 on a named miss with a stocked query zone and
+ * a cached tree. The root is held in X26, with SP and X19..30 live. */
+int apfs_resource_tree_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
+    const upl_context_free_cpu *,apfs_query_result *);
 #endif

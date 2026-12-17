@@ -35,7 +35,9 @@ def reference(lib,c,*,continuous=False):
     x,sp = (U*31)(*c['registers']),U(c['sp'])
     def component(bus):
         r = prepare.Result()
-        if continuous and c.get('construct_resource_name'):
+        if continuous and c.get('construct_resource_key'):
+            lib.apfs_resource_key_reference(C.byref(bus),x,C.byref(sp),7,C.byref(r))
+        elif continuous and c.get('construct_resource_name'):
             lib.apfs_resource_name_reference(C.byref(bus),x,C.byref(sp),7,C.byref(r))
         elif continuous:
             lib.apfs_resource_lookup_reference(C.byref(bus),x,C.byref(sp),7,C.byref(r))
@@ -179,18 +181,126 @@ def continuous_name(args,root,words,lib,execute):
     assert value(m,mounted.miss.DEAD_COUNT)==0
 
 
-def continuous(args,words):
-    root = args.output/'continuous'
+def key_spills():
+    spills = {B+p for start,end in [(0xa709058,0xa7090b4),(0xa79e660,0xa79e678),
+              (0xa79e7c0,0xa79e7d8)] for p in range(start,end,4)}
+    spills.update(B+p for p in (0xa7090c4,0xa709184,0xa70924c,0xa709288,0xa7092ac,
+                                0xa79e694,0xa79e6a8,0xa79e6e8))
+    return spills
+
+
+def continuous_key(args,k,root,words,lib,execute):
+    key = lookup_path.key
+    pointer = prepare.context_pointer(k)
+    cases = {a:load(args.output/'continuous/constructed'/f'{a}-input.json.gz') for a in ACTORS}
+    for c in cases.values():
+        key.stock(c,k)
+        key.supplement(c,[pointer])
+        address = pointer['source']['target']
+        if address not in memory(c['blocks']):
+            ctor.add(c,address,8)
+        c.update(context_source='declared ordinary caller context (zero)',construct_resource_key=True)
+        declare(c,k,B+0xa79eb44,4)
+    pair,m = outer.stage(root,'joined',cases,words,lib,execute,B+0xa79e804,
+                         private_end=SP,stack_pcs=key_spills())
+    # The older staged run is an independent oracle, never a register input.
+    prior = load(args.output/'key/query-key/target.json.gz')
+    oracle = memory(prior['blocks'])
+    for row in pair.values():
+        f = row['frame']
+        assert f['sp']==key.QUERY_SP-0x80 and f['x'][0]==1
+        assert f['x'][19:]==prior['frame']['x'][19:]
+        cells = memory(row['blocks'])
+        for address,n in [(key.QUERY_SP-0x60,0xd0),(SP-0x60,0x60),
+                          (key.data.KEY,48),(ctor.NODE,0x1b0),(VP,lookup_path.stock.SIZE)]:
+            assert value(cells,address,n)==value(oracle,address,n),hex(address)
+        assert value(cells,key.INNER+0x78)==cases['C']['reused_scratch']
+        assert value(cells,key.INNER+0x68)==SLOT
+    assert value(m,key.data.KEY,2)==4 and value(m,key.data.KEY+8)==value(m,INODE+8)
+    assert value(m,key.data.KEY+0x14,2)==23
+    assert bytes(m[key.data.KEY+24+i] for i in range(23))==b'com.apple.ResourceFork\0'
+    assert value(m,THREAD+0x204,4)==1
+    assert value(m,INODE+0xac,4)==value(m,THREAD+0x4a0,4)==0x1234
+    assert value(m,key.data.ACCOUNT)==value(memory(cases['C']['blocks']),key.data.ACCOUNT)+464+1024+47
+
+
+def continuous_tree(args,k,root,words,lib):
+    q = lookup_path.query
+    cases = {a:load(root/'joined'/f'{a}-input.json.gz') for a in ACTORS}
+    for a,c in cases.items():
+        assert c['entry']==ENTRY and c['shared_source']
+        q.inventory(c,args,a)
+        for addr in (B+0xa79ee4c,B+0xa79f51c):
+            if addr not in memory(c['blocks']):
+                declare(c,k,addr,4)
+        c.update(unicorn_cpu_model=3,opaque_return_pac=True,
+                 cpu_profile=dict(dczid_el0=4,zva_el1_allowed=True,native_observation=False))
+    lib.apfs_resource_tree_reference.argtypes = [
+        C.POINTER(Bus),C.POINTER(U),C.POINTER(U),C.POINTER(q.free.CPUProfile),C.POINTER(Result)]
+    tpidr = {(pc,int.from_bytes(word,'little')) for pc,word in words[0].items()
+             if int.from_bytes(word,'little')&~31==0xd538d080}
+    def execute(library,c):
+        x,sp = (U*31)(*c['registers']),U(c['sp'])
+        def component(bus,cpu):
+            r = Result()
+            library.apfs_resource_tree_reference(C.byref(bus),x,C.byref(sp),C.byref(cpu),C.byref(r))
+            return r
+        g = q.free.zva_reference(library,c,component=component,tpidr_sites=tpidr)
+        assert not g['errors'] and not g['calls'],g['errors']
+        g.update(status=g['result']['status'],stop=g['result']['stop'],Device=[],
+                 frame=dict(x=list(x),sp=sp.value,pc=g['result']['stop']))
+        return g
+    def zva(c,*code):
+        # The ZVA executor expects a different pointer representation in the
+        # earlier vnode helpers. Resume from the original key handoff instead.
+        prefix = load(root/'joined/target.json.gz')
+        f = prefix['frame']
+        assert prefix['stop']==q.ENTRY and not prefix['strict'] and not prefix['Device']
+        tail = dict(c,entry=q.ENTRY,sp=f['sp'],registers=f['x'],initial_q=f['q'],
+                    initial_nzcv=f['nzcv']<<28,blocks=list(prefix['blocks']))
+        qkey = lookup_path.key
+        qkey.supplement(tail,c['blocks'])
+        result = q.free.zva_original(tail,*code,end=q.FOUND)
+        result['segments'] = [prefix['instructions'],result['instructions']]
+        result['instructions'] += prefix['instructions']
+        for field in ('trace','accesses','architecture_events'):
+            result[field] = prefix[field]+result[field]
+        return result
+    spills = key_spills()|{B+p for p in (0xa79e834,0xa79edf0,0xa79e84c,0xa79f26c,0xa79e89c)}
+    pair,m = outer.stage(root,'tree',cases,words,lib,execute,q.FOUND,
+                         private_end=SP,stack_pcs=spills,original=zva)
+    prior = load(args.output/'query/cached/target.json.gz')
+    oracle = memory(prior['blocks'])
+    for row in pair.values():
+        f = row['frame']
+        assert f['sp']==q.SP and f['x'][0]==0 and f['x'][19:]==prior['frame']['x'][19:]
+        cells = memory(row['blocks'])
+        for address,n in [(q.WORK,q.SIZE),(q.SP+0x10,0xe0),(q.data.KEY,48),(q.REF,8)]:
+            assert value(cells,address,n)==value(oracle,address,n),hex(address)
+    assert value(m,q.WORK)==(4<<60)|value(m,INODE+8)
+    assert value(m,q.SP+0x18,4)==33 and value(m,q.SP+0x1c,4)==0xee0
+    assert value(m,q.REF)==1<<40 and value(m,q.SP+0x10)==q.ROOT
+    assert value(m,q.STATS)==q.SIZE and value(m,q.CACHE+4,2)==0
+    assert value(m,q.data.ACCOUNT)==cases['C']['mount_charge']+1535+q.SIZE
+
+
+def continuous(args,words,k,root):
     root.mkdir(parents=True,exist_ok=True)
+    units = ('apfs_resource_tree','apfs_query','context_free') if 'tree-joined' in args.cases else ()
     lib = hash_lookup.build(root,extra_units=('apfs_vnode_prepare','apfs_resource_lookup','ubc_setsize',
-        'apfs_empty_vnode','apfs_fsnode_initialize','apfs_xfield_append','vnode_reference','vnode_wakeup'))
+        'apfs_empty_vnode','apfs_fsnode_initialize','apfs_xfield_append','vnode_reference','vnode_wakeup',*units))
     lib.apfs_resource_lookup_reference.argtypes = [
         C.POINTER(Bus),C.POINTER(U),C.POINTER(U),C.c_uint,C.POINTER(prepare.Result)]
     lib.apfs_resource_name_reference.argtypes = lib.apfs_resource_lookup_reference.argtypes
+    lib.apfs_resource_key_reference.argtypes = lib.apfs_resource_lookup_reference.argtypes
     def execute(library,c):
         return reference(library,c,continuous=True)
     if 'construct' in args.cases:
         continuous_name(args,root,words,lib,execute)
+    if 'key-joined' in args.cases:
+        continuous_key(args,k,args.output.parent/'apfs-resource-key',words,lib,execute)
+    if 'tree-joined' in args.cases:
+        continuous_tree(args,k,args.output.parent/'apfs-resource-key',words,lib)
     if 'continuous' not in args.cases:
         return
     for name in ('repeat','absent','miss'):
@@ -231,7 +341,18 @@ def continuous(args,words):
 def run(args):
     args.output.mkdir(parents=True,exist_ok=True)
     k = KC(args.kernel)
-    words = select.source(k,args.output,SPANS)
+    root = args.output/'continuous'
+    spans = SPANS
+    source_root = args.output
+    if set(args.cases).intersection(('key-joined','tree-joined')):
+        source_root = args.output.parent/'apfs-resource-key'
+        source_root.mkdir(parents=True,exist_ok=True)
+        spans = SPANS+lookup_path.key.SPANS+[(0x85ed4f4,0x85ed510),(0x8088eb0,0x8089050)]
+        if 'tree-joined' in args.cases:
+            spans += lookup_path.query.SPANS
+        if set(args.cases)<= {'key-joined','tree-joined'}:
+            root = source_root
+    words = select.source(k,source_root,spans)
     if set(args.cases).intersection(('hit','put','miss','return')):
         lib,cache = shared.libraries(args.output)
         lib.apfs_resource_call_reference.argtypes = lib.apfs_vnode_return_reference.argtypes
@@ -258,8 +379,8 @@ def run(args):
         lookup_path.create_resource(args,caller=args.output/'miss/entry')
     if 'return' in args.cases:
         finish(args.output/'miss',args.output/'resource/unwind/outer',words,lib)
-    if 'continuous' in args.cases or 'construct' in args.cases:
-        continuous(args,words)
+    if set(args.cases).intersection(('continuous','construct','key-joined','tree-joined')):
+        continuous(args,words,k,root)
 
 
 if __name__=='__main__':
@@ -269,6 +390,7 @@ if __name__=='__main__':
     p.add_argument('--hit',type=Path,default=LIVE/'apfs-mixed-resource/resource/unwind/outer')
     p.add_argument('--output',type=Path,default=LIVE/'apfs-resource-caller')
     p.add_argument('--absent',type=Path,default=LIVE/'apfs-mixed-leaf/first/absent-return')
-    stages = ('hit','put','miss','empty','name','mount','return','continuous','construct')
+    stages = ('hit','put','miss','empty','name','mount','return','continuous','construct',
+              'key-joined','tree-joined')
     p.add_argument('--cases',nargs='+',default=stages,choices=stages)
     run(p.parse_args())

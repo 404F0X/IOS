@@ -168,3 +168,10 @@ int apfs_resource_name_reference(const mapper_bus *bus,U x[31],U *sp,
     *sp-=0x210;
     return 0;
 }
+
+int apfs_resource_key_reference(const mapper_bus *bus,U x[31],U *sp,
+                                unsigned profile,apfs_vnode_prepare_result *out){
+    int status=apfs_resource_name_reference(bus,x,sp,profile,out);
+    if(status || out->stop!=K(a7090b4))return status;
+    return apfs_resource_key_continue(bus,x,sp,out);
+}

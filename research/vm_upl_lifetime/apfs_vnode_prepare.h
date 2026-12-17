@@ -59,4 +59,10 @@ int apfs_resource_lookup_reference(const mapper_bus*,mapper_word registers[31],
  * and the second lookup. On A7090B4, X0 and X19..30 form the inner ABI. */
 int apfs_resource_name_reference(const mapper_bus*,mapper_word registers[31],
  mapper_word *sp,unsigned profile,apfs_vnode_prepare_result*);
+/* Continue the live A7090B4 frame, or enter at A758170. On a miss the
+ * stocked allocator produces the key and X0, X19..30, SP at A79E804. */
+int apfs_resource_key_continue(const mapper_bus*,mapper_word registers[31],
+ mapper_word *sp,apfs_vnode_prepare_result*);
+int apfs_resource_key_reference(const mapper_bus*,mapper_word registers[31],
+ mapper_word *sp,unsigned profile,apfs_vnode_prepare_result*);
 #endif

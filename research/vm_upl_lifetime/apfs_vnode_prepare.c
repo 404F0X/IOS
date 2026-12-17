@@ -9,7 +9,7 @@
 typedef mapper_word U;
 #define K(x) (UINT64_C(0xfffffe0000000000)+UINT64_C(0x##x))
 typedef struct {const mapper_bus*b;apfs_vnode_prepare_result*r;U x[31],sp;
- unsigned profile;service_table_invoke_fn invoke;void*opaque;jmp_buf j;} H;
+ unsigned profile,joined;service_table_invoke_fn invoke;void*opaque;jmp_buf j;} H;
 static void stop(H*h,unsigned s,U pc,U a,U n){h->r->status=s;h->r->stop=pc;h->r->missing=a;h->r->width=n;longjmp(h->j,1);}
 static U rd(H*h,U pc,U a,unsigned n){U v=0;if(!h->b||!h->b->read||!h->b->read(h->b->opaque,pc,a,n,&v))stop(h,1,pc,a,n);h->r->reads++;return n<8?v&((UINT64_C(1)<<(n*8))-1):v;}
 static void wr(H*h,U pc,U a,unsigned n,U v){if(n<8)v&=(UINT64_C(1)<<(n*8))-1;if(!h->b||!h->b->write||!h->b->write(h->b->opaque,pc,a,n,v))stop(h,2,pc,a,n);h->r->writes++;}
@@ -73,15 +73,23 @@ static U string_read(void *host,U pc,U address,unsigned width){
 static U length(H*h,U src){
     return apfs_string_length(h,string_read,src);
 }
+static void save_frame(H *h,U pc,U base,U lr);
 static void metadata(H*h,U volume,U objectid,U tree,U key,U filename,U out){
- U s=h->sp-0x70;wr(h,K(a79e694),s+8,8,0);
+ U s=h->sp-0x70;
+ if(h->joined)save_frame(h,K(a79e660),s+0x10,K(a7092b4));
+ wr(h,K(a79e694),s+8,8,0);
  U len=length(h,filename);wr(h,K(a79e6a8),out,8,0);
  U n=len+0x19;if(n<len||(n>>63))n=UINT64_C(1)<<63;
  h->r->value=n;
+ if(h->joined){
+  U *x=h->x;
+  x[19]=out;x[20]=tree;x[21]=key;x[22]=volume;x[23]=len;
+  x[24]=n;x[25]=objectid;x[26]=filename;x[28]=len+1;x[29]=s+0x60;
+  h->sp=s;
+ }
  U a[8]={K(7f70f30)|1,n,0x1f1004,0};
  /* The wrapper really ORs descriptor bit0 and tail-Bs to the common allocator. */
  pending(h,K(85ed574),K(8026c54),K(a79e6dc),15,a);
- (void)volume;(void)objectid;(void)tree;(void)key;
 }
 static void boundary(H *h,U pc){
     stop(h,4,pc,pc,0);
@@ -110,11 +118,27 @@ static void build_attribute_key(H *h){
         wr(h,K(812602c),key+0x18+n,1,0);
     }
     wr(h,K(a79e714),key+0x14,2,capacity);
+    if(h->joined){
+        h->x[19]=4;
+        h->x[27]=key;
+        save_frame(h,K(a79e7c0),h->sp-0x60,K(a79e73c));
+    }
     U kind=rd(h,K(a79e7f4),key,1);
     if(kind!=4)boundary(h,K(a79e984));
     U selector=rd(h,K(a79e9f0),K(a79eb44),4);
     if(selector!=0xd4)boundary(h,K(a79e9fc));
     if(h->profile==15){
+        if(h->joined){
+            U *x=h->x,tree=x[20];
+            /* BICS/CSINC selects the default tree for ordinary object IDs.
+             * The kind-4 jump-table entry returns this argument in W0. */
+            x[0]=(UINT64_C(0x0fffffffffff0000)&~x[25])?1:x[19];
+            x[19]=h->sp+8;x[20]=x[22];x[22]=tree;x[23]=x[21];
+            x[24]=key;x[25]=x[0];x[28]=K(ae14000);
+            x[29]=h->sp-0x10;x[30]=K(a79e7fc);
+            h->sp-=0x80;
+            h->r->value=x[0];
+        }
         h->r->stop=K(a79e804);
         return;
     }
@@ -644,6 +668,7 @@ static void run(H*h,U entry){
  node=rd(h,K(a709128),s[27],8);h->r->node=node;
  U empty=rd(h,K(a70912c),s[22],8);pair(h,K(a709130),sp+0xa0,empty,0);
  unsigned cached=cached_inode(h,0,volume,source,sp+0xa8);
+ s[23]=1;
  if(!cached)cached=cached_inode(h,1,volume,source,sp+0xa8);
  if(!cached){U inode=rd(h,K(81d10b4),source+0xe0,8);wr(h,K(a709178),sp+0xa8,8,inode);}
  wr(h,K(a70917c),sp+0x64,4,cached);wr(h,K(a709180),sp+0x58,8,source);
@@ -661,6 +686,7 @@ static void run(H*h,U entry){
  flags|=UINT64_C(0x20000000000);wr(h,K(a70921c),node+0x98,8,flags);
  wr(h,K(a709220),node+0xe0,8,0);zero(h,K(a709224),node+0xf8,16);
  if((uint32_t)s[21]){U owner=rd(h,K(a70922c),volume+0x2008,8),thread=mrs(h,K(815b5a4),UINT64_C(0xd538d080));
+  s[23]=owner;
   if(owner!=thread){U a[8]={volume+0x1ff8};pending(h,K(a709244),K(802dcbc),K(a709248),1,a);}}
  wr(h,K(a70924c),sp+0x70,8,inode+0xa0);lock_inode(h,inode+0xa0,K(a709254));
  bits=rd(h,K(a709254),inode+0x68,8)&0x23000;U current=rd(h,K(a709260),node+0x68,8);
@@ -669,9 +695,33 @@ static void run(H*h,U entry){
  wr(h,K(a70927c),node+0x74,4,mode);wr(h,K(a709280),node+0x68,8,bits);
  bits=rd(h,K(a709284),inode+0x98,1);wr(h,K(a709288),sp+0x78,8,scratch);
  if(bits&0x10)stop(h,4,K(a709308),K(a709308),0);
- wr(h,K(a709290),sp+0x40,8,s[27]);(void)rd(h,K(a709294),fp+0x10,4);
+ wr(h,K(a709290),sp+0x40,8,s[27]);s[24]=rd(h,K(a709294),fp+0x10,4);
+ s[25]=inode;s[28]=node;
  U tree=rd(h,K(a70929c),volume+0xf8,8),name=rd(h,K(a7092ac),sp+0x80,8);
  metadata(h,volume,s[19],tree,inode+0xb8,name,fp-0x68);
+}
+/* Keep the register file outside the setjmp frame across allocator returns. */
+static void key_step(H *h,U pc){
+ if(!setjmp(h->j))run(h,pc);
+}
+int apfs_resource_key_continue(const mapper_bus *bus,U x[31],U *sp,apfs_vnode_prepare_result *out){
+ if(!out||!x||!sp||out->stop!=K(a7090b4)||out->status)return 4;
+ H h={.b=bus,.r=out,.sp=*sp,.profile=15,.joined=1};
+ memcpy(h.x,x,sizeof(h.x));
+ const U steps[]={K(a7090b4),K(a7090b8),K(a79e6dc)};
+ for(unsigned i=0;i<3;i++){
+  out->returned=0;
+  key_step(&h,steps[i]);
+  if(out->status)return (int)out->status;
+  if(i<2){
+   if(!out->returned||out->stop!=steps[i+1])return (int)(out->status=4);
+   h.x[0]=out->value;
+   h.x[30]=out->stop;
+  }
+ }
+ memcpy(x,h.x,sizeof(h.x));
+ *sp=h.sp;
+ return 0;
 }
 int apfs_vnode_prepare_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,apfs_vnode_prepare_result*r){
  if(!r)return 4;
