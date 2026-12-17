@@ -46,4 +46,16 @@ int txm_monitor_start_list(const txm_monitor_options *,vm_monitor_read,void *,
                            unsigned char log[TXM_LOG_BYTES],unsigned char *table,
                            size_t table_capacity,txm_monitor_run *,
                            txm_read_scalar caller,void *,txm_monitor_pending *);
+
+/* Snapshot just before the separate device diagnostic, so two consumers
+ * can start from the same counters and backing without replaying startup. */
+typedef struct {
+    uint64_t image;
+    txm_log_state state;
+    unsigned char buffer[TXM_LOG_BYTES];
+} txm_model_seed;
+int txm_monitor_start_capture(const txm_monitor_options *,vm_monitor_read,void *,
+                              unsigned char log[TXM_LOG_BYTES],unsigned char *table,
+                              size_t table_capacity,txm_monitor_run *,txm_read_scalar,
+                              void *,txm_monitor_pending *,txm_model_seed *);
 #endif

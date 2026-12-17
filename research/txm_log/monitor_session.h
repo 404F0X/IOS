@@ -1,6 +1,7 @@
 #ifndef TXM_MONITOR_SESSION_H
 #define TXM_MONITOR_SESSION_H
 #include "model_layout.h"
+#include "monitor_firmware.h"
 #include "../vm_bootstrap/monitor_publication.h"
 #include "../vm_bootstrap/monitor_boot_cpu.h"
 #include "../vm_bootstrap/monitor_kernel_config.h"
@@ -15,7 +16,7 @@ typedef struct {
 
 enum txm_session_path {
     TXM_SESSION_PRODUCER=1, TXM_SESSION_KERNEL=2, TXM_SESSION_TXM=4,
-    TXM_SESSION_TREE=8, TXM_SESSION_CPU=16, TXM_SESSION_LAYOUT=32
+    TXM_SESSION_TREE=8, TXM_SESSION_CPU=16, TXM_SESSION_LAYOUT=32, TXM_SESSION_FIRMWARE=64
 };
 
 typedef struct {
@@ -42,4 +43,15 @@ int txm_monitor_session(const vm_monitor_source *,uint32_t entry_offset,
                         const sptm_boot_allocate_state *,const txm_session_input *,
                         unsigned char log[TXM_LOG_BYTES],unsigned char *table,size_t room,
                         txm_session_state *);
+/* Optional saved-counter ABI. The early current-CPU-only entry does not
+ * have the saved stack frame needed for this continuation. */
+int txm_monitor_return_session(const vm_monitor_source *,const sptm_boot_allocate_state *,
+                               const txm_session_input *,unsigned char log[TXM_LOG_BYTES],
+                               unsigned char *table,size_t room,txm_session_state *,
+                               vm_monitor_return *);
+int txm_monitor_compare_session(const vm_monitor_source *,uint32_t entry_offset,
+                                const sptm_boot_allocate_state *,const txm_session_input *,
+                                unsigned char log[TXM_LOG_BYTES],unsigned char *table,size_t room,
+                                txm_session_state *,vm_monitor_return *optional_return,
+                                const txm_firmware_sample *);
 #endif

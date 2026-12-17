@@ -1,4 +1,5 @@
 #include "monitor_start.h"
+#include <string.h>
 
 static int word(void *ctx,uint64_t address,unsigned width,uint64_t *value) {
     if (width>8) return 0;
@@ -20,7 +21,15 @@ int txm_monitor_start_list(const txm_monitor_options *o,vm_monitor_read physical
                            unsigned char log[TXM_LOG_BYTES],unsigned char *table,
                            size_t room,txm_monitor_run *r,txm_read_scalar caller,
                            void *caller_ctx,txm_monitor_pending *pending) {
+    return txm_monitor_start_capture(o,physical,ctx,log,table,room,r,caller,caller_ctx,pending,NULL);
+}
+
+int txm_monitor_start_capture(const txm_monitor_options *o,vm_monitor_read physical,void *ctx,
+                              unsigned char log[TXM_LOG_BYTES],unsigned char *table,
+                              size_t room,txm_monitor_run *r,txm_read_scalar caller,
+                              void *caller_ctx,txm_monitor_pending *pending,txm_model_seed *seed) {
     if (!o || !physical || !log || !table || !r) return -1;
+    if (seed) seed->image=0;
     *r=(txm_monitor_run){.stage=TXM_MONITOR_REGIONS};
     if (pending) *pending=(txm_monitor_pending){0};
     vm_monitor_regions memory;
@@ -52,6 +61,11 @@ int txm_monitor_start_list(const txm_monitor_options *o,vm_monitor_read physical
     uint64_t header=r->inventory.catalog.images[1].header;
     if (header<0x4000) {rc=-1;goto done;}
     r->stage=TXM_MONITOR_MODEL;
+    if (seed) {
+        seed->image=header-0x4000;
+        seed->state=r->cold.log;
+        memcpy(seed->buffer,log,TXM_LOG_BYTES);
+    }
     rc=txm_model_bus(&r->cold.log,log,header-0x4000,diagnostic,&memory,&r->model);
 done:
     r->rows=memory.count;

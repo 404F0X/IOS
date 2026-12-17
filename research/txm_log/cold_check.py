@@ -189,7 +189,7 @@ def run(fn,case,ram,raw,parsed,*,entries,version=3,started=0,prior_table=0,
         sp=log.STACK-0x80
         assert u.reg_read(arm.UC_ARM64_REG_SP)==sp and u.reg_read(arm.UC_ARM64_REG_FP)==sp+0x70
         assert u.reg_read(arm.UC_ARM64_REG_X19)==log.BOOT
-        assert u.reg_read(arm.UC_ARM64_REG_X21)==log.BOOT+0x800
+        assert u.reg_read(arm.UC_ARM64_REG_X21)==struct.unpack_from('<Q',boot,0x40)[0]
         assert u.reg_read(arm.UC_ARM64_REG_X22)==list_count
         assert struct.unpack('<8Q',u.mem_read(sp+0x30,64))==tuple(0x9800+j for j in range(26,18,-1))
         if stop==0x20894:

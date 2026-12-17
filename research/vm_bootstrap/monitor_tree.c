@@ -6,6 +6,7 @@ typedef struct {
     void *context;
     uint64_t base, capacity;
     struct vm_monitor_tree_result *out;
+    unsigned char *projection;
 } Tree;
 
 static uint32_t le32(const unsigned char *p)
@@ -35,11 +36,11 @@ static int take(Tree *tree, unsigned char *data, size_t width)
     return VM_MONITOR_TREE_OK;
 }
 
-int vm_monitor_tree(vm_monitor_tree_read read, void *context, uint64_t base,
+static int parse(vm_monitor_tree_read read, void *context, uint64_t base,
                     uint64_t capacity, int allow_template_markers,
-                    struct vm_monitor_tree_result *out)
+                    struct vm_monitor_tree_result *out, unsigned char *projection)
 {
-    Tree tree = {read, context, base, capacity, out};
+    Tree tree = {read, context, base, capacity, out, projection};
     uint64_t pending = 1;
     unsigned char data[64];
     int status;
@@ -73,6 +74,7 @@ int vm_monitor_tree(vm_monitor_tree_read read, void *context, uint64_t base,
                 if (!allow_template_markers) return VM_MONITOR_TREE_INVALID;
                 ++out->template_markers;
                 length &= UINT32_C(0x7fffffff);
+                if (tree.projection) tree.projection[out->consumed - 1] &= 0x7f;
             }
             if (!strcmp(name, "name")) {
                 if (has_name++) return VM_MONITOR_TREE_INVALID;
@@ -102,4 +104,59 @@ int vm_monitor_tree(vm_monitor_tree_read read, void *context, uint64_t base,
         if (!has_name) return VM_MONITOR_TREE_INVALID;
     }
     return VM_MONITOR_TREE_OK;
+}
+
+int vm_monitor_tree(vm_monitor_tree_read read, void *context, uint64_t base,
+                    uint64_t capacity, int allow_template_markers,
+                    struct vm_monitor_tree_result *out)
+{
+    return parse(read, context, base, capacity, allow_template_markers, out, NULL);
+}
+
+typedef struct {
+    const unsigned char *source;
+    size_t length;
+} Buffer;
+
+static size_t buffer_read(void *context, uint64_t offset, void *out, size_t width)
+{
+    const Buffer *buffer = context;
+    if (offset > buffer->length) return 0;
+    size_t available = buffer->length - (size_t)offset;
+    if (width > available) width = available;
+    if (width) memcpy(out, buffer->source + (size_t)offset, width);
+    return width;
+}
+
+int vm_monitor_tree_project(const unsigned char *source, size_t length,
+                            unsigned char *out, size_t room,
+                            struct vm_monitor_tree_result *result)
+{
+    if (!result) return VM_MONITOR_TREE_INVALID;
+    if (!source || !out) {
+        memset(result, 0, sizeof(*result));
+        return VM_MONITOR_TREE_INVALID;
+    }
+    Buffer buffer = {source, length};
+    int status = vm_monitor_tree(buffer_read, &buffer, 0, length, 1, result);
+    if (status) return status;
+    if (result->consumed != length) {
+        result->failed_address = result->consumed;
+        result->failed_width = length - result->consumed;
+        return VM_MONITOR_TREE_INVALID;
+    }
+    if (room < length) {
+        result->failed_address = room;
+        result->failed_width = length - room;
+        return VM_MONITOR_TREE_EXTENT;
+    }
+    uintptr_t start = (uintptr_t)source, destination = (uintptr_t)out;
+    if (length > UINTPTR_MAX - start || length > UINTPTR_MAX - destination ||
+        (start <= destination ? destination - start < length : start - destination < length))
+        return VM_MONITOR_TREE_INVALID;
+    /* The first pass accepts the complete root before any output write.
+     * The same parser then identifies actual length fields on the immutable
+     * source while changing their high byte only in the independent copy. */
+    memcpy(out, source, length);
+    return parse(buffer_read, &buffer, 0, length, 1, result, out);
 }

@@ -2,6 +2,7 @@
 import argparse
 import ctypes as C
 import json
+from pathlib import Path
 import tempfile
 
 from cold_check import U,I,Y,Read,log,load
@@ -12,8 +13,28 @@ from monitor_boot_cpu_c_check import Result as Cpu
 from monitor_kernel_config_check import Result as Kernel
 from monitor_tree_check import Result as Tree
 from model_layout_check import Layout
+from model_bus_check import Result as Model
+from sptm_boot_args_tail_check import Counter
 
 ROOTS={'caller':caller.preamble.PUBLISHER,'constructor':ROOT,'handoff':HANDOFF/'constructor'}
+TAILS={'constructor':ROOT/'tail','handoff':HANDOFF/'tail'}
+
+
+class Return(C.Structure):
+    _fields_=[('result',body.dispatch.prior.parse.Result),('frame',caller.State)]
+
+
+class Seed(C.Structure):
+    _fields_=[('image',U),('state',log.State),('buffer',Y*log.N)]
+
+
+class Firmware(C.Structure):
+    _fields_=[('diagnostic',Seed),('file',Tree),('model',Model),('layout',Layout),
+              ('tree_reads',U),('highest_exclusive',U),('initial_messages',I),('status',C.c_int)]
+
+
+class Sample(C.Structure):
+    _fields_=[('source',P),('size',C.c_size_t),('out',C.POINTER(Firmware))]
 
 
 class Input(C.Structure):
@@ -31,10 +52,15 @@ class Session(C.Structure):
 
 def compile_session(tmp):
     units=('monitor_kernel_config','libsptm_initialize','monitor_tree','monitor_boot_cpu','secure_dt')
-    lib=build(tmp,('model_layout.c','monitor_session.c',*('../vm_bootstrap/'+n+'.c' for n in units)))
+    lib=build(tmp,('model_layout.c','monitor_session.c','monitor_firmware.c',
+                   *('../vm_bootstrap/'+n+'.c' for n in units)))
     fn=lib.txm_monitor_session
     fn.argtypes=[C.POINTER(Source),I,C.POINTER(caller.State),C.POINTER(Input),
                  P,P,C.c_size_t,C.POINTER(Session)]
+    fn.with_return=lib.txm_monitor_return_session
+    fn.with_return.argtypes=[fn.argtypes[0],*fn.argtypes[2:],C.POINTER(Return)]
+    fn.compare=lib.txm_monitor_compare_session
+    fn.compare.argtypes=[*fn.argtypes,C.POINTER(Return),C.POINTER(Sample)]
     return fn
 
 
@@ -50,12 +76,22 @@ def open_input(name):
     return case,saved,body.START,body.stacks.restore(case,saved,body.START),body.Reads(saved).read
 
 
-def execute(fn,name,*,records=0,vector=b'',entries=2049):
+def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,firmware=None):
+    if tail is not None and name not in TAILS:
+        raise ValueError('the caller ABI has no constructor frame')
     case,saved,offset,domain,register_read=open_input(name)
     errors,actions,requests=[],[],[]
     try:
         base=body.f.base(case)
         frame=caller.cpu.prior.regions.state_from(saved['final_state'],caller.State)
+        if tail is not None:
+            metadata=load(TAILS[name]/'input.json.gz')['constructor_tail_ABI']
+            if metadata['native_counter_sample'] or metadata['entry']!=body.END:
+                raise ValueError('expected the saved software counter ABI')
+            clock=Counter(saved,metadata['counter'])
+            prefix_read=register_read
+            def register_read(d,pc,word):
+                return (clock.read if pc==base+body.END else prefix_read)(d,pc,word)
         @MonitorRead
         def physical(_,a,out,n):
             try:
@@ -78,13 +114,23 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049):
             return 1
         action=caller.observed_actions(domain,actions,errors,register_read)
         anchors=[caller.cpu.prior.translate(domain,base+off)[0] for off in (0xa5a58,0xa5a60)]
-        source=Source(base,*anchors,physical,action,Observe(),None)
+        source=Source(base,*anchors,physical,action,Observe(observer) if observer else Observe(),None)
         inputs=Input(0,0,log.BOOT+0x800 if records else 0,records,entries,read_list,None)
         state=Session()
         room=max(0xc000,((entries*8+0x3fff)&-0x4000)) if 0<entries<0x10000 else 0xc000
         space=(Y*(log.N+room)).from_buffer_copy(b'\xa5'*(log.N+room))
-        rc=fn(C.byref(source),offset,C.byref(frame),C.byref(inputs),
-              space,C.byref(space,log.N),room,C.byref(state))
+        args=(C.byref(frame),C.byref(inputs),space,C.byref(space,log.N),room,C.byref(state))
+        if firmware is not None:
+            original=Path(case['plan']['device_tree_input']['source']).read_bytes()
+            raw=(Y*len(original)).from_buffer_copy(original)
+            sample=Sample(C.addressof(raw),len(raw),C.pointer(firmware))
+            rc=fn.compare(C.byref(source),offset,*args,C.byref(tail) if tail is not None else None,
+                          C.byref(sample))
+            if bytes(raw)!=original: raise RuntimeError('template source changed')
+        elif tail is not None:
+            rc=fn.with_return(C.byref(source),*args,C.byref(tail))
+        else:
+            rc=fn(C.byref(source),offset,*args)
         if rc<0: raise RuntimeError(('session input',rc))
         if errors and not rc: raise RuntimeError(('unexpected reader failure',len(errors)))
         return state,bytes(space),len(actions),requests
@@ -92,11 +138,14 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049):
         domain.main_reader.close()
 
 
-def summary(name,state):
+def summary(name,state,tail=None,firmware=None):
     cpu,txm=state.cpu,state.txm
     result=dict(source=name,failed_mask=state.failed,attempted_mask=state.attempted,
                 monitor_stores=state.publication.stores,regions=state.publication.regions,
                 monitor_status=state.producer_status,native_boot=False)
+    if tail is not None:
+        result['constructor_return']=dict(software_counter=True,returned=bool(tail.result.returned),
+                                          frame_reads=tail.result.reads,stores=tail.result.writes)
     if state.attempted&2:
         result['xnu']=dict(published=bool(state.kernel.published),bytes=state.kernel.output_bytes)
     if state.attempted&4:
@@ -113,14 +162,28 @@ def summary(name,state):
     if state.attempted&32:
         result['txm'].update(identity=txm.model.identity,model_found=bool(txm.model.found),
                              device_bytes=state.layout.count,device_stop=hex(state.layout.stop))
+    if firmware is not None and state.attempted&64:
+        result['firmware_diagnostic']=dict(status=firmware.status,template_bytes=firmware.file.consumed,
+            length_markers=firmware.file.template_markers,model=firmware.file.model.decode('ascii','replace'),
+            identity=firmware.model.identity,model_found=bool(firmware.model.found),
+            messages_added=firmware.diagnostic.state.completed-firmware.initial_messages,
+            device_bytes=firmware.layout.count,device_stop=hex(firmware.layout.stop))
     return result
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--phase',choices=ROOTS,default='handoff')
+    parser.add_argument('--saved-counter',action='store_true',
+                        help='Continue the constructor with its recorded software timer input')
+    parser.add_argument('--compare-firmware',action='store_true',
+                        help='Compare the model diagnostic with a private copy of the j717ap template')
     args=parser.parse_args()
+    if args.saved_counter and args.phase not in TAILS:
+        parser.error('--saved-counter requires constructor or handoff')
     with tempfile.TemporaryDirectory() as tmp:
-        state,*_=execute(compile_session(tmp),args.phase)
-        print(json.dumps(summary(args.phase,state),indent=2))
+        tail=Return() if args.saved_counter else None
+        firmware=Firmware() if args.compare_firmware else None
+        state,*_=execute(compile_session(tmp),args.phase,tail=tail,firmware=firmware)
+        print(json.dumps(summary(args.phase,state,tail,firmware),indent=2))
         if state.failed: raise SystemExit(1)

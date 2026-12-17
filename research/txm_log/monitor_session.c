@@ -30,17 +30,21 @@ static int tree(const txm_monitor_options *o,vm_monitor_publication *view,txm_se
     return rc;
 }
 
-int txm_monitor_session(const vm_monitor_source *s,uint32_t offset,
-                        const sptm_boot_allocate_state *entry,const txm_session_input *input,
-                        unsigned char log[TXM_LOG_BYTES],unsigned char *table,size_t room,
-                        txm_session_state *r) {
+static int run(const vm_monitor_source *s,uint32_t offset,
+               const sptm_boot_allocate_state *entry,const txm_session_input *input,
+               unsigned char log[TXM_LOG_BYTES],unsigned char *table,size_t room,
+               txm_session_state *r,vm_monitor_return *tail,const txm_firmware_sample *sample) {
     if (!s || !entry || !input || !log || !table || !r ||
-        (offset!=0x75d50 && offset!=0x75e3c)) return -1;
+        (offset!=0x75d50 && offset!=0x75e3c) || (tail && offset!=0x75d50)) return -1;
+    if (sample) memset(sample->out,0,sizeof *sample->out);
     *r=(txm_session_state){.attempted=TXM_SESSION_PRODUCER};
     vm_monitor_publication *view=NULL;
     const sptm_boot_allocate_state *current=entry;
     if (offset==0x75d50) {
-        r->producer_status=vm_monitor_publish_constructor(s,entry,&r->prefix,&r->publication,&view);
+        if (tail)
+            r->producer_status=vm_monitor_publish_return(s,entry,&r->prefix,&r->publication,tail,&view);
+        else
+            r->producer_status=vm_monitor_publish_constructor(s,entry,&r->prefix,&r->publication,&view);
         current=&r->prefix.entry;
     } else {
         r->producer_status=vm_monitor_publish(s,entry,&r->publication,&view);
@@ -57,8 +61,9 @@ int txm_monitor_session(const vm_monitor_source *s,uint32_t offset,
         r->failed|=TXM_SESSION_KERNEL;
 
     r->attempted|=TXM_SESSION_TXM;
-    if (txm_monitor_start_list(&o,vm_monitor_published_read,view,log,table,room,&r->txm,
-                               input->list_read,input->list_context,&r->record))
+    if (txm_monitor_start_capture(&o,vm_monitor_published_read,view,log,table,room,&r->txm,
+                                  input->list_read,input->list_context,&r->record,
+                                  sample ? &sample->out->diagnostic : NULL))
         r->failed|=TXM_SESSION_TXM;
 
     /* The catalog and the BootArgs capacity are available even if a later
@@ -82,6 +87,35 @@ int txm_monitor_session(const vm_monitor_source *s,uint32_t offset,
         r->layout_status=txm_monitor_layout(&o,&r->txm,vm_monitor_published_read,view,&r->layout);
         if (r->layout_status) r->failed|=TXM_SESSION_LAYOUT;
     }
+    if (sample && sample->out->diagnostic.image) {
+        r->attempted|=TXM_SESSION_FIRMWARE;
+        if (txm_firmware_diagnostic(&o,vm_monitor_published_read,view,sample))
+            r->failed|=TXM_SESSION_FIRMWARE;
+    }
     vm_monitor_publication_release(view);
     return (int)r->failed;
+}
+
+int txm_monitor_session(const vm_monitor_source *s,uint32_t offset,
+                        const sptm_boot_allocate_state *entry,const txm_session_input *input,
+                        unsigned char log[TXM_LOG_BYTES],unsigned char *table,size_t room,
+                        txm_session_state *r) {
+    return run(s,offset,entry,input,log,table,room,r,NULL,NULL);
+}
+
+int txm_monitor_return_session(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
+                               const txm_session_input *input,unsigned char log[TXM_LOG_BYTES],
+                               unsigned char *table,size_t room,txm_session_state *r,
+                               vm_monitor_return *tail) {
+    if (!tail) return -1;
+    return run(s,0x75d50,entry,input,log,table,room,r,tail,NULL);
+}
+
+int txm_monitor_compare_session(const vm_monitor_source *s,uint32_t offset,
+                                const sptm_boot_allocate_state *entry,const txm_session_input *input,
+                                unsigned char log[TXM_LOG_BYTES],unsigned char *table,size_t room,
+                                txm_session_state *r,vm_monitor_return *tail,
+                                const txm_firmware_sample *sample) {
+    if (!sample || !sample->out || !sample->source || !sample->size) return -1;
+    return run(s,offset,entry,input,log,table,room,r,tail,sample);
 }

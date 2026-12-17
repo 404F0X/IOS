@@ -44,12 +44,36 @@ view. XNU's full boot copy and cross-domain entry are separate operations.
 The AP baseline uses the matching 21G93 kernel instructions pinned in
 [`research/recovery`](../recovery). SPTM and TXM are bound to 21G101.
 
+For the two `75d50` inputs, `--saved-counter` selects the explicit software
+counter already declared in the corresponding tail fixture. This continues
+seven more instructions on the same private memory. The return reads the
+eight words saved at entry, restores the 64-byte frame and reaches `75d54`.
+The two runs agree with their respective original register and memory
+observations. The older `caller` entry has no saved constructor frame.
+
+```sh
+python -B research/txm_log/monitor_session.py --phase handoff --saved-counter --compare-firmware
+```
+
+`--compare-firmware` copies the two existing log records before the model
+lookup. Only the second diagnostic sees the 299,284-byte j717ap file. A
+private copy clears the 86 property length markers, while the original file,
+SPTM tree, CPU selection, XNU configuration and primary log stay independent.
+The saved tree has no model and adds two records, including the fallback to
+class 1. The projected template identifies `iPad16,3` as class 2 and adds one
+record. The latter run matches the 4,157-instruction device fragment and
+all 81,920 bytes of log and table storage. No template data is installed
+into the main startup path.
+
 ```sh
 python -B research/txm_log/monitor_constructor_publication_check.py
 python -B research/vm_bootstrap/monitor_boot_cpu_check.py
 python -B research/vm_bootstrap/monitor_boot_cpu_c_check.py
 python -B research/vm_bootstrap/monitor_kernel_config_check.py
 python -B research/txm_log/monitor_session_check.py
+python -B research/txm_log/monitor_return_check.py
+python -B research/vm_bootstrap/monitor_tree_projection_check.py
+python -B research/txm_log/monitor_compare_check.py
 ```
 
 ### Entry, region lookup and following allocation

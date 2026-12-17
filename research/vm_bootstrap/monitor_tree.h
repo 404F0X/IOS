@@ -22,4 +22,15 @@ struct vm_monitor_tree_result {
 int vm_monitor_tree(vm_monitor_tree_read read, void *context, uint64_t base,
                     uint64_t capacity, int allow_template_markers,
                     struct vm_monitor_tree_result *result);
+
+/* Validate exactly one complete serialized root, then copy source and clear
+ * bit31 only in its actual property-length words. Source/out must not overlap.
+ * Failure leaves out untouched and preserves the parser's source offsets.
+ * For trailing bytes, failed_address/width identify the unconsumed suffix;
+ * for insufficient room they identify the missing output interval instead.
+ * Result counts/hash describe the original source, including marker count.
+ */
+int vm_monitor_tree_project(const unsigned char *source, size_t length,
+                            unsigned char *out, size_t room,
+                            struct vm_monitor_tree_result *result);
 #endif

@@ -103,11 +103,12 @@ static int action(void *ctx,unsigned kind,uint64_t pc,uint64_t operand,uint64_t 
 
 static int publish(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
                    vm_monitor_prefix *prefix,vm_monitor_publish_result *r,
-                   vm_monitor_publication **out) {
+                   vm_monitor_return *tail,vm_monitor_publication **out) {
     if (!out) return -1;
     *out=NULL;
     if (!s || !entry || !r || !s->physical) return -1;
     *r=(vm_monitor_publish_result){.stage=1};
+    const sptm_boot_args_entry_tags tags={entry->sp,entry->known_mask,entry->sp_known};
     vm_monitor_publication *v=calloc(1,sizeof *v);
     if (!v) {r->memory_status=VM_REGION_STORAGE;return -2;}
     v->physical=s->physical;
@@ -130,6 +131,11 @@ static int publish(const vm_monitor_source *s,const sptm_boot_allocate_state *en
     rc=vm_sptm_shared_export_state_at_reference(&bus,s->base,r->args.stop,&r->handoff,
                                                 8,&r->shared,&r->exit);
     if (rc || r->shared.stop!=s->base+0x760f0) goto done;
+    if (tail) {
+        r->stage=6;
+        rc=vm_sptm_boot_args_tail_reference(&bus,s->base,&r->exit,&tags,&tail->result,&tail->frame);
+        if (rc || !tail->result.returned || tail->result.stop!=s->base+0x75d54) goto done;
+    }
     r->stage=4;
     r->address=s->base+0xa5018;
     *out=v;
@@ -145,7 +151,7 @@ done:
 
 int vm_monitor_publish(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
                        vm_monitor_publish_result *r,vm_monitor_publication **out) {
-    return publish(s,entry,NULL,r,out);
+    return publish(s,entry,NULL,r,NULL,out);
 }
 
 int vm_monitor_publish_constructor(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
@@ -156,5 +162,17 @@ int vm_monitor_publish_constructor(const vm_monitor_source *s,const sptm_boot_al
         return -1;
     }
     *prefix=(vm_monitor_prefix){0};
-    return publish(s,entry,prefix,r,out);
+    return publish(s,entry,prefix,r,NULL,out);
+}
+
+int vm_monitor_publish_return(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
+                              vm_monitor_prefix *prefix,vm_monitor_publish_result *r,
+                              vm_monitor_return *tail,vm_monitor_publication **out) {
+    if (!prefix || !tail) {
+        if (out) *out=NULL;
+        return -1;
+    }
+    *prefix=(vm_monitor_prefix){0};
+    *tail=(vm_monitor_return){0};
+    return publish(s,entry,prefix,r,tail,out);
 }

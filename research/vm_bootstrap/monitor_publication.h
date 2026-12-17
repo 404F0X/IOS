@@ -38,6 +38,15 @@ typedef struct {
 int vm_monitor_publish_constructor(const vm_monitor_source *,const sptm_boot_allocate_state *,
                                    vm_monitor_prefix *,vm_monitor_publish_result *,
                                    vm_monitor_publication **);
+typedef struct {
+    sptm_io_ranges_result result;
+    sptm_boot_allocate_state frame;
+} vm_monitor_return;
+/* The external action provider must supply the counter. The saved frame
+ * and its validity tags are owned by this invocation, including its BL. */
+int vm_monitor_publish_return(const vm_monitor_source *,const sptm_boot_allocate_state *,
+                              vm_monitor_prefix *,vm_monitor_publish_result *,
+                              vm_monitor_return *,vm_monitor_publication **);
 int vm_monitor_published_read(void *,uint64_t,void *,size_t);
 void vm_monitor_publication_release(vm_monitor_publication *);
 #endif
