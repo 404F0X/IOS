@@ -4,6 +4,7 @@
 #include "model_bus.h"
 #include <setjmp.h>
 #include <stdio.h>
+#include <string.h>
 
 typedef uint64_t U;
 typedef struct {
@@ -11,6 +12,7 @@ typedef struct {
     void *ctx;
     U image;
     txm_model_result *r;
+    const uint8_t *component;
     jmp_buf leave;
 } Bus;
 
@@ -21,6 +23,10 @@ static void stop(Bus *b,int rc,uint32_t pc,U address,unsigned width) {
     longjmp(b->leave,rc);
 }
 static void get(Bus *b,uint32_t pc,U a,unsigned n,uint8_t *out) {
+    if (b->component && a<64 && n<=64-a) {
+        memcpy(out,b->component+a,n);
+        return;
+    }
     if (!b->read(b->ctx,pc,a,n,out)) stop(b,1,pc,a,n);
 }
 static uint32_t u32(Bus *b,uint32_t pc,U a) {
@@ -85,7 +91,10 @@ static int contains(Bus *b,U model,U literal) {
     return 0;
 }
 
-static int find(Bus *b,U root,U bytes) {
+static int find_key(Bus *b,U root,U bytes,U literal) {
+    b->r->found=0;
+    b->r->size=0;
+    b->r->property=0;
     if (root>UINT64_MAX-bytes || bytes<8) stop(b,2,0x41acc,root,8);
     U end=root+bytes,cursor=root+8;
     uint32_t count=u32(b,0x41ac0,root);
@@ -95,7 +104,7 @@ static int find(Bus *b,U root,U bytes) {
         uint32_t n=u32(b,0x41b70,cursor+32);
         if (n>end-cursor-36) stop(b,2,0x41ba4,cursor+36,n);
         b->r->properties++;
-        if (equal(b,cursor,b->image+0x8837,UINT64_MAX,0)) {
+        if (equal(b,cursor,literal,UINT64_MAX,0)) {
             b->r->property=cursor+36;
             b->r->size=u32(b,0x41c24,cursor+32);
             b->r->found=1;
@@ -131,7 +140,7 @@ int txm_model_bus(txm_log_state *s,unsigned char *log,U image,
     Bus b={.read=read,.ctx=ctx,.image=image,.r=r};
     int rc=setjmp(b.leave);
     if (rc) return rc;
-    if (find(&b,s->dt,s->dt_length)) r->identity=classify(&b);
+    if (find_key(&b,s->dt,s->dt_length,image+0x8837)) r->identity=classify(&b);
     else {
         if (txm_log_publish(s,log,"unable to find model property in /")) return -2;
         r->identity=1;
@@ -140,5 +149,100 @@ int txm_model_bus(txm_log_state *s,unsigned char *log,U image,
     int n=snprintf(text,sizeof text,"resolved device type identity: %u",(unsigned)r->identity);
     if (n<0 || n>=TXM_SLOT_SIZE || txm_log_publish(s,log,text)) return -2;
     r->stop=0x1b258;
+    return 0;
+}
+
+/* The child walker uses the same property scanner and strcmp windows as
+ * the root model lookup. 41c34 skips a node header and its properties.
+ * 41d64 also skips its descendants, reloading the parent's child count
+ * after each subtree, including the last one. */
+static U after_properties(Bus *b,U node,U end) {
+    if (node>end || end-node<8) stop(b,2,0x41c8c,node,8);
+    U p=node+8;
+    uint32_t count=u32(b,0x41c8c,node);
+    if (!count) stop(b,3,0x41d14,node,0);
+    for (uint32_t i=0;i<count;i++) {
+        if (p>end || end-p<36) stop(b,2,0x41cf4,p,36);
+        U n=u32(b,0x41cf4,p+32);
+        U total=36+((n+3)&~UINT64_C(3));
+        if (total>end-p) stop(b,2,0x41cb8,p,0);
+        p+=total;
+        count=u32(b,0x41cc0,node);
+    }
+    return p;
+}
+
+static U skip_subtree(Bus *b,U node,U end,unsigned depth) {
+    if (depth>64) stop(b,3,0x41d64,node,0);
+    U next=after_properties(b,node,end);
+    uint32_t children=u32(b,0x41dc4,node+4);
+    for (uint32_t i=0;i<children;i++) {
+        next=skip_subtree(b,next,end,depth+1);
+        children=u32(b,0x41de0,node+4);
+    }
+    return next;
+}
+
+static U lookup_path(Bus *b,U root,U end,txm_startup_metadata *r) {
+    uint8_t component[64]={0};
+    U p=b->image+0x8a0a,node=root;
+    if (byte(b,0x418b4,p)=='/' && !byte(b,0x418c0,++p)) return node;
+    for (;;) {
+        unsigned n=0;
+        uint8_t ch=byte(b,0x418e0,p);
+        while (ch && ch!='/') {
+            if (n==sizeof component-1) stop(b,3,0x41920,p,0);
+            component[n++]=ch;
+            ch=byte(b,0x41900,p+n);
+        }
+        if (!n) return node;
+        p+=n+(ch=='/');
+        component[n]=0;
+        if (node>end || end-node<8) stop(b,2,0x41960,node,8);
+        if (!u32(b,0x41960,node+4)) stop(b,3,0x41a00,node,0);
+        U child=after_properties(b,node,end);
+        for (uint32_t i=0;;i++) {
+            if (child>=end || !find_key(b,child,end-child,b->image+0x9351))
+                stop(b,3,0x41a00,child,0);
+            /* SP+30 is 16-byte aligned and offsets here are relative
+             * to that private 64-byte component, never a guest VA. */
+            b->component=component;
+            int match=equal(b,b->r->property,0,UINT64_MAX,0);
+            b->component=NULL;
+            if (match) break;
+            if (i+1>=u32(b,0x419a8,node+4)) stop(b,3,0x41a00,node,0);
+            child=skip_subtree(b,child,end,0);
+            r->skipped++;
+        }
+        node=child;
+        r->segments++;
+    }
+}
+
+int txm_startup_metadata_read(const txm_cold_state *state,U image,
+                             txm_command_read read,void *ctx,txm_startup_metadata *r) {
+    if (!state || !r || !read || state->stop!=0x20894 || !state->table ||
+        !state->log.dt_ready || !state->log.dt) return -1;
+    *r=(txm_startup_metadata){.range.initial={image+0x16570,0,0,0,image+0x5cb90}};
+    Bus b={.read=read,.ctx=ctx,.image=image,.r=&r->lookup};
+    int rc=setjmp(b.leave);
+    if (rc) return rc;
+    U root=state->log.dt;
+    if (state->log.dt_length>UINT64_MAX-root) stop(&b,2,0x4188c,root,0);
+    U end=root+state->log.dt_length;
+    r->node=lookup_path(&b,root,end,r);
+    if (!find_key(&b,r->node,end-r->node,image+0x8a4e)) stop(&b,3,0x21320,r->node,0);
+    if (r->lookup.size!=16) stop(&b,3,0x2132c,r->lookup.property,16);
+    txm_boot_range *range=&r->range;
+    range->property_offset=r->lookup.property-root;
+    get(&b,0x212d8,r->lookup.property+8,8,(uint8_t *)&range->bytes);
+    range->rounded=(range->bytes+0x3fff)&~UINT64_C(0x3fff);
+    if (range->rounded<range->bytes) stop(&b,3,0x21360,0,0);
+    get(&b,0x212f0,r->lookup.property,8,(uint8_t *)&range->physical);
+    if (!range->physical) stop(&b,3,0x21368,0,0);
+    if (!range->rounded) stop(&b,3,0x21370,0,0);
+    if ((range->physical&0x3fff) || range->physical>UINT64_MAX-range->rounded)
+        stop(&b,3,0x212fc,0,0);
+    r->lookup.stop=0x1cf9c;
     return 0;
 }

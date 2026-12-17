@@ -28,8 +28,17 @@ int txm_monitor_start_capture(const txm_monitor_options *o,vm_monitor_read physi
                               unsigned char log[TXM_LOG_BYTES],unsigned char *table,
                               size_t room,txm_monitor_run *r,txm_read_scalar caller,
                               void *caller_ctx,txm_monitor_pending *pending,txm_model_seed *seed) {
+    return txm_monitor_start_paths(o,physical,ctx,log,table,room,r,caller,caller_ctx,pending,seed,NULL);
+}
+
+int txm_monitor_start_paths(const txm_monitor_options *o,vm_monitor_read physical,void *ctx,
+                            unsigned char log[TXM_LOG_BYTES],unsigned char *table,
+                            size_t room,txm_monitor_run *r,txm_read_scalar caller,
+                            void *caller_ctx,txm_monitor_pending *pending,txm_model_seed *seed,
+                            txm_startup_path *normal) {
     if (!o || !physical || !log || !table || !r) return -1;
     if (seed) seed->image=0;
+    if (normal) *normal=(txm_startup_path){0};
     *r=(txm_monitor_run){.stage=TXM_MONITOR_REGIONS};
     if (pending) *pending=(txm_monitor_pending){0};
     vm_monitor_regions memory;
@@ -60,6 +69,14 @@ int txm_monitor_start_capture(const txm_monitor_options *o,vm_monitor_read physi
      * catalog identity and the named TXM-ro placement were checked above. */
     uint64_t header=r->inventory.catalog.images[1].header;
     if (header<0x4000) {rc=-1;goto done;}
+    if (normal) {
+        /* Borrow the read-only translation rows. Each path has separate
+         * accounting so one missing read cannot poison the other path. */
+        vm_monitor_regions reader=memory;
+        normal->attempted=1;
+        normal->status=txm_startup_metadata_read(&r->cold,header-0x4000,diagnostic,
+                                                 &reader,&normal->metadata);
+    }
     r->stage=TXM_MONITOR_MODEL;
     if (seed) {
         seed->image=header-0x4000;

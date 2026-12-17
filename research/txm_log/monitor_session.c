@@ -37,6 +37,7 @@ static int run(const vm_monitor_source *s,uint32_t offset,
     if (!s || !entry || !input || !log || !table || !r ||
         (offset!=0x75d50 && offset!=0x75e3c) || (tail && offset!=0x75d50)) return -1;
     if (sample) memset(sample->out,0,sizeof *sample->out);
+    if (input->ap) memset(input->ap,0,sizeof *input->ap);
     *r=(txm_session_state){.attempted=TXM_SESSION_PRODUCER};
     vm_monitor_publication *view=NULL;
     const sptm_boot_allocate_state *current=entry;
@@ -54,17 +55,40 @@ static int run(const vm_monitor_source *s,uint32_t offset,
     uint64_t args=r->publication.address;
     txm_monitor_options o={s->base,args,s->count_pa,s->rows_pa,
                            input->features,input->extra,input->list,input->records,input->entries};
-    r->attempted|=TXM_SESSION_KERNEL;
-    mapper_bus recipient={.opaque=r,.write=kernel_store};
-    if (vm_monitor_kernel_config(vm_monitor_published_read,view,s->count_pa,s->rows_pa,
-                                 args,&recipient,&r->kernel) || !r->kernel.published)
-        r->failed|=TXM_SESSION_KERNEL;
-
     r->attempted|=TXM_SESSION_TXM;
-    if (txm_monitor_start_capture(&o,vm_monitor_published_read,view,log,table,room,&r->txm,
-                                  input->list_read,input->list_context,&r->record,
-                                  sample ? &sample->out->diagnostic : NULL))
+    if (txm_monitor_start_paths(&o,vm_monitor_published_read,view,log,table,room,&r->txm,
+                                input->list_read,input->list_context,&r->record,
+                                sample ? &sample->out->diagnostic : NULL,&r->startup))
         r->failed|=TXM_SESSION_TXM;
+    if (r->startup.attempted) {
+        r->attempted|=TXM_SESSION_METADATA;
+        if (r->startup.status) r->failed|=TXM_SESSION_METADATA;
+    }
+
+    mapper_bus recipient={.opaque=r,.write=kernel_store};
+    if (input->ap) {
+        r->attempted|=TXM_SESSION_AP_COPY;
+        vm_monitor_boot_recipient_result *ap=input->ap;
+        /* Both consumers use the same checked catalog and private view.
+         * The COPY fragment publishes the new Args pointer in its return
+         * register. Resume the later initialize ABI with that value. */
+        uint64_t ro=r->txm.stage>=TXM_MONITOR_COLD ? r->txm.inventory.catalog.images[0].header : 0;
+        if (vm_monitor_boot_recipient(vm_monitor_published_read,view,s->count_pa,s->rows_pa,
+                                      ro,args,input->ap_sp,input->ap_fp,0xcc,ap) ||
+            ap->copy.stage!=VM_KERNEL_COPY_DONE) {
+            r->failed|=TXM_SESSION_AP_COPY;
+        } else {
+            r->attempted|=TXM_SESSION_KERNEL;
+            if (vm_monitor_kernel_config_local(vm_monitor_boot_recipient_read,ap,
+                                                ap->copy.copy.value,&recipient,&r->kernel) ||
+                !r->kernel.published) r->failed|=TXM_SESSION_KERNEL;
+        }
+    } else {
+        r->attempted|=TXM_SESSION_KERNEL;
+        if (vm_monitor_kernel_config(vm_monitor_published_read,view,s->count_pa,s->rows_pa,
+                                     args,&recipient,&r->kernel) || !r->kernel.published)
+            r->failed|=TXM_SESSION_KERNEL;
+    }
 
     /* The catalog and the BootArgs capacity are available even if a later
      * TXM fragment stopped. Only the serialized root determines tree_bytes. */

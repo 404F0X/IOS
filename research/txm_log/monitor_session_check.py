@@ -11,11 +11,23 @@ from monitor_kernel_config_check import independent
 from monitor_tree_check import python_tree
 
 
+def compare_startup(state,name):
+    expected=load(handoff.LIVE/'txm-startup-metadata'/(name+'.json'))['target']
+    m=state.startup.metadata
+    assert state.startup.attempted and state.startup.status==0
+    assert hex(m.lookup.stop)==expected['stop'] and m.lookup.found
+    assert bytes(m.range)[:48].hex()==expected['initial']
+    assert [m.range.physical,m.range.rounded]==expected['calls'][:2]
+    assert expected['tree']==state.txm.cold.log.dt
+    assert m.range.property_offset==expected['reads'][-1][1]
+    return dict(initial_bytes=48,range_matched=True,instructions=expected['instructions'])
+
+
 def compare(fn,name,records=0,vector=b''):
     state,space,actions,requested=execute(fn,name,records=records,vector=vector)
     printed=summary(name,state)
     print(printed,flush=True)
-    assert not state.failed and state.attempted==(31 if records else 63)
+    assert not state.failed and state.attempted==(31 if records else 191)
     assert state.publication.stores==(95 if name=='caller' else 103)
     assert actions==(80 if name=='caller' else 83)
     phase='exit' if name=='handoff' else name
@@ -45,6 +57,7 @@ def compare(fn,name,records=0,vector=b''):
         assert cpu.state==node['state'].split(b'\0')[0]
         assert state.txm.cold.log.tickets==state.txm.cold.log.completed
         if records:
+            assert not state.startup.attempted
             assert requested==[(log.BOOT+0x800,8)] and state.layout.count==0
             assert space[log.N:]==b'\xa5'*(len(space)-log.N)
             if vector:
@@ -54,6 +67,7 @@ def compare(fn,name,records=0,vector=b''):
                 assert state.txm.cold.stop==0x20808 and state.record.waiting
         else:
             assert not requested and state.txm.cold.stop==0x20894
+            if name!='caller': printed['startup_reference']=compare_startup(state,name)
             assert state.layout.stop==0x1b324 and state.layout.count==64
             assert bytes(state.layout.bytes)==saved.read(ap['locate'](state.layout.source,64),64)
             assert space[log.N:]==bytes(0x8000)+b'\xa5'*0x4000

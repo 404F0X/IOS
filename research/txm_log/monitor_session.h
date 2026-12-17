@@ -5,6 +5,7 @@
 #include "../vm_bootstrap/monitor_publication.h"
 #include "../vm_bootstrap/monitor_boot_cpu.h"
 #include "../vm_bootstrap/monitor_kernel_config.h"
+#include "../vm_bootstrap/monitor_boot_recipient.h"
 #include "../vm_bootstrap/monitor_tree.h"
 
 typedef struct {
@@ -12,11 +13,16 @@ typedef struct {
     uint32_t records,entries;
     txm_read_scalar list_read;
     void *list_context;
+    /* Optional private AP COPY recipient. The caller supplies the software
+     * stack and owns the copied data. Never include these bytes in a log. */
+    uint64_t ap_sp,ap_fp;
+    vm_monitor_boot_recipient_result *ap;
 } txm_session_input;
 
 enum txm_session_path {
     TXM_SESSION_PRODUCER=1, TXM_SESSION_KERNEL=2, TXM_SESSION_TXM=4,
-    TXM_SESSION_TREE=8, TXM_SESSION_CPU=16, TXM_SESSION_LAYOUT=32, TXM_SESSION_FIRMWARE=64
+    TXM_SESSION_TREE=8, TXM_SESSION_CPU=16, TXM_SESSION_LAYOUT=32, TXM_SESSION_FIRMWARE=64,
+    TXM_SESSION_METADATA=128, TXM_SESSION_AP_COPY=256
 };
 
 typedef struct {
@@ -32,6 +38,7 @@ typedef struct {
     unsigned char kernel_config[0x90],kernel_written[0x90];
     uint32_t attempted,failed;
     int32_t producer_status,tree_status,layout_status;
+    txm_startup_path startup;
 } txm_session_state;
 
 /* 21G101 j717ap. The two entry offsets select an existing input ABI.

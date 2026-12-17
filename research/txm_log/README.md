@@ -40,7 +40,8 @@ The default command uses an empty list, zero feature and extra fields,
 and 2,049 entries. With a known nonempty caller list the first record
 request stays pending. A missing list is reported separately. The session
 stops the producer before the timer and runs the consumer ABIs against that
-view. XNU's full boot copy and cross-domain entry are separate operations.
+view. The optional AP copy uses the same view. Cross-domain entry remains
+a separate operation.
 The AP baseline uses the matching 21G93 kernel instructions pinned in
 [`research/recovery`](../recovery). SPTM and TXM are bound to 21G101.
 
@@ -52,7 +53,7 @@ The two runs agree with their respective original register and memory
 observations. The older `caller` entry has no saved constructor frame.
 
 ```sh
-python -B research/txm_log/monitor_session.py --phase handoff --saved-counter --compare-firmware
+python -B research/txm_log/monitor_session.py --phase handoff --saved-counter --ap-copy --compare-firmware
 ```
 
 `--compare-firmware` copies the two existing log records before the model
@@ -65,6 +66,35 @@ record. The latter run matches the 4,157-instruction device fragment and
 all 81,920 bytes of log and table storage. No template data is installed
 into the main startup path.
 
+### Normal TXM metadata and the XNU copy
+
+An empty caller list reaches `cold.stop = 20894`. Before the separate
+device diagnostics, [monitor_start.c](monitor_start.c) passes the live DT
+and table state to [the sparse reader](model_bus.c). It follows two path
+components, skips an earlier sibling subtree and reads the length before
+the address of the 16-byte range descriptor. Both long inputs match the
+1,635-instruction guest fragment through `startup_metadata.stop = 1cf9c`.
+The 101 ordered reads touch 230 distinct DT bytes. Withholding the last
+eight bytes preserves the length and stops at the address read. The query
+produces 48 bytes of initialized globals and a 64 KiB range. It stops
+before the service and never reads the referenced contents.
+
+`--ap-copy` resolves the stored BootArgs copy using the SPTM image
+header in the shared catalog. The address of SPTMArgs comes from the live
+publication. The AP fragment copies 1,152 and 392 bytes respectively,
+publishes four globals and saves its own stack pair. The later XNU
+initialization ABI takes the returned local Args pointer. It reads the
+four-byte version and 124 bytes of data, and publishes the data plus one
+ready byte. The intermediate calls between these two AP fragments are
+still outside the session. The independent exit snapshot is used only
+for comparison.
+
+The original 1,160-byte source spans the 736-byte revision-2 object and
+424 caller-supplied bytes. The AP copy includes 416 of those trailing
+bytes. Its `+0x478` capacity field lies in that software tail. The
+revision-2 field at `+0x2d8` belongs to a different layout. See
+[the layout classifier](../vm_bootstrap/monitor_boot_layout.py).
+
 ```sh
 python -B research/txm_log/monitor_constructor_publication_check.py
 python -B research/vm_bootstrap/monitor_boot_cpu_check.py
@@ -72,6 +102,12 @@ python -B research/vm_bootstrap/monitor_boot_cpu_c_check.py
 python -B research/vm_bootstrap/monitor_kernel_config_check.py
 python -B research/txm_log/monitor_session_check.py
 python -B research/txm_log/monitor_return_check.py
+python -B research/txm_log/boot_metadata_target.py
+python -B research/txm_log/boot_metadata_check.py
+python -B research/vm_bootstrap/monitor_copy_source_check.py
+python -B research/vm_bootstrap/monitor_kernel_copy_check.py
+python -B research/vm_bootstrap/monitor_boot_recipient_check.py
+python -B research/vm_bootstrap/monitor_boot_layout_check.py
 python -B research/vm_bootstrap/monitor_tree_projection_check.py
 python -B research/txm_log/monitor_compare_check.py
 ```

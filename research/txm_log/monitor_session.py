@@ -11,9 +11,12 @@ from monitor_publication_check import (Source,MonitorRead,Publication,Run,Pendin
 from monitor_constructor_publication_check import Prefix,body,ROOT,HANDOFF
 from monitor_boot_cpu_c_check import Result as Cpu
 from monitor_kernel_config_check import Result as Kernel
+from monitor_boot_recipient_check import Result as BootRecipient
+from arm_vm_handoff_check import SP as AP_STACK
 from monitor_tree_check import Result as Tree
 from model_layout_check import Layout
 from model_bus_check import Result as Model
+from boot_metadata_check import Metadata
 from sptm_boot_args_tail_check import Counter
 
 ROOTS={'caller':caller.preamble.PUBLISHER,'constructor':ROOT,'handoff':HANDOFF/'constructor'}
@@ -39,7 +42,11 @@ class Sample(C.Structure):
 
 class Input(C.Structure):
     _fields_=[('features',U),('extra',U),('vector',U),('records',I),('entries',I),
-              ('read',Read),('context',P)]
+              ('read',Read),('context',P),('ap_sp',U),('ap_fp',U),('ap',C.POINTER(BootRecipient))]
+
+
+class Startup(C.Structure):
+    _fields_=[('metadata',Metadata),('status',C.c_int),('attempted',I)]
 
 
 class Session(C.Structure):
@@ -47,11 +54,12 @@ class Session(C.Structure):
               ('txm',Run),('record',Pending),('layout',Layout),('tree',Tree),
               ('cpu',Cpu),('slots',slots.Slot*10),('kernel_config',Y*144),('kernel_written',Y*144),
               ('attempted',I),('failed',I),('producer_status',C.c_int),
-              ('tree_status',C.c_int),('layout_status',C.c_int)]
+              ('tree_status',C.c_int),('layout_status',C.c_int),('startup',Startup)]
 
 
 def compile_session(tmp):
-    units=('monitor_kernel_config','libsptm_initialize','monitor_tree','monitor_boot_cpu','secure_dt')
+    units=('monitor_kernel_config','libsptm_initialize','monitor_tree','monitor_boot_cpu','secure_dt',
+           'monitor_boot_recipient','monitor_kernel_copy','arm_vm_handoff')
     lib=build(tmp,('model_layout.c','monitor_session.c','monitor_firmware.c',
                    *('../vm_bootstrap/'+n+'.c' for n in units)))
     fn=lib.txm_monitor_session
@@ -76,7 +84,7 @@ def open_input(name):
     return case,saved,body.START,body.stacks.restore(case,saved,body.START),body.Reads(saved).read
 
 
-def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,firmware=None):
+def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,firmware=None,ap=None):
     if tail is not None and name not in TAILS:
         raise ValueError('the caller ABI has no constructor frame')
     case,saved,offset,domain,register_read=open_input(name)
@@ -116,6 +124,9 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
         anchors=[caller.cpu.prior.translate(domain,base+off)[0] for off in (0xa5a58,0xa5a60)]
         source=Source(base,*anchors,physical,action,Observe(observer) if observer else Observe(),None)
         inputs=Input(0,0,log.BOOT+0x800 if records else 0,records,entries,read_list,None)
+        if ap is not None:
+            # Same private stack and initial FP as arm_vm_handoff_check.abi(COPY).
+            inputs.ap_sp,inputs.ap_fp,inputs.ap=AP_STACK,0,C.pointer(ap)
         state=Session()
         room=max(0xc000,((entries*8+0x3fff)&-0x4000)) if 0<entries<0x10000 else 0xc000
         space=(Y*(log.N+room)).from_buffer_copy(b'\xa5'*(log.N+room))
@@ -138,7 +149,7 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
         domain.main_reader.close()
 
 
-def summary(name,state,tail=None,firmware=None):
+def summary(name,state,tail=None,firmware=None,ap=None):
     cpu,txm=state.cpu,state.txm
     result=dict(source=name,failed_mask=state.failed,attempted_mask=state.attempted,
                 monitor_stores=state.publication.stores,regions=state.publication.regions,
@@ -148,6 +159,11 @@ def summary(name,state,tail=None,firmware=None):
                                           frame_reads=tail.result.reads,stores=tail.result.writes)
     if state.attempted&2:
         result['xnu']=dict(published=bool(state.kernel.published),bytes=state.kernel.output_bytes)
+    if ap is not None and state.attempted&256:
+        result['ap_copy']=dict(status=ap.status,boot_bytes=sum(ap.boot_written),
+            args_bytes=sum(ap.args_written),global_bytes=sum(ap.globals_written),
+            stack_bytes=sum(ap.stack_written),source_reads=ap.copy.reads,
+            copied_config_source=bool(state.kernel.published and state.kernel.source==ap.copy.copy.value+0xd0))
     if state.attempted&4:
         result['txm']=dict(images=txm.inventory.count,used_pages=txm.inventory.used_pages,
                            stop=hex(txm.cold.stop),page_requests=txm.cold.page_count,
@@ -162,6 +178,11 @@ def summary(name,state,tail=None,firmware=None):
     if state.attempted&32:
         result['txm'].update(identity=txm.model.identity,model_found=bool(txm.model.found),
                              device_bytes=state.layout.count,device_stop=hex(state.layout.stop))
+    if state.attempted&128:
+        m=state.startup.metadata
+        result['txm']['startup_metadata']=dict(status=state.startup.status,stop=hex(m.lookup.stop),
+            segments=m.segments,skipped_siblings=m.skipped,property_comparisons=m.lookup.properties,
+            range_bytes=m.range.bytes,rounded_bytes=m.range.rounded,missing_width=m.lookup.width)
     if firmware is not None and state.attempted&64:
         result['firmware_diagnostic']=dict(status=firmware.status,template_bytes=firmware.file.consumed,
             length_markers=firmware.file.template_markers,model=firmware.file.model.decode('ascii','replace'),
@@ -178,12 +199,15 @@ if __name__=='__main__':
                         help='Continue the constructor with its recorded software timer input')
     parser.add_argument('--compare-firmware',action='store_true',
                         help='Compare the model diagnostic with a private copy of the j717ap template')
+    parser.add_argument('--ap-copy',action='store_true',
+                        help='Run AP COPY with a private stack and initialize XNU from its copied Args')
     args=parser.parse_args()
     if args.saved_counter and args.phase not in TAILS:
         parser.error('--saved-counter requires constructor or handoff')
     with tempfile.TemporaryDirectory() as tmp:
         tail=Return() if args.saved_counter else None
         firmware=Firmware() if args.compare_firmware else None
-        state,*_=execute(compile_session(tmp),args.phase,tail=tail,firmware=firmware)
-        print(json.dumps(summary(args.phase,state,tail,firmware),indent=2))
+        ap=BootRecipient() if args.ap_copy else None
+        state,*_=execute(compile_session(tmp),args.phase,tail=tail,firmware=firmware,ap=ap)
+        print(json.dumps(summary(args.phase,state,tail,firmware,ap),indent=2))
         if state.failed: raise SystemExit(1)

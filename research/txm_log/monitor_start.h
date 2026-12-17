@@ -58,4 +58,16 @@ int txm_monitor_start_capture(const txm_monitor_options *,vm_monitor_read,void *
                               unsigned char log[TXM_LOG_BYTES],unsigned char *table,
                               size_t table_capacity,txm_monitor_run *,txm_read_scalar,
                               void *,txm_monitor_pending *,txm_model_seed *);
+
+/* The normal ADT query resumes at the array return, before either model
+ * diagnostic. Its read failure and stop are independent of the log path. */
+typedef struct {
+    txm_startup_metadata metadata;
+    int32_t status;
+    uint32_t attempted;
+} txm_startup_path;
+int txm_monitor_start_paths(const txm_monitor_options *,vm_monitor_read,void *,
+                            unsigned char log[TXM_LOG_BYTES],unsigned char *table,
+                            size_t table_capacity,txm_monitor_run *,txm_read_scalar,
+                            void *,txm_monitor_pending *,txm_model_seed *,txm_startup_path *);
 #endif

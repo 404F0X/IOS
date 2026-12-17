@@ -30,4 +30,8 @@ typedef struct {
 int vm_monitor_kernel_config(vm_monitor_read physical,void *context,
     uint64_t count_pa,uint64_t rows_pa,uint64_t args,
     const mapper_bus *recipient,vm_monitor_kernel_config_result *result);
+/* Read the already-copied AP object at its kernel VA using the same
+ * 814F824 ABI. No second translation or monitor fallback on a hole. */
+int vm_monitor_kernel_config_local(vm_monitor_read,void *,uint64_t args,
+    const mapper_bus *recipient,vm_monitor_kernel_config_result *result);
 #endif

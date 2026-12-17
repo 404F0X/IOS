@@ -6,13 +6,15 @@ import tempfile
 
 import cold_check as cold
 from cold_check import log,handoff,load,write,LoaderBacking,arm
-from monitor_session import Return,Firmware,compile_session,execute,summary
+from monitor_session import Return,Firmware,BootRecipient,compile_session,execute,summary
+from arm_vm_handoff_check import SPTM_COPY,BOOT_COPY
 from monitor_ap_input_check import ROOT,exits,COPIED
 from model_check import projected_file
 from monitor_tree_check import hash_bytes
+from monitor_session_check import compare_startup
 
 
-def compare(state,arena,firmware):
+def compare(state,arena,firmware,ap):
     case=load(ROOT/'exit/input.json.gz')
     raw,parsed=log.target(case['plan']['images']['TXM']['path'])
     template,markers=projected_file(case)
@@ -30,6 +32,21 @@ def compare(state,arena,firmware):
     with tempfile.TemporaryDirectory() as tmp,closing(LoaderBacking(case['plan'])) as ref:
         entry=cold.build(tmp)
         ram=exits(case,'target',ref)
+        # The exit is an independent oracle. The C entry received only the
+        # pre-constructor state and its explicitly saved software counter.
+        assert ap.status==0 and ap.copy.boot==ram.x1
+        assert state.publication.address==ap.copy.args==ram.x2
+        assert all(ap.boot_written) and all(ap.args_written) and all(ap.globals_written)
+        assert bytes(ap.boot)==ram.ap_boot and bytes(ap.args)==ram.args
+        assert bytes(ap.boot)[:736]==ram.boot and ap.copy.reads==200
+        assert struct.unpack('<QQQQ',bytes(ap.globals))==(BOOT_COPY,SPTM_COPY,
+            struct.unpack_from('<Q',ram.args,0xc8)[0],struct.unpack_from('<Q',ram.args,0x18)[0])
+        assert state.kernel.source==SPTM_COPY+0xd0 and state.kernel.published
+        # The version discriminator is read once, but the destination
+        # contains a newly written ready byte in its place.
+        assert state.kernel.bytes==len(COPIED)+4 and not state.kernel.regions
+        assert state.kernel.output_bytes==len(COPIED)+1
+        assert all(ap.args[0xd0+i]==state.kernel_config[i] for i in COPIED)
         assert state.tree.byte_hash==hash_bytes(ram.serialized)
         assert state.tree.consumed==len(ram.serialized)==state.cpu.tree_bytes
         assert state.cpu.cpu_id==state.cpu.slot==0
@@ -67,16 +84,17 @@ def compare(state,arena,firmware):
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
-        tail,firmware=Return(),Firmware()
-        state,space,actions,requests=execute(compile_session(tmp),'handoff',tail=tail,firmware=firmware)
-        row=summary('handoff',state,tail,firmware)
+        tail,firmware,ap=Return(),Firmware(),BootRecipient()
+        state,space,actions,requests=execute(compile_session(tmp),'handoff',tail=tail,firmware=firmware,ap=ap)
+        row=summary('handoff',state,tail,firmware,ap)
         print(row,flush=True)
-        assert state.attempted==127 and not state.failed and not requests and actions==85
+        assert state.attempted==511 and not state.failed and not requests and actions==85
+        row['startup_reference']=compare_startup(state,'handoff')
         assert tail.result.returned and not firmware.status
-        compared=compare(state,space,firmware)
-    out=handoff.LIVE/'monitor-firmware-comparison'
+        compared=compare(state,space,firmware,ap)
+    out=handoff.LIVE/'monitor-session-metadata'
     out.mkdir(exist_ok=True)
-    write(out/'checks.json',dict(status='PASS_MONITOR_FIRMWARE_COMPARISON',session=row,guest=compared,
-          scope='Only the second model diagnostic sees the projected template. '
-                'Boot arguments, CPU data, XNU configuration and the primary log use the saved tree.'))
-    print('PASS_MONITOR_FIRMWARE_COMPARISON',compared)
+    write(out/'handoff.json',dict(status='PASS_MONITOR_HANDOFF_METADATA',session=row,guest=compared,
+          scope='Normal TXM metadata precedes both diagnostics. XNU consumes its private AP copy. '
+                'The 416 bytes copied beyond the r2 object are explicit software inputs.'))
+    print('PASS_MONITOR_HANDOFF_METADATA',compared)
