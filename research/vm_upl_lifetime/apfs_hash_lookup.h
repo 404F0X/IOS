@@ -33,6 +33,10 @@ int apfs_hash_lookup_reference(const mapper_bus *, const mapper_word x[31],
  * A7098F4 consumes the returned errno and X28, finishing at A709984. */
 int apfs_hash_publish_reference(const mapper_bus *,mapper_word entry,
     const mapper_word x[31],unsigned profile,apfs_hash_lookup_result *);
+/* Continue the live A79BE7C frame through insertion, output transfer and
+ * source unlock. A70980C retains X24 for record cleanup. */
+int apfs_register_vnode_reference(const mapper_bus *,mapper_word x[31],
+    mapper_word *sp,apfs_hash_lookup_result *);
 /* A709984, normal non-create branch through output ownership transfer.
  * value is the reloaded v_data at the interior stop A709528. */
 int apfs_output_vnode_reference(const mapper_bus *,const mapper_word x[31],

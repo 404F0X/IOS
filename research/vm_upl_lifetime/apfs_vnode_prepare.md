@@ -1095,3 +1095,36 @@ python -B research/vm_upl_lifetime/apfs_resource_link_check.py --stream
 
 归档 `20261217-apfs-resource-initialize-link.tar.gz` 包含以上两组回放，
 终点数据见 `apfs-resource-link/size/{checks,handoff}.json`。
+
+## 完成登记并返回调用方
+
+`apfs_resource_complete_reference` 接受 A758170 的寄存器、栈和总线。
+首次查询以混合叶和预置库存为输入，原指令侧从入口重放八段，每段直接继承上一段的现场。
+C 侧一次调用完成。再次查询从各自上次返回的寄存器和内存重新进入 A758170。
+
+| 场景 | 原指令 | 可见访存 | 结果 |
+|---|---:|---:|---|
+| 首次建立资源叉 | 12625 | 13516 | A758194 返回 0，输出槽指向新 vnode |
+| 相同入口重查 | 881 | 208 | A758194 返回 0，VID 1041，iocount 从 1 到 2 |
+| 重查时恢复原有空卷头指针 | 861 | 197 | A7CC3DC 读地址 0x108 的 8 字节时缺输入 |
+
+桶 13 插入新节点后，源节点排在其后，反向链接指向新节点的 next 槽。
+两者分别拥有 32 字节 gate。新节点的标志由 10 变为 8，gate 所有者清空。
+源 inode 计数加一，线程持锁数降到零。1024 字节临时区及 95 字节记录占用的
+96 字节槽都已清零并归还。构造器、查找函数及外层包装函数从实存栈恢复，
+调用方 SP、X19 至 X29 与入口一致，X30 指向 A758194。
+再次命中沿用已有 UBC、vnode 和挂载队列，APFS 与 I/O 字节记账均未增长。
+
+成功组显式提供卷对象 +0xc0 的指针，并将其指向的结构 +0x108 设为 8。
+空指针对照在取得 vnode 引用后停下，保留已增加的 iocount。真实挂载如何填入
+这两个字段仍待衔接。分配库存、混合叶和卷头取值来自离线样本。
+
+先恢复 `20261217-apfs-resource-initialize-link.tar.gz` 及前序依赖，再运行
+
+```sh
+python -B research/vm_upl_lifetime/apfs_resource_link_check.py --complete
+python -B research/vm_upl_lifetime/apfs_resource_link_check.py --repeat
+```
+
+`20261217-apfs-resource-complete.tar.gz` 保存 `apfs-resource-complete` 下的
+`return`、`repeat`、`repeat-inherited` 输入、回放与结果。

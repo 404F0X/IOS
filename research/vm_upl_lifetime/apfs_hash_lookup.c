@@ -318,7 +318,21 @@ static void publish(Host *h,U gate,U node,U name,U index,U ret) {
     h->out->returned=1;
 }
 
-static void finish(Host *h,U node) {
+static void restore_pairs(Host *h,U *x,U top,U pc,unsigned n) {
+    for(unsigned i=0;i<n;i++,pc+=4,top-=16){
+        x[i?18+2*i:29]=rd(h,pc,top,8);
+        x[i?17+2*i:30]=rd(h,pc,top+8,8);
+    }
+}
+
+static void finish(Host *h,U node,U *x,U sp) {
+    if(x){
+        for(unsigned i=0;i<3;i++){
+            U pc=K(a79c0dc)+4*i,base=sp-0x30+16*i;
+            wr(h,pc,base,8,x[i==2?29:22-2*i]);
+            wr(h,pc,base+8,8,x[i==2?30:21-2*i]);
+        }
+    }
     U id=rd(h,K(a79c0f0),node+8,4);
     U volume=rd(h,K(a79c0f4),node+0x28,4);
     U mask=rd(h,K(a79c100),K(ae14d44),4);
@@ -333,11 +347,13 @@ static void finish(Host *h,U node) {
         (void)vector_lock(h,index,K(a79c140));
         change_owner(h,rd(h,K(a79c148),node+0x30,8),0);
     }
-    h->out->value=unlock_exclusive(h,vector_lock(h,index,K(a79c150)));
+    U lock=vector_lock(h,index,K(a79c150));
+    if(x)restore_pairs(h,x,sp-0x10,K(a79c158),3);
+    h->out->value=unlock_exclusive(h,lock);
     h->out->stop=K(a709984);
 }
 
-static void output_vnode(Host *h,const U x[31],U sp) {
+static void output_vnode(Host *h,const U x[31],U sp,U *live) {
     if((uint32_t)x[22])boundary(h,K(a709988));
     U lock=rd(h,K(a7099a4),sp+0x30,8);
     unlock_exclusive(h,lock);
@@ -347,6 +363,11 @@ static void output_vnode(Host *h,const U x[31],U sp) {
     U temporary=rd(h,K(a7099cc),sp+0x40,8);
     wr(h,K(a7099d0),temporary,8,0);
     output=rd(h,K(a7094dc),sp+0x68,8);
+    if(live){
+        live[23]=0;
+        live[24]=live[27];
+        live[26]=output;
+    }
     U vnode=rd(h,K(a7094e0),output,8);
     if(!vnode)boundary(h,K(a709574));
     U node=rd(h,K(81d10b4),vnode+0xe0,8);
@@ -402,7 +423,7 @@ int apfs_output_vnode_reference(const mapper_bus *bus,const U x[31],
     if(setjmp(h.escape))return (int)out->status;
     if(!x)boundary(&h,K(a709984));
     if(profile!=7)stop(&h,3,K(a709984),profile,0);
-    output_vnode(&h,x,sp);
+    output_vnode(&h,x,sp,NULL);
     return 0;
 }
 
@@ -432,13 +453,37 @@ int apfs_hash_publish_reference(const mapper_bus *bus,U entry,const U x[31],
         if(x[22]!=K(ae14000) || x[24]!=K(ae14000))boundary(&h,entry);
         publish(&h,x[0],x[19],x[20],x[23],K(a7098f4));
     }else if(entry==K(a79c0d8)){
-        finish(&h,x[0]);
+        finish(&h,x[0],NULL,0);
         out->stop=x[30];
         out->returned=1;
     }else if(entry==K(a7098f4)){
         if((uint32_t)x[0])boundary(&h,K(a7098f8));
-        finish(&h,x[28]);
+        finish(&h,x[28],NULL,0);
     }else boundary(&h,entry);
+    return 0;
+}
+
+int apfs_register_vnode_reference(const mapper_bus *bus,U x[31],U *sp,
+                                  apfs_hash_lookup_result *out) {
+    if(!out)return 4;
+    memset(out,0,sizeof(*out));
+    Host h={.bus=bus,.out=out};
+    if(setjmp(h.escape))return (int)out->status;
+    if(!x || !sp || x[24]!=K(ae14000))boundary(&h,K(a79be7c));
+    U index=lookup_bucket(&h,x[19],x[20],x[21],x[8],x[30]);
+    if(!out->returned)publish(&h,out->value,x[19],x[20],index,x[30]);
+    x[0]=out->value;
+    out->returned=0;
+    restore_pairs(&h,x,*sp+0x60,K(a79bfdc),4);
+    *sp+=0x70;
+    if(x[30]!=K(a7098f4))boundary(&h,x[30]);
+    if((uint32_t)x[0])boundary(&h,K(a7098f8));
+    x[30]=K(a709984);
+    finish(&h,x[28],x,*sp);
+    if(x[30]!=K(a709984))boundary(&h,x[30]);
+    output_vnode(&h,x,*sp,x);
+    x[19]=out->value;
+    release_source(&h,x,*sp);
     return 0;
 }
 

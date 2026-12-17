@@ -62,4 +62,8 @@ int apfs_resource_link_reference(const mapper_bus *,mapper_word x[31],mapper_wor
  * X8 is the bucket index and the registration frame is live. */
 int apfs_resource_stream_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
     const upl_context_free_cpu *,apfs_query_result *);
+/* Ordinary mixed-leaf named miss or cached hit from A758170. The vnode goes to
+ * the caller's output slot. Only the return to A758194 sets returned. */
+int apfs_resource_complete_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
+    const upl_context_free_cpu *,apfs_query_result *);
 #endif

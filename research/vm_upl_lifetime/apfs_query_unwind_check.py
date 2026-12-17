@@ -28,8 +28,6 @@ def inputs(args,a,k):
     assert c['registers'][24]==data.RECORD and value(m,INNER+0x78)==scratch
     assert value(m,decode.CACHE+0x10)==0 and value(m,decode.ZONE+0x34,2)==96
     assert value(m,decode.HEAP+0x16,2)==decode.ZONE_START
-    for addr,n in [(B+0xa79df08,4),(B+0x7f70bb8,4),(B+0x7f70b78,8)]:
-        decode.declare(c,k,addr,n)
     # Extend the explicit slab range to the previously supplied scratch.
     root = value(m,B+0x79d3b18)
     put(c,B+0x79d3ab0,min(scratch,value(m,B+0x79d3ab0)))
@@ -40,8 +38,17 @@ def inputs(args,a,k):
         release.check_stocked_zone(m,2,data.KEY,48,returned=True)
     else:
         release.zone(c,root,SCRATCH_INDEX,scratch,1024)
-    # Keep the allocation's original counter, empty allocation magazine
-    # and consumed slot. Supply only its missing free-side metadata.
+    stock_record_return(c,k,root)
+    c.update(native_zone_inventory=False,scratch_zone_index=decode.ZONE_START+SCRATCH_INDEX,
+             opaque_return_pac=True,unicorn_cpu_model=3,boundaries=[],
+             cpu_profile=dict(dczid_el0=4,zva_el1_allowed=True,native_observation=False))
+    return c
+
+
+def stock_record_return(c,k,root):
+    # Preserve the allocation magazine and counters at either entry.
+    for addr,n in [(B+0xa79df08,4),(B+0x7f70bb8,4),(B+0x7f70b78,8)]:
+        decode.declare(c,k,addr,n)
     index = (decode.ZONE-free.ZBASE)//0xc0
     meta = root+((data.RECORD>>14)&0xffffffff)*16
     security = free.SEC+index*4
@@ -51,10 +58,6 @@ def inputs(args,a,k):
     put(c,security,0x200,4)
     put(c,decode.ZONE+0x30,((1<<32)+95)//96,4)
     put(c,decode.CACHE+0x10,FREE_RECORD)
-    c.update(native_zone_inventory=False,scratch_zone_index=decode.ZONE_START+SCRATCH_INDEX,
-             opaque_return_pac=True,unicorn_cpu_model=3,boundaries=[],
-             cpu_profile=dict(dczid_el0=4,zva_el1_allowed=True,native_observation=False))
-    return c
 
 
 def cleanup(args,k,words):
