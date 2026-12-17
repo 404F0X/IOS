@@ -6,7 +6,14 @@
 #include "../vm_bootstrap/monitor_boot_cpu.h"
 #include "../vm_bootstrap/monitor_kernel_config.h"
 #include "../vm_bootstrap/monitor_boot_recipient.h"
+#include "../vm_bootstrap/monitor_vm_prefix.h"
 #include "../vm_bootstrap/monitor_tree.h"
+
+typedef struct {
+    uint64_t registers[31],sp;
+    unsigned compare_tail;
+    vm_monitor_vm_prefix_result primary,software;
+} txm_session_vm;
 
 typedef struct {
     uint64_t features,extra,list;
@@ -17,12 +24,15 @@ typedef struct {
      * stack and owns the copied data. Never include these bytes in a log. */
     uint64_t ap_sp,ap_fp;
     vm_monitor_boot_recipient_result *ap;
+    vm_monitor_current_fields *current_fields;
+    txm_session_vm *vm;
 } txm_session_input;
 
 enum txm_session_path {
     TXM_SESSION_PRODUCER=1, TXM_SESSION_KERNEL=2, TXM_SESSION_TXM=4,
     TXM_SESSION_TREE=8, TXM_SESSION_CPU=16, TXM_SESSION_LAYOUT=32, TXM_SESSION_FIRMWARE=64,
-    TXM_SESSION_METADATA=128, TXM_SESSION_AP_COPY=256
+    TXM_SESSION_METADATA=128, TXM_SESSION_AP_COPY=256,
+    TXM_SESSION_VM_PUBLIC=512, TXM_SESSION_VM_TRAILER=1024
 };
 
 typedef struct {

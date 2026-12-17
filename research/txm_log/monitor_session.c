@@ -30,19 +30,56 @@ static int tree(const txm_monitor_options *o,vm_monitor_publication *view,txm_se
     return rc;
 }
 
+static void vm_prefix(const vm_monitor_source *s,vm_monitor_publication *view,
+                      const txm_session_input *input,txm_session_state *r) {
+    txm_session_vm *vm=input->vm;
+    r->attempted|=TXM_SESSION_VM_PUBLIC;
+    int rc=vm_monitor_vm_prefix(input->ap,r->kernel_config,r->kernel_written,NULL,NULL,
+                                vm->registers,vm->sp,0,&vm->primary);
+    /* The first unreadable capacity field is an expected, visible stop.
+     * No region reader is installed on the public-only branch. */
+    if (rc!=1 || vm->primary.dependency!=VM_PREFIX_PUBLIC_BOOT_LIMIT) {
+        r->failed|=TXM_SESSION_VM_PUBLIC;
+        return;
+    }
+    if (!vm->compare_tail) return;
+    r->attempted|=TXM_SESSION_VM_TRAILER;
+    vm_monitor_regions memory;
+    rc=vm_monitor_regions_open(&memory,vm_monitor_published_read,view,s->count_pa,s->rows_pa);
+    if (rc) {
+        vm->software.status=rc;
+        vm->software.dependency=VM_PREFIX_MONITOR_HOLE;
+        vm->software.missing=memory.missing;
+        vm->software.width=memory.width;
+    } else {
+        rc=vm_monitor_vm_prefix(input->ap,r->kernel_config,r->kernel_written,
+                                vm_monitor_region_read,&memory,vm->registers,vm->sp,1,&vm->software);
+    }
+    vm_monitor_regions_close(&memory);
+    if (rc || !vm->software.vm.reached_layout) r->failed|=TXM_SESSION_VM_TRAILER;
+}
+
 static int run(const vm_monitor_source *s,uint32_t offset,
                const sptm_boot_allocate_state *entry,const txm_session_input *input,
                unsigned char log[TXM_LOG_BYTES],unsigned char *table,size_t room,
                txm_session_state *r,vm_monitor_return *tail,const txm_firmware_sample *sample) {
     if (!s || !entry || !input || !log || !table || !r ||
-        (offset!=0x75d50 && offset!=0x75e3c) || (tail && offset!=0x75d50)) return -1;
+        (offset!=0x75d50 && offset!=0x75e3c) || (tail && offset!=0x75d50) ||
+        (input->current_fields && !tail) || (input->vm && !input->ap)) return -1;
     if (sample) memset(sample->out,0,sizeof *sample->out);
     if (input->ap) memset(input->ap,0,sizeof *input->ap);
+    if (input->vm) {
+        memset(&input->vm->primary,0,sizeof input->vm->primary);
+        memset(&input->vm->software,0,sizeof input->vm->software);
+    }
     *r=(txm_session_state){.attempted=TXM_SESSION_PRODUCER};
     vm_monitor_publication *view=NULL;
     const sptm_boot_allocate_state *current=entry;
     if (offset==0x75d50) {
-        if (tail)
+        if (input->current_fields)
+            r->producer_status=vm_monitor_publish_current(s,entry,&r->prefix,&r->publication,
+                                                          tail,input->current_fields,&view);
+        else if (tail)
             r->producer_status=vm_monitor_publish_return(s,entry,&r->prefix,&r->publication,tail,&view);
         else
             r->producer_status=vm_monitor_publish_constructor(s,entry,&r->prefix,&r->publication,&view);
@@ -82,6 +119,7 @@ static int run(const vm_monitor_source *s,uint32_t offset,
             if (vm_monitor_kernel_config_local(vm_monitor_boot_recipient_read,ap,
                                                 ap->copy.copy.value,&recipient,&r->kernel) ||
                 !r->kernel.published) r->failed|=TXM_SESSION_KERNEL;
+            else if (input->vm) vm_prefix(s,view,input,r);
         }
     } else {
         r->attempted|=TXM_SESSION_KERNEL;

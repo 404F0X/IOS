@@ -47,6 +47,17 @@ typedef struct {
 int vm_monitor_publish_return(const vm_monitor_source *,const sptm_boot_allocate_state *,
                               vm_monitor_prefix *,vm_monitor_publish_result *,
                               vm_monitor_return *,vm_monitor_publication **);
+typedef struct {
+    vm_monitor_return update;
+    uint64_t record,word440;
+    unsigned char byte410,byte438;
+} vm_monitor_current_fields;
+/* The constructor and returned caller share the same private stores.
+ * The observed fields are read back from this view after the last store. */
+int vm_monitor_publish_current(const vm_monitor_source *,const sptm_boot_allocate_state *,
+                               vm_monitor_prefix *,vm_monitor_publish_result *,
+                               vm_monitor_return *,vm_monitor_current_fields *,
+                               vm_monitor_publication **);
 int vm_monitor_published_read(void *,uint64_t,void *,size_t);
 void vm_monitor_publication_release(vm_monitor_publication *);
 #endif

@@ -1,4 +1,5 @@
 #include "monitor_publication.h"
+#include "sptm_boot_args_return.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -103,7 +104,8 @@ static int action(void *ctx,unsigned kind,uint64_t pc,uint64_t operand,uint64_t 
 
 static int publish(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
                    vm_monitor_prefix *prefix,vm_monitor_publish_result *r,
-                   vm_monitor_return *tail,vm_monitor_publication **out) {
+                   vm_monitor_return *tail,vm_monitor_current_fields *fields,
+                   vm_monitor_publication **out) {
     if (!out) return -1;
     *out=NULL;
     if (!s || !entry || !r || !s->physical) return -1;
@@ -136,6 +138,17 @@ static int publish(const vm_monitor_source *s,const sptm_boot_allocate_state *en
         rc=vm_sptm_boot_args_tail_reference(&bus,s->base,&r->exit,&tags,&tail->result,&tail->frame);
         if (rc || !tail->result.returned || tail->result.stop!=s->base+0x75d54) goto done;
     }
+    if (fields) {
+        r->stage=7;
+        vm_monitor_return *next=&fields->update;
+        rc=vm_sptm_boot_cpu_fields(&bus,s->base,&tail->frame,&next->result,&next->frame);
+        if (rc || next->result.stop!=s->base+0x75de8 || !(next->frame.known_mask&(1<<8))) goto done;
+        fields->record=next->frame.x[8];
+        if (fields->record>UINT64_MAX-0x448 ||
+            !vm_monitor_region_read(&p.memory,fields->record+0x410,&fields->byte410,1) ||
+            !vm_monitor_region_read(&p.memory,fields->record+0x438,&fields->byte438,1) ||
+            !vm_monitor_region_read(&p.memory,fields->record+0x440,&fields->word440,8)) goto done;
+    }
     r->stage=4;
     r->address=s->base+0xa5018;
     *out=v;
@@ -151,7 +164,7 @@ done:
 
 int vm_monitor_publish(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
                        vm_monitor_publish_result *r,vm_monitor_publication **out) {
-    return publish(s,entry,NULL,r,NULL,out);
+    return publish(s,entry,NULL,r,NULL,NULL,out);
 }
 
 int vm_monitor_publish_constructor(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
@@ -162,7 +175,7 @@ int vm_monitor_publish_constructor(const vm_monitor_source *s,const sptm_boot_al
         return -1;
     }
     *prefix=(vm_monitor_prefix){0};
-    return publish(s,entry,prefix,r,NULL,out);
+    return publish(s,entry,prefix,r,NULL,NULL,out);
 }
 
 int vm_monitor_publish_return(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
@@ -174,5 +187,19 @@ int vm_monitor_publish_return(const vm_monitor_source *s,const sptm_boot_allocat
     }
     *prefix=(vm_monitor_prefix){0};
     *tail=(vm_monitor_return){0};
-    return publish(s,entry,prefix,r,tail,out);
+    return publish(s,entry,prefix,r,tail,NULL,out);
+}
+
+int vm_monitor_publish_current(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
+                               vm_monitor_prefix *prefix,vm_monitor_publish_result *r,
+                               vm_monitor_return *tail,vm_monitor_current_fields *fields,
+                               vm_monitor_publication **out) {
+    if (!prefix || !tail || !fields) {
+        if (out) *out=NULL;
+        return -1;
+    }
+    *prefix=(vm_monitor_prefix){0};
+    *tail=(vm_monitor_return){0};
+    *fields=(vm_monitor_current_fields){0};
+    return publish(s,entry,prefix,r,tail,fields,out);
 }

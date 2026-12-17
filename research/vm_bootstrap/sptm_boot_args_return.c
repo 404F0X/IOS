@@ -71,9 +71,13 @@ static void pending(Context*h,U target) {
     memcpy(h->r->pending.arguments,h->s.x,sizeof(h->r->pending.arguments));
     set(h,30,h->pc+4);halt(h,4,target,target,0);
 }
-static void execute(Context*h) {
+static void execute(Context*h,int fields_only) {
     if(setjmp(h->fault))return;
     for(;;){
+        if(fields_only && h->pc==S(75de8)) {
+            h->r->stop=h->pc;
+            return;
+        }
         U next=h->pc+4;
         switch(h->pc-h->base){
 /* BEGIN FIXED WORDS */
@@ -166,6 +170,17 @@ int vm_sptm_boot_args_return_reference(const mapper_bus*bus,U base,
     if(input){h.s=*input;for(unsigned i=0;i<31;i++)
         h.bits[i]=(input->known_mask&BIT(i))?UINT64_MAX:0;}
     if(!bus||!input||!pstate){r->status=4;r->stop=r->missing=h.pc;}
-    else execute(&h);
+    else execute(&h,0);
     r->value=h.s.x[0];*out=h.s;return(int)r->status;
+}
+
+int vm_sptm_boot_cpu_fields(const mapper_bus*bus,U base,
+    const sptm_boot_allocate_state*input,sptm_io_ranges_result*r,
+    sptm_boot_allocate_state*out) {
+    if(!bus || !input || !r || !out)return 4;
+    *r=(sptm_io_ranges_result){0};
+    Context h={.bus=bus,.base=base,.pc=base+UINT64_C(0x75d54),.r=r,.s=*input};
+    execute(&h,1);
+    *out=h.s;
+    return (int)r->status;
 }

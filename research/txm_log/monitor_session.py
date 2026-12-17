@@ -12,7 +12,8 @@ from monitor_constructor_publication_check import Prefix,body,ROOT,HANDOFF
 from monitor_boot_cpu_c_check import Result as Cpu
 from monitor_kernel_config_check import Result as Kernel
 from monitor_boot_recipient_check import Result as BootRecipient
-from arm_vm_handoff_check import SP as AP_STACK
+from arm_vm_handoff_check import SP as AP_STACK,LAYOUT,BOOT_COPY,B as AP_BASE
+from monitor_vm_prefix_check import Result as VMResult
 from monitor_tree_check import Result as Tree
 from model_layout_check import Layout
 from model_bus_check import Result as Model
@@ -25,6 +26,10 @@ TAILS={'constructor':ROOT/'tail','handoff':HANDOFF/'tail'}
 
 class Return(C.Structure):
     _fields_=[('result',body.dispatch.prior.parse.Result),('frame',caller.State)]
+
+
+class CurrentFields(C.Structure):
+    _fields_=[('update',Return),('record',U),('word440',U),('byte410',Y),('byte438',Y)]
 
 
 class Seed(C.Structure):
@@ -40,9 +45,23 @@ class Sample(C.Structure):
     _fields_=[('source',P),('size',C.c_size_t),('out',C.POINTER(Firmware))]
 
 
+class VM(C.Structure):
+    _fields_=[('registers',U*31),('sp',U),('compare_tail',I),
+              ('primary',VMResult),('software',VMResult)]
+
+    @classmethod
+    def software_abi(cls,compare_tail=False):
+        # The VM entry is a separate fragment with the uncapped AP ABI.
+        vm=cls()
+        vm.sp,vm.compare_tail=AP_STACK,int(compare_tail)
+        vm.registers[1],vm.registers[30]=BOOT_COPY,LAYOUT
+        return vm
+
+
 class Input(C.Structure):
     _fields_=[('features',U),('extra',U),('vector',U),('records',I),('entries',I),
-              ('read',Read),('context',P),('ap_sp',U),('ap_fp',U),('ap',C.POINTER(BootRecipient))]
+              ('read',Read),('context',P),('ap_sp',U),('ap_fp',U),('ap',C.POINTER(BootRecipient)),
+              ('current_fields',C.POINTER(CurrentFields)),('vm',C.POINTER(VM))]
 
 
 class Startup(C.Structure):
@@ -59,7 +78,7 @@ class Session(C.Structure):
 
 def compile_session(tmp):
     units=('monitor_kernel_config','libsptm_initialize','monitor_tree','monitor_boot_cpu','secure_dt',
-           'monitor_boot_recipient','monitor_kernel_copy','arm_vm_handoff')
+           'monitor_boot_recipient','monitor_kernel_copy','arm_vm_handoff','monitor_vm_prefix')
     lib=build(tmp,('model_layout.c','monitor_session.c','monitor_firmware.c',
                    *('../vm_bootstrap/'+n+'.c' for n in units)))
     fn=lib.txm_monitor_session
@@ -72,7 +91,7 @@ def compile_session(tmp):
     return fn
 
 
-def open_input(name):
+def open_input(name,include_fields=False):
     root=ROOTS[name]
     case=load(root/'input.json.gz')
     if name=='caller':
@@ -80,14 +99,19 @@ def open_input(name):
                                 [0x726a0,0x727c4],[0x6dc94,0x6dc9c],[0x6be10,0x6bef8]]
         saved,_=caller.prepare(case,'C')
         return case,saved,caller.ENTRY,caller.cpu.prior.restore(case,saved,caller.ENTRY),None
+    if include_fields: case['helper_ranges']+=[[0x75d54,0x75de8]]
     saved=load(root/'C-v1/input-state.json.gz')
     return case,saved,body.START,body.stacks.restore(case,saved,body.START),body.Reads(saved).read
 
 
-def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,firmware=None,ap=None):
+def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,firmware=None,ap=None,
+            current_fields=None,observe_cpu=None,vm=None):
     if tail is not None and name not in TAILS:
         raise ValueError('the caller ABI has no constructor frame')
-    case,saved,offset,domain,register_read=open_input(name)
+    if current_fields is not None and tail is None:
+        raise ValueError('current CPU updates require the constructor return')
+    if vm is not None and ap is None: raise ValueError('VM requires a private AP recipient')
+    case,saved,offset,domain,register_read=open_input(name,current_fields is not None)
     errors,actions,requests=[],[],[]
     try:
         base=body.f.base(case)
@@ -99,7 +123,10 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
             clock=Counter(saved,metadata['counter'])
             prefix_read=register_read
             def register_read(d,pc,word):
-                return (clock.read if pc==base+body.END else prefix_read)(d,pc,word)
+                event=(clock.read if pc==base+body.END else prefix_read)(d,pc,word)
+                if observe_cpu and base+0x75d54<=pc<base+0x75de8:
+                    observe_cpu(event)
+                return event
         @MonitorRead
         def physical(_,a,out,n):
             try:
@@ -127,6 +154,8 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
         if ap is not None:
             # Same private stack and initial FP as arm_vm_handoff_check.abi(COPY).
             inputs.ap_sp,inputs.ap_fp,inputs.ap=AP_STACK,0,C.pointer(ap)
+        if current_fields is not None: inputs.current_fields=C.pointer(current_fields)
+        if vm is not None: inputs.vm=C.pointer(vm)
         state=Session()
         room=max(0xc000,((entries*8+0x3fff)&-0x4000)) if 0<entries<0x10000 else 0xc000
         space=(Y*(log.N+room)).from_buffer_copy(b'\xa5'*(log.N+room))
@@ -149,7 +178,17 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
         domain.main_reader.close()
 
 
-def summary(name,state,tail=None,firmware=None,ap=None):
+def vm_summary(r):
+    row=dict(status=r.status,dependency=r.dependency,software_tail=bool(r.allow_software_tail),
+             stop=hex(r.vm.stop-AP_BASE) if r.vm.stop else None,layout=bool(r.vm.reached_layout),
+             covered_globals=sum(r.globals_written),covered_stack=sum(r.stack_written),
+             config_reads=r.config_reads,monitor_reads=r.monitor_reads,missing_width=r.width)
+    if r.dependency==1:
+        row.update(missing_field='memSizeActual',boot_offset=hex(r.missing-BOOT_COPY))
+    return row
+
+
+def summary(name,state,tail=None,firmware=None,ap=None,current_fields=None,vm=None):
     cpu,txm=state.cpu,state.txm
     result=dict(source=name,failed_mask=state.failed,attempted_mask=state.attempted,
                 monitor_stores=state.publication.stores,regions=state.publication.regions,
@@ -164,6 +203,9 @@ def summary(name,state,tail=None,firmware=None,ap=None):
             args_bytes=sum(ap.args_written),global_bytes=sum(ap.globals_written),
             stack_bytes=sum(ap.stack_written),source_reads=ap.copy.reads,
             copied_config_source=bool(state.kernel.published and state.kernel.source==ap.copy.copy.value+0xd0))
+    if vm is not None and state.attempted&512:
+        result['vm']=dict(public=vm_summary(vm.primary),native_capacity_known=False)
+        if state.attempted&1024: result['vm']['software_tail']=vm_summary(vm.software)
     if state.attempted&4:
         result['txm']=dict(images=txm.inventory.count,used_pages=txm.inventory.used_pages,
                            stop=hex(txm.cold.stop),page_requests=txm.cold.page_count,
@@ -175,6 +217,11 @@ def summary(name,state,tail=None,firmware=None,ap=None):
         if not cpu.status:
             result['cpu'].update(slot=cpu.slot,id=cpu.cpu_id,name=cpu.name.decode('ascii','replace'),
                                  declaration=cpu.state.decode('ascii','replace'))
+        if current_fields is not None:
+            f=current_fields
+            result['cpu']['record_update']=dict(same_record=f.record==cpu.record,
+                stores=f.update.result.writes,observations=f.update.result.actions,
+                offset_410=f.byte410,offset_438=f.byte438,offset_440=f.word440)
     if state.attempted&32:
         result['txm'].update(identity=txm.model.identity,model_found=bool(txm.model.found),
                              device_bytes=state.layout.count,device_stop=hex(state.layout.stop))
@@ -201,13 +248,22 @@ if __name__=='__main__':
                         help='Compare the model diagnostic with a private copy of the j717ap template')
     parser.add_argument('--ap-copy',action='store_true',
                         help='Run AP COPY with a private stack and initialize XNU from its copied Args')
+    parser.add_argument('--cpu-fields',action='store_true',
+                        help='Resume the returned caller through the three current CPU record stores')
+    parser.add_argument('--vm-prefix',choices=('public','compare'),
+                        help='Run AP COPY and VM with public bytes, optionally compare a separate software tail')
     args=parser.parse_args()
     if args.saved_counter and args.phase not in TAILS:
         parser.error('--saved-counter requires constructor or handoff')
+    if args.cpu_fields and not args.saved_counter:
+        parser.error('--cpu-fields requires --saved-counter')
     with tempfile.TemporaryDirectory() as tmp:
         tail=Return() if args.saved_counter else None
         firmware=Firmware() if args.compare_firmware else None
-        ap=BootRecipient() if args.ap_copy else None
-        state,*_=execute(compile_session(tmp),args.phase,tail=tail,firmware=firmware,ap=ap)
-        print(json.dumps(summary(args.phase,state,tail,firmware,ap),indent=2))
+        ap=BootRecipient() if args.ap_copy or args.vm_prefix else None
+        vm=VM.software_abi(args.vm_prefix=='compare') if args.vm_prefix else None
+        fields=CurrentFields() if args.cpu_fields else None
+        state,*_=execute(compile_session(tmp),args.phase,tail=tail,firmware=firmware,ap=ap,
+                         current_fields=fields,vm=vm)
+        print(json.dumps(summary(args.phase,state,tail,firmware,ap,fields,vm),indent=2))
         if state.failed: raise SystemExit(1)

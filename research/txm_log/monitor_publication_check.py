@@ -32,7 +32,7 @@ def build(tmp,extra_units=()):
     modules=('monitor_regions','monitor_caller','monitor_preamble','monitor_image_args',
              'sptm_debug_header','sptm_shared_export_relocated','monitor_publication',
              'monitor_slots','monitor_physical_slots','sptm_boot_args_state',
-             'sptm_io_ranges','sptm_physical_record_va')
+             'sptm_io_ranges','sptm_physical_record_va','sptm_boot_args_return')
     cold.build(tmp,('boot_input.c','model_bus.c','monitor_start.c',
                     *('../vm_bootstrap/'+n+'.c' for n in modules),*extra_units))
     lib=C.CDLL(str(Path(tmp)/'cold.so'))

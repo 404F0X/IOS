@@ -52,6 +52,13 @@ eight words saved at entry, restores the 64-byte frame and reaches `75d54`.
 The two runs agree with their respective original register and memory
 observations. The older `caller` entry has no saved constructor frame.
 
+`--cpu-fields` resumes that returned frame until `75de8`. Six reads of
+the retained software CPU state select the current record. The original
+and C both store a byte at `+0x410`, a word at `+0x440` and a byte at
+`+0x438`, in that order. The record belongs to slot 0. Readback yields
+4, 0 and 5 respectively. The device tree's `waiting` label is a separate
+declaration. The first following register write is outside this interval.
+
 ```sh
 python -B research/txm_log/monitor_session.py --phase handoff --saved-counter --ap-copy --compare-firmware
 ```
@@ -95,6 +102,24 @@ bytes. Its `+0x478` capacity field lies in that software tail. The
 revision-2 field at `+0x2d8` belongs to a different layout. See
 [the layout classifier](../vm_bootstrap/monitor_boot_layout.py).
 
+### VM handoff from the private XNU recipient
+
+The VM entry takes an explicit uncapped software ABI. `--vm-prefix public`
+includes AP COPY, exposes only the first 736 BootArgs bytes to VM, and
+reports the precise eight-byte dependency at `814ff3c`. The public path
+has written 40 global bytes and 96 stack bytes at that point. Its status
+is 1 even when the containing session successfully reproduces the stop.
+
+`--vm-prefix compare` additionally runs a separate VM invocation with the
+copied software tail, the local configuration's actual write mask and the
+same SPTM region table. This reaches `8150028` after 163 guest instructions
+in the standalone comparison. The 17 global words and 112 stack bytes
+come from the software example. Hardware capacity remains unknown.
+
+```sh
+python -B research/txm_log/monitor_session.py --phase handoff --saved-counter --cpu-fields --vm-prefix compare --compare-firmware
+```
+
 ```sh
 python -B research/txm_log/monitor_constructor_publication_check.py
 python -B research/vm_bootstrap/monitor_boot_cpu_check.py
@@ -102,6 +127,9 @@ python -B research/vm_bootstrap/monitor_boot_cpu_c_check.py
 python -B research/vm_bootstrap/monitor_kernel_config_check.py
 python -B research/txm_log/monitor_session_check.py
 python -B research/txm_log/monitor_return_check.py
+python -B research/txm_log/monitor_current_check.py
+python -B research/vm_bootstrap/monitor_vm_prefix_check.py
+python -B research/txm_log/monitor_vm_session_check.py
 python -B research/txm_log/boot_metadata_target.py
 python -B research/txm_log/boot_metadata_check.py
 python -B research/vm_bootstrap/monitor_copy_source_check.py

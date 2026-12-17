@@ -147,14 +147,17 @@ def bindings(out):
 class Reads(dispatch.owner.GuardedReads):
     def read(self,d,pc,word):
         offset=pc-f.base(d.c)
-        expected={0x75E18:0xD53EF808,0x75E20:0xD53EFB28,0x7610C:0xD53CD048}
+        expected={0x75E18:0xD53EF808,0x75E20:0xD53EFB28,0x7610C:0xD53CD048,
+                  0x75D54:0xD53EF808,0x75DB4:0xD53EF808,0x75DCC:0xD53EF808,
+                  0x75DA8:0xD53EFB28,0x75DC4:0xD53EFB28,0x75DDC:0xD53EFB28,
+                  0x75D5C:0xD53CD048,0x75DBC:0xD53CD048,0x75DD4:0xD53CD048}
         assert expected.get(offset)==word,(hex(offset),hex(word))
         pa,path=stacks.live.translate(d,pc)
         raw=d.main_reader.read(pa,4)
         assert raw==d.main_words[pc] and int.from_bytes(raw,"little")==word
-        if offset==0x75E18:
+        if word==0xD53EF808:
             name,value,origin="GXF_STATUS_EL1",self.status,"guarded_slots.GXF_STATUS_EL1"
-        elif offset==0x75E20:
+        elif word==0xD53EFB28:
             name,value,origin="TPIDR_GL2",self.host.event("mrs","SCXTNUM_EL1",0),"6B838 -> post_guard.host_registers.SCXTNUM_EL1"
         else:
             name,value,origin="TPIDR_EL2",d.cpu.cpr_read(*stacks.TPIDR),"retained own software CPU TPIDR_EL2"

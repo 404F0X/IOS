@@ -14,4 +14,8 @@ int vm_sptm_boot_args_return_reference(const mapper_bus *, mapper_word base,
     const sptm_boot_allocate_state *, mapper_word *pstate,
     sptm_boot_args_world_fn,void*,sptm_io_ranges_result *,
     sptm_boot_allocate_state *);
+/* The three ordinary current-record stores after the constructor. This
+ * short entry stops at 75DE8, before the following architecture writes. */
+int vm_sptm_boot_cpu_fields(const mapper_bus *,mapper_word base,
+    const sptm_boot_allocate_state *,sptm_io_ranges_result *,sptm_boot_allocate_state *);
 #endif
