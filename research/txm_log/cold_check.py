@@ -49,7 +49,7 @@ def allocation(ram,case,used_pages=0):
 
 def run(fn,case,ram,raw,parsed,*,entries,version=3,started=0,prior_table=0,
         list_count=0,features=0,unmapped=False,tree_bytes=None,consumer=None,shared=None,
-        records=None,used_pages=0):
+        records=None,used_pages=0,page_calls=None,input_provider=None):
     image=int.from_bytes(ram.read(ram.header+32,8),'little')-PAGE
     assert ram.pa(image+PAGE,4)==next(
         r['base'] for r in case['plan']['rows'] if r['name']=='TXM-ro')
@@ -88,6 +88,8 @@ def run(fn,case,ram,raw,parsed,*,entries,version=3,started=0,prior_table=0,
         struct.pack_into('<QQ',boot,0x70,count_at,rows_at)
     else:
         boot[0x68:]=shared
+    if input_provider is not None:
+        input_provider(u,boot)
     u.mem_map(log.BOOT,0x8000)
     u.mem_write(log.BOOT,bytes(boot))
     u.mem_map(log.STACK-0x8000,0x8000)
@@ -126,9 +128,20 @@ def run(fn,case,ram,raw,parsed,*,entries,version=3,started=0,prior_table=0,
         if off in stops or (records is not None and off==records.boundary):
             m.emu_stop()
             return
-        if off==0x215fc:
+        if off==0x215fc and page_calls is None:
             requests.append(m.reg_read(arm.UC_ARM64_REG_X0))
             m.reg_write(arm.UC_ARM64_REG_PC,m.reg_read(arm.UC_ARM64_REG_LR))
+            return
+        if off==0x58058 and page_calls is not None:
+            # Run both wrappers. Record the external request only, leaving
+            # monitor state outside this synchronous caller projection.
+            args=tuple(m.reg_read(arm.UC_ARM64_REG_X0+i) for i in range(4))
+            lr=m.reg_read(arm.UC_ARM64_REG_LR)
+            assert lr==image+0x222ac and args[3]==0
+            assert m.reg_read(arm.UC_ARM64_REG_X16)==0x100000003
+            page_calls.append((lr-image,*args))
+            requests.append(args[0])
+            m.reg_write(arm.UC_ARM64_REG_PC,lr)
             return
         if off==0x42218:
             queries.append(m.reg_read(arm.UC_ARM64_REG_X0))
@@ -177,19 +190,13 @@ def run(fn,case,ram,raw,parsed,*,entries,version=3,started=0,prior_table=0,
             assert s.log.base==backing and s.table==backing+log.N and s.entries==entries
             assert s.log.allocated==log.N+s.table_bytes and s.log.cursor==arena+s.log.allocated
             assert get(0x10438)==s.results[1]
-    extra={}
-    if consumer is not None and records is None:
-        assert stop==0x20894
-        before=retired
-        extra['consumer']=consumer(u,image,s,data,tree_bytes)
-        extra['consumer']['instructions']=retired-before
     result=dict(entry=hex(image+0x2077c),stop=hex(stop),diagnostic=hex(s.diagnostic),
                 detail=s.detail,retired=retired,unique=len(seen),version=version,requested=entries,
                 entries=s.entries,bytes=s.table_bytes,table=hex(s.table),arena=hex(arena),
                 cursor=hex(s.log.cursor),allocated=s.log.allocated,log=hex(s.log.base),
                 completed=s.log.completed,external_page_requests=list(map(hex,requests)),
-                lookups=list(zip(map(hex,queries),map(hex,s.results))),row_reads=actual_reads,
-                compared_bytes=len(data),known_tree_bytes=len(tree_bytes or b''),**extra)
+                lookups=list(zip(map(hex,queries),map(hex,s.results))),row_reads=list(actual_reads),
+                compared_bytes=len(data),known_tree_bytes=len(tree_bytes or b''))
     if records is not None:
         assert stop==0x20808
         stops.remove(stop)
@@ -198,12 +205,16 @@ def run(fn,case,ram,raw,parsed,*,entries,version=3,started=0,prior_table=0,
         assert actual_reads==model_reads
         result['records']['instructions']=retired-before
         result['records']['row_reads']=len(actual_reads)
-        if consumer is not None:
-            assert s.stop==0x20894
-            stops.remove(s.stop)
-            before=retired
-            result['consumer']=consumer(u,image,s,data,tree_bytes)
-            result['consumer']['instructions']=retired-before
+    if consumer is not None:
+        assert s.stop==0x20894
+        stops.remove(s.stop)
+        before=retired
+        prior_reads=len(actual_reads)
+        extra=(read,queries,requests) if page_calls is not None else ()
+        result['consumer']=consumer(u,image,s,data,tree_bytes,*extra)
+        assert actual_reads==model_reads
+        result['consumer']['instructions']=retired-before
+        result['consumer']['row_reads']=actual_reads[prior_reads:]
     return result,seen
 
 

@@ -15,7 +15,7 @@ class Range(C.Structure):
               ('rounded',U),('property_offset',U)]
 
 
-def continuation(fn,descriptor):
+def continuation(fn,descriptor,after=None):
     def consume(u,image,s,data,tree):
         assert u.reg_read(arm.UC_ARM64_REG_PC)==image+0x20894
         assert struct.unpack_from('<I',bytes(s.config),0x88)[0]==10
@@ -46,10 +46,13 @@ def continuation(fn,descriptor):
         assert bytes(u.mem_read(s.log.base,len(data)))==bytes(data)
         off=output.property_offset
         assert reads[-2:]==[(off+8,8),(off,8)],reads[-4:]
-        return dict(stop=hex(stop),tree_bytes=len(tree),reads=len(reads),property_offset=off,
+        result=dict(stop=hex(stop),tree_bytes=len(tree),reads=len(reads),property_offset=off,
                     property_bytes=output.bytes,descriptor_pages=descriptor[1],
-                    range_bytes=output.rounded,descriptor_match=True,
-                    state_bytes=48,imported_word=10,records=1)
+                    range_bytes=output.rounded,descriptor_match=True,state_bytes=48,imported_word=10,
+                    records=struct.unpack('<I',u.mem_read(log.BOOT+8,4))[0])
+        if after is not None:
+            result['following']=after(u,image,s,data,output)
+        return result
     return consume
 
 

@@ -17,12 +17,15 @@ class Call(C.Structure):
 
 
 class Records:
-    def __init__(self,tmp,slots):
+    def __init__(self,tmp,slots,*,locate=False):
         self.slots=slots
         self.boundary=None
         lib=C.CDLL(str(Path(tmp)/'cold.so'))
         self.request=lib.txm_record_request
         self.request.argtypes=[C.POINTER(cold.Cold),P,I,Read,P,C.POINTER(Call)]
+        self.locate=lib.txm_record_location if locate else None
+        if self.locate:
+            self.locate.argtypes=[C.POINTER(cold.Cold),C.POINTER(Call),Read,P,C.POINTER(U)]
         self.store=lib.txm_record_store
         self.store.argtypes=[C.POINTER(cold.Cold),C.POINTER(Call),Read,P,P,P]
         self.table=lib.txm_cold_table
@@ -41,6 +44,7 @@ class Records:
             pa=ram.pa(va,n)
             assert not any(pa<a+len(b) and a<pa+n for a,b in ram.reader.overlays)
         self.ptrs=[self.start+(self.count-1-i)*PAGE for i in range(self.count)]
+        self.physical=[ram.pa(va,PAGE) for va in self.ptrs]
         self.array=struct.pack('<'+'Q'*self.count,*self.ptrs)
         u.mem_write(self.vector,self.array)
         seed=b''.join(bytes([0x51+i])*PAGE for i in range(self.count))
@@ -93,9 +97,21 @@ class Records:
             assert bytes(u.mem_read(sp+0x18,24))==bytes(call)[:24]
             assert bytes(u.mem_read(self.start,len(self.records)))==bytes(self.records)
 
-            # Distinct post-service function ABI. No execution of 228d0 and no
-            # assumed service return value. Only the preserved registers and
-            # caller storage are inputs to the independent 20850 fragment.
+            location={}
+            if self.locate:
+                physical=U()
+                rc=self.locate(C.byref(s),C.byref(call),read,None,C.byref(physical))
+                segment(0x2084c,0x22890)
+                assert rc==0 and pc()==s.stop==0x22890,(rc,hex(pc()),hex(s.stop))
+                assert reg(0)==physical.value==self.physical[i]
+                assert (reg(1),reg(2),reg(23),reg(26))==(PAGE,0x23,i,call.record)
+                assert u.reg_read(arm.UC_ARM64_REG_LR)==image+0x20850
+                assert u.reg_read(arm.UC_ARM64_REG_SP)==sp
+                assert bytes(u.mem_read(self.start,len(self.records)))==bytes(self.records)
+                location=dict(physical=hex(physical.value),service_stop=hex(pc()))
+
+            # The separate 20850 ABI consumes preserved registers and
+            # caller storage. It assumes no result from the pending service.
             q,p=len(queries),len(requests)
             at=log.N+i*PAGE
             rc=self.store(C.byref(s),C.byref(call),read,None,
@@ -112,7 +128,7 @@ class Records:
                                  (0x20878,call.record+0x3c68,8,PAGE),
                                  (0x2087c,call.record+0x3c7a,1,i)]
             results.append(dict(index=i,input=hex(call.record),workspace=hex(s.results[0]),
-                                cursor=hex(s.log.cursor),request_stop='0x2084c',store_stop=hex(end)))
+                                cursor=hex(s.log.cursor),request_stop='0x2084c',store_stop=hex(end),**location))
         assert len(accesses)==self.count and len(stores)==4*self.count
         q,p=len(queries),len(requests)
         s.query_count=s.page_count=0

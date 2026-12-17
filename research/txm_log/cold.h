@@ -19,6 +19,8 @@ typedef struct {
     uint8_t started, config[0x90];
 } txm_cold_state;
 
+int txm_cold_resolve(txm_cold_state *,txm_read_scalar,void *,uint64_t,uint64_t *);
+
 int txm_cold_start(txm_cold_state *, const txm_cold_input *, txm_read_scalar, void *,
                    unsigned char [TXM_LOG_BYTES], unsigned char *, size_t);
 /* Reusable post-list allocation and publication. Trace storage is per stage. */

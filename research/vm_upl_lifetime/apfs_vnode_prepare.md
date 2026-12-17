@@ -1224,11 +1224,18 @@ python -B research/vm_upl_lifetime/apfs_device_count_check.py
 符号对象、对象初始化成功和工厂返回值由样本提供，注册锁及登记过程
 仍待接入。两份特性现场和一份固态介质现场用各自发布的对象继续
 43 条，分别携带 IOStorageFeatures 和 Device Characteristics，选项为 3。
-停在 85C191C 的 OSSymbol 入口。属性表查找、父节点遍历与设备
-+4F8、+4FC、+500、+504 的发布仍待接入。
+到达 85C191C 的 OSSymbol 入口。
+
+后续在有限的符号池和分配器库存中，两个实际属性名经哈希查找、
+字符串比较和保留操作后进入本地字典。OSDictionary 构造 199 条、
+初始化 207 条。三个查询各继续 134 条，空字典返回空，释放锁后
+符号引用数从 2 回到 1。介质与字典的关联由样本提供。递归查询在
+802711C 读取迭代器的分配区，父节点及设备四个字段仍待接入。
 
 ```sh
 python -B research/vm_upl_lifetime/apfs_device_limits_check.py
 python -B research/vm_upl_lifetime/apfs_plane_check.py
 python -B research/vm_upl_lifetime/apfs_property_check.py
+python -B research/vm_upl_lifetime/apfs_symbol_check.py
+python -B research/vm_upl_lifetime/apfs_dictionary_check.py
 ```

@@ -20,6 +20,9 @@ TXM, CL4 bundle and DT use the existing fixed firmware files. TrustCache
 defaults to `Q/sptm-loader-layout/StaticTrustCache.im4p`, whose existing receipt
 is `trustcache-source.json` beside it. This file TrustCache is an explicit
 software source choice; native runtime TrustCache data remains an input.
+The planner records the standalone v2 module separately from the iBoot
+directory. The two observed TXM consumers reach the same diagnostic with
+this file. See [the input comparison](../txm_log/README.md#constructor-output-input-provenance-and-file-boundary).
 
 `dt` is a template path or explicit bytes. Its default capacity is the
 template byte length rounded to16KiB; `dt_capacity` can explicitly supply a

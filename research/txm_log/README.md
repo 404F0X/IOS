@@ -13,7 +13,8 @@ The first and second allocations use the saved SPTM region table directly.
 The 11 rows are read independently from each physical phase. The test
 compares the original and C reads in order. It supplies a starting location
 in the AVAILABLE region. The lookup result is computed on both sides.
-The external page service at `215fc` is still a recorded request boundary.
+The original isolated test records requests at `215fc`. The joined tests
+below execute the wrappers and record the external page requests at `58058`.
 
 The integrated run in `monitor_shared_check.py` executes the SPTM
 `76024..760f0` publisher on the saved physical slot phase. The independent
@@ -64,6 +65,53 @@ python -B research/vm_bootstrap/monitor_topology.py
 python -B research/txm_log/records_check.py
 python -B research/txm_log/boot_range_check.py
 python -B research/vm_bootstrap/monitor_slots_check.py
+```
+
+### Constructor output, input provenance and file boundary
+
+Two inputs now come from SPTM constructor execution. Each actor uses its own
+RAM and image descriptors. `monitor_constructor_input.py` locates the named
+BootArgs, DeviceTree, TXM-ro and TrustCache records in the 40-byte inventory.
+It keeps that inventory separate from the 24-byte translation table.
+`boot_input.c` builds the software input fields from the published data.
+The command-line field uses the saved revision-2 carrier and the
+[pinned m1n1 layout](https://github.com/AsahiLinux/m1n1/blob/1c6e5d8914628250709350418546f6bdc426f8cd/proxyclient/m1n1/tgtypes.py#L32-L55).
+The command pointer connection, the list, the test arena and the copy into
+the TXM entry structure are explicit software choices.
+
+| SPTM source | Serialized tree | Pool pages already used | TXM test list | Page requests |
+|---|---:|---:|---:|---:|
+| j717ap caller from `75e3c` | 12,420 B | 100 | 0 | 8 |
+| Saved `new-source-abi` constructor | 18,728 B | 133 | 10 | 18 |
+
+In the second snapshot 128 of 144 shared bytes were written by the constructor.
+The other 16 retain their existing values. The command-line length is 16 in
+both software carriers. An independent diagnostic call reads this length
+through the actual published pointer. Neither test exports the command text.
+The nonempty run now executes the original request wrapper through `22890`.
+Each target and C lookup translates all ten record addresses back to their
+expected physical locations. The ten service gaps before `20850` remain.
+The external page requests have no simulated monitor-side effects.
+
+Both file runs produce the same 24-byte range descriptor and then reach the
+same diagnostic at `20bdc` with argument `25` (hex). The four-page allocation
+is 65,536 bytes. The saved file has 62,976 known bytes. Reads cover the first
+eight bytes only. The final 2,560 bytes remain unknown.
+
+The [IPSW file parser](https://github.com/blacktop/ipsw/blob/3131ba714bbfa1c6b3b75998b637d265621fbae7/internal/commands/fw/trustcache.go#L94-L99)
+and its [v2 record type](https://github.com/blacktop/ipsw/blob/3131ba714bbfa1c6b3b75998b637d265621fbae7/internal/commands/fw/trustcache.go#L165-L171)
+account for the entire standalone module, a 24-byte header and 2,623 entries
+of 24 bytes. The [XNU baseline](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/sys/trust_caches.h#L58-L65)
+describes a separate iBoot directory. Its first entry cannot be read as a
+valid location from the standalone module. The target diagnostic is a
+reproduced input mismatch. Native directory contents and a successful
+continuation through that stage remain unavailable.
+
+```sh
+python -B research/txm_log/boot_input_check.py
+python -B research/txm_log/caller_records_check.py
+python -B research/txm_log/boot_extent_check.py --phase caller
+python -B research/txm_log/boot_extent_check.py --phase constructor
 ```
 
 ### Device model

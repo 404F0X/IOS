@@ -24,6 +24,35 @@ int txm_record_request(txm_cold_state *s,const txm_cold_input *in,uint32_t index
     return 0;
 }
 
+int txm_record_location(txm_cold_state *s,const txm_record_call *call,
+                        txm_read_scalar read,void *ctx,uint64_t *location) {
+    uint64_t lower,upper,count_at,rows_at,count;
+    if (!s || !call || !read || !location || s->stop!=0x2084c ||
+        call->capacity!=TXM_RECORD_SIZE || !s->config[0]) return -1;
+    memcpy(&lower,s->config+0x28,8);
+    memcpy(&upper,s->config+0x30,8);
+    memcpy(&count_at,s->config+8,8);
+    memcpy(&rows_at,s->config+16,8);
+    uint64_t v=call->record;
+    if (v<lower || v>=upper) return -2;
+    if (!read(ctx,count_at,4,&count)) return -3;
+    /* Reverse lookup at 41fc4 consumes the VA before the PA, whereas
+     * cold allocation reads the same rows in the opposite direction. */
+    for (uint64_t i=0;i<count;++i) {
+        uint64_t row=rows_at+i*24,base,pages,physical;
+        if (!read(ctx,row+8,8,&base)) return -3;
+        if (base>v) continue;
+        if (!read(ctx,row+16,4,&pages)) return -3;
+        if (v>=base+(pages<<14)) continue;
+        if (!read(ctx,row,8,&physical)) return -3;
+        *location=physical+(v-base);
+        if (txm_log_range_error(*location,TXM_RECORD_SIZE)) return -4;
+        s->stop=0x22890;
+        return 0;
+    }
+    return -5;
+}
+
 int txm_record_store(txm_cold_state *s,const txm_record_call *call,txm_read_scalar read,
                      void *ctx,unsigned char record[TXM_RECORD_SIZE],
                      unsigned char work[TXM_RECORD_SIZE]) {

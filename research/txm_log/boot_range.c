@@ -1,11 +1,7 @@
 /* Normal TXM startup after array publication. Only the runtime ADT metadata
  * is read. Stop before the next service, without consuming image contents. */
-#include "cold.h"
+#include "boot_range.h"
 #include <string.h>
-
-typedef struct {
-    uint64_t initial[5], backing, physical, bytes, rounded, property_offset;
-} txm_boot_range;
 
 typedef struct {
     const unsigned char *p;

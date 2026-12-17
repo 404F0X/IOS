@@ -23,6 +23,26 @@ def data_functions():
 
 def _path(value):return str(Path(value).resolve())
 
+def static_module_input(path):
+ """Describe an IPSW file without treating it as iBoot's in-memory directory.
+
+ Record sizes follow blacktop/ipsw internal/commands/fw/trustcache.go,
+ commit 3131ba714bbfa1c6b3b75998b637d265621fbae7. Other file layouts stay
+ unclassified. The planner copies only the bytes in the existing file.
+ """
+ desc=data_functions()['im4p_payload'](Path(path).resolve())
+ desc.update(role='explicit software file choice; native runtime TrustCache source remains unknown',
+             input_kind='unclassified IM4P payload',runtime_directory_observed=False)
+ with Path(desc['source']).open('rb') as f:
+  f.seek(desc['extents'][0]['file_offset'])
+  head=f.read(min(24,desc['length']))
+ if len(head)==24:
+  version,entries=struct.unpack('<I16xI',head)
+  if version==2 and desc['length']==24+24*entries:
+   desc.update(input_kind='standalone v2 module',module_entries=entries,
+               module_header_bytes=24,entry_bytes=24)
+ return desc
+
 def _runtime(value):
  if isinstance(value,(str,Path)):
   p=Path(value).resolve();n=p.stat().st_size
@@ -51,7 +71,7 @@ def plan_loader(*,firmware_root=None,kernel=None,sptm=None,txm=None,cl4=None,
   cl4_info,bp=f['bundle'](cl4_path.resolve());parts.update(bp)
  else:parts['CL4-dummypage']=dict(length=ALIGN,source='pinned source bytes(0x4000)',extents=[],gaps='zero-fill from MachO.prepare_image',role='explicit no-bundle source branch')
  tc=Path(trustcache)if trustcache is not None else RESULT_ROOT/'sptm-loader-layout/StaticTrustCache.im4p'
- parts['TrustCache']=f['im4p_payload'](tc.resolve());parts['TrustCache']['role']='explicit software file choice; native runtime TrustCache source remains unknown'
+ parts['TrustCache']=static_module_input(tc)
  dt=fw/'DeviceTree.j717ap.im4p.payload'if dt is None else dt
  if isinstance(dt,(bytes,bytearray,memoryview)):
   raw_dt=bytes(dt);dt_input=dict(kind='explicit-bytes',bytes=raw_dt.hex(),length=len(raw_dt))

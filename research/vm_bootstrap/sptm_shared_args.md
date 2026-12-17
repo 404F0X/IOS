@@ -36,6 +36,24 @@ images, recovering the values written by the allocation loop for all ten
 slots. The TXM startup list length is independently supplied. See the
 [single-record and ten-record comparisons](../txm_log/README.md#shared-slot-table-and-caller-owned-startup-records).
 
+### j717ap caller
+
+The saved debug publisher leaves a main-frame X19. The initial continuation
+from `75e78` produced the physical-base translation and three image lookups,
+but retained that earlier X19. The new `75e3c` component entry uses each
+actor's own published CPU record, executes the X19 initialization and reaches
+`76024` with all three required registers produced. Its 2,653 instructions
+and 553 accesses include the three real DT lookups. The following 51
+instructions and 34 accesses emit the shared object. Intermediate counts
+from the shorter entries overlap this run. The earlier register selection,
+prologue, timer and native control transfer remain external.
+
+```sh
+python -B research/vm_bootstrap/monitor_preamble_check.py
+python -B research/vm_bootstrap/monitor_image_args_check.py
+python -B research/vm_bootstrap/monitor_caller_check.py
+```
+
 Args+130 is the sparse-table pointer. AP's ready state is produced by its own
 `libsptm_init`, which receives the copied Args+D0. The real sparse allocator
 producer88D84 owns S+594D0;88A20 owns S+594C8. IO source globals59130/59138

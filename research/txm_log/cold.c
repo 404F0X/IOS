@@ -31,9 +31,10 @@ static void import_config(uint8_t *to,const uint8_t *from) {
     to[0]=1;
 }
 
-static int resolve(txm_cold_state *s,txm_read_scalar read,void *ctx,uint64_t address,
-                   uint64_t *va) {
+int txm_cold_resolve(txm_cold_state *s,txm_read_scalar read,void *ctx,uint64_t address,
+                     uint64_t *va) {
     /* 42218 only needs the row count pointer and row array pointer. */
+    if (!s || !read || !va || s->query_count>=2) return -1;
     uint64_t count;
     unsigned n=s->query_count++;
     s->queries[n]=address;
@@ -64,7 +65,7 @@ int txm_cold_start(txm_cold_state *s,const txm_cold_input *in,txm_read_scalar re
     txm_log_services svc={0};
     txm_log_trace log_trace;
     if (!s->log.cursor && !s->log.base && !txm_log_range_error(in->log.arena,TXM_LOG_BYTES)) {
-        int status=resolve(s,read,ctx,in->log.arena,&svc.log_va);
+        int status=txm_cold_resolve(s,read,ctx,in->log.arena,&svc.log_va);
         if (status<0) return -1;
         svc.resolve_status=(uint32_t)status;
     }
@@ -96,7 +97,7 @@ int txm_cold_allocate(txm_cold_state *s,txm_read_scalar read,void *ctx,uint32_t 
     if (rc) return finish(s,0x20bdc,rc);
     for (uint32_t i=0;i<bytes;i+=0x4000)
         s->pages[s->page_count++]=p+i;
-    rc=resolve(s,read,ctx,p,&va);
+    rc=txm_cold_resolve(s,read,ctx,p,&va);
     if (rc<0) return -1;
     if (rc) {
         s->detail=(uint64_t)rc;
