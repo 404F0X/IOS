@@ -30,14 +30,16 @@ def images(ram,base):
 class ConstructorPhase(handoff.Phase):
     """All addresses initially come from this actor's own translated accesses."""
 
-    def __init__(self,case,actor,reader):
+    def __init__(self,case,actor,reader,*,root=ROOT,final=None):
         assert actor in ('target','C')
-        saved=load(ROOT/('target.json.gz' if actor=='target' else 'C-v1/C.json.gz'))
+        saved=load(root/('target.json.gz' if actor=='target' else 'C-v1/C.json.gz'))
         assert not saved['actual_main'] and not saved['constructor_caller_connected']
         base=case['barrier_image_base']
         assert saved.get('stop',saved.get('result',{}).get('stop'))==base+0x760f0
         self.reader=reader
-        for item in saved['overlays']:
+        # A later exit carries all overlays, including the post-constructor
+        # fields. Keep the original access log to identify their producers.
+        for item in (saved if final is None else final)['overlays']:
             reader.write(item['address'],bytes.fromhex(item['data']))
 
         def physical(va,mode):
@@ -84,7 +86,7 @@ class ConstructorPhase(handoff.Phase):
                       (0x130,0x144),(0x148,0x15c)):
             assert set(range(lo,hi))<=written,(hex(lo),hex(hi))
         self.written=len(written&set(range(0xd0,0x160)))
-        self.summary=dict(source=str(ROOT),region_rows=count,io_rows=self.io_rows,image_rows=len(self.images),
+        self.summary=dict(source=str(root),region_rows=count,io_rows=self.io_rows,image_rows=len(self.images),
                           shared_bytes=len(self.shared),written_shared_bytes=self.written,
                           dt_bytes=len(self.serialized),dt_capacity=self.length,
                           carrier_revision=int(carrier.revision),command_bytes=self.command_bytes,

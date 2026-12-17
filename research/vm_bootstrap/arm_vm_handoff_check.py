@@ -13,6 +13,9 @@ COPY=B+0x814f6d8;COPY_END=B+0x814f730;VM=B+0x814fedc;LAYOUT=B+0x8150028
 BOOT=0x9a00000;SPTM=0x9a01000;STACK=0x9b00000;SP=STACK+0x7f00
 COUNT=0x9a02000;ROWS=0x9a03000;BOOT_COPY=B+0x79d89e8;SPTM_COPY=B+0x79d8e68
 PHYS=0x3000000000;ROOT=PHYS+0x48000
+OUTPUTS=[(0x7a65650,8),(0x7ad54b0,8),(0x79d8ff0,8),(0x79d8948,8),(0x7a64ca0,8),(0x7a93b30,8),
+  (0x79d90f0,8),(0xab9bfb0,8),(0x7a93b38,8),(0xab8edf8,8),(0xaba1328,8),(0x7a65690,8),(0x7a9aa38,8),
+  (0x7a64c90,8),(0x79d90e8,8),(0x79d90f8,8),(0x79d9100,8),(0x79d9108,8),(0x7a64c70,8),(0x7a64c78,8),(0x79d9110,8)]
 class Result(C.Structure):
  _fields_=[('pending',Call)]+[(n,U)for n in'value stop missing width reads writes actions mem_size physmap_base physmap_end avail_start avail_end root_pa root_va'.split()]+[(n,C.c_uint)for n in'status returned reached_layout'.split()]
 
@@ -39,10 +42,7 @@ def inputs():
   (SPTM+8,B+0x40000000,8),(SPTM+16,B+0x42000000,8),(SPTM+0x18,PHYS+0x200000,8),(SPTM+0xc8,0x12345678,8),(SPTM+0x108,ROOT,8),
   (COUNT,2,4),(ROWS,PHYS+0x40000000,8),(ROWS+8,B+0x50000000,8),(ROWS+16,0x100,4),
   (ROWS+24,PHYS,8),(ROWS+32,B+0x40000000,8),(ROWS+40,0x8000,4)]:put(c,a,v,n)
- outputs=[(0x7a65650,8),(0x7ad54b0,8),(0x79d8ff0,8),(0x79d8948,8),(0x7a64ca0,8),(0x7a93b30,8),
-  (0x79d90f0,8),(0xab9bfb0,8),(0x7a93b38,8),(0xab8edf8,8),(0xaba1328,8),(0x7a65690,8),(0x7a9aa38,8),
-  (0x7a64c90,8),(0x79d90e8,8),(0x79d90f8,8),(0x79d9100,8),(0x79d9108,8),(0x7a64c70,8),(0x7a64c78,8),(0x79d9110,8)]
- for a,n in outputs:add(B+a,n)
+ for a,n in OUTPUTS:add(B+a,n)
  for a,n in[(B+0x7ad6468,1),(B+0x7ad6470,8),(B+0x7ad6478,8)]:add(a,n)
  for a,v,n in[(B+0x7ad6468,1,1),(B+0x7ad6470,COUNT,8),(B+0x7ad6478,ROWS,8)]:put(c,a,v,n)
  c['cap']=0
@@ -58,11 +58,11 @@ def inputs():
 
 def abi(c,entry):
  x=[0]*31
- if entry==COPY:x[20]=BOOT;x[21]=SPTM;x[30]=COPY_END
+ if entry==COPY:x[20]=c.get('boot_source',BOOT);x[21]=c.get('sptm_source',SPTM);x[30]=COPY_END
  else:x[0]=c['cap'];x[1]=BOOT_COPY;x[30]=LAYOUT
  return dict(entry=entry,registers=x,sp=SP,initial_q=bytes(512).hex(),initial_nzcv=0x20000000)
 
-def reference(lib,c):
+def reference(lib,c,entries=(COPY,VM)):
  cells=memory(c['blocks']);accesses=[];strict=[];events=[];calls=[];results=[]
  @Read
  def read(_,pc,a,n,out):
@@ -78,7 +78,7 @@ def reference(lib,c):
  def invoke(_,p,out):
   call=p.contents;calls.append(vr.pl.serial(call));out.contents.status=4;out.contents.stop=call.target;out.contents.missing=call.target;strict.append([4,call.target,call.target,0]);return 0
  bus=Bus(None,read,read,write,action)
- for entry in(COPY,VM):
+ for entry in entries:
   a=abi(c,entry);r=Result();lib.vm_arm_vm_handoff_reference(C.byref(bus),entry,(U*31)(*a['registers']),a['sp'],a['registers'][30],7,invoke,None,C.byref(r));results.append(vr.pl.serial(r))
   if r.status:break
  if r.status and not strict:strict.append([r.status,r.stop,r.missing,r.width])

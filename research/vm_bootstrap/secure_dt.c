@@ -42,6 +42,56 @@ static void save_six(H*h,F*f,U sp,U offset,U first_pc){
 }
 static void restore_six(H*h,U sp,U offset,U first_pc){for(unsigned i=0;i<6;i++)load_pair(h,first_pc+i*4,sp+offset-i*16);}
 static F nested(const F*f,U sp,U fp,U ret){F child=*f;child.sp=sp;child.x[29]=fp;child.x[30]=ret;return child;}
+/* The recursive FindEntry worker advances the global cursor even on a
+ * non-match.  The caller resets the cursor to the root for every search.
+ * Unsupported error handlers are left at their individual branch targets. */
+static U find_entry(H*h,F*f,U key,U value,U output){
+ const U current=K(abf8468);
+ pac(h,K(8700834));
+ U sp=f->sp-0x80;
+ save_six(h,f,sp,0x20,K(870083c));
+ U node=rd(h,K(870085c),current,8);
+ U start=rd(h,K(8700864),ROOT,8),end=rd(h,K(870086c),END,8);
+ U header=node+8,result=ERROR;
+ if(outside(header,start,end))stop(h,4,K(8700a30),header,0);
+ if(!rd(h,K(8700880),node,4))goto done;
+ wr(h,K(8700898),current,8,header);
+ uint32_t index=0;
+ do{
+  U p=rd(h,K(87008b0),current,8);
+  start=rd(h,K(87008b4),ROOT,8);
+  end=rd(h,K(87008b8),END,8);
+  if(outside(p,start,end))stop(h,4,K(87009b0),p,0);
+  U payload=p+36,limit;
+  if(outside(payload,start,end))stop(h,4,K(87009cc),payload,0);
+  uint32_t n=(uint32_t)rd(h,K(87008e0),p+32,4);
+  if(payload<p||add_overflow(payload,n,&limit))stop(h,4,K(87009e8),p,0);
+  if(outside(limit,start,end))stop(h,4,K(8700a0c),limit,0);
+  wr(h,K(8700910),current,8,payload+((n+3u)&~3u));
+  if(!strings(h,p,key)&&(!value||!strings(h,payload,value))){
+   wr(h,K(8700934),output,8,node);
+   if(header<rd(h,K(8700938),ROOT,8)||header>rd(h,K(8700944),END,8))
+    stop(h,4,K(8700a34),header,0);
+   result=1;
+   goto done;
+  }
+  index++;
+ }while(index<rd(h,K(87008a4),node,4));
+ if(rd(h,K(8700958),node+4,4)){
+  uint32_t i=0;
+  do{
+   F child=nested(f,sp,sp+0x70,K(8700974));
+   child.x[19]=output;child.x[20]=value;child.x[21]=key;child.x[22]=i;
+   child.x[23]=header;child.x[24]=node;child.x[25]=child.x[26]=K(7ad5000);
+   child.x[27]=K(abf8000);child.x[28]=index;
+   if(find_entry(h,&child,key,value,output)==1){result=1;break;}
+   i++;
+  }while(i<rd(h,K(8700980),node+4,4));
+ }
+done:
+ restore_six(h,sp,0x70,K(8700990));
+ return result;
+}
 static U skip_properties(H*h,F*f,U entry){
  pac(h,K(8700c70));U sp=f->sp-0x30;pair(h,K(8700c78),sp+0x20,f->x[29],f->x[30]);U value=0;
  if(entry){
@@ -152,6 +202,7 @@ static U init(H*h,F*f,U entry){
 int vm_secure_dt_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,secure_dt_result*r){
  memset(r,0,sizeof(*r));r->stop=(entry==K(8702f1c)||entry==K(8702f2c))?K(8702f60):ret;H h={.b=b,.r=r,.profile=profile,.invoke=invoke,.opaque=opaque};F f={.sp=sp};memcpy(f.x,x,sizeof(f.x));if(setjmp(h.fault))return (int)r->status;
  if(entry==K(8700a50))r->value=lookup(&h,&f,x[0],x[1],x[2]);
+ else if(entry==K(8700834))r->value=find_entry(&h,&f,x[0],x[1],x[2]);
  else if(entry==K(8700d6c))r->value=property(&h,&f,x[0],x[1],x[2],x[3],x[4],x[5]);
  else if(entry==K(8700c70))r->value=skip_properties(&h,&f,x[0]);
  else if(entry==K(8700f14))r->value=skip_tree(&h,&f,x[0]);

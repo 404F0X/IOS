@@ -31,14 +31,17 @@ static U length(H*h,U src){
 }
 /* Real strlcpy -> short nonoverlapping memcpy path. The immutable target
  * pixel-format string takes25 bytes; larger/overlap branches retain bounds. */
-static U pixel_format(H*h,U dst,U src,U capacity){
- U len=length(h,src),n=len+1;int truncated=n>=capacity;
- if(truncated){if(!capacity)return len;n=capacity-1;}
+static void short_copy(H*h,U dst,U src,U n){
  if(dst-src<n)halt(h,4,K(7fc0b2c),K(7fc0b2c),0);
  if(n>=64)halt(h,4,K(7fc0a74),K(7fc0a74),0);
  U off=0;
  for(;n-off>=8;off+=8){U v=rd(h,K(7fc0af8),src+off,8);wr(h,K(7fc0afc),dst+off,8,v);}
  for(;off<n;off++){U v=rd(h,K(7fc0b10),src+off,1);wr(h,K(7fc0b14),dst+off,1,v);}
+}
+static U pixel_format(H*h,U dst,U src,U capacity){
+ U len=length(h,src),n=len+1;int truncated=n>=capacity;
+ if(truncated){if(!capacity)return len;n=capacity-1;}
+ short_copy(h,dst,src,n);
  if(truncated)wr(h,K(812602c),dst+capacity-1,1,0);
  return len;
 }
@@ -48,6 +51,54 @@ static void initialize_dt(H*h,U value){
  h->r->reads+=r.reads;h->r->writes+=r.writes;h->r->actions+=r.actions;
  if(r.status||!r.returned||r.stop!=K(8702f60)){h->r->pending=r.pending;halt(h,r.status?r.status:4,r.stop,r.missing,r.width);}
  h->r->value=r.value;h->r->stop=K(8702f60);h->r->reached_dt=1;
+}
+static U dt_query(H*h,U entry,U x[31],U ret){
+ secure_dt_result r;
+ x[30]=ret;
+ vm_secure_dt_reference(h->b,entry,x,h->sp,ret,h->profile,h->invoke,h->opaque,&r);
+ h->r->reads+=r.reads;h->r->writes+=r.writes;h->r->actions+=r.actions;
+ if(r.status||!r.returned||r.stop!=ret){
+  h->r->pending=r.pending;
+  halt(h,r.status?r.status:4,r.stop,r.missing,r.width);
+ }
+ return r.value;
+}
+
+/* PE_init_platform after pe_identify_machine: two distinct root searches,
+ * with 16- and 32-byte destinations. A missing property leaves its original
+ * destination bytes alone. These calls share the caller's actual DT globals. */
+static void platform_names(H*h,const U input[31]){
+ U x[31];memcpy(x,input,sizeof x);
+ U sp=h->sp,result=x[0];
+ for(unsigned i=0;i<2;i++){
+  U pc=K(8702f64)+i*0x94;
+  if(!rd(h,pc,x[21]+0x3f0,4))break;
+  U base=rd(h,pc+8,x[22]+0x3d8,8);
+  if(!i)x[24]=K(abf8000);
+  wr(h,i?K(8703004):K(8702f74),x[24]+0x468,8,base);
+  x[0]=K(70afc9f);x[1]=K(70afb1d);x[2]=sp+0x38;
+  U resume=i?K(8703020):K(8702f90);
+  result=dt_query(h,K(8700834),x,resume);
+  if(result!=1)continue;
+  x[0]=rd(h,resume+8,sp+0x38,8);
+  x[4]=rd(h,resume+12,x[22]+0x3d8,8);
+  x[5]=rd(h,resume+16,x[23]+0x3e8,8)-x[4];
+  x[1]=i?K(70afb35):K(70afb29);x[2]=sp+0x28;x[3]=sp+0x34;
+  result=dt_query(h,K(8700d6c),x,resume+0x2c);
+  if(result!=1)continue;
+  U n=rd(h,resume+0x34,sp+0x34,4),capacity=i?32:16;
+  if(n>capacity)n=capacity;
+  x[19]=n;
+  wr(h,resume+0x44,sp+0x34,4,n);
+  U src=rd(h,resume+0x48,sp+0x28,8);
+  U dst=i?K(aba4444):K(aba4434);
+  x[20]=dst;
+  short_copy(h,dst,src,n);
+  result=dst;
+  wr(h,resume+0x64,dst+(uint32_t)(n-1),1,0);
+ }
+ h->r->value=result;
+ h->r->stop=K(8703088);
 }
 static void run(H*h,const U x[31]){
  U args=x[1],value=x[0];
@@ -72,6 +123,12 @@ static void run(H*h,const U x[31]){
 int vm_pe_bootstrap_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,pe_bootstrap_result*r){
  if(!r)return 4;
  memset(r,0,sizeof(*r));H h={.b=b,.r=r,.sp=sp-0x80,.profile=profile,.invoke=invoke,.opaque=opaque};
- if(!setjmp(h.escape)){if(!x||entry!=K(8702e2c))halt(&h,4,entry,entry,0);if(profile!=7)halt(&h,3,entry,profile,0);run(&h,x);}
+ if(!setjmp(h.escape)){
+  if(!x)halt(&h,4,entry,entry,0);
+  if(profile!=7)halt(&h,3,entry,profile,0);
+  if(entry==K(8702e2c))run(&h,x);
+  else if(entry==K(8702f64)){h.sp=sp;platform_names(&h,x);}
+  else halt(&h,4,entry,entry,0);
+ }
  (void)ret;return(int)r->status;
 }

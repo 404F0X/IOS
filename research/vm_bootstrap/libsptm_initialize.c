@@ -34,9 +34,15 @@ static U initialize(H*h,U args){
 int vm_libsptm_initialize_reference(const mapper_bus*b,U entry,const U x[31],U sp,U ret,unsigned profile,service_table_invoke_fn invoke,void*opaque,libsptm_initialize_result*r){
  if(!r)return 4;
  memset(r,0,sizeof(*r));H h={.b=b,.r=r};
+ r->stop=entry==K(814f824)?K(814f82c):ret;
  if(!setjmp(h.escape)){
-  if(!x||entry!=K(87268b0))halt(&h,4,entry,entry,0);
-  r->value=initialize(&h,x[0]);r->returned=1;r->stop=ret;
+  if(!x)halt(&h,4,entry,entry,0);
+  U args=x[0];
+  if(entry==K(814f824)){
+   /* arm_init retains the copied SPTMArgs in X20 across earlier calls. */
+   args=x[20]+0xd0;
+  }else if(entry!=K(87268b0))halt(&h,4,entry,entry,0);
+  r->value=initialize(&h,args);r->returned=1;
  }
  /* This leaf has no private stack, PAC, MRS, allocator or nested call. */
  (void)sp;(void)profile;(void)invoke;(void)opaque;return(int)r->status;

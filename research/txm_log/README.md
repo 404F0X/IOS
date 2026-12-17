@@ -114,6 +114,52 @@ python -B research/txm_log/boot_extent_check.py --phase caller
 python -B research/txm_log/boot_extent_check.py --phase constructor
 ```
 
+### One SPTM exit, two consumers
+
+[The AP and TXM comparison](../vm_bootstrap/monitor_ap_input_check.py) consumes
+the positive handoff under `sptm-boot-entry-targets/new-source-abi`. This
+third snapshot has an 18,832-byte serialized tree. Its exit X1 points to a
+monitor copy whose first 736 bytes agree with the named BootArgs image. X2
+points to the 392-byte SPTMArgs. Each actor reads its own saved memory.
+
+The AP copy, libsptm call site and VM prefix execute 442, 56 and 163 original
+instructions. The VM prefix translates its root through the 11 published
+regions. TXM executes 9,202 instructions to the diagnostic boundary with
+four external page requests. Each consumer reads the version and copies
+the same 124 bytes in the same order, then sets one ready byte. Padding
+is excluded. The AP fragments have separate entry points.
+
+[Platform identification](../vm_bootstrap/monitor_platform_model_check.py)
+uses the PE publication, two root searches and the TXM diagnostic. The
+clock call and intervening TXM calls remain separate. The software tree
+has three root properties. XNU leaves both name buffers untouched and
+TXM logs the absence of a model before reporting its default identity 1.
+The 299,284-byte j717ap file with 86 property-length markers cleared on
+a private copy yields `J717`, `iPad16,3` and TXM identity 2.
+
+[The carrier comparison](../vm_bootstrap/monitor_carrier_layout_check.py)
+distinguishes the pinned writer's revision selector from the XNU header
+constants. The r3 source has 1,152 bytes. SPTM asks for 1,160 bytes and
+stops at the absent final pointer. Only 1,096 distinct destination bytes
+have been written. [The AP consumer](../vm_bootstrap/monitor_carrier_ap_check.py)
+needs bytes 1,144–1,151 for the actual memory size. In the longer r2 test
+fixture those bytes belong to the explicit caller trailer. No physical
+device capacity can be inferred from either sample.
+
+[The TXM length reader](command.c) uses two 16-byte reads in each case.
+The named r2 and published r3 inputs read offsets [96,128). The separate
+r3 destination reads [104,136) because its address has different alignment.
+All report length 16. The r3 pointer is an explicit consumer argument.
+Only summary counts and ranges are included in the compact archive.
+
+```sh
+python -B research/vm_bootstrap/monitor_ap_input_check.py
+python -B research/vm_bootstrap/monitor_platform_model_check.py
+python -B research/vm_bootstrap/monitor_carrier_layout_check.py
+python -B research/vm_bootstrap/monitor_carrier_ap_check.py
+python -B research/txm_log/command_check.py
+```
+
 ### Device model
 
 `monitor_tree_check.py` reads an entire 1,888-byte analysis tree within
