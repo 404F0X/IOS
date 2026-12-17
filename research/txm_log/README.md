@@ -86,6 +86,21 @@ eight bytes preserves the length and stops at the address read. The query
 produces 48 bytes of initialized globals and a 64 KiB range. It stops
 before the service and never reads the referenced contents.
 
+With `--page-accounting`, the caller projection is reported separately from
+the stop above. [monitor_range.c](monitor_range.c) matches the range against
+all 22 named SPTM descriptors and all 11 translation rows. Exactly one
+image and one row cover the range. The four pages fill the named
+`TrustCache` allocation through its exclusive end.
+
+[monitor_account.c](monitor_account.c) starts with the counter read from
+that TXM image. In each long input the next 249 original instructions issue
+four requests. The counter advances from zero in 16 KiB steps. The lookup
+reads 15 row fields and returns a 24-byte descriptor at `1cfa0`. All four
+request argument lists, the counter sequence and the descriptor match. The
+observer records requests only. It supplies no monitor-side effects or
+module data. The descriptor length expresses the page allocation. The
+standalone IPSW file has a separate, shorter length.
+
 `--ap-copy` resolves the stored BootArgs copy using the SPTM image
 header in the shared catalog. The address of SPTMArgs comes from the live
 publication. The AP fragment copies 1,152 and 392 bytes respectively,
@@ -117,7 +132,7 @@ in the standalone comparison. The 17 global words and 112 stack bytes
 come from the software example. Hardware capacity remains unknown.
 
 ```sh
-python -B research/txm_log/monitor_session.py --phase handoff --saved-counter --cpu-fields --vm-prefix compare --compare-firmware
+python -B research/txm_log/monitor_session.py --phase handoff --saved-counter --cpu-fields --vm-prefix compare --compare-firmware --page-accounting
 ```
 
 ```sh
@@ -132,6 +147,9 @@ python -B research/vm_bootstrap/monitor_vm_prefix_check.py
 python -B research/txm_log/monitor_vm_session_check.py
 python -B research/txm_log/boot_metadata_target.py
 python -B research/txm_log/boot_metadata_check.py
+python -B research/txm_log/boot_account_target.py
+python -B research/txm_log/monitor_range_check.py
+python -B research/txm_log/monitor_account_check.py
 python -B research/vm_bootstrap/monitor_copy_source_check.py
 python -B research/vm_bootstrap/monitor_kernel_copy_check.py
 python -B research/vm_bootstrap/monitor_boot_recipient_check.py

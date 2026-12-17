@@ -18,6 +18,8 @@ from monitor_tree_check import Result as Tree
 from model_layout_check import Layout
 from model_bus_check import Result as Model
 from boot_metadata_check import Metadata
+from boot_extent_check import Extent
+from monitor_range_check import Result as MonitorRange
 from sptm_boot_args_tail_check import Counter
 
 ROOTS={'caller':caller.preamble.PUBLISHER,'constructor':ROOT,'handoff':HANDOFF/'constructor'}
@@ -58,10 +60,19 @@ class VM(C.Structure):
         return vm
 
 
+AccountObserve=C.CFUNCTYPE(None,P,U,U,U,U,I)
+
+
+class Account(C.Structure):
+    _fields_=[('extent',Extent),('missing',U),('width',U),('row_reads',U),
+              ('initial',I),('stop',I),('status',C.c_int)]
+
+
 class Input(C.Structure):
     _fields_=[('features',U),('extra',U),('vector',U),('records',I),('entries',I),
               ('read',Read),('context',P),('ap_sp',U),('ap_fp',U),('ap',C.POINTER(BootRecipient)),
-              ('current_fields',C.POINTER(CurrentFields)),('vm',C.POINTER(VM))]
+              ('current_fields',C.POINTER(CurrentFields)),('vm',C.POINTER(VM)),
+              ('account',C.POINTER(Account)),('observe_account',AccountObserve),('account_context',P)]
 
 
 class Startup(C.Structure):
@@ -73,13 +84,14 @@ class Session(C.Structure):
               ('txm',Run),('record',Pending),('layout',Layout),('tree',Tree),
               ('cpu',Cpu),('slots',slots.Slot*10),('kernel_config',Y*144),('kernel_written',Y*144),
               ('attempted',I),('failed',I),('producer_status',C.c_int),
-              ('tree_status',C.c_int),('layout_status',C.c_int),('startup',Startup)]
+              ('tree_status',C.c_int),('layout_status',C.c_int),('startup',Startup),('range',MonitorRange)]
 
 
 def compile_session(tmp):
     units=('monitor_kernel_config','libsptm_initialize','monitor_tree','monitor_boot_cpu','secure_dt',
            'monitor_boot_recipient','monitor_kernel_copy','arm_vm_handoff','monitor_vm_prefix')
     lib=build(tmp,('model_layout.c','monitor_session.c','monitor_firmware.c',
+                   'monitor_account.c','boot_extent.c','monitor_range.c',
                    *('../vm_bootstrap/'+n+'.c' for n in units)))
     fn=lib.txm_monitor_session
     fn.argtypes=[C.POINTER(Source),I,C.POINTER(caller.State),C.POINTER(Input),
@@ -105,7 +117,7 @@ def open_input(name,include_fields=False):
 
 
 def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,firmware=None,ap=None,
-            current_fields=None,observe_cpu=None,vm=None):
+            current_fields=None,observe_cpu=None,vm=None,account=None,observe_account=None):
     if tail is not None and name not in TAILS:
         raise ValueError('the caller ABI has no constructor frame')
     if current_fields is not None and tail is None:
@@ -156,6 +168,9 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
             inputs.ap_sp,inputs.ap_fp,inputs.ap=AP_STACK,0,C.pointer(ap)
         if current_fields is not None: inputs.current_fields=C.pointer(current_fields)
         if vm is not None: inputs.vm=C.pointer(vm)
+        if account is not None:
+            inputs.account=C.pointer(account)
+            if observe_account is not None: inputs.observe_account=AccountObserve(observe_account)
         state=Session()
         room=max(0xc000,((entries*8+0x3fff)&-0x4000)) if 0<entries<0x10000 else 0xc000
         space=(Y*(log.N+room)).from_buffer_copy(b'\xa5'*(log.N+room))
@@ -188,7 +203,7 @@ def vm_summary(r):
     return row
 
 
-def summary(name,state,tail=None,firmware=None,ap=None,current_fields=None,vm=None):
+def summary(name,state,tail=None,firmware=None,ap=None,current_fields=None,vm=None,account=None):
     cpu,txm=state.cpu,state.txm
     result=dict(source=name,failed_mask=state.failed,attempted_mask=state.attempted,
                 monitor_stores=state.publication.stores,regions=state.publication.regions,
@@ -230,6 +245,19 @@ def summary(name,state,tail=None,firmware=None,ap=None,current_fields=None,vm=No
         result['txm']['startup_metadata']=dict(status=state.startup.status,stop=hex(m.lookup.stop),
             segments=m.segments,skipped_siblings=m.skipped,property_comparisons=m.lookup.properties,
             range_bytes=m.range.bytes,rounded_bytes=m.range.rounded,missing_width=m.lookup.width)
+    if account is not None and state.attempted&2048:
+        result['txm']['caller_accounting']=dict(status=account.status,stop=hex(account.stop),
+            requests=account.extent.requests,counter_before=account.initial,
+            counter_after=account.extent.accounted,region_reads=account.row_reads,
+            descriptor_length=account.extent.length,missing_width=account.width,service_effects=False)
+    if state.attempted&4096:
+        span=state.range
+        result['txm']['range_source']=dict(status=span.status,images_examined=span.examined,
+            name=span.name.decode('ascii','replace'),pages=span.pages,exact_matches=span.exact_matches,
+            region_matches=span.region_matches,region_count=span.region_count,
+            same_extent=bool(account is not None and state.attempted&2048 and not span.status and
+                             not account.status and span.range_va==account.extent.base and
+                             span.rounded==account.extent.capacity))
     if firmware is not None and state.attempted&64:
         result['firmware_diagnostic']=dict(status=firmware.status,template_bytes=firmware.file.consumed,
             length_markers=firmware.file.template_markers,model=firmware.file.model.decode('ascii','replace'),
@@ -252,6 +280,8 @@ if __name__=='__main__':
                         help='Resume the returned caller through the three current CPU record stores')
     parser.add_argument('--vm-prefix',choices=('public','compare'),
                         help='Run AP COPY and VM with public bytes, optionally compare a separate software tail')
+    parser.add_argument('--page-accounting',action='store_true',
+                        help='Observe the next TXM caller accounting separately, without service effects')
     args=parser.parse_args()
     if args.saved_counter and args.phase not in TAILS:
         parser.error('--saved-counter requires constructor or handoff')
@@ -263,7 +293,8 @@ if __name__=='__main__':
         ap=BootRecipient() if args.ap_copy or args.vm_prefix else None
         vm=VM.software_abi(args.vm_prefix=='compare') if args.vm_prefix else None
         fields=CurrentFields() if args.cpu_fields else None
+        account=Account() if args.page_accounting else None
         state,*_=execute(compile_session(tmp),args.phase,tail=tail,firmware=firmware,ap=ap,
-                         current_fields=fields,vm=vm)
-        print(json.dumps(summary(args.phase,state,tail,firmware,ap,fields,vm),indent=2))
+                         current_fields=fields,vm=vm,account=account)
+        print(json.dumps(summary(args.phase,state,tail,firmware,ap,fields,vm,account),indent=2))
         if state.failed: raise SystemExit(1)

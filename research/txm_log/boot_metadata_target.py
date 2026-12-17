@@ -17,7 +17,7 @@ def phase(case,name,reader):
     return exits(case,'target',reader)
 
 
-def capture(entry,name,root):
+def capture(entry,name,root,after=None):
     case=load(root/'input.json.gz')
     raw,parsed=log.target(case['plan']['images']['TXM']['path'])
     with closing(LoaderBacking(case['plan'])) as reader:
@@ -26,7 +26,8 @@ def capture(entry,name,root):
         def item(u,boot):
             struct.pack_into('<Q',boot,0x40,0)
             struct.pack_into('<QQ',boot,0x58,ram.boot_va+108,0)
-        def run(u,image,s,data,tree,*_):
+        calls=[]
+        def run(u,image,s,data,tree,*extra):
             reads=[]
             def observe(m,kind,a,width,value,ctx):
                 pc=m.reg_read(arm.UC_ARM64_REG_PC)-image
@@ -44,12 +45,14 @@ def capture(entry,name,root):
             assert (reg(2),reg(3),reg(8),reg(19))==(0,0x31,sp-0x78,reg(1))
             assert bytes(u.mem_read(s.log.base,len(data)))==bytes(data)
             initial=bytes(u.mem_read(image+0x104c0,40))+bytes(u.mem_read(image+0x5cb90,8))
+            if after is not None:
+                return after(u,image,s,data,ram,calls,*extra)
             return dict(stop=hex(current),image=image,tree=ram.tree,tree_bytes=len(tree),
                         calls=[reg(i) for i in (0,1,2,3)],initial=initial.hex(),reads=reads,
                         stack_delta=sp-u.reg_read(arm.UC_ARM64_REG_SP))
         row,words=cold.run(entry,case,ram,raw,parsed,entries=2049,used_pages=ram.used,
                            tree_bytes=ram.serialized,shared=ram.shared,input_provider=item,
-                           consumer=run,page_calls=[])
+                           consumer=run,page_calls=calls)
         return dict(target=row['consumer'],startup=row['retired'],unique_words=len(words))
 
 

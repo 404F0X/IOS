@@ -16,13 +16,22 @@ static size_t tree_read(void *opaque,uint64_t a,void *dst,size_t n) {
     return vm_monitor_region_read(opaque,a,dst,n) ? n : 0;
 }
 
-static int tree(const txm_monitor_options *o,vm_monitor_publication *view,txm_session_state *r) {
+static int tree(const txm_monitor_options *o,vm_monitor_publication *view,txm_session_state *r,
+                const txm_session_input *input) {
     vm_monitor_regions memory;
     int rc=vm_monitor_regions_open(&memory,vm_monitor_published_read,view,o->count_pa,o->rows_pa);
     if (rc) {
         r->tree.failed_address=memory.missing;
         r->tree.failed_width=memory.width;
         return VM_MONITOR_TREE_SHORT;
+    }
+    if (input->account && r->startup.attempted && !r->startup.status) {
+        r->attempted|=TXM_SESSION_ACCOUNT;
+        vm_monitor_regions child=memory;
+        uint64_t image=r->txm.inventory.catalog.images[1].header-0x4000;
+        if (txm_monitor_account(&r->txm.cold,&r->startup.metadata,image,vm_monitor_region_read,
+                                &child,input->observe_account,input->account_context,input->account))
+            r->failed|=TXM_SESSION_ACCOUNT;
     }
     const txm_log_inputs *in=&r->txm.input.log;
     rc=vm_monitor_tree(tree_read,&memory,in->dt,in->dt_length,0,&r->tree);
@@ -68,6 +77,7 @@ static int run(const vm_monitor_source *s,uint32_t offset,
         (input->current_fields && !tail) || (input->vm && !input->ap)) return -1;
     if (sample) memset(sample->out,0,sizeof *sample->out);
     if (input->ap) memset(input->ap,0,sizeof *input->ap);
+    if (input->account) *input->account=(txm_account_result){0};
     if (input->vm) {
         memset(&input->vm->primary,0,sizeof input->vm->primary);
         memset(&input->vm->software,0,sizeof input->vm->software);
@@ -100,6 +110,12 @@ static int run(const vm_monitor_source *s,uint32_t offset,
     if (r->startup.attempted) {
         r->attempted|=TXM_SESSION_METADATA;
         if (r->startup.status) r->failed|=TXM_SESSION_METADATA;
+        else if (input->account) {
+            r->attempted|=TXM_SESSION_RANGE;
+            txm_monitor_range_options options={s->base,s->count_pa,s->rows_pa};
+            if (txm_monitor_range(&r->startup.metadata.range,vm_monitor_published_read,view,
+                                  &options,&r->range)) r->failed|=TXM_SESSION_RANGE;
+        }
     }
 
     mapper_bus recipient={.opaque=r,.write=kernel_store};
@@ -132,7 +148,7 @@ static int run(const vm_monitor_source *s,uint32_t offset,
      * TXM fragment stopped. Only the serialized root determines tree_bytes. */
     if (r->txm.stage>=TXM_MONITOR_COLD) {
         r->attempted|=TXM_SESSION_TREE;
-        r->tree_status=tree(&o,view,r);
+        r->tree_status=tree(&o,view,r,input);
         if (r->tree_status) r->failed|=TXM_SESSION_TREE;
         else if (current->known_mask&(UINT64_C(1)<<8)) {
             r->attempted|=TXM_SESSION_CPU;
