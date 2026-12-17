@@ -8,6 +8,7 @@ import apfs_name_select_check as select
 import apfs_outer_lookup_check as outer
 import apfs_reclaim_check as reclaim
 import apfs_source_create_check as source
+import apfs_volume_handoff as handoff
 from apfs_hash_setup_check import ACTORS, B, KC, LIVE
 from apfs_name_select_check import INODE, SOURCE, THREAD, ctor, load, memory, put, value
 
@@ -51,7 +52,9 @@ def resume(parent,actor,name):
         x[25],x[29] = value(m,SP+0x68),SP+0xe0
     assert c['registers'][0]==node==INODE and c['registers'][30]==B+0xa746698
     assert value(m,volume+0x138)==value(m,volume+0xc0)==0
-    if name!='inherited':
+    if name=='image':
+        handoff.attach(c,actor)
+    elif name!='inherited':
         flags = 8 if name=='unlink' else int(name.split('-')[1],16)
         ctor.add(c,INFO+0x108,8)
         put(c,volume+0xc0,INFO)
@@ -83,10 +86,13 @@ def one(args,lib,words,name):
         'flags-100':(B+0xa7e5b0c,None),
         'flags-1':(B+0xa746ce0,(slot+0x4f4,4)),
         'flags-8':(B+0xa746ce0,(slot+0x4f4,4)),
+        'image':(B+0xa746ce0,(slot+0x4f4,4)),
         'unlink':(miss.FREE,None)}[name]
     pair,m = outer.stage(args.output,name,cases,words,lib,source.lookup_reference,end,
                          private_end=reclaim.SP,retired_stack=(reclaim.SP,ctor.STACK+0x4000),
                          missing=missing,pending=missing is None,stack_pcs=STACK)
+    if name=='image':
+        handoff.check_reads(pair,cases)
     assert value(m,head)==stream and value(m,stream+0x18)==head
     assert value(m,INODE+0x20)==SOURCE and value(m,SOURCE+0xe0)==INODE
     assert value(m,INODE+0x2c,4)==2 and value(m,fsync.LOCK+8,4)&0xffff==1
@@ -116,5 +122,5 @@ if __name__=='__main__':
     p.add_argument('--kernel',type=Path,default=select.KERNEL)
     p.add_argument('--parent',type=Path,default=LIVE/'apfs-reclaim/ordinary')
     p.add_argument('--output',type=Path,default=LIVE/'apfs-reclaim-unlink')
-    p.add_argument('--cases',nargs='+',choices=CASES,default=CASES)
+    p.add_argument('--cases',nargs='+',choices=CASES+('image',),default=CASES)
     run(p.parse_args())

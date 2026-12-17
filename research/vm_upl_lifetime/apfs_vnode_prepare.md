@@ -899,7 +899,7 @@ A79C3A8 在第 13 个哈希索引对应的独占锁下把 fsnode+0x2C 的位 1 �
 再读取其 +0xC0 指向的卷头。继承现场的指针为零，A7CC3DC 在地址
 0x108 缺少 8 字节。已有构造函数记录中 A7CB90C 从输入 +0x38 读取指针，
 A7CBA88 将它写到卷对象 +0xC0。现有挂载样本的 container+0xC0 指向另一对象。
-本地 21G101 清单中系统映像为 090-92050-098.dmg，现存恢复资料缺少原卷头。
+当时的 21G101 清单只记录了系统映像 090-92050-098.dmg。下文已补取原卷头。
 
 | 显式卷头 +0x108 的值 | 原始执行与 C 的共同边界 |
 | --- | --- |
@@ -1116,8 +1116,8 @@ C 侧一次调用完成。再次查询从各自上次返回的寄存器和内存
 再次命中沿用已有 UBC、vnode 和挂载队列，APFS 与 I/O 字节记账均未增长。
 
 成功组显式提供卷对象 +0xc0 的指针，并将其指向的结构 +0x108 设为 8。
-空指针对照在取得 vnode 引用后停下，保留已增加的 iocount。真实挂载如何填入
-这两个字段仍待衔接。分配库存、混合叶和卷头取值来自离线样本。
+空指针对照在取得 vnode 引用后停下，保留已增加的 iocount。这组分配库存、
+混合叶和卷头取值来自离线样本。
 
 先恢复 `20261217-apfs-resource-initialize-link.tar.gz` 及前序依赖，再运行
 
@@ -1128,3 +1128,54 @@ python -B research/vm_upl_lifetime/apfs_resource_link_check.py --repeat
 
 `20261217-apfs-resource-complete.tar.gz` 保存 `apfs-resource-complete` 下的
 `return`、`repeat`、`repeat-inherited` 输入、回放与结果。
+
+## 21G101 恢复镜像的系统卷
+
+四种 M4 iPad Pro 对应的 BuildIdentity 都以 `090-92050-098.dmg` 为 OS。
+`research/recovery/apfs_system_volume.py` 读取 538331 字节的 ZIP 局部头、
+UDIF 尾部、块表与压缩区段。它从 Apple_APFS 分区解析 NXSB、活动检查点、
+物理对象映射和固定键值叶节点，逐块检查 APFS 校验和。事务 423 的卷 OID
+`0x402` 指向物理块 `0x10001`，卷名为 `DawnG21G101.J717J718J720J721OS`。
+卷头的 `apfs_incompatible_features`（+0x38）为 8，`apfs_fs_flags`（+0x108）
+为 1。字段定义见 [Apple File System Reference 第 52、57、61–62 页](https://developer.apple.com/support/downloads/Apple-File-System-Reference.pdf)。
+这个样本属于恢复包中的系统映像，设备运行中的数据卷另需采样。
+
+新卷初始化器 A7CBEAC 只设置部分字段。19 条原指令写出的五个树类型与系统卷一致，
+预填在 +0x108 的字节保留。移除常量表后，两侧在 A7CBEC8 停止并保留前四次写入。
+已有卷走 A7CB8F0。A7CB90C 从输入 +0x38 读出整个 APSB 的指针，检查树类型，
+分配 2048、128、512、8、8 字节，合计计费 2704。A7CBA88 发布指针到卷 +0xc0。
+到 A7CBA98 时对齐 1298 条原指令、507 次可见访存。
+
+| 接入点 | 原指令 | 可见访存 | 状态 |
+|---|---:|---:|---|
+| A7CB8F0 至 A7CBD9C，单次 C | 2124 | 859 | 含后段的 21 把互斥锁、13 把读写锁和 1 把自旋锁 |
+| 空文件 VNOP_FSYNC | 380 | 52 | 使用构造器生成的卷 +0x2010 读写锁，返回 0，持锁数归零 |
+| 资源叉首次创建 | 12626 | 13516 | A758194 返回 0，流大小 65539 |
+| 资源叉缓存命中 | 882 | 208 | 引用计数 1→2，沿用原 UBC |
+| 普通文件回收 | 272 | 61 | A746CE0 缺设备对象 +0x4f4 的 4 字节 |
+
+查询与回收分别继承对应执行侧的 +0x38、+0xc0 和完整 APSB。A7CC3DC 读到 1，
+A7CC3F8 转到 A7CC414 返回类别 0。旧样本 8 走 A7CC40C 返回类别 2，
+两者都进入 A709AD8。混合叶、挂载队列、CPU 和有限堆库存仍由样本提供。
+卷初始化与 fsync 之间按对象传递状态，保留挂载后填入的字段和锁组计数。
+卷构造器 A7CBD9C 后的时间初始化、卷名格式化与最后返回尚待接入。
+
+默认设备操作表 7F64FF0 的前两项为 A6FA598 和 A6FA498。调用号
+`0x40046418`、`0x40086419` 对应公开基线 `bsd/sys/disk.h:198–199`
+的 DKIOCGETBLOCKSIZE、DKIOCGETBLOCKCOUNT。A6FA778 将首个回调结果写到
+设备 +0x4f4。设备回调值与 NXSB 块大小有不同来源。
+
+恢复 `20261217-apfs-system-volume.tar.gz` 及其依赖后，从仓库根目录运行。
+缺失的压缩段可由首条命令加 `--fetch` 从苹果 CDN 读取。
+
+```sh
+python -B research/recovery/apfs_system_volume.py
+V=research/vm_upl_lifetime
+R=../../sptm-boot-region-transition-live
+python -B "$V/apfs_volume_header_check.py"
+python -B "$V/apfs_volume_construct_check.py" --header "$R/apfs-volume-image/21G101-APSB.bin"
+python -B "$V/apfs_volume_locks_check.py"
+python -B "$V/apfs_volume_sync_check.py"
+python -B "$V/apfs_resource_link_check.py" --image
+python -B "$V/apfs_reclaim_unlink_check.py" --cases image --output "$R/apfs-reclaim-image"
+```

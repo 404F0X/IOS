@@ -79,6 +79,12 @@ def run(args):
     assert value(m,value(m,B+0xae14cf0)+0x14,4)==7
     for a,c in cases.items():
         c.update(blocks=pair[a]['blocks'],explicit_init=init[a]['explicit_init'])
+    sync(out,cases,words,lib,options)
+    save(out/'checks.json',dict(origin=str(args.parent),explicit_init=hex(LOCK),
+         empty_cluster=True,fsync_result=0,returned_to=hex(RETURN)))
+
+
+def sync(out,cases,words,lib,options):
     pair,m = outer.stage(out,'empty-file',cases,words,lib,reference,RETURN,
                          stack_pcs=(B+0xa74370c,B+0x8197a18,B+0xa7437b0,B+0xa743ce0),
                          **options)
@@ -90,8 +96,7 @@ def run(args):
     assert value(m,THREAD+0x204,4)==value(m,THREAD+0x1a8,4)==0
     assert value(m,value(m,SOURCE+0x78)+0x38)==0
     assert value(m,SOURCE+0xb4,4)==2 and value(m,SOURCE+0x58,2)&4
-    save(out/'checks.json',dict(origin=str(args.parent),explicit_init=hex(LOCK),
-         empty_cluster=True,fsync_result=f['x'][0],returned_to=hex(RETURN)))
+    return pair
 
 
 if __name__=='__main__':

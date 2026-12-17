@@ -8,6 +8,7 @@ import apfs_query_stream_check as stream
 import apfs_query_register_check as register
 import apfs_query_unwind_check as unwind
 import apfs_resource_initialize_check as init
+import apfs_volume_handoff as volume
 from apfs_name_select_check import B, INODE, SOURCE, THREAD, ctor, load, memory, put, save, value
 from apfs_resource_caller_check import ACTORS, LIVE, VP, MP, lookup_path, outer, select
 from apfs_resource_initialize_check import INNER, caller, fmt, mount, vnode
@@ -155,13 +156,16 @@ def check_size(pair,cases):
     assert pair['C']['result']['value']==13
 
 
-def complete_inputs(parent,k,a):
+def complete_inputs(parent,k,a,*,image=False):
     c = load(parent/f'{a}-input.json.gz')
     m = memory(c['blocks'])
     assert c['shared_source'] and value(m,register.prepare.VOLUME+0xc0)==0
     register.inventory(c)
     c['blocks'].extend(register.source.trace_inputs(k))
     unwind.stock_record_return(c,k,value(m,B+0x79d3b18))
+    if image:
+        volume.attach(c,a)
+        return c
     ctor.add(c,caller.INFO+0x108,8)
     put(c,register.prepare.VOLUME+0xc0,caller.INFO)
     put(c,caller.INFO+0x108,8)
@@ -203,8 +207,8 @@ def check_complete(pair,cases):
     assert pair['C']['result']['returned'] and pair['C']['result']['value']==0
 
 
-def repeat(root,words,lib,execute):
-    for inherited in (False,True):
+def repeat(root,words,lib,execute,*,image=False):
+    for inherited in ((False,) if image else (False,True)):
         name = 'repeat-inherited' if inherited else 'repeat'
         cases = {a:caller.resume(root/'return',a,caller.END,caller.CALLER) for a in ACTORS}
         for c in cases.values():
@@ -217,6 +221,8 @@ def repeat(root,words,lib,execute):
         pair,m = outer.stage(root,name,cases,words,lib,execute,end,private_end=caller.SP,
                              missing=(0x108,8) if inherited else None)
         assert outer.EMPTY not in pair['target']['trace'] and caller.hit.HIT in pair['target']['trace']
+        if image:
+            volume.check_reads(pair,cases)
         assert bool(pair['C']['result']['returned'])==bool(not inherited)
         before = memory(cases['target']['blocks'])
         assert value(before,VP+0x64,4)==1 and value(m,VP+0x64,4)==2
@@ -232,7 +238,7 @@ def repeat(root,words,lib,execute):
                 assert f['x'][0]==0 and f['sp']==caller.CALLER
                 assert f['x'][19:]==cases[a]['registers'][19:]
         save(root/name/'handoff.json',dict(stop=hex(end),iocount=[1,2],vid=1041,
-             volume_pointer='null' if inherited else 'supplied',returned=not inherited))
+             volume_pointer='constructor' if image else 'null' if inherited else 'supplied',returned=not inherited))
 
 
 def run(args):
@@ -264,9 +270,9 @@ def run(args):
         arch = fmt.Architecture(code)
         if args.repeat:
             execute = caller.joined_reference((words,decoded),lib.apfs_resource_complete_reference)
-            return repeat(args.output,(words,decoded),lib,execute)
+            return repeat(args.output,(words,decoded),lib,execute,image=args.image)
         if args.complete:
-            cases = {a:complete_inputs(args.parent,k,a) for a in ACTORS}
+            cases = {a:complete_inputs(args.parent,k,a,image=args.image) for a in ACTORS}
             name,end,fn = 'return',caller.END,lib.apfs_resource_complete_reference
         elif args.stream:
             parent = args.output/'link'
@@ -299,9 +305,15 @@ def run(args):
         assert arch.events==pair['target']['format_events']
         if args.complete:
             check_complete(pair,cases)
+            if args.image:
+                volume.check_reads(pair,cases)
+            flags = cases['target']['volume_header']['flags'] if args.image else 8
             save(args.output/'return/handoff.json',dict(stop=hex(end),segments=pair['target']['segments'],
-                 size=65539,bucket=13,flags=[10,8],locks=0,errno=0,volume_bits=8,
+                 size=65539,bucket=13,flags=[10,8],locks=0,errno=0,volume_bits=flags,
                  scratch_bytes=1024,record_bytes=95,record_slot=96,io_bytes=80))
+            if args.image:
+                execute = caller.joined_reference((words,decoded),fn)
+                repeat(args.output,(words,decoded),lib,execute,image=True)
             return
         if args.stream:
             check_size(pair,cases)
@@ -320,11 +332,13 @@ if __name__=='__main__':
     p.add_argument('--parent',type=Path)
     p.add_argument('--output',type=Path)
     mode = p.add_mutually_exclusive_group()
+    mode.add_argument('--image',action='store_true',help='Use the 21G101 constructor output and follow the cached hit')
     mode.add_argument('--stream',action='store_true',help='Append the data stream and set the UBC size')
     mode.add_argument('--complete',action='store_true',help='Register, clean up and return to the caller')
     mode.add_argument('--repeat',action='store_true',help='Re-enter with the saved result of --complete')
     args = p.parse_args()
-    args.complete = args.complete or args.repeat
+    args.complete = args.complete or args.repeat or args.image
     args.parent = args.parent or LIVE/('apfs-resource-link/size' if args.complete else 'apfs-resource-initialize')
-    args.output = args.output or LIVE/('apfs-resource-complete' if args.complete else 'apfs-resource-link')
+    args.output = args.output or LIVE/('apfs-resource-image' if args.image else
+                                       'apfs-resource-complete' if args.complete else 'apfs-resource-link')
     run(args)
