@@ -59,9 +59,8 @@ int vm_monitor_regions_open(vm_monitor_regions *m,vm_monitor_read read,void *con
 
 /* Match the original sparse reader's one-region rule. In particular a
  * zero VA marks a physical-only row, not an alias at address zero. */
-int vm_monitor_region_read(void *opaque,uint64_t a,void *data,size_t n) {
-    vm_monitor_regions *m=opaque;
-    if (!m || !m->rows || m->status || !data || !n) return 0;
+int vm_monitor_region_location(vm_monitor_regions *m,uint64_t a,size_t n,uint64_t *pa) {
+    if (!m || !m->rows || m->status || !pa || !n) return 0;
     const vm_monitor_region *match=NULL;
     for (uint64_t i=0;i<m->count;i++) {
         const vm_monitor_region *r=&m->rows[i];
@@ -71,7 +70,15 @@ int vm_monitor_region_read(void *opaque,uint64_t a,void *data,size_t n) {
         match=r;
     }
     if (!match) return failure(m,VM_REGION_ABSENT,a,n);
-    if (!physical(m,match->physical+(a-match->virtual_base),data,n)) return 0;
+    *pa=match->physical+(a-match->virtual_base);
+    return 1;
+}
+
+int vm_monitor_region_read(void *opaque,uint64_t a,void *data,size_t n) {
+    vm_monitor_regions *m=opaque;
+    uint64_t pa;
+    if (!data || !vm_monitor_region_location(m,a,n,&pa)) return 0;
+    if (!physical(m,pa,data,n)) return 0;
     m->reads++;
     m->bytes+=n;
     return 1;

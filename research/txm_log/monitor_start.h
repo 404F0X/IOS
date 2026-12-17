@@ -2,6 +2,7 @@
 #define TXM_MONITOR_START_H
 #include "monitor_input.h"
 #include "model_bus.h"
+#include "records.h"
 #include "../vm_bootstrap/monitor_regions.h"
 
 typedef struct {
@@ -11,7 +12,8 @@ typedef struct {
 } txm_monitor_options;
 
 enum txm_monitor_stage {
-    TXM_MONITOR_REGIONS=1, TXM_MONITOR_INPUT, TXM_MONITOR_COLD, TXM_MONITOR_MODEL
+    TXM_MONITOR_REGIONS=1, TXM_MONITOR_INPUT, TXM_MONITOR_COLD, TXM_MONITOR_MODEL,
+    TXM_MONITOR_RECORD
 };
 typedef struct {
     txm_cold_input input;
@@ -30,4 +32,18 @@ typedef struct {
 int txm_monitor_start(const txm_monitor_options *,vm_monitor_read,void *,
                       unsigned char log[TXM_LOG_BYTES],unsigned char *table,
                       size_t table_capacity,txm_monitor_run *);
+
+typedef struct {
+    txm_record_call call;
+    uint64_t physical;
+    uint32_t kind, waiting_for_list;
+} txm_monitor_pending;
+
+/* The list lives in caller memory, separate from the monitor snapshot.
+ * Only its first word is needed. At 22890 the request is pending, and
+ * neither the external service nor a post-service store has executed. */
+int txm_monitor_start_list(const txm_monitor_options *,vm_monitor_read,void *,
+                           unsigned char log[TXM_LOG_BYTES],unsigned char *table,
+                           size_t table_capacity,txm_monitor_run *,
+                           txm_read_scalar caller,void *,txm_monitor_pending *);
 #endif

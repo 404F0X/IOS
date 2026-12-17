@@ -18,5 +18,6 @@ typedef struct {
 int vm_monitor_regions_open(vm_monitor_regions *,vm_monitor_read,void *,
                             uint64_t count_pa,uint64_t first_pa);
 void vm_monitor_regions_close(vm_monitor_regions *);
+int vm_monitor_region_location(vm_monitor_regions *,uint64_t,size_t,uint64_t *);
 int vm_monitor_region_read(void *,uint64_t,void *,size_t);
 #endif

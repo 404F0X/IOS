@@ -72,10 +72,7 @@ def prepare(case, actor):
                        SP=hex(frame["sp"]), actual_main=False)
 
 
-def reference(case, saved, fn, start, *, shared=False):
-    domain = cpu.prior.restore(case, saved, start)
-    rows, paths, events, errors = [], [], [], []
-
+def observed_actions(domain, events, errors):
     @Action
     def action(_, kind, pc, operand, output):
         try:
@@ -89,7 +86,13 @@ def reference(case, saved, fn, start, *, shared=False):
             errors.append((hex(pc), str(error)))
             return 0
 
-    bus = cpu.prior.data_bus(domain, rows, paths, errors, action)
+    return action
+
+
+def reference(case, saved, fn, start, *, shared=False):
+    domain = cpu.prior.restore(case, saved, start)
+    rows, paths, events, errors = [], [], [], []
+    bus = cpu.prior.data_bus(domain, rows, paths, errors, observed_actions(domain, events, errors))
     entry = cpu.prior.regions.state_from(saved["final_state"], State)
     result, final = (SharedResult() if shared else Result()), State()
     try:

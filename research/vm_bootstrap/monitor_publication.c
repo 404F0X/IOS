@@ -1,0 +1,136 @@
+#include "monitor_publication.h"
+#include <stdlib.h>
+#include <string.h>
+
+/* Newest store wins. The only external memory interface is a byte reader. */
+typedef struct saved_word {
+    struct saved_word *older;
+    uint64_t address;
+    unsigned width;
+    unsigned char data[8];
+} saved_word;
+
+struct vm_monitor_publication {
+    vm_monitor_read physical;
+    void *context;
+    saved_word *last;
+};
+
+typedef struct {
+    const vm_monitor_source *source;
+    vm_monitor_publication *view;
+    vm_monitor_regions memory;
+    vm_monitor_publish_result *result;
+} producer;
+
+void vm_monitor_publication_release(vm_monitor_publication *v) {
+    if (!v) return;
+    while (v->last) {
+        saved_word *s=v->last;
+        v->last=s->older;
+        free(s);
+    }
+    free(v);
+}
+
+int vm_monitor_published_read(void *opaque,uint64_t address,void *out,size_t n) {
+    vm_monitor_publication *v=opaque;
+    if (!v || !out || !n || n>UINT64_MAX-address) return 0;
+    unsigned char *p=out;
+    while (n) {
+        size_t span=n;
+        saved_word *s=v->last;
+        /* Older data can only be used up to the next newer interval.
+         * Never ask the source for a byte produced by a retired store. */
+        for (;s;s=s->older) {
+            if (address>=s->address) {
+                if (address-s->address<s->width) break;
+            } else if (s->address-address<span) {
+                span=(size_t)(s->address-address);
+            }
+        }
+        if (s) {
+            size_t offset=(size_t)(address-s->address);
+            if (s->width-offset<span) span=s->width-offset;
+            memcpy(p,s->data+offset,span);
+        } else if (!v->physical(v->context,address,p,span)) return 0;
+        address+=span;
+        p+=span;
+        n-=span;
+    }
+    return 1;
+}
+
+static int read_word(void *ctx,uint64_t pc,uint64_t va,unsigned n,uint64_t *value) {
+    producer *p=ctx;
+    uint64_t pa;
+    if (n>8 || !vm_monitor_region_location(&p->memory,va,n,&pa)) return 0;
+    *value=0;
+    if (!vm_monitor_published_read(p->view,pa,value,n)) {
+        p->memory.status=VM_REGION_PHYSICAL;
+        p->memory.missing=pa;
+        p->memory.width=n;
+        return 0;
+    }
+    if (p->source->observe) p->source->observe(p->source->context,0,pc,va,pa,n,*value);
+    return 1;
+}
+
+static int private_store(void *ctx,uint64_t pc,uint64_t va,unsigned n,uint64_t value) {
+    producer *p=ctx;
+    uint64_t pa;
+    if (n>8 || !vm_monitor_region_location(&p->memory,va,n,&pa)) return 0;
+    saved_word *s=malloc(sizeof *s);
+    if (!s) {
+        p->memory.status=VM_REGION_STORAGE;
+        return 0;
+    }
+    s->older=p->view->last;
+    s->address=pa;
+    s->width=n;
+    memcpy(s->data,&value,n);
+    p->view->last=s;
+    p->result->stores++;
+    p->result->stored_bytes+=n;
+    if (p->source->observe) p->source->observe(p->source->context,1,pc,va,pa,n,value);
+    return 1;
+}
+
+static int action(void *ctx,unsigned kind,uint64_t pc,uint64_t operand,uint64_t *value) {
+    producer *p=ctx;
+    return p->source->action && p->source->action(p->source->context,kind,pc,operand,value);
+}
+
+int vm_monitor_publish(const vm_monitor_source *s,const sptm_boot_allocate_state *entry,
+                       vm_monitor_publish_result *r,vm_monitor_publication **out) {
+    if (!out) return -1;
+    *out=NULL;
+    if (!s || !entry || !r || !s->physical) return -1;
+    *r=(vm_monitor_publish_result){.stage=1};
+    vm_monitor_publication *v=calloc(1,sizeof *v);
+    if (!v) {r->memory_status=VM_REGION_STORAGE;return -2;}
+    v->physical=s->physical;
+    v->context=s->context;
+    producer p={.source=s,.view=v,.result=r};
+    mapper_bus bus={.opaque=&p,.read=read_word,.write=private_store,.action=action};
+    int rc=vm_monitor_regions_open(&p.memory,vm_monitor_published_read,v,s->count_pa,s->rows_pa);
+    if (rc) goto done;
+    r->stage=2;
+    rc=vm_monitor_caller(&bus,s->base,entry,&r->args,&r->handoff);
+    if (rc || r->args.stop!=s->base+0x76024) goto done;
+    r->stage=3;
+    rc=vm_sptm_shared_export_state_at_reference(&bus,s->base,r->args.stop,&r->handoff,
+                                                8,&r->shared,&r->exit);
+    if (rc || r->shared.stop!=s->base+0x760f0) goto done;
+    r->stage=4;
+    r->address=s->base+0xa5018;
+    *out=v;
+done:
+    r->regions=p.memory.count;
+    r->memory_status=p.memory.status;
+    r->missing=p.memory.missing;
+    r->width=p.memory.width;
+    vm_monitor_regions_close(&p.memory);
+    if (!*out) vm_monitor_publication_release(v);
+    return rc ? rc : (*out ? 0 : -3);
+}

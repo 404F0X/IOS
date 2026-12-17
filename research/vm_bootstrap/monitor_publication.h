@@ -1,0 +1,33 @@
+#ifndef VM_MONITOR_PUBLICATION_H
+#define VM_MONITOR_PUBLICATION_H
+#include "monitor_caller.h"
+#include "monitor_regions.h"
+#include "sptm_shared_export_relocated.h"
+
+typedef struct vm_monitor_publication vm_monitor_publication;
+typedef void (*vm_monitor_observe)(void *,unsigned write,uint64_t pc,uint64_t va,
+                                   uint64_t pa,unsigned width,uint64_t value);
+typedef struct {
+    uint64_t base,count_pa,rows_pa;
+    vm_monitor_read physical;
+    mapper_action_fn action;
+    vm_monitor_observe observe;
+    void *context;
+} vm_monitor_source;
+
+typedef struct {
+    monitor_image_args_result args;
+    sptm_shared_export_result shared;
+    sptm_boot_allocate_state handoff,exit;
+    uint64_t address,regions,stores,stored_bytes,missing,width;
+    unsigned stage,memory_status;
+} vm_monitor_publish_result;
+
+/* Run the ordinary 75E3C and 76024 fragments on a private sparse copy.
+ * The physical reader and its context must remain valid until release.
+ * An incomplete fragment reports its dependency and publishes no view. */
+int vm_monitor_publish(const vm_monitor_source *,const sptm_boot_allocate_state *,
+                       vm_monitor_publish_result *,vm_monitor_publication **);
+int vm_monitor_published_read(void *,uint64_t,void *,size_t);
+void vm_monitor_publication_release(vm_monitor_publication *);
+#endif

@@ -199,6 +199,36 @@ python -B research/txm_log/monitor_firmware_check.py
 python -B research/vm_bootstrap/monitor_platform_clock_check.py
 ```
 
+### Fresh SPTM publication and the first TXM list item
+
+[`vm_monitor_publish`](../vm_bootstrap/monitor_publication.h) starts at the
+saved current-CPU ABI at `75e3c`. The C producer builds its arguments and
+shared configuration on a private list of physical stores. Later reads
+prefer the most recent covering store, including partially overlapping
+writes. The source accepts reads only. Release the returned view with
+`vm_monitor_publication_release` after the consumers finish.
+
+The two fragments up to `760f0` reproduce the 587 ordered accesses from
+2,704 original instructions. Their 95 stores transfer 701 bytes in total.
+The external architecture provider handles 80 actions. The timer read
+and the route into this ABI are outside the run. The original execution
+records are opened only after C has produced and consumed the view.
+
+The slot reader and TXM use `vm_monitor_published_read` directly. Ten
+preallocated slots coexist with a caller-selected list length of zero,
+one or ten. [The list API](monitor_start.h) reads the first word on a
+separate caller bus. If missing, `waiting_for_list` is set at `20808`.
+With a word available, four region reads resolve the first record. Both
+nonempty examples match 113 original instructions up to the pending
+16 KiB request at `22890`. The caller records and table are untouched.
+The independent post-service fragment described above remains separate.
+
+```sh
+python -B research/vm_bootstrap/monitor_physical_slots_check.py
+python -B research/txm_log/monitor_records_check.py
+python -B research/txm_log/monitor_publication_check.py
+```
+
 ### Device model
 
 `monitor_tree_check.py` reads an entire 1,888-byte analysis tree within

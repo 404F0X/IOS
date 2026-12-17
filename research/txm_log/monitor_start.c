@@ -13,8 +13,16 @@ static int diagnostic(void *ctx,uint32_t pc,uint64_t address,unsigned width,uint
 int txm_monitor_start(const txm_monitor_options *o,vm_monitor_read physical,void *ctx,
                       unsigned char log[TXM_LOG_BYTES],unsigned char *table,
                       size_t room,txm_monitor_run *r) {
+    return txm_monitor_start_list(o,physical,ctx,log,table,room,r,NULL,NULL,NULL);
+}
+
+int txm_monitor_start_list(const txm_monitor_options *o,vm_monitor_read physical,void *ctx,
+                           unsigned char log[TXM_LOG_BYTES],unsigned char *table,
+                           size_t room,txm_monitor_run *r,txm_read_scalar caller,
+                           void *caller_ctx,txm_monitor_pending *pending) {
     if (!o || !physical || !log || !table || !r) return -1;
     *r=(txm_monitor_run){.stage=TXM_MONITOR_REGIONS};
+    if (pending) *pending=(txm_monitor_pending){0};
     vm_monitor_regions memory;
     int rc=vm_monitor_regions_open(&memory,physical,ctx,o->count_pa,o->rows_pa);
     if (rc) goto done;
@@ -27,6 +35,17 @@ int txm_monitor_start(const txm_monitor_options *o,vm_monitor_read physical,void
     if (rc) goto done;
     r->stage=TXM_MONITOR_COLD;
     rc=txm_cold_start(&r->cold,&r->input,word,&memory,log,table,room);
+    if (!rc && r->cold.stop==0x20808 && pending) {
+        r->stage=TXM_MONITOR_RECORD;
+        if (!caller || txm_record_request(&r->cold,&r->input,0,caller,caller_ctx,&pending->call)) {
+            pending->waiting_for_list=1;
+            goto done;
+        }
+        if (r->cold.stop!=0x2084c) goto done;
+        rc=txm_record_location(&r->cold,&pending->call,word,&memory,&pending->physical);
+        if (!rc) pending->kind=0x23;
+        goto done;
+    }
     if (rc || r->cold.stop!=0x20894) goto done;
     /* The TXM text header occupies the page after the image base. The
      * catalog identity and the named TXM-ro placement were checked above. */

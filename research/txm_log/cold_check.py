@@ -30,6 +30,8 @@ class Cold(C.Structure):
 
 def build(tmp,extra_units=()):
     so=Path(tmp)/'cold.so'
+    if 'monitor_start.c' in extra_units and 'records.c' not in extra_units:
+        extra_units=(*extra_units,'records.c')
     if 'boot_input.c' in extra_units:
         for source in ('command.c','../vm_bootstrap/monitor_image_catalog.c'):
             if source not in extra_units:
