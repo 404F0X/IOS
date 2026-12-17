@@ -15,6 +15,7 @@ from apfs_name_select_check import INODE, SOURCE, THREAD, ctor, load, memory, pu
 SP = reclaim.SP-0xf0
 INFO = B+0x19600000
 CASES = ('inherited','flags-0','flags-100','flags-8','flags-1','unlink')
+MEDIA = ('blocksize-512','blocksize-4096')
 SPANS = [
     (0xa79c3a8,0xa79c450),(0x802dc10,0x802dcbc),(0x802e900,0x802e934),
     (0x802e72c,0x802e8ac),(0x80319f8,0x8031a58),(0x8031ab4,0x8031ac0),
@@ -29,7 +30,7 @@ STACK = tuple(B+pc for pc in (0xa7468d8,0xa7468e0,0xa746a88,0xa746ce4,0xa746cf0,
                                0xa746e28,0xa746e4c,0xa79c180,0xa79c184,0xa79c188))
 
 
-def resume(parent,actor,name):
+def resume(parent,actor,name,geometry=None):
     c = load(parent/f'{actor}-input.json.gz')
     row = load(parent/f'{actor}.json.gz')
     assert row['stop']==reclaim.END and row['status']==4
@@ -52,8 +53,15 @@ def resume(parent,actor,name):
         x[25],x[29] = value(m,SP+0x68),SP+0xe0
     assert c['registers'][0]==node==INODE and c['registers'][30]==B+0xa746698
     assert value(m,volume+0x138)==value(m,volume+0xc0)==0
-    if name=='image':
+    if name=='image' or name in MEDIA:
         handoff.attach(c,actor)
+        if name in MEDIA:
+            from apfs_device_geometry_check import attach
+            slot = value(m,value(m,volume+0x380))
+            vnode = value(m,slot)
+            bits = attach(c,geometry,slot,vnode,actor,name)
+            c['backing_query'] = dict(actor=actor,sample=name,slot=slot,vnode=vnode,
+                                      address=slot+0x4f4,value=bits)
     elif name!='inherited':
         flags = 8 if name=='unlink' else int(name.split('-')[1],16)
         ctor.add(c,INFO+0x108,8)
@@ -71,7 +79,7 @@ def resume(parent,actor,name):
 
 
 def one(args,lib,words,name):
-    cases = {a:resume(args.parent,a,name) for a in ACTORS}
+    cases = {a:resume(args.parent,a,name,getattr(args,'geometry',None)) for a in ACTORS}
     before = memory(cases['target']['blocks'])
     volume = cases['target']['registers'][22]
     slot = value(before,value(before,volume+0x380))
@@ -87,17 +95,24 @@ def one(args,lib,words,name):
         'flags-1':(B+0xa746ce0,(slot+0x4f4,4)),
         'flags-8':(B+0xa746ce0,(slot+0x4f4,4)),
         'image':(B+0xa746ce0,(slot+0x4f4,4)),
-        'unlink':(miss.FREE,None)}[name]
+        'unlink':(miss.FREE,None)}['unlink' if name in MEDIA else name]
     pair,m = outer.stage(args.output,name,cases,words,lib,source.lookup_reference,end,
                          private_end=reclaim.SP,retired_stack=(reclaim.SP,ctor.STACK+0x4000),
                          missing=missing,pending=missing is None,stack_pcs=STACK)
-    if name=='image':
+    if name=='image' or name in MEDIA:
         handoff.check_reads(pair,cases)
+    if name in MEDIA:
+        for actor,row in pair.items():
+            query = cases[actor]['backing_query']
+            reads = [(a,n,int.from_bytes(bytes.fromhex(d),'little'))
+                     for op,pc,a,n,d in row['accesses'] if op=='r' and pc==B+0xa746ce0]
+            assert reads==[(query['address'],4,query['value'])],(actor,reads,query)
+            assert query['value']==int(name.split('-')[1])
     assert value(m,head)==stream and value(m,stream+0x18)==head
     assert value(m,INODE+0x20)==SOURCE and value(m,SOURCE+0xe0)==INODE
     assert value(m,INODE+0x2c,4)==2 and value(m,fsync.LOCK+8,4)&0xffff==1
     assert value(m,value(m,stream+0x30))==0
-    if name=='unlink':
+    if name=='unlink' or name in MEDIA:
         assert value(m,stream+0x10)==value(m,INODE+0x18)==value(m,INODE+0x30)==0
         assert value(m,gate)==0xdeadbeefdeadbeec
         assert pair['C']['result']['pending']['arguments'][:2]==[miss.FREE_VIEW,gate]
@@ -122,5 +137,6 @@ if __name__=='__main__':
     p.add_argument('--kernel',type=Path,default=select.KERNEL)
     p.add_argument('--parent',type=Path,default=LIVE/'apfs-reclaim/ordinary')
     p.add_argument('--output',type=Path,default=LIVE/'apfs-reclaim-unlink')
-    p.add_argument('--cases',nargs='+',choices=CASES+('image',),default=CASES)
+    p.add_argument('--geometry',type=Path,default=LIVE/'apfs-device-geometry')
+    p.add_argument('--cases',nargs='+',choices=CASES+('image',)+MEDIA,default=CASES)
     run(p.parse_args())

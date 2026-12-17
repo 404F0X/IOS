@@ -3,6 +3,45 @@
 Target UUID `fa924a54-3f38-3e38-9ffc-b8eb6fcc9f34`, image base
 `B=fffffff017000000`.
 
+## Cold log initialization and SPTM image input
+
+`start.c` covers the serial path from TXM offset `207b0` through `207f0`.
+The caller supplies a boot object, a backing mapping and two service responses.
+The initializer reads the arena at +0x30, requests two 16 KiB pages, clears
+the resolved range and advances the arena independently of the returned VA.
+It publishes all three descriptor words and the first log record. Feature
+bits can add the DIT message before the device-tree range and bootargs
+publishers. The C formatter covers these fixed messages. Unicorn executes
+the original formatter, zeroing routine and atomics. Service entries
+`215fc` and `21620` remain explicit boundaries.
+
+`start_check.py` compares 13 cases, including counter wrap, distinct arena
+and log addresses, duplicate publication, range errors and service failure.
+It compares every byte of log storage, descriptor fields, counters, the
+diagnostic argument or normal return boundary and page request addresses.
+Cold input uses the 299,284-byte j717ap file. The earlier logger tests below
+still exercise their own preinitialized inputs.
+
+`../vm_bootstrap/monitor_log_handoff_check.py` instead starts from each
+saved SPTM phase at `sptm-entry-slot-tables/regions`. The read-only catalog
+consumes the DEBG writes and 11 region rows directly. It checks both image
+identities against the AP catalog and reads the BootKC magic. TXM instructions
+and data come from the actor's loader backing with its saved RAM overlays.
+Both relocated executions retire 6,790 instructions and emit two messages.
+The source BootArgs object provides a 311,296-byte DT reservation with
+3,664 known bytes. This test supplies only the range to the TXM call frame
+and leaves the DT unmapped. Any attempt to read its contents stops execution.
+The entry frame and external memory services still separate the two CPUs'
+execution. The physical SPTM checkpoint and AP projection remain independent.
+
+From the repository root in the analysis WSL environment, use
+
+```sh
+python -B research/vm_bootstrap/monitor_image_catalog_check.py
+python -B research/txm_log/start_check.py
+python -B research/vm_bootstrap/monitor_log_handoff_check.py
+```
+
 `build.py` adds 1189 target instructions: the complete logger
 `1cd24..1ce98`, formatter `23b30..24060`, formatting helpers and wrappers
 `241cc..248e0`, bounded string/fill/copy dependencies, and two upstream

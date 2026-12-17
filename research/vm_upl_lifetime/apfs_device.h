@@ -12,8 +12,7 @@ int apfs_device_dispatch_reference(const mapper_bus *,mapper_word x[31],mapper_w
 /* Caller side of the same specfs dispatch, after the driver has returned. */
 int apfs_device_dispatch_return(const mapper_bus *,mapper_word x[31],mapper_word *sp,
     const upl_context_free_cpu *,apfs_query_result *);
-int apfs_device_media_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
-    const upl_context_free_cpu *,apfs_query_result *);
+/* Inline APFS initialization through the two logical block size stores. */
 int apfs_device_geometry_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
     const upl_context_free_cpu *,apfs_query_result *);
 #endif

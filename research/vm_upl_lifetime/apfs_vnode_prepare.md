@@ -1179,3 +1179,23 @@ python -B "$V/apfs_volume_sync_check.py"
 python -B "$V/apfs_resource_link_check.py" --image
 python -B "$V/apfs_reclaim_unlink_check.py" --cases image --output "$R/apfs-reclaim-image"
 ```
+
+### 设备块大小与回收
+
+默认回调在普通块设备上创建 VFS 上下文，经 VNOP_IOCTL 和 spec_ioctl
+读 IOMedia 的活动 minor 表项，释放上下文，向设备 +0x4f4、+0x4f0
+写入逻辑块大小。512、4096 是两个软件媒体输入，各执行 514 条原指令。
+非活动表项返回 9，330 条后停在 APFS 日志入口，回退值尚未发布。
+
+两种新回收样本都沿用实际系统 APSB。每侧用自己的发布记录核对设备、
+vnode 和写入指令，再把两个字段带入各自的回收现场。A746CE0 读到
+对应值，空文件跳过数据流阈值比较，各执行 593 条至锁对象释放入口。
+媒体注册表仍是外部输入，实际设备的块大小待定。
+
+```sh
+python -B "$V/apfs_device_context_check.py"
+python -B "$V/apfs_device_dispatch_check.py"
+python -B "$V/apfs_device_geometry_check.py"
+python -B "$V/apfs_reclaim_unlink_check.py" --cases blocksize-512 blocksize-4096 \
+  --output "$R/apfs-device-geometry/reclaim"
+```
