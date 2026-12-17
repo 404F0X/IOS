@@ -104,7 +104,7 @@ def resource_args(args):
                       source_map=args.source_map,ops=args.ops)
 
 
-def create_resource(args,*,destination=None):
+def create_resource(args,*,destination=None,caller=None):
     q = resource_args(args)
     if destination is not None:
         q.output = destination
@@ -131,7 +131,7 @@ def create_resource(args,*,destination=None):
                  vid=value(m,VP+0x74,4),drop_policy=value(m,shared.hit.DROP_POLICY,4)))
     k = KC(args.kernel)
     shared.construct(q,k,cases=cases)
-    shared.finish(q,k,inner=args.output/'name/inner-call')
+    shared.finish(q,k,inner=args.output/'name/inner-call',caller=caller)
 
 
 def run(args):

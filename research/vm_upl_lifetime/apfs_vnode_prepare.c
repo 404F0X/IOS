@@ -385,6 +385,7 @@ static void outer_source(H *h,U entry){
     if(entry==K(a708cd4)){
         U mount=rd(h,K(81d0fb4),x[0]+0xd8,8);
         U volume=rd(h,K(81cff50),mount+0x8f8,8);
+        x[25]=volume;
         if(!cached_inode(h,0,volume,x[24],sp+0x30) &&
            !cached_inode(h,1,volume,x[24],sp+0x30)){
             U data=rd(h,K(81d10b4),x[24]+0xe0,8);
@@ -426,6 +427,122 @@ static void restore_frame(H *h,U pc,U base,U x[31]){
         x[r]=rd(h,pc+4*i,address,8);
         x[r-1]=rd(h,pc+4*i,address+8,8);
     }
+}
+
+/* Both inode probes spill into the future lookup frame. Restore these
+ * pairs before the A708C8C prologue reuses the same stack addresses. */
+static unsigned resource_probe(H *h,U x[31],U sp,unsigned second){
+    U save=second?K(a73870c):K(a738678);
+    U restore=second?K(a738748):K(a7386b4);
+    pair(h,save,sp-0x30,x[22],x[21]);
+    pair(h,save+4,sp-0x20,x[20],x[19]);
+    pair(h,save+8,sp-0x10,x[29],second?K(a709a7c):K(a709a68));
+    unsigned found=cached_inode(h,second,x[21],x[26],sp+0x18);
+    x[29]=rd(h,restore,sp-0x10,8);
+    x[30]=rd(h,restore,sp-8,8);
+    x[20]=rd(h,restore+4,sp-0x20,8);
+    x[19]=rd(h,restore+4,sp-0x18,8);
+    x[22]=rd(h,restore+8,sp-0x30,8);
+    x[21]=rd(h,restore+8,sp-0x28,8);
+    return found;
+}
+
+/* A758170 obtains the source vnode and the image-resident ResourceFork
+ * name. A709A0C resolves the source a first time before the inner lookup. */
+static void resource_call(H *h,U x[31],U *sp){
+    U slot=*sp+0x20;
+    wr(h,K(a758170),slot,8,0);
+    U vnode=rd(h,K(a758174),x[19]+0x20,8);
+    *sp-=0x70;
+    for(unsigned i=0;i<4;i++){
+        unsigned reg=26-2*i;
+        pair(h,K(a709a14)+4*i,*sp+0x20+16*i,x[reg],x[reg-1]);
+    }
+    pair(h,K(a709a24),*sp+0x60,x[29],K(a758194));
+    x[29]=*sp+0x60;
+    wr(h,K(a709a2c),*sp+0x18,8,0);
+    if(!slot)boundary(h,K(a709c00));
+    U mount=rd(h,K(81d0fb4),vnode+0xd8,8);
+    U volume=rd(h,K(81cff50),mount+0x8f8,8);
+    if(!volume)boundary(h,K(a709c18));
+    x[19]=slot;
+    x[21]=volume;
+    x[22]=x[23]=x[24]=0;
+    x[25]=K(799ba38);
+    x[26]=vnode;
+    U node;
+    if(resource_probe(h,x,*sp,0) || resource_probe(h,x,*sp,1))
+        node=rd(h,K(a709a80),*sp+0x18,8);
+    else
+        node=rd(h,K(81d10b4),vnode+0xe0,8);
+    if(!node)boundary(h,K(a709b0c));
+    x[0]=x[26];
+    x[1]=x[25];
+    x[2]=x[19];
+    x[3]=x[4]=x[5]=0;
+    x[20]=node;
+    x[30]=K(a709aa4);
+    h->r->source_inode=node;
+    h->r->stop=K(a708c8c);
+}
+
+static void resource_return(H *h,U x[31],U *sp){
+    if(!(uint32_t)x[0]){
+        if(rd(h,K(a709aac),x[19],8)){
+            U parent=rd(h,K(a7cc3cc),x[21]+0x138,8);
+            U info=rd(h,K(a7cc3d8),(parent?parent:x[21])+0xc0,8);
+            U kind=rd(h,K(a7cc3dc),info+0x108,8)&0x109;
+            if(kind==0x100 && !(rd(h,K(a709ac4),x[20]+0x98,4)&0x1000001))
+                boundary(h,K(a709b24));
+        }
+        x[0]=0;
+    }
+    x[29]=rd(h,K(a709ae0),*sp+0x60,8);
+    x[30]=rd(h,K(a709ae0),*sp+0x68,8);
+    for(unsigned i=0;i<4;i++){
+        unsigned reg=20+2*i;
+        U addr=*sp+0x50-16*i;
+        x[reg]=rd(h,K(a709ae4)+4*i,addr,8);
+        x[reg-1]=rd(h,K(a709ae4)+4*i,addr+8,8);
+    }
+    *sp+=0x70;
+    h->r->value=x[0];
+    h->r->stop=x[30];
+    h->r->returned=1;
+}
+
+int apfs_resource_call_reference(const mapper_bus *bus,U entry,U x[31],U *sp,
+                                 unsigned profile,apfs_vnode_prepare_result *r){
+    if(!r)return 4;
+    memset(r,0,sizeof(*r));
+    H h={.b=bus,.r=r,.profile=profile};
+    if(setjmp(h.j))return (int)r->status;
+    if(!x || !sp)boundary(&h,entry);
+    if(profile!=7)stop(&h,3,entry,profile,0);
+    if(entry==K(a758170))resource_call(&h,x,sp);
+    else if(entry==K(a708c8c)){
+        h.sp=*sp;
+        memcpy(h.x,x,sizeof(h.x));
+        outer_start(&h);
+        h.sp-=0xa0;
+        h.x[19]=x[2];
+        h.x[20]=x[5];
+        h.x[21]=x[3];
+        h.x[23]=x[1];
+        h.x[24]=x[0];
+        h.x[29]=h.sp+0x90;
+        outer_source(&h,K(a708cd4));
+        h.x[26]=r->value;
+        if(r->stop==K(a708d90)){
+            h.x[22]=r->source_inode;
+            h.x[28]=h.sp+0x27;
+        }
+        memcpy(x,h.x,sizeof(h.x));
+        *sp=h.sp;
+    }
+    else if(entry==K(a709aa4))resource_return(&h,x,sp);
+    else boundary(&h,entry);
+    return 0;
 }
 
 int apfs_vnode_return_reference(const mapper_bus *bus,U entry,U x[31],U *sp,

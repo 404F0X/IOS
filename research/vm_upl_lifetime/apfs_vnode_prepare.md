@@ -970,3 +970,31 @@ python -B research/vm_upl_lifetime/apfs_vnode_recycle_check.py
 python -B research/vm_upl_lifetime/apfs_recycled_fsnode_check.py
 python -B research/vm_upl_lifetime/apfs_dead_vnode_check.py
 ```
+
+### APFS 资源叉调用帧与空节点再取
+
+从已挂载的普通文件进入 A758170，X19 取自该 vnode 的 v_data。A758174 读回
+fsnode+0x20 的 vnode，A758178 取内核字面量 799BA38，A758180 以调用方
+SP+0x20 为输出。A709A0C 的两次 inode 查询使用下一层栈帧将覆盖的 48 字节。
+连续执行保留这两组保存与恢复。A708CC0 将名称指针保存至 X23，strlen 从
+799BA30 对齐读取，名称连同终止字节共 23 字节。输出槽在本次回放为 9603F30。
+
+| 输入与入口 | 目标执行与 C 的共同结果 |
+| --- | --- |
+| 已有命名流 | A708F4C 命中后取得一份 I/O 引用，输出为原命名流 vnode。 |
+| 同一挂载，显式归还第二个空 vnode | A708DF4 从 dead_list 再取该节点，VID 保持 1041。建立 type 4 名称字段后再次查桶，到 A7090B4。 |
+| 分段续接查树、解码、挂载与返回 | 源 inode 和资源叉共用对象号 0x12345。命名流 vnode 与 fsnode 双向绑定，UBC 大小 65539，挂载计数 2，APFS 记账 10264。 |
+| 从刚发布的结果再次进入 | 881 条指令后回到 A758194，iocount 从 1 增至 2，沿用原 UBC，未再申请 vnode。 |
+| 普通 inode 内部标志 0x8000 | 225 条指令后返回 ENOATTR（93），输出槽清零，跳过查桶。 |
+
+`apfs_resource_lookup_reference` 单次执行命中、ENOATTR 或未命中到 A708DF4。
+`apfs_resource_name_reference` 在同一总线上继续未命中路径。连续执行 2335 条
+指令到 A7090B4，核对 X0、X19–X30、SP、保存区、两个对象、名称与记账。
+从 A7090B4 至完整挂载目前按函数分段执行。运行入口为
+`python -B research/vm_upl_lifetime/apfs_resource_caller_check.py`。
+
+本组使用已对齐的 21G93 内核和混合根叶软件现场，显式给定 A758170 入口、
+初始空节点归还、分配库存及上下文。更早的 A758054 需要卷的 +0x1EF0 和
++0x1F00，当前现场均为零。原始返回在 A7CC3DC 读取地址 0x108 时缺 8 字节，
+显式提供卷头字段 8 后返回 A758194。该路径保留普通源文件，复用第二个空节点。
+上一节压力样本中已脱离挂载的普通文件仍缺上层创建请求。

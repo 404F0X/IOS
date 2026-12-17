@@ -92,8 +92,10 @@ def unwind(args,words):
     lib.apfs_vnode_return_reference.argtypes = [
         C.POINTER(Bus),U,C.POINTER(U),C.POINTER(U),C.c_uint,C.POINTER(prepare.Result)]
     cases = {a:resume(out/'cleanup',a,release.END,INNER) for a in ACTORS}
+    slot = cases['C'].get('resource_output',output.OUTPUT)
+    outer_return = load(args.outer/'C-input.json.gz')['registers'][30]
     for name,end,sp,caller in [('inner',INNER_RETURN,ctor.SP,args.inner),
-                               ('outer',ctor.END,ctor.SP+0xa0,args.outer)]:
+                               ('outer',outer_return,ctor.SP+0xa0,args.outer)]:
         pair,m = stage(out,name,cases,words,lib,returns.reference,end)
         for a,c in cases.items():
             expected = load(caller/f'{a}-input.json.gz')['registers']
@@ -104,7 +106,7 @@ def unwind(args,words):
             c.update(entry=end,registers=frame['x'],sp=sp,blocks=pair[a]['blocks'])
             if a=='target':
                 c.update(initial_q=frame['q'],initial_nzcv=frame['nzcv']<<28)
-        assert value(m,output.OUTPUT)==VP and value(m,VP+0xe0)==NODE and value(m,NODE+0x20)==VP
+        assert value(m,slot)==VP and value(m,VP+0xe0)==NODE and value(m,NODE+0x20)==VP
         assert value(m,value(m,VP+0x78)+0x20)==value(m,NODE+0xe0)==value(m,NODE+0xf8)==65539
     save(out/'checks.json',dict(errno=0,sp=hex(sp),return_pc=hex(end),vnode=hex(VP),
          restored='X19-X30 from both original frames',record_charge=95,record_slot=96,

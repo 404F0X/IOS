@@ -249,7 +249,7 @@ def run(args):
             r = args_in[a]['result']
             x[:5] = [r['params'],4,2,x[23],x[27]]
             x[22],x[28],x[30] = r['source_inode'],SP+0x27,B+0xa708f28
-        assert x[:5]==[TABLE,4,2,outer.NAME,23]
+        assert x[:5]==[TABLE,4,2,c.get('resource_name',outer.NAME),23]
     appended,cells = stage('name-append',B+0xa708f28,xf,fields.reference)
     assert [value(cells,TABLE+i,2) for i in (0,2,4,6)]==[1,4,24,24]
     assert value(cells,NAME_DESC,4)==0x00170204
@@ -275,7 +275,8 @@ def run(args):
     call,cells = stage('inner-call',B+0xa7090b4)
     x = call['target']['frame']['x']
     assert [x[i] for i in (19,20,22,23,25,27,28)]==[
-        cases['C']['id_input'],outer.VOLUME,SP+0x38,output.OUTPUT,prepare.SOURCE,SP+0x28,SP+0x27]
+        cases['C']['id_input'],outer.VOLUME,SP+0x38,cases['C'].get('resource_output',output.OUTPUT),
+        prepare.SOURCE,SP+0x28,SP+0x27]
     assert call['C']['result']['value']==x[23]
     assert value(cells,SP+0x28)==ctor.NODE and value(cells,SP+0x38)==VP
     save(out/'checks.json',dict(name_length=23,stored_bytes=24,account=value(cells,ACCOUNT),

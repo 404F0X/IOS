@@ -45,4 +45,18 @@ int apfs_vnode_prepare_reference(const mapper_bus*,mapper_word entry,
  * and SP are in/out; the remaining caller-saved registers are unspecified. */
 int apfs_vnode_return_reference(const mapper_bus*,mapper_word entry,
  mapper_word registers[31],mapper_word *sp,unsigned profile,apfs_vnode_prepare_result*);
+/* A758170: X19 points to the source fsnode. Produces X0..5, X19..30
+ * and SP at A708C8C. A708C8C resolves the inode and lookup key.
+ * A709AA4 consumes the lookup return, restores
+ * the wrapper frame and returns to A758194 on ordinary volumes. */
+int apfs_resource_call_reference(const mapper_bus*,mapper_word entry,
+ mapper_word registers[31],mapper_word *sp,unsigned profile,apfs_vnode_prepare_result*);
+/* One A758170 call through the cache lookup. A miss leaves the caller
+ * at A708DF4. A hit or ENOATTR unwinds both frames back to A758194. */
+int apfs_resource_lookup_reference(const mapper_bus*,mapper_word registers[31],
+ mapper_word *sp,unsigned profile,apfs_vnode_prepare_result*);
+/* Extend the miss through vnode and fsnode allocation, name construction
+ * and the second lookup. On A7090B4, X0 and X19..30 form the inner ABI. */
+int apfs_resource_name_reference(const mapper_bus*,mapper_word registers[31],
+ mapper_word *sp,unsigned profile,apfs_vnode_prepare_result*);
 #endif

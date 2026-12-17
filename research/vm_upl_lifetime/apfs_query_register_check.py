@@ -43,7 +43,7 @@ def bucket(args,k,a):
         x[8] = x[0]
         x[19:22] = [x[28],value(memory(c['blocks']),INNER+0x80),x[20]]
         x[24],x[29],x[30] = GLOBAL,INNER-0x10,publish.RETURN
-    assert x[8]==13 and x[19:22]==[NODE,prepare.NAME,prepare.VOLUME]
+    assert x[8]==13 and x[19:22]==[NODE,c.get('resource_name',prepare.NAME),prepare.VOLUME]
     if c.get('shared_source'):
         cells = memory(c['blocks'])
         assert VIEW+0x28 in cells
@@ -142,12 +142,13 @@ def output_reference(lib,c):
 def handoff(args,words,lib):
     out = args.output
     cases = {a:resume(out/'finish',a,publish.END,INNER) for a in ACTORS}
+    slot = cases['C'].get('resource_output',output.OUTPUT)
     for c in cases.values():
         x,m = c['registers'],memory(c['blocks'])
         assert x[22]==0 and x[25:29]==[INODE,VP,data.RECORD,NODE]
         temporary = value(m,INNER+0x40)
-        assert value(m,temporary)==NODE and value(m,INNER+0x68)==output.OUTPUT
-        assert value(m,output.OUTPUT)==0
+        assert value(m,temporary)==NODE and value(m,INNER+0x68)==slot
+        assert value(m,slot)==0
         vnode = value(m,INNER+0x58)
         assert value(m,vnode+0xe0)==INODE
         if c.get('source_link_origin') or c.get('shared_source'):
@@ -158,32 +159,33 @@ def handoff(args,words,lib):
             c.update(source_backlink_from_caller=True)
     pair,m = stage(out,'output',cases,words,lib,output_reference,OUTPUT)
     assert pair['target']['frame']['x'][19]==pair['C']['result']['value']==NODE
-    assert value(m,temporary)==0 and value(m,output.OUTPUT)==VP and value(m,source.DEPTH,4)==1
+    assert value(m,temporary)==0 and value(m,slot)==VP and value(m,source.DEPTH,4)==1
 
 
 def release(args,k,words,lib):
     out = args.output
     cases = {a:resume(out/'output',a,OUTPUT,INNER) for a in ACTORS}
+    slot = cases['C'].get('resource_output',output.OUTPUT)
     extras = source.trace_inputs(k)
     for a,c in cases.items():
         m,x = memory(c['blocks']),c['registers']
         if a=='C':
             x[19],x[24],x[26] = x[0],x[27],value(m,INNER+0x68)
-        assert x[19]==NODE and x[21:27]==[0,0,0,data.RECORD,INODE,output.OUTPUT]
+        assert x[19]==NODE and x[21:27]==[0,0,0,data.RECORD,INODE,slot]
         assert all(b['address'] not in m for b in extras)
         c['blocks'].extend(extras)
     count = value(m,INODE+0x144,4)
     _,m = stage(out,'release',cases,words,lib,source.reference,CLEANUP)
     assert value(m,INODE+0x144,4)==count+1 and value(m,source.DEPTH,4)==0
     assert value(m,source.LOCK+8)==value(m,NODE+0xa8)==0x420000
-    assert value(m,output.OUTPUT)==VP and value(m,VP+0xe0)==NODE
+    assert value(m,slot)==VP and value(m,VP+0xe0)==NODE
     if cases['C'].get('shared_source'):
         check_source_chain(m,NODE+0x10)
         assert value(m,NODE+0x10)==INODE
         assert value(m,NODE+0x30)==gate_address(cases['C'])
         assert value(m,gate_address(cases['C']))==0
     save(out/'checks.json',dict(stop=hex(CLEANUP),bucket=13,flags=[10,8],gate_bytes=value(m,STATS),
-         output=hex(value(m,output.OUTPUT)),charged=value(m,data.ACCOUNT),thread_locks=0,
+         output=hex(value(m,slot)),charged=value(m,data.ACCOUNT),thread_locks=0,
          source_backlink_from_caller=cases['C'].get('source_backlink_from_caller',False),
          shared_source=bool(cases['C'].get('shared_source')),gate=hex(gate_address(cases['C'])),
          native_zone_inventory=False))

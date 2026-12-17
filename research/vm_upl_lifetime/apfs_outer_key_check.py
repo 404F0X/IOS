@@ -175,7 +175,8 @@ def run(args):
         request,cells = stage('query-request',0xa79e6dc,stack=(0xa79e694,))
     else:
         request,cells = stage('query-request',0x8026c88,0x7f70f78,4,(0xa79e694,))
-    assert value(cells,INNER+0xa0)==VP and value(cells,INNER+0x68)==OUTPUT
+    assert value(cells,INNER+0xa0)==VP
+    assert value(cells,INNER+0x68)==cases['C'].get('resource_output',OUTPUT)
     assert value(cells,INNER+0x70)==INODE+0xa0
     assert value(cells,INNER+0x78)==cases['C'].get('reused_scratch',SCRATCH)
     assert value(cells,INODE+0xac,4)==value(cells,THREAD+0x4a0,4)==0x1234

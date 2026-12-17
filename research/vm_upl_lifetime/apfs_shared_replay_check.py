@@ -194,12 +194,15 @@ def ordinary_hit(args,k):
          empty=cases['C']['stock_vnode']['origin'],native_allocations=False))
 
 
-def finish(args,k,*,inner=LIVE/'apfs-outer-name/inner-call'):
+def finish(args,k,*,inner=LIVE/'apfs-outer-name/inner-call',caller=None):
     root = args.output
     stock.replay(args,'mount','vnode')
     stock.replay(args,'cache','mount/queue')
     stock.replay(args,'stream','cache','--mount',str(root/'mount/queue'),'--vnode',str(root))
     stock.replay(args,'register','stream/size')
+    if caller is not None:
+        stock.replay(args,'unwind','register/release','--inner',str(inner),'--outer',str(caller))
+        return
     stock.replay(args,'unwind','register/release','--inner',str(inner))
     named_hit(args,k)
     ordinary_hit(args,k)
