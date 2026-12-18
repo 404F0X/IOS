@@ -4,6 +4,7 @@
 #include "monitor_regions.h"
 #include "sptm_shared_export_relocated.h"
 #include "sptm_boot_args_state.h"
+#include "monitor_slot_fields.h"
 
 typedef struct vm_monitor_publication vm_monitor_publication;
 typedef void (*vm_monitor_observe)(void *,unsigned write,uint64_t pc,uint64_t va,
@@ -59,5 +60,10 @@ int vm_monitor_publish_current(const vm_monitor_source *,const sptm_boot_allocat
                                vm_monitor_return *,vm_monitor_current_fields *,
                                vm_monitor_publication **);
 int vm_monitor_published_read(void *,uint64_t,void *,size_t);
+/* Extract just the three current-record stores retired in this view.
+ * Their PC, physical address and value come from the producer, not an
+ * inferred address or a previous execution's exit frame. */
+int vm_monitor_cpu_stores(const vm_monitor_publication *,uint64_t record,uint64_t slot,
+                          vm_monitor_slot_field_evidence out[3]);
 void vm_monitor_publication_release(vm_monitor_publication *);
 #endif

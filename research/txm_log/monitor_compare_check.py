@@ -26,7 +26,11 @@ def compare(state,arena,firmware,ap):
     assert state.layout.related_link==firmware.layout.related_link
     peer=firmware.diagnostic
     assert firmware.initial_messages==2 and peer.state.completed==peer.state.tickets==3
-    assert firmware.highest_exclusive==1008 and state.txm.cold.log.completed==4
+    runtime=state.startup.runtime
+    assert firmware.highest_exclusive==1008 and state.txm.cold.log.completed==2
+    assert runtime.state.completed==runtime.state.tickets==4
+    assert bytes(runtime.buffer[:256])==arena[:256]
+    assert bytes(runtime.buffer[512:])==arena[512:log.N]
     assert arena[:256]==bytes(peer.buffer[:256]) and arena[512:log.N]==bytes(peer.buffer[512:])
     assert arena[log.N:]==bytes(0x8000)+b'\xa5'*0x4000
     with tempfile.TemporaryDirectory() as tmp,closing(LoaderBacking(case['plan'])) as ref:
@@ -57,27 +61,43 @@ def compare(state,arena,firmware,ap):
             struct.pack_into('<QQ',boot,0x58,ram.boot_va+108,0)
             assert bytes(boot)==bytes(state.txm.input)
         def guest(u,image,baseline,data,tree,*_):
-            assert peer.image==image and baseline.log.completed==firmware.initial_messages
+            assert peer.image==runtime.image==image and baseline.log.completed==firmware.initial_messages
+            assert bytes(state.txm.cold)==bytes(baseline)
+            assert bytes(data)==arena==bytes(u.mem_read(baseline.log.base,len(data)))
             boot_config=bytes(baseline.config)
             assert boot_config==bytes(state.txm.cold.config)
             assert bytes(u.mem_read(image+0x12500,len(boot_config)))==boot_config
-            u.reg_write(arm.UC_ARM64_REG_X20,image+0x10428)
-            sp=u.reg_read(arm.UC_ARM64_REG_SP)
-            u.emu_start(image+0x1b23c,image+0x1b324,count=50000)
-            assert u.reg_read(arm.UC_ARM64_REG_PC)==image+firmware.layout.stop
-            assert u.reg_read(arm.UC_ARM64_REG_SP)==sp
-            assert bytes(u.mem_read(baseline.log.base,len(data)))==bytes(peer.buffer)+arena[log.N:]
-            for name,(off,typ) in log.FIELDS.items():
-                assert int.from_bytes(u.mem_read(image+off,C.sizeof(typ)),'little')==getattr(peer.state,name)
-            at=image+0x10428
-            assert u.mem_read(at+5,1)[0]==firmware.model.identity
-            assert bytes(u.mem_read(at+0x128,64))==bytes(firmware.layout.bytes)
-            for off,v in ((0x168,firmware.layout.table_link),(0x178,firmware.layout.related_link)):
-                assert int.from_bytes(u.mem_read(at+off,8),'little')==v
+            def branch(diagnostic,identity,layout):
+                u.reg_write(arm.UC_ARM64_REG_X20,image+0x10428)
+                sp=u.reg_read(arm.UC_ARM64_REG_SP)
+                u.emu_start(image+0x1b23c,image+0x1b324,count=50000)
+                assert u.reg_read(arm.UC_ARM64_REG_PC)==image+layout.stop
+                assert u.reg_read(arm.UC_ARM64_REG_SP)==sp
+                assert bytes(u.mem_read(baseline.log.base,len(data)))==bytes(diagnostic.buffer)+arena[log.N:]
+                for name,(off,typ) in log.FIELDS.items():
+                    assert int.from_bytes(u.mem_read(image+off,C.sizeof(typ)),'little')==getattr(diagnostic.state,name)
+                at=image+0x10428
+                assert u.mem_read(at+5,1)[0]==identity
+                assert bytes(u.mem_read(at+0x128,64))==bytes(layout.bytes)
+                for off,v in ((0x168,layout.table_link),(0x178,layout.related_link)):
+                    assert int.from_bytes(u.mem_read(at+off,8),'little')==v
+            # One cold guest, two independent diagnostic calls. Restore the
+            # guest's private state before changing just the template view.
+            context=u.context_save()
+            memory=[(a,bytes(u.mem_read(a,b-a+1))) for a,b,_ in u.mem_regions()]
+            branch(runtime,state.txm.model.identity,state.layout)
+            u.context_restore(context)
+            for a,original in memory: u.mem_write(a,original)
+            page_ceil=lambda n:(n+cold.PAGE-1)&-cold.PAGE
+            old,new=map(page_ceil,(len(tree),len(template)))
+            if new>old: u.mem_map(ram.tree+old,new-old)
+            u.mem_write(ram.tree,template)
+            branch(peer,firmware.model.identity,firmware.layout)
             return dict(compared_storage=len(data),table_copy=firmware.layout.count,
+                        state_bytes=C.sizeof(baseline),runtime_and_template_equal_to_guest=True,
                         diagnostic_tree_reads=firmware.tree_reads,template_unchanged=True)
         row,_=cold.run(entry,case,ram,raw,parsed,entries=2049,used_pages=ram.used,
-                       shared=ram.shared,tree_bytes=template,input_provider=item,
+                       shared=ram.shared,tree_bytes=ram.serialized,input_provider=item,
                        consumer=guest,page_calls=[])
         return dict(**row['consumer'],startup_instructions=row['retired'])
 
@@ -92,9 +112,9 @@ if __name__=='__main__':
         row['startup_reference']=compare_startup(state,'handoff')
         assert tail.result.returned and not firmware.status
         compared=compare(state,space,firmware,ap)
-    out=handoff.LIVE/'monitor-session-metadata'
+    out=handoff.LIVE/'monitor-log-branches'
     out.mkdir(exist_ok=True)
-    write(out/'handoff.json',dict(status='PASS_MONITOR_HANDOFF_METADATA',session=row,guest=compared,
+    write(out/'handoff.json',dict(status='PASS_MONITOR_LOG_BRANCHES',session=row,guest=compared,
           scope='Normal TXM metadata precedes both diagnostics. XNU consumes its private AP copy. '
                 'The 416 bytes copied beyond the r2 object are explicit software inputs.'))
-    print('PASS_MONITOR_HANDOFF_METADATA',compared)
+    print('PASS_MONITOR_LOG_BRANCHES',compared)

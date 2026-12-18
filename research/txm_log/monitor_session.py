@@ -21,6 +21,9 @@ from boot_metadata_check import Metadata
 from boot_extent_check import Extent
 from monitor_range_check import Result as MonitorRange
 from sptm_boot_args_tail_check import Counter
+from monitor_boot_origin_check import Origin
+from monitor_slot_fields_check import Row as SlotFieldRow,Result as SlotFieldResult
+from monitor_command_check import Result as CommandResult
 
 ROOTS={'caller':caller.preamble.PUBLISHER,'constructor':ROOT,'handoff':HANDOFF/'constructor'}
 TAILS={'constructor':ROOT/'tail','handoff':HANDOFF/'tail'}
@@ -61,6 +64,13 @@ class VM(C.Structure):
 
 
 AccountObserve=C.CFUNCTYPE(None,P,U,U,U,U,I)
+GlobalObserve=C.CFUNCTYPE(None,P,I,I,I,U)
+
+
+class GlobalImage(C.Structure):
+    _fields_=[('bytes',Y*380),('written',Y*380)]+[
+        (n,I) for n in ('writes','bytes_stored','unique_bytes','cold_writes',
+                       'metadata_writes','account_writes','stop')]+[('status',C.c_int)]
 
 
 class Account(C.Structure):
@@ -72,11 +82,12 @@ class Input(C.Structure):
     _fields_=[('features',U),('extra',U),('vector',U),('records',I),('entries',I),
               ('read',Read),('context',P),('ap_sp',U),('ap_fp',U),('ap',C.POINTER(BootRecipient)),
               ('current_fields',C.POINTER(CurrentFields)),('vm',C.POINTER(VM)),
-              ('account',C.POINTER(Account)),('observe_account',AccountObserve),('account_context',P)]
+              ('account',C.POINTER(Account)),('observe_account',AccountObserve),('account_context',P),
+              ('capture_state',I),('observe_global',GlobalObserve),('global_context',P)]
 
 
 class Startup(C.Structure):
-    _fields_=[('metadata',Metadata),('status',C.c_int),('attempted',I)]
+    _fields_=[('metadata',Metadata),('status',C.c_int),('attempted',I),('runtime',Seed)]
 
 
 class Session(C.Structure):
@@ -84,14 +95,17 @@ class Session(C.Structure):
               ('txm',Run),('record',Pending),('layout',Layout),('tree',Tree),
               ('cpu',Cpu),('slots',slots.Slot*10),('kernel_config',Y*144),('kernel_written',Y*144),
               ('attempted',I),('failed',I),('producer_status',C.c_int),
-              ('tree_status',C.c_int),('layout_status',C.c_int),('startup',Startup),('range',MonitorRange)]
+              ('tree_status',C.c_int),('layout_status',C.c_int),('startup',Startup),('range',MonitorRange),
+              ('origin',Origin),('command',CommandResult),('slot_fields',SlotFieldRow*10),
+              ('field_result',SlotFieldResult),('globals',GlobalImage)]
 
 
 def compile_session(tmp):
     units=('monitor_kernel_config','libsptm_initialize','monitor_tree','monitor_boot_cpu','secure_dt',
-           'monitor_boot_recipient','monitor_kernel_copy','arm_vm_handoff','monitor_vm_prefix')
+           'monitor_boot_recipient','monitor_kernel_copy','arm_vm_handoff','monitor_vm_prefix',
+           'monitor_boot_origin','monitor_slot_fields')
     lib=build(tmp,('model_layout.c','monitor_session.c','monitor_firmware.c',
-                   'monitor_account.c','boot_extent.c','monitor_range.c',
+                   'monitor_account.c','boot_extent.c','monitor_range.c','monitor_globals.c','monitor_command.c',
                    *('../vm_bootstrap/'+n+'.c' for n in units)))
     fn=lib.txm_monitor_session
     fn.argtypes=[C.POINTER(Source),I,C.POINTER(caller.State),C.POINTER(Input),
@@ -100,6 +114,8 @@ def compile_session(tmp):
     fn.with_return.argtypes=[fn.argtypes[0],*fn.argtypes[2:],C.POINTER(Return)]
     fn.compare=lib.txm_monitor_compare_session
     fn.compare.argtypes=[*fn.argtypes,C.POINTER(Return),C.POINTER(Sample)]
+    fn.read_global=lib.txm_monitor_global_read
+    fn.read_global.argtypes=[C.POINTER(GlobalImage),I,P,C.c_size_t]
     return fn
 
 
@@ -117,7 +133,8 @@ def open_input(name,include_fields=False):
 
 
 def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,firmware=None,ap=None,
-            current_fields=None,observe_cpu=None,vm=None,account=None,observe_account=None):
+            current_fields=None,observe_cpu=None,vm=None,account=None,observe_account=None,
+            capture_state=False,observe_global=None,omit_range=None):
     if tail is not None and name not in TAILS:
         raise ValueError('the caller ABI has no constructor frame')
     if current_fields is not None and tail is None:
@@ -142,6 +159,8 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
         @MonitorRead
         def physical(_,a,out,n):
             try:
+                if omit_range is not None and a<omit_range[0]+omit_range[1] and omit_range[0]<a+n:
+                    return 0
                 b=domain.main_reader.read(a,n)
                 if len(b)!=n: return 0
                 C.memmove(out,b,n)
@@ -163,6 +182,8 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
         anchors=[caller.cpu.prior.translate(domain,base+off)[0] for off in (0xa5a58,0xa5a60)]
         source=Source(base,*anchors,physical,action,Observe(observer) if observer else Observe(),None)
         inputs=Input(0,0,log.BOOT+0x800 if records else 0,records,entries,read_list,None)
+        inputs.capture_state=int(capture_state)
+        if observe_global is not None: inputs.observe_global=GlobalObserve(observe_global)
         if ap is not None:
             # Same private stack and initial FP as arm_vm_handoff_check.abi(COPY).
             inputs.ap_sp,inputs.ap_fp,inputs.ap=AP_STACK,0,C.pointer(ap)
@@ -240,6 +261,11 @@ def summary(name,state,tail=None,firmware=None,ap=None,current_fields=None,vm=No
     if state.attempted&32:
         result['txm'].update(identity=txm.model.identity,model_found=bool(txm.model.found),
                              device_bytes=state.layout.count,device_stop=hex(state.layout.stop))
+    if state.startup.runtime.image:
+        runtime=state.startup.runtime.state
+        result['txm']['runtime_diagnostic']=dict(messages=runtime.completed,
+            messages_added=(runtime.completed-txm.cold.log.completed)&0xffffffff,
+            identity=txm.model.identity,model_found=bool(txm.model.found),stop=hex(txm.model.stop))
     if state.attempted&128:
         m=state.startup.metadata
         result['txm']['startup_metadata']=dict(status=state.startup.status,stop=hex(m.lookup.stop),
@@ -262,8 +288,27 @@ def summary(name,state,tail=None,firmware=None,ap=None,current_fields=None,vm=No
         result['firmware_diagnostic']=dict(status=firmware.status,template_bytes=firmware.file.consumed,
             length_markers=firmware.file.template_markers,model=firmware.file.model.decode('ascii','replace'),
             identity=firmware.model.identity,model_found=bool(firmware.model.found),
-            messages_added=firmware.diagnostic.state.completed-firmware.initial_messages,
+            messages=firmware.diagnostic.state.completed,
+            messages_added=(firmware.diagnostic.state.completed-firmware.initial_messages)&0xffffffff,
             device_bytes=firmware.layout.count,device_stop=hex(firmware.layout.stop))
+    if state.attempted&65536:
+        result['boot_origin']=dict(status=state.origin.status,known=state.origin.known,
+            reads=state.origin.reads,bytes=state.origin.bytes,independent_of_txm=True)
+    if state.attempted&8192:
+        f=state.field_result
+        result['cpu_fields']=dict(status=f.status,rows=f.completed,fields=f.fields_read,
+            evidence_used=f.evidence_used,reads=f.reads,bytes=f.bytes,
+            observed_current_stores=sum(bool(v.evidence&8) for row in state.slot_fields for v in row.fields),
+            inferred_online_cpus=None)
+    if state.attempted&16384:
+        c=state.command
+        result['command_diagnostic']=dict(status=c.component_status,stage=c.stage,
+            length=c.length.length,vectors=c.length.vectors,reads=c.reads,bytes=c.bytes)
+    if state.attempted&32768:
+        g=state.globals
+        result['txm_globals']=dict(status=g.status,writes=g.writes,bytes_stored=g.bytes_stored,
+            unique_bytes=g.unique_bytes,cold_writes=g.cold_writes,metadata_writes=g.metadata_writes,
+            account_writes=g.account_writes,stop=hex(g.stop))
     return result
 
 
@@ -282,7 +327,12 @@ if __name__=='__main__':
                         help='Run AP COPY and VM with public bytes, optionally compare a separate software tail')
     parser.add_argument('--page-accounting',action='store_true',
                         help='Observe the next TXM caller accounting separately, without service effects')
+    parser.add_argument('--state',action='store_true',
+                        help='Compose boot origin, CPU stores, TXM globals and length diagnostics with the software counter')
     args=parser.parse_args()
+    if args.state:
+        args.saved_counter=args.cpu_fields=args.ap_copy=args.page_accounting=True
+        args.vm_prefix=args.vm_prefix or 'public'
     if args.saved_counter and args.phase not in TAILS:
         parser.error('--saved-counter requires constructor or handoff')
     if args.cpu_fields and not args.saved_counter:
@@ -295,6 +345,6 @@ if __name__=='__main__':
         fields=CurrentFields() if args.cpu_fields else None
         account=Account() if args.page_accounting else None
         state,*_=execute(compile_session(tmp),args.phase,tail=tail,firmware=firmware,ap=ap,
-                         current_fields=fields,vm=vm,account=account)
+                         current_fields=fields,vm=vm,account=account,capture_state=args.state)
         print(json.dumps(summary(args.phase,state,tail,firmware,ap,fields,vm,account),indent=2))
         if state.failed: raise SystemExit(1)

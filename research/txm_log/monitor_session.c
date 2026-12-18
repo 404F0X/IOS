@@ -34,7 +34,13 @@ static int tree(const txm_monitor_options *o,vm_monitor_publication *view,txm_se
             r->failed|=TXM_SESSION_ACCOUNT;
     }
     const txm_log_inputs *in=&r->txm.input.log;
-    rc=vm_monitor_tree(tree_read,&memory,in->dt,in->dt_length,0,&r->tree);
+    uint64_t dt=in->dt,capacity=in->dt_length;
+    if ((r->origin.known&(VM_ORIGIN_POINTER_MATCH|VM_ORIGIN_TREE_MAPPING|VM_ORIGIN_CAPACITY))==
+        (VM_ORIGIN_POINTER_MATCH|VM_ORIGIN_TREE_MAPPING|VM_ORIGIN_CAPACITY)) {
+        dt=r->origin.tree_va;
+        capacity=r->origin.tree_capacity;
+    }
+    rc=vm_monitor_tree(tree_read,&memory,dt,capacity,0,&r->tree);
     vm_monitor_regions_close(&memory);
     return rc;
 }
@@ -100,6 +106,14 @@ static int run(const vm_monitor_source *s,uint32_t offset,
     if (r->producer_status) return r->failed=TXM_SESSION_PRODUCER;
 
     uint64_t args=r->publication.address;
+    if (input->ap || input->capture_state) {
+        int rc=vm_monitor_boot_origin(vm_monitor_published_read,view,s->count_pa,s->rows_pa,
+                                      args,&r->origin);
+        if (input->capture_state) {
+            r->attempted|=TXM_SESSION_ORIGIN;
+            if (rc) r->failed|=TXM_SESSION_ORIGIN;
+        }
+    }
     txm_monitor_options o={s->base,args,s->count_pa,s->rows_pa,
                            input->features,input->extra,input->list,input->records,input->entries};
     r->attempted|=TXM_SESSION_TXM;
@@ -122,10 +136,10 @@ static int run(const vm_monitor_source *s,uint32_t offset,
     if (input->ap) {
         r->attempted|=TXM_SESSION_AP_COPY;
         vm_monitor_boot_recipient_result *ap=input->ap;
-        /* Both consumers use the same checked catalog and private view.
+        /* The AP locates its source through SPTM's own metadata.
          * The COPY fragment publishes the new Args pointer in its return
          * register. Resume the later initialize ABI with that value. */
-        uint64_t ro=r->txm.stage>=TXM_MONITOR_COLD ? r->txm.inventory.catalog.images[0].header : 0;
+        uint64_t ro=(r->origin.known&VM_ORIGIN_SPTM_HEADER) ? r->origin.sptm_header : 0;
         if (vm_monitor_boot_recipient(vm_monitor_published_read,view,s->count_pa,s->rows_pa,
                                       ro,args,input->ap_sp,input->ap_fp,0xcc,ap) ||
             ap->copy.stage!=VM_KERNEL_COPY_DONE) {
@@ -146,7 +160,9 @@ static int run(const vm_monitor_source *s,uint32_t offset,
 
     /* The catalog and the BootArgs capacity are available even if a later
      * TXM fragment stopped. Only the serialized root determines tree_bytes. */
-    if (r->txm.stage>=TXM_MONITOR_COLD) {
+    if (r->txm.stage>=TXM_MONITOR_COLD ||
+        (r->origin.known&(VM_ORIGIN_POINTER_MATCH|VM_ORIGIN_TREE_MAPPING|VM_ORIGIN_CAPACITY))==
+        (VM_ORIGIN_POINTER_MATCH|VM_ORIGIN_TREE_MAPPING|VM_ORIGIN_CAPACITY)) {
         r->attempted|=TXM_SESSION_TREE;
         r->tree_status=tree(&o,view,r,input);
         if (r->tree_status) r->failed|=TXM_SESSION_TREE;
@@ -169,6 +185,33 @@ static int run(const vm_monitor_source *s,uint32_t offset,
         r->attempted|=TXM_SESSION_FIRMWARE;
         if (txm_firmware_diagnostic(&o,vm_monitor_published_read,view,sample))
             r->failed|=TXM_SESSION_FIRMWARE;
+    }
+    if (input->capture_state) {
+        if ((r->attempted&TXM_SESSION_CPU) && !(r->failed&TXM_SESSION_CPU)) {
+            vm_monitor_slot_field_evidence proof[3];
+            size_t count=0;
+            r->attempted|=TXM_SESSION_SLOT_FIELDS;
+            if (input->current_fields) {
+                if (vm_monitor_cpu_stores(view,r->cpu.record,r->cpu.slot,proof)) count=3;
+                else r->failed|=TXM_SESSION_SLOT_FIELDS;
+            }
+            if (!(r->failed&TXM_SESSION_SLOT_FIELDS) &&
+                vm_monitor_slot_fields(vm_monitor_published_read,view,s->count_pa,s->rows_pa,
+                    s->base,r->slots,10,proof,count,r->slot_fields,10,&r->field_result))
+                r->failed|=TXM_SESSION_SLOT_FIELDS;
+        }
+        if (r->txm.stage>=TXM_MONITOR_COLD) {
+            r->attempted|=TXM_SESSION_COMMAND;
+            if (txm_monitor_command(&o,&r->txm,vm_monitor_published_read,view,&r->command))
+                r->failed|=TXM_SESSION_COMMAND;
+        }
+        if (r->txm.cold.stop==0x20894) {
+            r->attempted|=TXM_SESSION_GLOBALS;
+            const txm_account_result *account=(r->attempted&TXM_SESSION_ACCOUNT) ? input->account : NULL;
+            if (txm_monitor_globals(&r->txm,&r->startup,account,input->observe_global,
+                                    input->global_context,&r->globals))
+                r->failed|=TXM_SESSION_GLOBALS;
+        }
     }
     vm_monitor_publication_release(view);
     return (int)r->failed;

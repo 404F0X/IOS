@@ -73,7 +73,52 @@ record. The latter run matches the 4,157-instruction device fragment and
 all 81,920 bytes of log and table storage. No template data is installed
 into the main startup path.
 
-### Normal TXM metadata and the XNU copy
+### Composed numeric state
+
+`--state` enables the saved software counter, current CPU continuation,
+AP copy, public VM prefix, caller accounting and the numeric state readers.
+It supports the retained `constructor` and `handoff` inputs.
+
+```sh
+python -B research/txm_log/monitor_session.py --phase handoff --state
+python -B research/txm_log/monitor_globals_check.py
+python -B research/txm_log/monitor_state_check.py
+```
+
+[monitor_boot_origin.c](../vm_bootstrap/monitor_boot_origin.c) reads the
+SPTM header and its BootArgs source directly from the current publication.
+The AP and tree readers use this origin independently of the TXM catalog.
+[monitor_slot_fields.c](../vm_bootstrap/monitor_slot_fields.c) reads five
+fields from each of ten allocated records. The three current CPU stores
+carry their retired PC, translated physical address and value from the
+same publication. Other values retain snapshot provenance. Field values
+and the number of allocated records carry no inferred CPU online state.
+
+[monitor_globals.c](monitor_globals.c) reconstructs the numeric stores
+through the ordinary startup and caller accounting fragments. Both saved
+inputs match 51 original stores in order and value. These comprise 38 cold
+stores, nine metadata stores and four accounting stores. The 318 stored
+bytes cover 267 distinct bytes, with 113 unwritten bytes in the selected
+380-byte windows. Reads that include an unwritten byte fail and preserve
+the receiving buffer. These windows cover selected globals, with their
+other bytes and later execution still open.
+
+The command diagnostic independently reads the named TXM BootArgs source,
+reports length 16 using two vectors, and returns counts and stops. The AP
+uses its separate SPTM BootArgs copy. Command text stays out of reports.
+
+The cold log remains at two completed records. Runtime-tree diagnostics
+copy that state and finish with four records. Firmware-template diagnostics
+use a separate copy and finish with three records. The independent guest
+comparison checks the 576-byte cold state and 81,920-byte backing, then
+restores one guest snapshot before each diagnostic. This corrects the
+earlier combined result that attributed diagnostic records to cold startup.
+
+The original store observations and the C comparisons use software input
+contexts with target firmware instructions. Hardware entry and the pending
+monitor-side services remain outside this execution.
+
+### Normal metadata lookup
 
 An empty caller list reaches `cold.stop = 20894`. Before the separate
 device diagnostics, [monitor_start.c](monitor_start.c) passes the live DT

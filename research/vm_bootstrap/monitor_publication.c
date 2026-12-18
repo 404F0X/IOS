@@ -6,7 +6,7 @@
 /* Newest store wins. The only external memory interface is a byte reader. */
 typedef struct saved_word {
     struct saved_word *older;
-    uint64_t address;
+    uint64_t address,pc,va;
     unsigned width;
     unsigned char data[8];
 } saved_word;
@@ -88,12 +88,31 @@ static int private_store(void *ctx,uint64_t pc,uint64_t va,unsigned n,uint64_t v
     }
     s->older=p->view->last;
     s->address=pa;
+    s->pc=pc;
+    s->va=va;
     s->width=n;
     memcpy(s->data,&value,n);
     p->view->last=s;
     p->result->stores++;
     p->result->stored_bytes+=n;
     if (p->source->observe) p->source->observe(p->source->context,1,pc,va,pa,n,value);
+    return 1;
+}
+
+int vm_monitor_cpu_stores(const vm_monitor_publication *view,uint64_t record,uint64_t slot,
+                          vm_monitor_slot_field_evidence out[3]) {
+    if (!view || !out || record>UINT64_MAX-0x448 || slot>=10) return 0;
+    static const unsigned offsets[]={0x410,0x440,0x438};
+    static const unsigned widths[]={1,8,1};
+    static const unsigned fields[]={VM_SLOT_BYTE410,VM_SLOT_WORD440,VM_SLOT_BYTE438};
+    const saved_word *w=view->last;
+    for (int j=2;j>=0;j--,w=w->older) {
+        if (!w || w->va!=record+offsets[j] || w->width!=widths[j]) return 0;
+        uint64_t value=0;
+        memcpy(&value,w->data,w->width);
+        out[j]=(vm_monitor_slot_field_evidence){slot,fields[j],w->pc,w->address,value,
+                                                VM_SLOT_CURRENT_STORE};
+    }
     return 1;
 }
 

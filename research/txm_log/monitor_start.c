@@ -38,7 +38,7 @@ int txm_monitor_start_paths(const txm_monitor_options *o,vm_monitor_read physica
                             txm_startup_path *normal) {
     if (!o || !physical || !log || !table || !r) return -1;
     if (seed) seed->image=0;
-    if (normal) *normal=(txm_startup_path){0};
+    if (normal) memset(normal,0,sizeof *normal);
     *r=(txm_monitor_run){.stage=TXM_MONITOR_REGIONS};
     if (pending) *pending=(txm_monitor_pending){0};
     vm_monitor_regions memory;
@@ -83,7 +83,18 @@ int txm_monitor_start_paths(const txm_monitor_options *o,vm_monitor_read physica
         seed->state=r->cold.log;
         memcpy(seed->buffer,log,TXM_LOG_BYTES);
     }
-    rc=txm_model_bus(&r->cold.log,log,header-0x4000,diagnostic,&memory,&r->model);
+    if (normal) {
+        txm_model_seed *runtime=&normal->runtime;
+        runtime->image=header-0x4000;
+        runtime->state=r->cold.log;
+        memcpy(runtime->buffer,log,TXM_LOG_BYTES);
+        rc=txm_model_bus(&runtime->state,runtime->buffer,runtime->image,
+                         diagnostic,&memory,&r->model);
+    } else {
+        /* Existing diagnostic-only entry points return the model log in
+         * the supplied buffer. They have no separate startup recipient. */
+        rc=txm_model_bus(&r->cold.log,log,header-0x4000,diagnostic,&memory,&r->model);
+    }
 done:
     r->rows=memory.count;
     r->reads=memory.reads;

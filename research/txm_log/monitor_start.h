@@ -60,11 +60,13 @@ int txm_monitor_start_capture(const txm_monitor_options *,vm_monitor_read,void *
                               void *,txm_monitor_pending *,txm_model_seed *);
 
 /* The normal ADT query resumes at the array return, before either model
- * diagnostic. Its read failure and stop are independent of the log path. */
+ * diagnostic. Keep its log and caller's buffer at that return. The model
+ * lookup on the saved runtime tree owns its own counters and log bytes. */
 typedef struct {
     txm_startup_metadata metadata;
     int32_t status;
     uint32_t attempted;
+    txm_model_seed runtime;
 } txm_startup_path;
 int txm_monitor_start_paths(const txm_monitor_options *,vm_monitor_read,void *,
                             unsigned char log[TXM_LOG_BYTES],unsigned char *table,

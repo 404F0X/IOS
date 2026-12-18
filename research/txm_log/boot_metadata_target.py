@@ -17,7 +17,7 @@ def phase(case,name,reader):
     return exits(case,'target',reader)
 
 
-def capture(entry,name,root,after=None):
+def capture(entry,name,root,after=None,install=None):
     case=load(root/'input.json.gz')
     raw,parsed=log.target(case['plan']['images']['TXM']['path'])
     with closing(LoaderBacking(case['plan'])) as reader:
@@ -26,6 +26,7 @@ def capture(entry,name,root,after=None):
         def item(u,boot):
             struct.pack_into('<Q',boot,0x40,0)
             struct.pack_into('<QQ',boot,0x58,ram.boot_va+108,0)
+            if install is not None: install(u,ram)
         calls=[]
         def run(u,image,s,data,tree,*extra):
             reads=[]
