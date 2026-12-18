@@ -2390,3 +2390,4 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 - CPU 声明来源。直接比较固件模板与两套留存树的 /cpus 子树和节点属性，检查 6E/4P 与 waiting 是否直接来自固件；仅对声明相符的字段记一致。另截断最后一处元数据地址读取，预期 47 次已发生的写入仍存在，计数尚未开始。
 - 结果。constructor/handoff 在 original 与 C 共四份快照的整个 /cpus（10532B）均与 j717ap 原模板逐字节相同，零长度标志改写。cpu-id 0..9，reg 0..5 与 256..259。最后一次地址读取缺 1B，保留 47 次先前全局写和 65536B 长度，后续计数未开始，见 monitor-cpu-inventory/、monitor-connected/。
 - XNU 首条 CPU 拓扑记录。使用本轮 AP 副本中的树字段和 SPTM 视图中的 /cpus 字节，仅用 21G93 KC 留存冷声明和全选软件掩码启动行构造器。预期 CPU0、E 类别，boot_cpu 仍空，注册前的 1456B 输出与已保留的独立目标快照一致。
+- 结果。两套均 PASS_MONITOR_FIRST_CPU，AP 经该轮树解析出 CPU0 / 物理0 / 簇0 / E，1456B 拓扑区及配置字节与 16883 条原指令的独立留存结果一致。boot_cpu 与 boot_cluster 均未选定，停在第一条 CPU 注册之前。见 monitor-first-cpu/compact.json。

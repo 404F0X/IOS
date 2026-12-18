@@ -109,6 +109,37 @@ inside that subtree. The software trees incorporate the template CPU data.
 The current-record reader matches `reg` to the observed affinity. Neither
 the child index nor `cpu-id` supplies an affinity for the other records.
 
+### XNU receives the CPU subtree
+
+```sh
+python -B research/txm_log/monitor_session.py --phase handoff --ap-topology --compare-firmware
+python -B research/txm_log/monitor_first_cpu_check.py
+```
+
+`--ap-topology` includes `--state`. The [first-row adapter](../vm_bootstrap/monitor_cpu_first.c)
+checks the AP copy's tree pointer and capacity and reads the serialized
+`/cpus` span from this session's SPTM publication. The independent
+[XNU row builder](../vm_bootstrap/pmap_bootstrap_cpu_selection.c) starts
+with the saved 21G93 cold declarations and the original test's full
+software mask. It stops at the first registration request. The mask is an
+explicit input and the template retains every original `waiting` property.
+
+The reference is the unedited `cpu-selection/template/parse-target.json.gz`
+snapshot from the earlier 16,883-instruction parser run. Its enclosing tree
+has a different root layout, so the comparison covers the topology arrays,
+the separate configuration byte and the first row's physical ID. The
+reference output supplies no input fields. The selection logic follows
+`xnu-10063.141.1/osfmk/arm64/machine_routines.c` lines 998–1147. Target
+layout and the additional die property come from the kernel comparison.
+
+Both current inputs reproduce all 1,456 topology bytes and the configuration
+byte. The first row has logical ID 0, physical ID 0 and cluster 0 of type E.
+The boot CPU and boot cluster pointers are still empty. The current SPTM
+record and the first XNU row agree on the physical ID. The later CPU
+registration result and the actual hardware online set are unknown.
+
+### TXM published fields and branch writes
+
 [monitor_globals.c](monitor_globals.c) reconstructs the numeric stores
 through the ordinary startup and caller accounting fragments. Both saved
 inputs match 51 original stores in order and value. These comprise 38 cold

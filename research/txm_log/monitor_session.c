@@ -108,7 +108,8 @@ static int run(const vm_monitor_source *s,uint32_t offset,
                txm_session_state *r,vm_monitor_return *tail,const txm_firmware_sample *sample) {
     if (!s || !entry || !input || !log || !table || !r ||
         (offset!=0x75d50 && offset!=0x75e3c) || (tail && offset!=0x75d50) ||
-        (input->current_fields && !tail) || (input->vm && !input->ap)) return -1;
+        (input->current_fields && !tail) || (input->vm && !input->ap) ||
+        (input->cpu_seed && (!input->capture_state || !input->ap))) return -1;
     if (sample) memset(sample->out,0,sizeof *sample->out);
     if (input->ap) memset(input->ap,0,sizeof *input->ap);
     if (input->account) *input->account=(txm_account_result){0};
@@ -222,6 +223,13 @@ static int run(const vm_monitor_source *s,uint32_t offset,
             r->failed|=TXM_SESSION_FIRMWARE;
     }
     if (input->capture_state) {
+        if (input->cpu_seed && (r->attempted&TXM_SESSION_CPU_INVENTORY) &&
+            !(r->failed&(TXM_SESSION_CPU_INVENTORY|TXM_SESSION_AP_COPY))) {
+            r->attempted|=TXM_SESSION_AP_CPU_FIRST;
+            if (vm_monitor_cpu_first(vm_monitor_published_read,view,s->count_pa,s->rows_pa,
+                                      input->ap,&r->inventory,input->cpu_seed,&r->first_cpu))
+                r->failed|=TXM_SESSION_AP_CPU_FIRST;
+        }
         if ((r->attempted&TXM_SESSION_CPU) && !(r->failed&TXM_SESSION_CPU)) {
             vm_monitor_slot_field_evidence proof[3];
             size_t count=0;
