@@ -223,7 +223,18 @@ int txm_startup_metadata_read(const txm_cold_state *state,U image,
                              txm_command_read read,void *ctx,txm_startup_metadata *r) {
     if (!state || !r || !read || state->stop!=0x20894 || !state->table ||
         !state->log.dt_ready || !state->log.dt) return -1;
+    txm_startup_metadata_init(image,r);
+    return txm_startup_metadata_lookup(state,image,read,ctx,r);
+}
+
+void txm_startup_metadata_init(U image,txm_startup_metadata *r) {
     *r=(txm_startup_metadata){.range.initial={image+0x16570,0,0,0,image+0x5cb90}};
+}
+
+int txm_startup_metadata_lookup(const txm_cold_state *state,U image,
+                               txm_command_read read,void *ctx,txm_startup_metadata *r) {
+    if (!state || !r || !read || state->stop!=0x20894 || !state->table ||
+        !state->log.dt_ready || !state->log.dt) return -1;
     Bus b={.read=read,.ctx=ctx,.image=image,.r=&r->lookup};
     int rc=setjmp(b.leave);
     if (rc) return rc;

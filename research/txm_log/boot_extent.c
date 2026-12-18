@@ -5,6 +5,12 @@
 int txm_boot_extent_prepare(txm_cold_state *s,const txm_boot_range *range,
                             txm_read_scalar read,txm_page_request request,void *ctx,
                             txm_boot_extent *out) {
+    return txm_boot_extent_progress(s,range,read,request,ctx,out,NULL,NULL);
+}
+
+int txm_boot_extent_progress(txm_cold_state *s,const txm_boot_range *range,
+                             txm_read_scalar read,txm_page_request request,void *ctx,
+                             txm_boot_extent *out,txm_counter_observe changed,void *observer) {
     if (!s || !range || !out || !read || !request ||
         txm_log_range_error(range->physical,range->rounded) ||
         (range->rounded&0x3fff) || (range->rounded>>14)>UINT32_MAX) return -1;
@@ -14,6 +20,7 @@ int txm_boot_extent_prepare(txm_cold_state *s,const txm_boot_range *range,
         if (!request(ctx,range->physical+i,0,0x31,0)) return -2;
         ++out->requests;
         out->accounted+=0x4000;
+        if (changed) changed(observer,out->accounted);
     }
     uint64_t mapped;
     int rc=txm_cold_resolve(s,read,ctx,range->physical,&mapped);

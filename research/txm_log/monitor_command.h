@@ -23,4 +23,8 @@ typedef struct {
  * this adapter does not claim this diagnostic ran in the cold entry path. */
 int txm_monitor_command(const txm_monitor_options *,const txm_monitor_run *,
                         vm_monitor_read,void *,txm_monitor_command_result *);
+/* Length only. The slot already exists in the cold global recipient. */
+int txm_monitor_command_resume(const txm_monitor_options *,const txm_monitor_run *,
+                               const txm_log_state *,vm_monitor_read,void *,
+                               txm_monitor_command_result *);
 #endif

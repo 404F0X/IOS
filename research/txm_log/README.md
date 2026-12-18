@@ -83,6 +83,7 @@ It supports the retained `constructor` and `handoff` inputs.
 python -B research/txm_log/monitor_session.py --phase handoff --state
 python -B research/txm_log/monitor_globals_check.py
 python -B research/txm_log/monitor_state_check.py
+python -B research/txm_log/monitor_connected_check.py
 ```
 
 [monitor_boot_origin.c](../vm_bootstrap/monitor_boot_origin.c) reads the
@@ -94,6 +95,20 @@ carry their retired PC, translated physical address and value from the
 same publication. Other values retain snapshot provenance. Field values
 and the number of allocated records carry no inferred CPU online state.
 
+The [CPU declaration reader](../vm_bootstrap/monitor_cpu_inventory.c)
+also walks every direct child of the unique `/cpus` node. Its full
+10,532-byte subtree matches the unmodified j717ap file in both retained
+inputs and both independent snapshots. No property-length markers occur
+inside that subtree. The software trees incorporate the template CPU data.
+
+| Name | cpu-id | reg | Declared cluster | state |
+| --- | --- | --- | --- | --- |
+| cpu0 through cpu5 | 0 through 5 | 0 through 5 | 0, E | waiting |
+| cpu6 through cpu9 | 6 through 9 | 256 through 259 | 1, P | waiting |
+
+The current-record reader matches `reg` to the observed affinity. Neither
+the child index nor `cpu-id` supplies an affinity for the other records.
+
 [monitor_globals.c](monitor_globals.c) reconstructs the numeric stores
 through the ordinary startup and caller accounting fragments. Both saved
 inputs match 51 original stores in order and value. These comprise 38 cold
@@ -102,6 +117,31 @@ bytes cover 267 distinct bytes, with 113 unwritten bytes in the selected
 380-byte windows. Reads that include an unwritten byte fail and preserve
 the receiving buffer. These windows cover selected globals, with their
 other bytes and later execution still open.
+
+At the array return the session reads 98 bytes in 15 transfers from the
+written globals. These provide the log state, table pointer and count,
+and the two configuration references needed for the later region lookup.
+The recipient takes effect only after the last required byte is available.
+Startup metadata and both diagnostics use these recovered fields. The
+command-length reader uses the published slot directly, with five region
+reads totaling 65 bytes. The standalone command test covers publication
+as a separate entry.
+
+The [handoff trace](boot_timeline_target.py) records three event classes.
+Twenty numeric writes precede the first two software request returns,
+then 14 writes precede two more returns. Another 13 writes include the
+last four cold stores and nine initializations before 101 device-tree reads.
+Four more request returns alternate with four counter stores. For comparison,
+the C observer counts vector reads in lanes of up to eight bytes. With one
+byte absent at the final address read the earlier 47 writes and the range
+length remain available. The caller has issued no follow-up requests there.
+
+The independent [diagnostic write model](monitor_diagnostic_writes.c)
+matches 97 bytes on the runtime tree and 89 on the projected template
+through the existing device-table boundary. The comparison expands each
+vector store into ordered bytes and checks the instruction, destination,
+and value. Counts of eight-byte lanes are reported separately from guest
+memory hooks. Both branches have their own buffers and counters.
 
 The command diagnostic independently reads the named TXM BootArgs source,
 reports length 16 using two vectors, and returns counts and stops. The AP

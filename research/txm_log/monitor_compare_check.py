@@ -14,7 +14,7 @@ from monitor_tree_check import hash_bytes
 from monitor_session_check import compare_startup
 
 
-def compare(state,arena,firmware,ap):
+def compare(state,arena,firmware,ap,*,observe_diagnostic=None):
     case=load(ROOT/'exit/input.json.gz')
     raw,parsed=log.target(case['plan']['images']['TXM']['path'])
     template,markers=projected_file(case)
@@ -70,7 +70,12 @@ def compare(state,arena,firmware,ap):
             def branch(diagnostic,identity,layout):
                 u.reg_write(arm.UC_ARM64_REG_X20,image+0x10428)
                 sp=u.reg_read(arm.UC_ARM64_REG_SP)
+                # Optional observation of this ordinary diagnostic branch.
+                # The returned closure removes hooks and compares new data.
+                finish=(observe_diagnostic(u,image,baseline,diagnostic,identity,layout)
+                        if observe_diagnostic else None)
                 u.emu_start(image+0x1b23c,image+0x1b324,count=50000)
+                if finish: finish()
                 assert u.reg_read(arm.UC_ARM64_REG_PC)==image+layout.stop
                 assert u.reg_read(arm.UC_ARM64_REG_SP)==sp
                 assert bytes(u.mem_read(baseline.log.base,len(data)))==bytes(diagnostic.buffer)+arena[log.N:]

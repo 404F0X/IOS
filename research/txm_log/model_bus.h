@@ -25,4 +25,8 @@ typedef struct {
  * before the next call. Neither the contents nor a service result are read. */
 int txm_startup_metadata_read(const txm_cold_state *,uint64_t,
                              txm_command_read,void *,txm_startup_metadata *);
+/* The initial links exist before the first tree property read. */
+void txm_startup_metadata_init(uint64_t,txm_startup_metadata *);
+int txm_startup_metadata_lookup(const txm_cold_state *,uint64_t,
+                               txm_command_read,void *,txm_startup_metadata *);
 #endif

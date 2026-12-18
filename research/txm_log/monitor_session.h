@@ -6,6 +6,8 @@
 #include "monitor_range.h"
 #include "monitor_globals.h"
 #include "monitor_command.h"
+#include "monitor_diagnostic_writes.h"
+#include "../vm_bootstrap/monitor_cpu_inventory.h"
 #include "../vm_bootstrap/monitor_boot_origin.h"
 #include "../vm_bootstrap/monitor_publication.h"
 #include "../vm_bootstrap/monitor_boot_cpu.h"
@@ -37,6 +39,8 @@ typedef struct {
     unsigned capture_state;
     txm_global_observer observe_global;
     void *global_context;
+    txm_progress_observe observe_progress;
+    void *progress_context;
 } txm_session_input;
 
 enum txm_session_path {
@@ -45,7 +49,9 @@ enum txm_session_path {
     TXM_SESSION_METADATA=128, TXM_SESSION_AP_COPY=256,
     TXM_SESSION_VM_PUBLIC=512, TXM_SESSION_VM_TRAILER=1024, TXM_SESSION_ACCOUNT=2048,
     TXM_SESSION_RANGE=4096, TXM_SESSION_SLOT_FIELDS=8192,
-    TXM_SESSION_COMMAND=16384, TXM_SESSION_GLOBALS=32768, TXM_SESSION_ORIGIN=65536
+    TXM_SESSION_COMMAND=16384, TXM_SESSION_GLOBALS=32768, TXM_SESSION_ORIGIN=65536,
+    TXM_SESSION_CPU_INVENTORY=131072, TXM_SESSION_RUNTIME_WRITES=262144,
+    TXM_SESSION_FIRMWARE_WRITES=524288
 };
 
 typedef struct {
@@ -68,6 +74,10 @@ typedef struct {
     vm_monitor_slot_fields_row slot_fields[10];
     vm_monitor_slot_fields_result field_result;
     txm_global_image globals;
+    txm_global_transfer transfer;
+    vm_monitor_cpu_inventory_row declarations[10];
+    vm_monitor_cpu_inventory_result inventory;
+    txm_diagnostic_writes runtime_writes,firmware_writes;
 } txm_session_state;
 
 /* 21G101 j717ap. The two entry offsets select an existing input ABI.

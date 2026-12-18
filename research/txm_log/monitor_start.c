@@ -11,6 +11,22 @@ static int diagnostic(void *ctx,uint32_t pc,uint64_t address,unsigned width,uint
     return vm_monitor_region_read(ctx,address,out,width);
 }
 
+typedef struct {
+    vm_monitor_regions memory;
+    const txm_start_transfer *transfer;
+    const txm_log_state *log;
+} metadata_source;
+
+static int metadata_read(void *ctx,uint32_t pc,uint64_t address,unsigned width,uint8_t *out) {
+    metadata_source *source=ctx;
+    if (!diagnostic(&source->memory,pc,address,width,out)) return 0;
+    const txm_start_transfer *t=source->transfer;
+    if (t && t->observe && address>=source->log->dt &&
+        address-source->log->dt<source->log->dt_length)
+        t->observe(t->observer,TXM_TREE_READ,(width+7)/8);
+    return 1;
+}
+
 int txm_monitor_start(const txm_monitor_options *o,vm_monitor_read physical,void *ctx,
                       unsigned char log[TXM_LOG_BYTES],unsigned char *table,
                       size_t room,txm_monitor_run *r) {
@@ -36,7 +52,18 @@ int txm_monitor_start_paths(const txm_monitor_options *o,vm_monitor_read physica
                             size_t room,txm_monitor_run *r,txm_read_scalar caller,
                             void *caller_ctx,txm_monitor_pending *pending,txm_model_seed *seed,
                             txm_startup_path *normal) {
-    if (!o || !physical || !log || !table || !r) return -1;
+    return txm_monitor_start_connected(o,physical,ctx,log,table,room,r,caller,caller_ctx,
+                                       pending,seed,normal,NULL);
+}
+
+int txm_monitor_start_connected(const txm_monitor_options *o,vm_monitor_read physical,void *ctx,
+                                unsigned char log[TXM_LOG_BYTES],unsigned char *table,size_t room,
+                                txm_monitor_run *r,txm_read_scalar caller,void *caller_ctx,
+                                txm_monitor_pending *pending,txm_model_seed *seed,
+                                txm_startup_path *normal,const txm_start_transfer *transfer) {
+    if (!o || !physical || !log || !table || !r ||
+        (transfer && (!normal || !transfer->receive || !transfer->resumed ||
+                      transfer->resumed==&r->cold))) return -1;
     if (seed) seed->image=0;
     if (normal) memset(normal,0,sizeof *normal);
     *r=(txm_monitor_run){.stage=TXM_MONITOR_REGIONS};
@@ -65,6 +92,7 @@ int txm_monitor_start_paths(const txm_monitor_options *o,vm_monitor_read physica
         goto done;
     }
     if (rc || r->cold.stop!=0x20894) goto done;
+    const txm_cold_state *source=&r->cold;
     /* The TXM text header occupies the page after the image base. The
      * catalog identity and the named TXM-ro placement were checked above. */
     uint64_t header=r->inventory.catalog.images[1].header;
@@ -72,21 +100,27 @@ int txm_monitor_start_paths(const txm_monitor_options *o,vm_monitor_read physica
     if (normal) {
         /* Borrow the read-only translation rows. Each path has separate
          * accounting so one missing read cannot poison the other path. */
-        vm_monitor_regions reader=memory;
+        txm_startup_metadata_init(header-0x4000,&normal->metadata);
+        if (transfer) {
+            rc=transfer->receive(transfer->receiver,r,transfer->resumed,&normal->metadata);
+            if (rc) goto done;
+            source=transfer->resumed;
+        }
+        metadata_source reader={memory,transfer,&source->log};
         normal->attempted=1;
-        normal->status=txm_startup_metadata_read(&r->cold,header-0x4000,diagnostic,
-                                                 &reader,&normal->metadata);
+        normal->status=txm_startup_metadata_lookup(source,header-0x4000,metadata_read,
+                                                   &reader,&normal->metadata);
     }
     r->stage=TXM_MONITOR_MODEL;
     if (seed) {
         seed->image=header-0x4000;
-        seed->state=r->cold.log;
+        seed->state=source->log;
         memcpy(seed->buffer,log,TXM_LOG_BYTES);
     }
     if (normal) {
         txm_model_seed *runtime=&normal->runtime;
         runtime->image=header-0x4000;
-        runtime->state=r->cold.log;
+        runtime->state=source->log;
         memcpy(runtime->buffer,log,TXM_LOG_BYTES);
         rc=txm_model_bus(&runtime->state,runtime->buffer,runtime->image,
                          diagnostic,&memory,&r->model);

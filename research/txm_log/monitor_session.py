@@ -24,6 +24,8 @@ from sptm_boot_args_tail_check import Counter
 from monitor_boot_origin_check import Origin
 from monitor_slot_fields_check import Row as SlotFieldRow,Result as SlotFieldResult
 from monitor_command_check import Result as CommandResult
+from monitor_cpu_inventory_check import Row as Declaration,Result as Inventory
+from monitor_diagnostic_writes_check import Result as DiagnosticWrites
 
 ROOTS={'caller':caller.preamble.PUBLISHER,'constructor':ROOT,'handoff':HANDOFF/'constructor'}
 TAILS={'constructor':ROOT/'tail','handoff':HANDOFF/'tail'}
@@ -65,12 +67,17 @@ class VM(C.Structure):
 
 AccountObserve=C.CFUNCTYPE(None,P,U,U,U,U,I)
 GlobalObserve=C.CFUNCTYPE(None,P,I,I,I,U)
+ProgressObserve=C.CFUNCTYPE(None,P,I,I)
 
 
 class GlobalImage(C.Structure):
     _fields_=[('bytes',Y*380),('written',Y*380)]+[
         (n,I) for n in ('writes','bytes_stored','unique_bytes','cold_writes',
                        'metadata_writes','account_writes','stop')]+[('status',C.c_int)]
+
+
+class Transfer(C.Structure):
+    _fields_=[(n,I) for n in ('reads','bytes','missing','width')]+[('status',C.c_int)]
 
 
 class Account(C.Structure):
@@ -83,7 +90,8 @@ class Input(C.Structure):
               ('read',Read),('context',P),('ap_sp',U),('ap_fp',U),('ap',C.POINTER(BootRecipient)),
               ('current_fields',C.POINTER(CurrentFields)),('vm',C.POINTER(VM)),
               ('account',C.POINTER(Account)),('observe_account',AccountObserve),('account_context',P),
-              ('capture_state',I),('observe_global',GlobalObserve),('global_context',P)]
+              ('capture_state',I),('observe_global',GlobalObserve),('global_context',P),
+              ('observe_progress',ProgressObserve),('progress_context',P)]
 
 
 class Startup(C.Structure):
@@ -97,15 +105,18 @@ class Session(C.Structure):
               ('attempted',I),('failed',I),('producer_status',C.c_int),
               ('tree_status',C.c_int),('layout_status',C.c_int),('startup',Startup),('range',MonitorRange),
               ('origin',Origin),('command',CommandResult),('slot_fields',SlotFieldRow*10),
-              ('field_result',SlotFieldResult),('globals',GlobalImage)]
+              ('field_result',SlotFieldResult),('globals',GlobalImage),('transfer',Transfer),
+              ('declarations',Declaration*10),('inventory',Inventory),('runtime_writes',DiagnosticWrites),
+              ('firmware_writes',DiagnosticWrites)]
 
 
 def compile_session(tmp):
     units=('monitor_kernel_config','libsptm_initialize','monitor_tree','monitor_boot_cpu','secure_dt',
            'monitor_boot_recipient','monitor_kernel_copy','arm_vm_handoff','monitor_vm_prefix',
-           'monitor_boot_origin','monitor_slot_fields')
+           'monitor_boot_origin','monitor_slot_fields','monitor_cpu_inventory')
     lib=build(tmp,('model_layout.c','monitor_session.c','monitor_firmware.c',
                    'monitor_account.c','boot_extent.c','monitor_range.c','monitor_globals.c','monitor_command.c',
+                   'monitor_diagnostic_writes.c',
                    *('../vm_bootstrap/'+n+'.c' for n in units)))
     fn=lib.txm_monitor_session
     fn.argtypes=[C.POINTER(Source),I,C.POINTER(caller.State),C.POINTER(Input),
@@ -116,6 +127,10 @@ def compile_session(tmp):
     fn.compare.argtypes=[*fn.argtypes,C.POINTER(Return),C.POINTER(Sample)]
     fn.read_global=lib.txm_monitor_global_read
     fn.read_global.argtypes=[C.POINTER(GlobalImage),I,P,C.c_size_t]
+    fn.resume_global=lib.txm_monitor_global_resume
+    fn.resume_global.argtypes=[C.POINTER(GlobalImage),P,C.POINTER(Transfer)]
+    fn.cold_globals=lib.txm_monitor_globals
+    fn.cold_globals.argtypes=[C.POINTER(Run),P,P,GlobalObserve,P,C.POINTER(GlobalImage)]
     return fn
 
 
@@ -134,7 +149,7 @@ def open_input(name,include_fields=False):
 
 def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,firmware=None,ap=None,
             current_fields=None,observe_cpu=None,vm=None,account=None,observe_account=None,
-            capture_state=False,observe_global=None,omit_range=None):
+            capture_state=False,observe_global=None,omit_range=None,observe_progress=None):
     if tail is not None and name not in TAILS:
         raise ValueError('the caller ABI has no constructor frame')
     if current_fields is not None and tail is None:
@@ -184,6 +199,7 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
         inputs=Input(0,0,log.BOOT+0x800 if records else 0,records,entries,read_list,None)
         inputs.capture_state=int(capture_state)
         if observe_global is not None: inputs.observe_global=GlobalObserve(observe_global)
+        if observe_progress is not None: inputs.observe_progress=ProgressObserve(observe_progress)
         if ap is not None:
             # Same private stack and initial FP as arm_vm_handoff_check.abi(COPY).
             inputs.ap_sp,inputs.ap_fp,inputs.ap=AP_STACK,0,C.pointer(ap)
@@ -303,12 +319,35 @@ def summary(name,state,tail=None,firmware=None,ap=None,current_fields=None,vm=No
     if state.attempted&16384:
         c=state.command
         result['command_diagnostic']=dict(status=c.component_status,stage=c.stage,
-            length=c.length.length,vectors=c.length.vectors,reads=c.reads,bytes=c.bytes)
+            length=c.length.length,vectors=c.length.vectors,reads=c.reads,bytes=c.bytes,
+            reused_cold_slot=bool(c.stage==4 and not c.publication.published))
     if state.attempted&32768:
         g=state.globals
         result['txm_globals']=dict(status=g.status,writes=g.writes,bytes_stored=g.bytes_stored,
             unique_bytes=g.unique_bytes,cold_writes=g.cold_writes,metadata_writes=g.metadata_writes,
-            account_writes=g.account_writes,stop=hex(g.stop))
+            account_writes=g.account_writes,stop=hex(g.stop),
+            transfer=dict(status=state.transfer.status,reads=state.transfer.reads,
+                          bytes=state.transfer.bytes,missing_width=state.transfer.width))
+    if state.attempted&131072:
+        inv=state.inventory
+        declarations=[]
+        for d in state.declarations[:inv.completed]:
+            declarations.append(dict(name=d.name.decode('ascii','replace') if d.fields&1 else None,
+                id=d.cpu_id if d.fields&2 else None,cluster=d.cluster_id if d.fields&4 else None,
+                reg=d.reg if d.fields&1024 else None,
+                type=d.cluster_type.decode('ascii','replace') if d.fields&8 else None,
+                state=d.state.decode('ascii','replace') if d.fields&32 else None,
+                truncated=bool(d.fields&0x3c0)))
+        result['cpu_declarations']=dict(status=inv.status,declared=inv.declared_children,
+            completed=inv.completed,nodes=declarations,online_count=None,
+            subtree_bytes=inv.cpus_end-inv.cpus if not inv.status else None)
+    for bit,key,writes in ((262144,'runtime_diagnostic',state.runtime_writes),
+                           (524288,'firmware_diagnostic',state.firmware_writes)):
+        if state.attempted&bit:
+            branch=result['txm'][key] if bit==262144 else result[key]
+            branch['numeric_writes']=dict(status=writes.status,lanes=writes.writes,
+                bytes=writes.bytes_stored,table_bytes=writes.table_bytes,links=writes.link_writes,
+                stop=hex(writes.stop))
     return result
 
 

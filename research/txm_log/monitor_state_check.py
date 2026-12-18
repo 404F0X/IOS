@@ -22,7 +22,7 @@ def main():
                             ap=ap,vm=vm,account=account,capture_state=True,
                             omit_range=(missing,1))
     assert state.failed==4,('failed components',state.failed)
-    expected=1|2|4|8|16|256|512|8192|65536
+    expected=1|2|4|8|16|256|512|8192|65536|131072
     assert state.attempted==expected,('attempted components',state.attempted)
     assert state.origin.status==0 and state.origin.known==511
     assert state.txm.stage==2 and state.txm.missing==missing
@@ -31,11 +31,12 @@ def main():
     assert state.tree.consumed==18832 and state.cpu.cpu_id==state.cpu.slot==0
     assert state.field_result.completed==10 and state.field_result.fields_read==50
     assert state.field_result.evidence_used==3
+    assert state.inventory.completed==10 and state.inventory.status==0
     assert (vm.primary.status,vm.primary.dependency,vm.primary.width)==(1,1,8)
     assert not state.command.stage and not state.globals.writes
     out=handoff.LIVE/'monitor-state'
     out.mkdir(exist_ok=True)
-    write(out/'txm-header-gap.json',dict(status='PASS_MONITOR_STATE_INDEPENDENCE',
+    write(out/'txm-header-gap-with-cpus.json',dict(status='PASS_MONITOR_STATE_INDEPENDENCE',
           session=summary('handoff',state,tail,ap=ap,current_fields=fields,vm=vm,account=account),
           withheld_bytes=1,txm_input_stopped=True,sibling_consumers_completed=True,
           scope='One ordinary source read is unavailable. Firmware and snapshots are unchanged.'))

@@ -72,4 +72,21 @@ int txm_monitor_start_paths(const txm_monitor_options *,vm_monitor_read,void *,
                             unsigned char log[TXM_LOG_BYTES],unsigned char *table,
                             size_t table_capacity,txm_monitor_run *,txm_read_scalar,
                             void *,txm_monitor_pending *,txm_model_seed *,txm_startup_path *);
+/* A private session may transfer the just-published fields into a separate
+ * recipient. All consumers after the array return use this recipient. */
+typedef int (*txm_cold_receive)(void *,const txm_monitor_run *,txm_cold_state *,
+                               const txm_startup_metadata *);
+enum txm_progress_event { TXM_REQUEST_RETURN=1, TXM_TREE_READ=2 };
+typedef void (*txm_progress_observe)(void *,unsigned event,unsigned count);
+typedef struct {
+    txm_cold_receive receive;
+    void *receiver;
+    txm_cold_state *resumed;
+    txm_progress_observe observe;
+    void *observer;
+} txm_start_transfer;
+int txm_monitor_start_connected(const txm_monitor_options *,vm_monitor_read,void *,
+                               unsigned char log[TXM_LOG_BYTES],unsigned char *,size_t,
+                               txm_monitor_run *,txm_read_scalar,void *,txm_monitor_pending *,
+                               txm_model_seed *,txm_startup_path *,const txm_start_transfer *);
 #endif

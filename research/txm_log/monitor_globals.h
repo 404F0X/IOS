@@ -20,4 +20,24 @@ typedef void (*txm_global_observer)(void *,uint32_t pc,uint32_t offset,unsigned 
 int txm_monitor_globals(const txm_monitor_run *,const txm_startup_path *,
                         const txm_account_result *,txm_global_observer,void *,txm_global_image *);
 int txm_monitor_global_read(const txm_global_image *,uint32_t,void *,size_t);
+
+/* Materialize the fields consumed by the next cold-start fragments.
+ * A missing byte stops the transfer without changing the destination.
+ * Request history and non-imported configuration bytes are not inferred. */
+typedef struct {
+    uint32_t reads,bytes,missing,width;
+    int status;
+} txm_global_transfer;
+int txm_monitor_global_resume(const txm_global_image *,txm_cold_state *,txm_global_transfer *);
+typedef struct {
+    txm_global_image *out;
+    txm_global_observer observe;
+    void *context;
+    txm_progress_observe progress;
+    void *progress_context;
+} txm_global_stream;
+int txm_monitor_global_cold(txm_global_stream *,const txm_monitor_run *);
+int txm_monitor_global_metadata(txm_global_stream *,const txm_startup_metadata *);
+void txm_monitor_global_counter(txm_global_stream *,uint32_t);
+int txm_monitor_global_finish(txm_global_stream *,const txm_startup_path *,const txm_account_result *);
 #endif

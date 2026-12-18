@@ -32,21 +32,32 @@ static int publish_command(void *opaque,uint32_t pc,uint64_t a,unsigned n,const 
 
 int txm_monitor_command(const txm_monitor_options *o,const txm_monitor_run *run,
                         vm_monitor_read physical,void *context,txm_monitor_command_result *r) {
+    return txm_monitor_command_resume(o,run,NULL,physical,context,r);
+}
+
+int txm_monitor_command_resume(const txm_monitor_options *o,const txm_monitor_run *run,
+                               const txm_log_state *published,vm_monitor_read physical,
+                               void *context,txm_monitor_command_result *r) {
     if (!r) return -1;
     *r=(txm_monitor_command_result){.component_status=-1};
     if (!o || !run || !physical || run->stage<TXM_MONITOR_COLD ||
         run->inventory.resolved!=5 || run->inventory.catalog.images[1].header<0x4000)
         return -1;
     r->image=run->inventory.catalog.images[1].header-0x4000;
-    r->pointer=run->input.log.bootargs;
+    r->pointer=published ? published->bootargs : run->input.log.bootargs;
     if (r->image>UINT64_MAX-0x23960) return -1;
     command_reader source={.image=r->image,.pointer=r->pointer};
     r->stage=TXM_COMMAND_REGIONS;
     int rc=vm_monitor_regions_open(&source.memory,physical,context,o->count_pa,o->rows_pa);
     if (rc) goto done;
-    r->stage=TXM_COMMAND_PUBLISH;
-    rc=txm_command_publish(read_command,publish_command,&source,r->image,0,&r->publication);
-    if (rc) goto done;
+    if (published) {
+        memcpy(source.slot,&published->bootargs,sizeof source.slot);
+        source.published=1;
+    } else {
+        r->stage=TXM_COMMAND_PUBLISH;
+        rc=txm_command_publish(read_command,publish_command,&source,r->image,0,&r->publication);
+        if (rc) goto done;
+    }
     r->stage=TXM_COMMAND_LENGTH;
     rc=txm_command_length(read_command,&source,r->image,r->image+0x833c,&r->length);
     if (!rc) r->stage=TXM_COMMAND_DONE;

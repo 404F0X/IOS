@@ -1,6 +1,5 @@
 # 实验记录
 
-- 结果。两套输入均为 PASS_MONITOR_GLOBALS，51 次原始写入顺序和值一致，318B 存储覆盖 267B，余 113B 拒读。组合结果为十槽50字段、3条当前写证据、511来源掩码及16B长度。缺1B TXM头的 handoff 为 PASS_MONITOR_STATE_INDEPENDENCE，仅TXM失败位4，AP完整复制、XNU发布125B、树18832B及CPU字段仍完成。见 monitor-globals/compact.json、monitor-state/txm-header-gap.json。
 
 ## 2026-12-09：并行恢复
 - 假设：XNU直接上游、SPTM局部服务、AVD嵌入固件与ANE h16容器可分别提供新代码或排除具体假设。
@@ -2384,3 +2383,10 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 
 ### 2026-12-18 · 同轮启动状态组合
 假设：SPTM 自己的元数据可独立供 AP 和设备树读取，同轮三次 CPU 写入能绑定十槽字段，TXM 三阶段全局写入保持原始顺序。实验：新增 --state 组合，比较两份已捕获的 51 次原指令写入，并对 TXM 独有头部缺读确认 AP/树不被连带阻断。预期各新状态成功且逐项一致，未知字节读回被拒绝。
+- 结果。两套输入均为 PASS_MONITOR_GLOBALS，51 次原始写入顺序和值一致，318B 存储覆盖 267B，余 113B 拒读。组合结果为十槽50字段、3条当前写证据、511来源掩码及16B长度。缺1B TXM头的 handoff 为 PASS_MONITOR_STATE_INDEPENDENCE，仅TXM失败位4，AP完整复制、XNU发布125B、树18832B及CPU字段仍完成。见 monitor-globals/compact.json、monitor-state/txm-header-gap.json。
+- 同轮状态继续执行。假设冷启动发布的全局字节足以恢复日志、表和区域读取字段，供后续树查询、型号诊断、命令长度及计数共用。两套输入对比已有原词记录，缺一个已发布字节时停止对应读取，禁止从启动输入补值。另取设备树全部 CPU 声明及两条独立型号诊断的普通数据写入，按各自证据界限处理。
+- 旧模型先记录四个请求，最后集中生成计数写入。用一份 handoff 原指令的新增顺序观察点验证冷启动、普通设备树读取、初始化与逐次计数写的相对位置。若顺序交错，则按观察点推动 C 的后续状态，并使独立诊断保留本轮已发布的命令指针。
+- 结果。两套均 PASS_CONNECTED_STATE，15 次读取转交 98B，命令长度直接沿用冷启动槽，读数变为 5 次 65B。handoff 的 51 写、101 读、8 次软件请求返回按类别交错匹配。两套普通型号诊断的 97B/89B 写序匹配，缺一个指针字节则保留接收方原状态。见 monitor-connected/、txm-boot-timeline/、monitor-diagnostic-writes/。
+- CPU 声明来源。直接比较固件模板与两套留存树的 /cpus 子树和节点属性，检查 6E/4P 与 waiting 是否直接来自固件；仅对声明相符的字段记一致。另截断最后一处元数据地址读取，预期 47 次已发生的写入仍存在，计数尚未开始。
+- 结果。constructor/handoff 在 original 与 C 共四份快照的整个 /cpus（10532B）均与 j717ap 原模板逐字节相同，零长度标志改写。cpu-id 0..9，reg 0..5 与 256..259。最后一次地址读取缺 1B，保留 47 次先前全局写和 65536B 长度，后续计数未开始，见 monitor-cpu-inventory/、monitor-connected/。
+- XNU 首条 CPU 拓扑记录。使用本轮 AP 副本中的树字段和 SPTM 视图中的 /cpus 字节，仅用 21G93 KC 留存冷声明和全选软件掩码启动行构造器。预期 CPU0、E 类别，boot_cpu 仍空，注册前的 1456B 输出与已保留的独立目标快照一致。

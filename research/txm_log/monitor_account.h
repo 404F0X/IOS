@@ -17,4 +17,7 @@ typedef struct {
  * cold trace is const. Only the counter and public region rows are read. */
 int txm_monitor_account(const txm_cold_state *,const txm_startup_metadata *,uint64_t image,
                         vm_monitor_read,void *,txm_account_observe,void *,txm_account_result *);
+int txm_monitor_account_progress(const txm_cold_state *,const txm_startup_metadata *,uint64_t,
+                                 vm_monitor_read,void *,txm_account_observe,void *,
+                                 txm_account_result *,txm_counter_observe,void *);
 #endif

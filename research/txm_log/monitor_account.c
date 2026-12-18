@@ -30,6 +30,13 @@ static int note(void *opaque,uint64_t p,uint64_t a,uint64_t b,uint64_t c) {
 int txm_monitor_account(const txm_cold_state *state,const txm_startup_metadata *meta,
                         uint64_t image,vm_monitor_read read,void *memory,
                         txm_account_observe observer,void *context,txm_account_result *r) {
+    return txm_monitor_account_progress(state,meta,image,read,memory,observer,context,r,NULL,NULL);
+}
+
+int txm_monitor_account_progress(const txm_cold_state *state,const txm_startup_metadata *meta,
+                                 uint64_t image,vm_monitor_read read,void *memory,
+                                 txm_account_observe observer,void *context,txm_account_result *r,
+                                 txm_counter_observe changed,void *sink) {
     if (!r) return -1;
     *r=(txm_account_result){.status=-1};
     if (!state || !meta || !read || state->stop!=0x20894 || meta->lookup.stop!=0x1cf9c ||
@@ -43,7 +50,7 @@ int txm_monitor_account(const txm_cold_state *state,const txm_startup_metadata *
     r->extent.accounted=r->initial;
     accounting reader={read,memory,observer,context,r};
     txm_cold_state local=*state;
-    r->status=txm_boot_extent_prepare(&local,&meta->range,scalar,note,&reader,&r->extent);
+    r->status=txm_boot_extent_progress(&local,&meta->range,scalar,note,&reader,&r->extent,changed,sink);
     if (!r->status) r->stop=0x1cfa0;
     return r->status;
 }

@@ -16,8 +16,29 @@ static size_t tree_read(void *opaque,uint64_t a,void *dst,size_t n) {
     return vm_monitor_region_read(opaque,a,dst,n) ? n : 0;
 }
 
+typedef struct {
+    txm_global_stream stream;
+    txm_session_state *state;
+} cold_receiver;
+
+static int receive_cold(void *context,const txm_monitor_run *run,txm_cold_state *next,
+                        const txm_startup_metadata *metadata) {
+    cold_receiver *sink=context;
+    txm_session_state *r=sink->state;
+    r->attempted|=TXM_SESSION_GLOBALS;
+    int rc=txm_monitor_global_cold(&sink->stream,run);
+    if (!rc) rc=txm_monitor_global_resume(&r->globals,next,&r->transfer);
+    if (!rc) rc=txm_monitor_global_metadata(&sink->stream,metadata);
+    if (rc) r->failed|=TXM_SESSION_GLOBALS;
+    return rc;
+}
+
+static void account_changed(void *context,uint32_t value) {
+    txm_monitor_global_counter(context,value);
+}
+
 static int tree(const txm_monitor_options *o,vm_monitor_publication *view,txm_session_state *r,
-                const txm_session_input *input) {
+                const txm_session_input *input,const txm_cold_state *cold,txm_global_stream *stream) {
     vm_monitor_regions memory;
     int rc=vm_monitor_regions_open(&memory,vm_monitor_published_read,view,o->count_pa,o->rows_pa);
     if (rc) {
@@ -29,8 +50,9 @@ static int tree(const txm_monitor_options *o,vm_monitor_publication *view,txm_se
         r->attempted|=TXM_SESSION_ACCOUNT;
         vm_monitor_regions child=memory;
         uint64_t image=r->txm.inventory.catalog.images[1].header-0x4000;
-        if (txm_monitor_account(&r->txm.cold,&r->startup.metadata,image,vm_monitor_region_read,
-                                &child,input->observe_account,input->account_context,input->account))
+        if (txm_monitor_account_progress(cold,&r->startup.metadata,image,vm_monitor_region_read,
+                &child,input->observe_account,input->account_context,input->account,
+                stream ? account_changed : NULL,stream))
             r->failed|=TXM_SESSION_ACCOUNT;
     }
     const txm_log_inputs *in=&r->txm.input.log;
@@ -42,6 +64,12 @@ static int tree(const txm_monitor_options *o,vm_monitor_publication *view,txm_se
     }
     rc=vm_monitor_tree(tree_read,&memory,dt,capacity,0,&r->tree);
     vm_monitor_regions_close(&memory);
+    if (!rc && input->capture_state) {
+        r->attempted|=TXM_SESSION_CPU_INVENTORY;
+        if (vm_monitor_cpu_inventory(vm_monitor_published_read,view,o->count_pa,o->rows_pa,
+                                     dt,r->tree.consumed,r->declarations,10,&r->inventory))
+            r->failed|=TXM_SESSION_CPU_INVENTORY;
+    }
     return rc;
 }
 
@@ -117,10 +145,17 @@ static int run(const vm_monitor_source *s,uint32_t offset,
     txm_monitor_options o={s->base,args,s->count_pa,s->rows_pa,
                            input->features,input->extra,input->list,input->records,input->entries};
     r->attempted|=TXM_SESSION_TXM;
-    if (txm_monitor_start_paths(&o,vm_monitor_published_read,view,log,table,room,&r->txm,
-                                input->list_read,input->list_context,&r->record,
-                                sample ? &sample->out->diagnostic : NULL,&r->startup))
+    txm_cold_state resumed={0};
+    cold_receiver sink={{&r->globals,input->observe_global,input->global_context,
+                          input->observe_progress,input->progress_context},r};
+    txm_start_transfer transfer={receive_cold,&sink,&resumed,input->observe_progress,
+                                 input->progress_context};
+    if (txm_monitor_start_connected(&o,vm_monitor_published_read,view,log,table,room,&r->txm,
+                                    input->list_read,input->list_context,&r->record,
+                                    sample ? &sample->out->diagnostic : NULL,&r->startup,
+                                    input->capture_state ? &transfer : NULL))
         r->failed|=TXM_SESSION_TXM;
+    const txm_cold_state *cold=input->capture_state ? &resumed : &r->txm.cold;
     if (r->startup.attempted) {
         r->attempted|=TXM_SESSION_METADATA;
         if (r->startup.status) r->failed|=TXM_SESSION_METADATA;
@@ -164,7 +199,7 @@ static int run(const vm_monitor_source *s,uint32_t offset,
         (r->origin.known&(VM_ORIGIN_POINTER_MATCH|VM_ORIGIN_TREE_MAPPING|VM_ORIGIN_CAPACITY))==
         (VM_ORIGIN_POINTER_MATCH|VM_ORIGIN_TREE_MAPPING|VM_ORIGIN_CAPACITY)) {
         r->attempted|=TXM_SESSION_TREE;
-        r->tree_status=tree(&o,view,r,input);
+        r->tree_status=tree(&o,view,r,input,cold,input->capture_state ? &sink.stream : NULL);
         if (r->tree_status) r->failed|=TXM_SESSION_TREE;
         else if (current->known_mask&(UINT64_C(1)<<8)) {
             r->attempted|=TXM_SESSION_CPU;
@@ -200,17 +235,31 @@ static int run(const vm_monitor_source *s,uint32_t offset,
                     s->base,r->slots,10,proof,count,r->slot_fields,10,&r->field_result))
                 r->failed|=TXM_SESSION_SLOT_FIELDS;
         }
-        if (r->txm.stage>=TXM_MONITOR_COLD) {
+        if (resumed.stop==0x20894) {
+            r->attempted|=TXM_SESSION_COMMAND;
+            if (txm_monitor_command_resume(&o,&r->txm,&resumed.log,vm_monitor_published_read,
+                                           view,&r->command))
+                r->failed|=TXM_SESSION_COMMAND;
+            const txm_account_result *account=(r->attempted&TXM_SESSION_ACCOUNT) ? input->account : NULL;
+            if (txm_monitor_global_finish(&sink.stream,&r->startup,account))
+                r->failed|=TXM_SESSION_GLOBALS;
+            if ((r->attempted&TXM_SESSION_LAYOUT) && !r->layout_status) {
+                r->attempted|=TXM_SESSION_RUNTIME_WRITES;
+                if (txm_monitor_diagnostic_writes(&resumed.log,&r->txm.model,&r->layout,
+                                                  NULL,NULL,&r->runtime_writes))
+                    r->failed|=TXM_SESSION_RUNTIME_WRITES;
+            }
+            if ((r->attempted&TXM_SESSION_FIRMWARE) && !(r->failed&TXM_SESSION_FIRMWARE)) {
+                r->attempted|=TXM_SESSION_FIRMWARE_WRITES;
+                if (txm_monitor_diagnostic_writes(&resumed.log,&sample->out->model,
+                        &sample->out->layout,NULL,NULL,&r->firmware_writes))
+                    r->failed|=TXM_SESSION_FIRMWARE_WRITES;
+            }
+        } else if (r->txm.stage==TXM_MONITOR_RECORD) {
+            /* The list path stops earlier and has no array-return image. */
             r->attempted|=TXM_SESSION_COMMAND;
             if (txm_monitor_command(&o,&r->txm,vm_monitor_published_read,view,&r->command))
                 r->failed|=TXM_SESSION_COMMAND;
-        }
-        if (r->txm.cold.stop==0x20894) {
-            r->attempted|=TXM_SESSION_GLOBALS;
-            const txm_account_result *account=(r->attempted&TXM_SESSION_ACCOUNT) ? input->account : NULL;
-            if (txm_monitor_globals(&r->txm,&r->startup,account,input->observe_global,
-                                    input->global_context,&r->globals))
-                r->failed|=TXM_SESSION_GLOBALS;
         }
     }
     vm_monitor_publication_release(view);
