@@ -2,6 +2,7 @@
 #define VM_MONITOR_CPU_FIRST_H
 #include "monitor_cpu_inventory.h"
 #include "monitor_boot_recipient.h"
+#include "pmap_bootstrap_cpu_selection.h"
 
 /* One target layout. The CPU and cluster guest pointers are already
  * relocated in the supplied info declaration. No array is synthesized. */
@@ -15,9 +16,31 @@ typedef struct {
     uint32_t visited,logical,physical,cluster,cluster_type;
     unsigned boot_cpu_selected,boot_cluster_selected,registration_pending;
     int status;
+    vm_boot_cpu_options arguments;
 } vm_monitor_cpu_first_result;
 
-/* Independent XNU row ABI, using the default full software mask. The first
+/* Independent ordinary row ABIs. Each completed row still has an external
+ * registration boundary. None of these results represent online CPUs. */
+typedef struct {
+    vm_monitor_cpu_seed output;
+    unsigned char offsets[16];
+    vm_boot_topology_cursor cursor;
+    unsigned affine_slots;
+    int status;
+} vm_monitor_cpu_rows_result;
+
+typedef void (*vm_monitor_cpu_row_observer)(void *,const vm_monitor_cpu_seed *,
+                                            const vm_boot_topology_cursor *);
+
+/* A successful first row stays intact if a later row fails. The return value
+ * describes the first row. Optional rows carry their own status. */
+int vm_monitor_cpu_walk(vm_monitor_read,void *,uint64_t,uint64_t,
+                        const vm_monitor_boot_recipient_result *,
+                        const vm_monitor_cpu_inventory_result *,
+                        const vm_monitor_cpu_seed *,vm_monitor_cpu_first_result *,
+                        vm_monitor_cpu_rows_result *,vm_monitor_cpu_row_observer,void *);
+
+/* Independent XNU row ABI, using the copied AP command line. The first
  * completed row is the last observable state before external registration. */
 int vm_monitor_cpu_first(vm_monitor_read,void *,uint64_t,uint64_t,
                          const vm_monitor_boot_recipient_result *,

@@ -196,11 +196,87 @@ static int boot_cpu(const dt_node *node)
     return memcmp(state.data, "running", 7) == 0 && state.data[7] == 0;
 }
 
+/* pexpert/gen/bootargs.c:61, 320, 355 and 403. Only the two numeric CPU
+ * keys are queried here. The spelling of the radix prefixes is significant.
+ * A nonnumeric value copies a short string into the existing scalar. */
+static uint64_t cpu_argument_value(const unsigned char *s, size_t n,
+                                   uint64_t previous, unsigned width)
+{
+    if (!n) return 1;  /* bare key */
+    const unsigned char *value = s + 1, *end = s + n;
+    const unsigned char *p = value;
+    int negative = p < end && *p == '-';
+    if (negative) ++p;
+    unsigned base = 10;
+    uint64_t number = 0;
+    if (p == end || *p < '0' || *p > '9') goto string_value;
+    if (*p == '0' && ++p < end) {
+        if (*p == 'x') { base = 16; ++p; }
+        else if (*p == 'b') { base = 2; ++p; }
+        else if (*p >= '0' && *p <= '7') base = 8;
+        else goto string_value;
+    }
+    while (p < end) {
+        unsigned ch = *p++, digit;
+        if (ch >= '0' && ch <= '9') digit = ch - '0';
+        else if (base == 16 && ch >= 'a' && ch <= 'f') digit = ch - 'a' + 10;
+        else if (base == 16 && ch >= 'A' && ch <= 'F') digit = ch - 'A' + 10;
+        else if (p == end && (ch == 'k' || ch == 'K')) { number <<= 10; break; }
+        else if (p == end && (ch == 'm' || ch == 'M')) { number <<= 20; break; }
+        else if (p == end && (ch == 'g' || ch == 'G')) { number <<= 30; break; }
+        else goto string_value;
+        if (digit >= base) goto string_value;
+        number = number * base + digit;
+    }
+    return negative ? UINT64_C(0) - number : number;
+string_value: {
+        unsigned char bytes[8];
+        write_le(bytes, previous, width);
+        size_t length = n - 1 < width ? n - 1 : width - 1;
+        memcpy(bytes, value, length);
+        bytes[length] = 0;
+        return read_le(bytes, width);
+    }
+}
+
+int vm_boot_cpu_arguments(const unsigned char *line, size_t room, vm_boot_cpu_options *out)
+{
+    if (!line || !out || room > 1024) return -1;
+    const unsigned char *end = memchr(line, 0, room);
+    if (!end) return -1;
+    *out = (vm_boot_cpu_options){ .mask = UINT64_MAX, .limit = CPU_CAPACITY,
+                                  .command_bytes = (uint32_t)(end - line) };
+    const unsigned char *p = line;
+    while (p < end) {
+        while (p < end && (*p == ' ' || *p == '\t')) ++p;
+        const unsigned char *name = p;
+        while (p < end && *p != '=' && *p != ' ' && *p != '\t') ++p;
+        size_t n = (size_t)(p - name);
+        const unsigned char *arg = p;
+        while (p < end && *p != ' ' && *p != '\t') ++p;
+        /* With whitespace before '=', PE skips the assignment. */
+        if (arg == p) {
+            while (p < end && (*p == ' ' || *p == '\t')) ++p;
+            if (p < end && *p == '=') continue;
+        }
+        size_t width = *arg == '=' ? (size_t)(p - arg) : 0;
+        if (n == 4 && !memcmp(name, "cpus", 4)) {
+            out->limit = (uint32_t)cpu_argument_value(arg, width, out->limit, 4);
+            out->limit_present = 1;
+        } else if (n == 7 && !memcmp(name, "cpumask", 7)) {
+            out->mask = cpu_argument_value(arg, width, out->mask, 8);
+            out->mask_present = 1;
+        }
+    }
+    return 0;
+}
+
 void vm_boot_topology_rows_begin(vm_boot_topology_cursor *state, uint64_t mask,
                                  unsigned char offsets[16])
 {
     memset(state, 0, sizeof(*state));
     state->mask = mask;
+    state->cpu_limit = CPU_CAPACITY;
     for (unsigned i = 0; i < CLUSTER_CAPACITY; ++i) {
         state->physical_to_logical[i] = -1;
         write_le(offsets + 8 * i, UINT64_MAX, 8);
@@ -212,9 +288,9 @@ int vm_boot_topology_rows_next(const unsigned char *tree, size_t bytes,
                                unsigned char *info, unsigned char *config_correct,
                                vm_boot_topology_cursor *state)
 {
-    const unsigned cpus_boot_arg = 10;
     if (!tree || !cpu_rows || !clusters || !info || !config_correct || !state)
         return -1;
+    const unsigned cpus_boot_arg = state->cpu_limit;
     if (state->done)
         return 0;
     size_t cursor = (size_t)state->cursor;

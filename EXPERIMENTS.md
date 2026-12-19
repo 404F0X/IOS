@@ -2391,3 +2391,11 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 - 结果。constructor/handoff 在 original 与 C 共四份快照的整个 /cpus（10532B）均与 j717ap 原模板逐字节相同，零长度标志改写。cpu-id 0..9，reg 0..5 与 256..259。最后一次地址读取缺 1B，保留 47 次先前全局写和 65536B 长度，后续计数未开始，见 monitor-cpu-inventory/、monitor-connected/。
 - XNU 首条 CPU 拓扑记录。使用本轮 AP 副本中的树字段和 SPTM 视图中的 /cpus 字节，仅用 21G93 KC 留存冷声明和全选软件掩码启动行构造器。预期 CPU0、E 类别，boot_cpu 仍空，注册前的 1456B 输出与已保留的独立目标快照一致。
 - 结果。两套均 PASS_MONITOR_FIRST_CPU，AP 经该轮树解析出 CPU0 / 物理0 / 簇0 / E，1456B 拓扑区及配置字节与 16883 条原指令的独立留存结果一致。boot_cpu 与 boot_cluster 均未选定，停在第一条 CPU 注册之前。见 monitor-first-cpu/compact.json。
+
+## 2026-12-19 · XNU 未指定启动核的设备树
+- 假设。公开 XNU machine_routines.c 的最后槽位保留规则也适用于本轮全 waiting 的 J717AP。由已保存的第一行开始，独立执行原 KC 的后续普通行和簇偏移计算，与两套交接现场各自生成的 C 输出逐行比较。预期访问 10 个节点，生成 6E＋3P 共 9 行，末槽保留初值，两个启动指针均为空。若目标生成第 10 行或指定启动核则排除。每个注册边界单独停下，注册调用及返回不计入本实验。
+- 首次 row-01 多执行了注册调用指令，停在外部函数入口。object_lock_check 已读 return_sentinel，旧适配器的文本替换失效。改为直接传入 stop_pc，保留原失败于 monitor-waiting-rows/target。新目标逐条断言注册调用未进入 trace，成功结果存 target-v2。
+- 结果。PASS_MONITOR_WAITING_ROWS。新增原指令 109813 条、17332 次访问。两套 C 各 10 个检查点的 1456B、配置字节、掩码、访问序号、簇映射和 AFF0 上限逐项匹配，16B 偏移为 0/6。第十节点 reg 259 经过但跳过，末槽保持冷值。两个启动指针均为空。证据 monitor-waiting-rows/compact.json。
+- 后续假设。将各自目标交接快照中的 AP BootArgs 和完整原树直接送入 PE 初始化及 XNU 解析器，检查其实际选择的 cpus 限额和掩码、查找所得 /cpus 起点及首行。若命令选择不同、树范围不足或目标停止在首行之前，保留实际分歧。启动命令、整树和 RAM 保留在本地。
+- 结果。目标 COPY 各442条、PE 各149条，解析器 constructor 17768条、exit 17796条。两棵树已知18728/18832B，原容量均311296B，实际 /cpus 在 +4852/+4956。各自命令长16B，原指令读取全选掩码，限额10，首行物理号0。下一步将 C 的固定参数换为 AP 副本解析，以公开 XNU 原函数和同轮目标状态对照。若参数或受控掩码下选行不同则保留分歧。
+- 结果。PASS_PUBLIC_CPU_ARGUMENTS，固定源码原 PE_parse_boot_argn_internal 与 C 的 18 组参数一致，未写到终止符时 C 停止。PASS_MONITOR_AP_ROWS，两次完整原树分别有 128183 和 128200 条分段原指令（含 COPY/PE/首行和后续普通行）。各自 1152B BootArgs、两项参数、10 个拓扑检查点及偏移匹配。两个实际原树的后续普通行分别执行 109824/109813 条，均 17332 次访问。仍缺运行树的启动核声明和实际注册结果。见 Q/sptm-boot-region-transition-live/monitor-waiting-rows/ap-rows.json。

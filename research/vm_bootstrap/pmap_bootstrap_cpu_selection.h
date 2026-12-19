@@ -3,12 +3,19 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* PE's two topology queries over a bounded, NUL-terminated ARM64 CommandLine. */
+typedef struct {
+    uint64_t mask;
+    uint32_t limit, command_bytes, limit_present, mask_present;
+} vm_boot_cpu_options;
+int vm_boot_cpu_arguments(const unsigned char *, size_t, vm_boot_cpu_options *);
+
 /* Ordinary DT row production only. No registration or service return occurs.
  * The cursor survives independent row calls; arrays retain their cold bytes. */
 typedef struct {
     uint64_t cursor, mask;
     int64_t physical_to_logical[2], maximum_aff0[2];
-    uint32_t children, visited, initialized, done;
+    uint32_t children, visited, initialized, done, cpu_limit;
 } vm_boot_topology_cursor;
 
 void vm_boot_topology_rows_begin(vm_boot_topology_cursor *, uint64_t mask,

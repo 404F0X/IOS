@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 import pmap_bootstrap_cpu_selection_check as selection
+from monitor_cpu_first import Cursor
 from pmap_bootstrap_cpu_selection_check import B, KC, cpu, group, load, memory, save, compressed
 
 HERE = Path(__file__).resolve().parent
@@ -22,19 +23,6 @@ CASES = (
     ("ten-running6", "running6-mask64", selection.FULL, 10, 6),
     ("p-only-running6", "running6-mask64", 0x3C0, 4, 0),
 )
-
-
-class Cursor(C.Structure):
-    _fields_ = [
-        ("cursor", C.c_uint64),
-        ("mask", C.c_uint64),
-        ("physical_to_logical", C.c_int64 * 2),
-        ("maximum_aff0", C.c_int64 * 2),
-        ("children", C.c_uint32),
-        ("visited", C.c_uint32),
-        ("initialized", C.c_uint32),
-        ("done", C.c_uint32),
-    ]
 
 
 def cursor_json(state):

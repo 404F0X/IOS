@@ -1,5 +1,4 @@
 #include "monitor_cpu_first.h"
-#include "pmap_bootstrap_cpu_selection.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,10 +8,13 @@ static uint64_t little(const unsigned char *p,unsigned n) {
     return v;
 }
 
-int vm_monitor_cpu_first(vm_monitor_read physical,void *ctx,uint64_t count_pa,uint64_t rows_pa,
-                         const vm_monitor_boot_recipient_result *ap,
-                         const vm_monitor_cpu_inventory_result *inv,
-                         const vm_monitor_cpu_seed *seed,vm_monitor_cpu_first_result *out) {
+int vm_monitor_cpu_walk(vm_monitor_read physical,void *ctx,uint64_t count_pa,uint64_t rows_pa,
+                        const vm_monitor_boot_recipient_result *ap,
+                        const vm_monitor_cpu_inventory_result *inv,
+                        const vm_monitor_cpu_seed *seed,vm_monitor_cpu_first_result *out,
+                        vm_monitor_cpu_rows_result *rows,vm_monitor_cpu_row_observer observe,
+                        void *observer_ctx) {
+    if (rows) *rows=(vm_monitor_cpu_rows_result){.status=-1};
     if (!out) return -1;
     *out=(vm_monitor_cpu_first_result){.status=-1};
     if (!physical || !ap || !inv || !seed || ap->status || inv->status ||
@@ -23,6 +25,14 @@ int vm_monitor_cpu_first(vm_monitor_read physical,void *ctx,uint64_t count_pa,ui
     if (root!=inv->tree || inv->tree_bytes>capacity || inv->cpus<root ||
         inv->cpus_end<=inv->cpus || inv->cpus_end-root>inv->tree_bytes ||
         little(seed->info+4,4) || little(seed->info+12,4)) return out->status=-2;
+    /* PE_boot_args() returns the AP's own copy. Only the written prefix
+     * through the first NUL is needed. Never use the TXM command source. */
+    size_t room=0;
+    while (room<1024 && ap->boot_written[0x6c+room]) {
+        ++room;
+        if (!ap->boot[0x6c+room-1]) break;
+    }
+    if (vm_boot_cpu_arguments(ap->boot+0x6c,room,&out->arguments)) return out->status=-5;
     out->subtree_bytes=inv->cpus_end-inv->cpus;
     if (out->subtree_bytes>SIZE_MAX) return out->status=-2;
     vm_monitor_regions memory;
@@ -46,14 +56,18 @@ int vm_monitor_cpu_first(vm_monitor_read physical,void *ctx,uint64_t count_pa,ui
     }
     vm_boot_topology_cursor cursor;
     unsigned char offsets[16];
-    vm_boot_topology_rows_begin(&cursor,UINT64_MAX,offsets);
+    vm_boot_topology_rows_begin(&cursor,out->arguments.mask,offsets);
+    cursor.cpu_limit=out->arguments.limit;
     out->output=*seed;
     vm_monitor_cpu_seed *s=&out->output;
+    if (out->arguments.limit_present && out->arguments.mask_present) s->config_correct=0;
     rc=vm_boot_topology_rows_next(subtree,(size_t)out->subtree_bytes,s->cpus,s->clusters,
                                   s->info,&s->config_correct,&cursor);
-    free(subtree);
     out->visited=cursor.visited;
-    if (rc!=1) return out->status=rc<0 ? -4 : 2;
+    if (rc!=1) {
+        free(subtree);
+        return out->status=rc<0 ? -4 : 2;
+    }
     out->logical=(uint32_t)little(s->cpus,4);
     out->physical=(uint32_t)little(s->cpus+4,4);
     out->cluster=(uint32_t)little(s->cpus+8,4);
@@ -61,5 +75,27 @@ int vm_monitor_cpu_first(vm_monitor_read physical,void *ctx,uint64_t count_pa,ui
     out->boot_cpu_selected=little(s->info+0x28,8)!=0;
     out->boot_cluster_selected=little(s->info+0x30,8)!=0;
     out->registration_pending=1;
+    if (rows) {
+        rows->output=*s;
+        rows->cursor=cursor;
+        memcpy(rows->offsets,offsets,sizeof offsets);
+        s=&rows->output;
+        do {
+            if (observe) observe(observer_ctx,s,&rows->cursor);
+            rc=vm_boot_topology_rows_next(subtree,(size_t)out->subtree_bytes,s->cpus,s->clusters,
+                                          s->info,&s->config_correct,&rows->cursor);
+        } while (rc==1);
+        rows->status=rc;
+        if (!rc)
+            rows->affine_slots=vm_boot_topology_rows_offsets(&rows->cursor,rows->offsets);
+    }
+    free(subtree);
     return out->status=0;
+}
+
+int vm_monitor_cpu_first(vm_monitor_read physical,void *ctx,uint64_t count_pa,uint64_t rows_pa,
+                         const vm_monitor_boot_recipient_result *ap,
+                         const vm_monitor_cpu_inventory_result *inv,
+                         const vm_monitor_cpu_seed *seed,vm_monitor_cpu_first_result *out) {
+    return vm_monitor_cpu_walk(physical,ctx,count_pa,rows_pa,ap,inv,seed,out,NULL,NULL,NULL);
 }

@@ -113,30 +113,44 @@ the child index nor `cpu-id` supplies an affinity for the other records.
 
 ```sh
 python -B research/txm_log/monitor_session.py --phase handoff --ap-topology --compare-firmware
-python -B research/txm_log/monitor_first_cpu_check.py
+python -B research/txm_log/monitor_session.py --phase handoff --ap-topology-rows
+python -B research/vm_bootstrap/monitor_cpu_args_check.py
+python -B research/txm_log/monitor_cpu_rows_check.py
 ```
 
 `--ap-topology` includes `--state`. The [first-row adapter](../vm_bootstrap/monitor_cpu_first.c)
 checks the AP copy's tree pointer and capacity and reads the serialized
 `/cpus` span from this session's SPTM publication. The independent
 [XNU row builder](../vm_bootstrap/pmap_bootstrap_cpu_selection.c) starts
-with the saved 21G93 cold declarations and the original test's full
-software mask. It stops at the first registration request. The mask is an
-explicit input and the template retains every original `waiting` property.
+with the saved 21G93 cold declarations. It reads `cpus` and `cpumask` from
+the AP's own copied command line and stops before the first registration.
+The [argument check](../vm_bootstrap/monitor_cpu_args_check.py) compiles
+the two original queries from the local `xnu-10063.141.1/pexpert/gen/bootargs.c`.
+Both software inputs select the defaults of ten slots and a full mask.
 
-The reference is the unedited `cpu-selection/template/parse-target.json.gz`
-snapshot from the earlier 16,883-instruction parser run. Its enclosing tree
-has a different root layout, so the comparison covers the topology arrays,
-the separate configuration byte and the first row's physical ID. The
-reference output supplies no input fields. The selection logic follows
-`xnu-10063.141.1/osfmk/arm64/machine_routines.c` lines 998–1147. Target
-layout and the additional die property come from the kernel comparison.
+The [original kernel run](../vm_bootstrap/monitor_cpu_pe_target.py) starts
+from the corresponding saved target publication. COPY and PE initialization
+use separate entry frames and share the output bytes. The parser sees the
+original reservation of 311,296 bytes. Only the serialized tree is supplied.
 
-Both current inputs reproduce all 1,456 topology bytes and the configuration
-byte. The first row has logical ID 0, physical ID 0 and cluster 0 of type E.
-The boot CPU and boot cluster pointers are still empty. The current SPTM
-record and the first XNU row agree on the physical ID. The later CPU
-registration result and the actual hardware online set are unknown.
+| Input | Serialized bytes | Start of `/cpus` | Instructions to first registration |
+| --- | ---: | ---: | ---: |
+| constructor | 18,728 | 4,852 | 17,768 |
+| handoff | 18,832 | 4,956 | 17,796 |
+
+`--ap-topology-rows` preserves the first CPU0/E stop separately and runs the
+ordinary row and cluster-offset calculations as independent function segments.
+The [comparison](monitor_cpu_rows_check.py) checks the 1,152-byte AP copy,
+each 1,456-byte topology image, the configuration flag, the iteration state
+and both final offsets. The original kernel and C implementation each carry
+their own memory forward. No registration is executed or given a return.
+
+All ten nodes declare `waiting`. In `osfmk/arm64/machine_routines.c` lines
+966–980 and 1044–1053, a `running` node identifies the boot CPU and the
+last slot is reserved until it appears. These inputs produce six E rows
+and three P rows. The node with physical ID 259 is visited and skipped.
+The last slot retains its cold bytes, both boot pointers remain empty and
+cluster offsets are 0 and 6. The device's online CPU set remains unknown.
 
 ### TXM published fields and branch writes
 

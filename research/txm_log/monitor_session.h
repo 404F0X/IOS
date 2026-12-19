@@ -43,6 +43,9 @@ typedef struct {
     txm_progress_observe observe_progress;
     void *progress_context;
     const vm_monitor_cpu_seed *cpu_seed;
+    unsigned project_rows;
+    vm_monitor_cpu_row_observer observe_row;
+    void *row_context;
 } txm_session_input;
 
 enum txm_session_path {
@@ -53,7 +56,8 @@ enum txm_session_path {
     TXM_SESSION_RANGE=4096, TXM_SESSION_SLOT_FIELDS=8192,
     TXM_SESSION_COMMAND=16384, TXM_SESSION_GLOBALS=32768, TXM_SESSION_ORIGIN=65536,
     TXM_SESSION_CPU_INVENTORY=131072, TXM_SESSION_RUNTIME_WRITES=262144,
-    TXM_SESSION_FIRMWARE_WRITES=524288, TXM_SESSION_AP_CPU_FIRST=1048576
+    TXM_SESSION_FIRMWARE_WRITES=524288, TXM_SESSION_AP_CPU_FIRST=1048576,
+    TXM_SESSION_AP_CPU_ROWS=2097152
 };
 
 typedef struct {
@@ -81,6 +85,7 @@ typedef struct {
     vm_monitor_cpu_inventory_result inventory;
     txm_diagnostic_writes runtime_writes,firmware_writes;
     vm_monitor_cpu_first_result first_cpu;
+    vm_monitor_cpu_rows_result cpu_rows;
 } txm_session_state;
 
 /* 21G101 j717ap. The two entry offsets select an existing input ABI.

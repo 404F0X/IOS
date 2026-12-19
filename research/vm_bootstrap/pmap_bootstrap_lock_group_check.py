@@ -28,7 +28,8 @@ def inputs(parent,out):
 
 def original(c,w,d,*,system=None,limit=20000):
  s=inspect.getsource(frame.features.data.raw_oracle.original).replace('for _ in range(500):','for _ in range(limit):')
- s=s.replace("if pc==c['registers'][30]:break","if pc==c['stop_pc']:break")
+ # The shared oracle accepts an explicit sentinel even when LR is live.
+ if 'stop_pc' in c:c=dict(c,return_sentinel=c['stop_pc'])
  s=s.replace('initial=frame()','configure(machine,c);initial=frame();before=initial').replace('op,args=decoded[pc];','before=frame();op,args=decoded[pc];')
  s=s.replace("elif op=='pacibsp':machine.reg_write(ar.UC_ARM64_REG_PC,pc+4)","elif op=='pacibsp':events.append(pac(machine,c,17,pc,machine.reg_read(GPR[30]),machine.reg_read(ar.UC_ARM64_REG_SP),words))")
  s=s.replace("elif op=='retab':machine.reg_write(ar.UC_ARM64_REG_PC,machine.reg_read(ar.UC_ARM64_REG_LR))","elif op=='retab':events.append(pac(machine,c,18,pc,machine.reg_read(GPR[30]),machine.reg_read(ar.UC_ARM64_REG_SP),words))")
