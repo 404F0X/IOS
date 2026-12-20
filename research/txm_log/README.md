@@ -256,6 +256,39 @@ expression's defined range are excluded from this reference. See
 configuration body is empty, so the two preceding writes come from the
 target instructions.
 
+### Boot CPU matrix features
+
+```sh
+python -B research/txm_log/monitor_session.py --phase handoff --ap-matrix
+python -B research/txm_log/monitor_session.py --phase handoff --ap-matrix 0xf
+python -B research/txm_log/monitor_arm_matrix_check.py
+```
+
+The first command completes the software timer and stops on the first
+unavailable AMXIDR read at `815E2F4`, with neither AMX word published.
+The second supplies a **synthetic** Apple feature mask. All output for
+this stage is under `xnu_firmware_matrix`. The projection supplies the AP
+command. It supplies no measured CPU feature values.
+
+The [boot CPU implementation](../vm_bootstrap/monitor_arm_matrix.c)
+follows the call with `is_boot_cpu=true`. The public XNU body is empty.
+The [target reader](../vm_bootstrap/monitor_matrix_target.py) checks the
+two diagnostic strings beside `machine_routines_apple.c`, which identify
+AMXIDR. The kernel tests bits 5–15 for unknown features, then selects
+the highest set bit among bits 0–4. It publishes a one-based level and a
+second word capped at four. The latter's original symbol is unknown.
+Only levels 1–4 pass the low MPIDR byte to the extra Apple write.
+The frame is restored before the tail call that writes ACTLR.
+
+On return, `arm_init` reads the AP command again. The kernel's
+`enable_sme` variable starts as the byte 1. Zero skips the feature
+query. Otherwise XNU publishes bits 27–24 of ID_AA64PFR1_EL1 and
+uses the nonzero case to configure SME. The continuous comparison
+uses Unicorn MAX's own architectural reads. Separate controls can
+record the SME register operands that this CPU cannot execute.
+The model covers instruction selection, register operands and memory
+publication. Execution of AMX and SME arithmetic is outside this scope.
+
 ### TXM published fields and branch writes
 
 [monitor_globals.c](monitor_globals.c) reconstructs the numeric stores

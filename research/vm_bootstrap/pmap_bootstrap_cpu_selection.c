@@ -266,6 +266,17 @@ static int scalar_argument(const unsigned char *line, const unsigned char *end,
     return found;
 }
 
+int vm_boot_argument8(const unsigned char *line, size_t room, const char *key, uint8_t *value)
+{
+    if (!line || !key || !key[0] || !value || room > 1024) return -1;
+    const unsigned char *end = memchr(line, 0, room);
+    if (!end) return -1;
+    uint64_t result = *value;
+    int found = scalar_argument(line, end, key, 1, &result);
+    if (found) *value = (uint8_t)result;
+    return found;
+}
+
 int vm_boot_argument32(const unsigned char *line, size_t room, const char *key, uint32_t *value)
 {
     if (!line || !key || !key[0] || !value || room > 1024) return -1;

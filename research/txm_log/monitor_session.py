@@ -30,6 +30,7 @@ from monitor_cpu_first import Seed as CpuSeed,First as FirstCpu,Rows as CpuRows,
 from monitor_cpu_pe import Seed as PeSeed,Platform,Revision,Observe as PeObserve,cold_platform
 from monitor_cpu_pe import IdentitySeed,Identity,cold_identity
 import monitor_arm_timer as arm_timer
+import monitor_arm_matrix as arm_matrix
 
 ROOTS={'caller':caller.preamble.PUBLISHER,'constructor':ROOT,'handoff':HANDOFF/'constructor'}
 TAILS={'constructor':ROOT/'tail','handoff':HANDOFF/'tail'}
@@ -98,7 +99,8 @@ class Input(C.Structure):
               ('observe_progress',ProgressObserve),('progress_context',P),('cpu_seed',C.POINTER(CpuSeed)),
               ('project_rows',I),('observe_row',RowObserve),('row_context',P),('pe_seed',C.POINTER(PeSeed)),
               ('observe_pe',PeObserve),('pe_context',P),('identity_seed',C.POINTER(IdentitySeed)),
-              ('observe_names',PeObserve),('names_context',P),('timer',C.POINTER(arm_timer.Input))]
+              ('observe_names',PeObserve),('names_context',P),('timer',C.POINTER(arm_timer.Input)),
+              ('matrix',C.POINTER(arm_matrix.Input))]
 
 
 class Startup(C.Structure):
@@ -116,7 +118,8 @@ class Session(C.Structure):
               ('declarations',Declaration*10),('inventory',Inventory),('runtime_writes',DiagnosticWrites),
               ('firmware_writes',DiagnosticWrites),('first_cpu',FirstCpu),('cpu_rows',CpuRows),
               ('platform',Platform),('revision',Revision),
-              ('runtime_identity',Identity),('template_identity',Identity),('timer',arm_timer.Result)]
+              ('runtime_identity',Identity),('template_identity',Identity),('timer',arm_timer.Result),
+              ('matrix',arm_matrix.Result)]
 
 
 def compile_session(tmp):
@@ -124,13 +127,14 @@ def compile_session(tmp):
            'monitor_boot_recipient','monitor_kernel_copy','arm_vm_handoff','monitor_vm_prefix',
            'monitor_boot_origin','monitor_slot_fields','monitor_cpu_inventory',
            'monitor_cpu_first','pmap_bootstrap_cpu_selection','pe_bootstrap','monitor_cpu_pe',
-           'monitor_platform_clock','monitor_arm_timer')
+           'monitor_platform_clock','monitor_arm_timer','monitor_arm_matrix')
     lib=build(tmp,('model_layout.c','monitor_session.c','monitor_firmware.c','../ane_sender/typed_cold.c',
                    'monitor_account.c','boot_extent.c','monitor_range.c','monitor_globals.c','monitor_command.c',
                    'monitor_diagnostic_writes.c',
                    *('../vm_bootstrap/'+n+'.c' for n in units)))
     fn=lib.txm_monitor_session
     fn.timer=arm_timer.bind(lib)
+    fn.matrix=arm_matrix.bind(lib)
     fn.argtypes=[C.POINTER(Source),I,C.POINTER(caller.State),C.POINTER(Input),
                  P,P,C.c_size_t,C.POINTER(Session)]
     fn.with_return=lib.txm_monitor_return_session
@@ -162,7 +166,7 @@ def open_input(name,include_fields=False):
 def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,firmware=None,ap=None,
             current_fields=None,observe_cpu=None,vm=None,account=None,observe_account=None,
             capture_state=False,observe_global=None,omit_range=None,observe_progress=None,cpu_seed=None,
-            project_rows=False,observe_row=None,observe_pe=None,observe_names=None,timer=None):
+            project_rows=False,observe_row=None,observe_pe=None,observe_names=None,timer=None,matrix=None):
     if tail is not None and name not in TAILS:
         raise ValueError('the caller ABI has no constructor frame')
     if current_fields is not None and tail is None:
@@ -176,6 +180,8 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
         raise ValueError('name observation requires AP topology rows and a firmware projection')
     if timer is not None and (not project_rows or firmware is None):
         raise ValueError('timer setup requires the projected PE and libsptm result')
+    if matrix is not None and timer is None:
+        raise ValueError('matrix setup requires the timer stage')
     case,saved,offset,domain,register_read=open_input(name,current_fields is not None)
     errors,actions,requests=[],[],[]
     try:
@@ -226,6 +232,7 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
         inputs.project_rows=int(project_rows)
         if project_rows: inputs.identity_seed=C.pointer(cold_identity())
         if timer is not None: inputs.timer=C.pointer(timer)
+        if matrix is not None: inputs.matrix=C.pointer(matrix)
         if observe_names is not None: inputs.observe_names=PeObserve(observe_names)
         if observe_row is not None: inputs.observe_row=RowObserve(observe_row)
         if observe_global is not None: inputs.observe_global=GlobalObserve(observe_global)
@@ -401,6 +408,8 @@ def summary(name,state,tail=None,firmware=None,ap=None,current_fields=None,vm=No
         result['xnu_firmware_clock']=state.template_identity.summary()
     if state.attempted&67108864:
         result['xnu_firmware_timer']=state.timer.summary()
+    if state.attempted&134217728:
+        result['xnu_firmware_matrix']=state.matrix.summary()
     return result
 
 
@@ -427,7 +436,16 @@ if __name__=='__main__':
                         help='Include --ap-topology, row and offset ABIs, chip revision and PE clock queries')
     parser.add_argument('--ap-timer',choices=('strict','record','software'),nargs='?',const='record',
                         help='Continue the projected arm_init through the WFE timer using the selected register inputs')
+    parser.add_argument('--ap-matrix',nargs='?',const='strict',metavar='AMXIDR',
+                        help='Continue the software timer to AMXIDR or provide an explicit software feature mask')
     args=parser.parse_args()
+    matrix=None
+    if args.ap_matrix is not None:
+        if args.ap_timer not in (None,'software'):
+            parser.error('--ap-matrix requires the software timer to complete')
+        args.ap_timer='software'
+        try: matrix=arm_matrix.Input.profile(args.ap_matrix)
+        except ValueError as exc: parser.error(str(exc))
     if args.ap_timer: args.ap_topology_rows=args.compare_firmware=True
     if args.ap_topology_rows: args.ap_topology=True
     if args.ap_topology: args.state=True
@@ -448,6 +466,6 @@ if __name__=='__main__':
         state,*_=execute(compile_session(tmp),args.phase,tail=tail,firmware=firmware,ap=ap,
                          current_fields=fields,vm=vm,account=account,capture_state=args.state,
                          cpu_seed=cold_seed() if args.ap_topology else None,project_rows=args.ap_topology_rows,
-                         timer=arm_timer.Input.profile(args.ap_timer) if args.ap_timer else None)
+                         timer=arm_timer.Input.profile(args.ap_timer) if args.ap_timer else None,matrix=matrix)
         print(json.dumps(summary(args.phase,state,tail,firmware,ap,fields,vm,account),indent=2))
         if state.failed: raise SystemExit(1)

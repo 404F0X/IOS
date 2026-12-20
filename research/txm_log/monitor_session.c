@@ -91,6 +91,11 @@ static void projected_identity(void *opaque,const unsigned char *tree,size_t n) 
         r->attempted|=TXM_SESSION_AP_TIMER;
         int rc=vm_monitor_arm_timer(&r->platform,input->ap,&r->template_identity,input->timer,&r->timer);
         if (rc<0 || rc==2) r->failed|=TXM_SESSION_AP_TIMER;
+        if (!rc && input->matrix) {
+            r->attempted|=TXM_SESSION_AP_MATRIX;
+            rc=vm_monitor_arm_matrix(&r->timer,&r->platform,input->ap,input->matrix,&r->matrix);
+            if (rc<0 || rc==2) r->failed|=TXM_SESSION_AP_MATRIX;
+        }
     }
 }
 
@@ -154,6 +159,7 @@ static int run(const vm_monitor_source *s,uint32_t offset,
         (input->current_fields && !tail) || (input->vm && !input->ap) ||
         (input->cpu_seed && (!input->capture_state || !input->ap || !input->pe_seed)) ||
         (input->timer && (!sample || !input->cpu_seed || !input->identity_seed)) ||
+        (input->matrix && !input->timer) ||
         (input->project_rows && !input->cpu_seed) || (input->observe_row && !input->project_rows))
         return -1;
     if (sample) memset(sample->out,0,sizeof *sample->out);

@@ -2417,3 +2417,5 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 - 假设。目标 814F82C 后的两次 Apple 定时器写入在公开 configure_timer_apple_regs 里为空实现，必须显式区分未提供的硬件和软件寄存器模型。后续 wfe_timeout_configure 应由同轮 AP 参数和 PE 时基产生 arm64_eventi。24MHz、默认每秒一百万次时预期为 4。核对原指令的访问、寄存器事件、返回状态及公开 C 结果；保留缺寄存器的首个停点。若模拟器不支持架构寄存器则只对明确提供的输入继续。
 - 结果。PASS_AP_ARM_INIT_WFE。私有模板投影＋软件计时器累计 59843 条，新增 432 条，4 项字段访问和 5 个寄存器/屏障事件与 C 一致。24MHz、24 ticks→索引 4，软件旧值 0→0x4f，独立非零例 0x320→0x36f。无设备模型停在 814F830，只记录厂商写入时停在 814F850。公开源码 75 例和目标指令 8 组对照通过。见 monitor-platform-clock/ap-helper/wfe/compact.json。
 - 后续假设。按 osfmk/arm64/sptm/arm_init_sptm.c:646–680，定时器之后以启动 CPU 标志调用 configure_misc_apple_regs，再选页面大小。先辨认目标函数和读写来源，判断它是否能消费当前状态独立返回。遇到新硬件输入时保留精确停点，另列软件输入。
+- 补充判据。目标两条诊断串及源文件串把首读标为 AMXIDR_EL1，紧接返回的是 enable_sme 参数解析。用缺首读和显式软件特征位两条路径，核对优先级、两个 32 位结果、可选 MPIDR 读取、栈恢复和 SME 选择。Unicorn MAX 实读 PFR1 的 SME 字段为 0，单独的非零字段分支只能用显式软件输入和记录器。以原始指令和未改动的 AP 命令行作主样本。
+- 结果。PASS_AP_ARM_INIT_MATRIX。定时器之后新增 437 条，累计 60280 条至 814F8E0。软件 AMXIDR 0xF 配 Unicorn 自身架构寄存器读数时两个结果是 4/4、SME 字段为 0，C 与目标 9 个动作、5 次字段访问、SP 和返回一致。19 组独立对照覆盖 5/4、未提供输入、诊断分支、单字节参数和独立 SME 写记录器。未提供 AMXIDR 在 815E2F4 停止。见 monitor-platform-clock/ap-helper/matrix/compact.json。
