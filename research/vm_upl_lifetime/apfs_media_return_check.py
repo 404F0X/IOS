@@ -47,11 +47,14 @@ def reference(lib,c):
     return parent.reference(SimpleNamespace(apfs_parent_reference=lib.apfs_media_return_reference),c)
 
 
-def stage(root,index,cases,words):
+def stage(root,index,cases,words,*,end=END,stack_pcs=()):
     folder=root/f'slice-{index:02d}';folder.mkdir(parents=True,exist_ok=True)
-    for c in cases.values():c.update(name=f'media-return-{index:02d}',return_sentinel=END)
+    for c in cases.values():c.update(name=f'media-return-{index:02d}',return_sentinel=end)
     same=(folder/'target.json.gz').exists() and all(load(folder/f'{a}-input.json.gz')==c for a,c in cases.items())
-    if same and (folder/'checks.json').exists():return {a:load(folder/f'{a}.json.gz') for a in ACTORS}
+    if same and (folder/'checks.json').exists():
+        saved={a:load(folder/f'{a}.json.gz') for a in ACTORS}
+        same=not (saved['target']['status']==4 and saved['target']['stop'] in words[0])
+        if same:return saved
     for a,c in cases.items():compressed(folder/f'{a}-input.json.gz',c)
     if same:target=load(folder/'target.json.gz')
     else:target=parent.actual(cases['target'],*words);compressed(folder/'target.json.gz',target)
@@ -65,7 +68,7 @@ def stage(root,index,cases,words):
         result=reference(C.CDLL(str(so)),cases['C']);compressed(folder/'C.json.gz',result)
     # APFS result locals are observable query data despite their stack address.
     _,beats=select.compare_memory(target,result,(ctor.STACK,boolean.SP+0x100),
-        stack_pcs=(B+0xa6fa1ec,B+0xa6fa26c,B+0xa15e160))
+        stack_pcs=(B+0xa6fa1ec,B+0xa6fa26c,B+0xa15e160)+stack_pcs)
     assert parent.frames(cases,target,result)
     save(folder/'checks.json',dict(status='PASS',words=target['instructions'],stop=hex(target['stop']),
          strict=target['strict'],visible_accesses=beats,active_registers_and_SP=True))

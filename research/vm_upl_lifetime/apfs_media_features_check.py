@@ -73,9 +73,16 @@ def stage(root,index,cases,words):
     return {'target':target,'C':result}
 
 
+# startup_phase, OSSymbol_zone and the data heap header have runtime
+# producers. Their on-disk bytes cannot supply initialized state.
+RUNTIME_FIELDS=((B+0x7a92e04,4),(B+0x7a92a78,8),(B+0x7ad5e74,4))
+
+
 def immutable(cases,k,strict):
     kind,pc,address,n=strict[0]
     if kind!=1:return None
+    if any(address<start+size and address+n>start for start,size in RUNTIME_FIELDS):
+        return None
     proof=limits.fixups(k).get(address)
     if proof is not None:
         for c in cases.values():parent.iterator.fix(c,k,address)

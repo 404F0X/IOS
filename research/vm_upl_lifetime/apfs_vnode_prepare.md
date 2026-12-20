@@ -1266,3 +1266,65 @@ python -B research/vm_upl_lifetime/apfs_dictionary_check.py
 ```sh
 python -B research/vm_upl_lifetime/apfs_media_writable_check.py
 ```
+
+### 固态介质查询与父节点
+
+[公开 IOStorageFamily 的 DKIOCISSOLIDSTATE 分支](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMediaBSDClient.cpp#L2147-L2170)
+先查 `Device Characteristics`，得到字典才继续取 `Medium Type`。
+本次复用已构造的同侧 OSSymbol，加入符号池的第 6 号槽。原有的
+`IOStorageFeatures` 留在第 4 号槽。两份回调现场均从 A6FA344 经 VNOP、
+specfs 和 IOMedia 访问本地及父节点，执行 3575 条后在 85F7970 读取
+父节点 `+0x18` 时缺 8 字节。此时固态介质查询尚未写结果。
+
+独立的软件分支在现有堆上构造并初始化空 OSDictionary，分别执行
+199、207 条。把这个新字典关联到父节点，在暂停处续行 2313 条至
+A6FA348，符号引用计数恢复为 1。A15DE4C 将 `SP+0x24` 写成 0，
+可写性和特性字保持各自原值。该结果对应缺少设备特性属性的对象图。
+含有介质类型字符串的属性分支仍待验证。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_media_solidstate_check.py
+```
+
+### 设备号与服务匹配
+
+从 A6FA348 的两个成功返回点继续，各经 30 条进入 861F5C8。
+`vnode_specrdev` 读取现有 VBLK 的 `specinfo`，设备号为软件输入
+`0x01000000`，服务类名为 KC 字符串 `IOMedia`。符号查找再执行 242 条，
+在 85C1998 首缺运行时的 `startup_phase`。公开 XNU 10063.141.1 对照位置为
+`bsd/vfs/kpi_vfs.c:1833`、`iokit/Kernel/IOService.cpp:6702–6752`、
+`libkern/c++/OSSymbol.cpp:438–493`。
+
+`osfmk/kern/startup.c:215,419` 和 `startup.h:58–80` 界定了阶段变量的
+生命周期。以两个明确的调度器尾部输入执行 8730D08 的写入，各自独立续行。
+
+| 调度器输入 | 目标执行 |
+|---|---|
+| EARLY_BOOT，16 | 7 条后需要 OSSymbol 元类指针。独立执行 85C03C4 起的 7 条发布指令，恢复 13 条至 85BFEA0，缺分配区指针。 |
+| LOCKDOWN，0xffffffff | 7 条后在 8726990 的调用入口保存现场。 |
+
+早期分支另接单 CPU 软件分配区。元素规格 32 字节来自 85C03BC 的实参。
+各执行 94 条，库存从 8 个变为 7 个，85BFEE0 读到尚缺的实例计数。
+分别保存这个现场，再以对象图中已有的两个符号作为软件实例数，4 条后
+计数为 3，新对象引用计数为 1，返回到 85C1A18。
+
+随后每组运行 18 条，在 8026C78 读取数据堆头时缺 2 字节。单独提供
+散列值为 0、起始区号为 720 的软件数据堆。首个规格的 16 字节取自
+内核的分配大小表。恢复 195 条，申请 8 字节，复制 7 个字符，
+独立缓冲区内容为 `IOMedia\0`，对象中的长度为 8。
+
+| 插入阶段 | 每组原指令 | 可观察状态 |
+|---|---:|---|
+| 进入 `insertSymbol` | 53 | 置位 Hashed，原有 8 个桶均未变化，85C0C24 缺锁状态。 |
+| 提供空闲锁 | 65 | 当前线程持有锁，选中第 0 桶，85C0DCC 缺池计数。 |
+| 按已有两条单元素链提供计数 2，扩容标志为 0 | 43 | 先写计数 3，再写对象链指针和第 0 桶，释放锁。861F5E4 收到相同对象。 |
+
+这条软件路径止于 `IOService::serviceMatching` 内部，待取得服务字典和
+实际服务对象。原现场的启动阶段、符号分配区、数据堆和锁计数缺口分别保留。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_media_service_check.py
+python -B research/vm_upl_lifetime/apfs_service_symbol_check.py
+python -B research/vm_upl_lifetime/apfs_service_string_check.py
+python -B research/vm_upl_lifetime/apfs_service_intern_check.py
+```
