@@ -15,7 +15,7 @@ INSERT=B+0x85c0bac
 
 
 def data_heap(cases,k):
-    size=int.from_bytes(parent.section(k,B+0x7014838,2)[0],'little')
+    size=parent.ordinary_sizes()[0]
     assert size==16
     inventory=parent.Inventory(k)
     inventory.next_index=720;inventory.next_address=B+0x1d040000

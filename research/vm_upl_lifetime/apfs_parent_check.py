@@ -146,6 +146,21 @@ def stage(root,name,cases,words,end):
     return {'target':target,'C':result}
 
 
+def ordinary_sizes():
+    # kalloc_init populated 22 uint32_t entries. The 29 uint16_t entries in
+    # the fixed-type table diverge for larger allocations.
+    saved=load(LIVE.parent/'typed-data-heap-init'/'checkpoint.json.gz')
+    assert saved['check']['independent_C_22_sizes_name_and_allocation_request_equal']
+    start=B+0xac14ab8
+    for block in saved['memory']:
+        offset=start-int(block['address'],16)
+        if offset<0 or 2*(offset+88)>len(block['data_hex']):continue
+        sizes=struct.unpack_from('<22I',bytes.fromhex(block['data_hex']),offset)
+        assert all(a<b for a,b in zip(sizes,sizes[1:]))
+        return sizes
+    raise ValueError('missing kalloc_init size table')
+
+
 class Inventory:
     def __init__(self,k):self.k=k;self.next_index=500;self.next_address=B+0x1c000000;self.zones={}
     def zone(self,cases,view,size):
@@ -178,7 +193,7 @@ class Inventory:
             dictionary.replace(c,HEAP,8,STATS);dictionary.replace(c,HEAP+0x16,2,600)
             ctor.add(c,STATS,0x30);put(c,STATS+0x1c,1,4)
             dictionary.replace(c,B+0xaba38b8,8,0)
-        raw,_=section(self.k,B+0x7014838,58);sizes=struct.unpack('<29H',raw);self.sizes=sizes
+        self.sizes=sizes=ordinary_sizes()
         # Used by the two dictionary producer requests (40 and0 bytes).
         for i in (0,2):
             old=self.next_index;self.next_index=600+i;self.zone(cases,None,sizes[i]);self.next_index=old
@@ -246,7 +261,7 @@ def supply(cases,k,inventory,strict):
         for c in cases.values():iterator.fix(c,k,address)
         return 'KC-format8'
     index=(address-(B+0xab60f40))//0xc0
-    if 600<=index<629:
+    if 600<=index<600+len(inventory.sizes):
         old=inventory.next_index;inventory.next_index=index
         inventory.zone(cases,None,inventory.sizes[index-600]);inventory.next_index=old
         return 'detached-heap-zone'

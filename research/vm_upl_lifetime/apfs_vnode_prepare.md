@@ -1319,8 +1319,7 @@ python -B research/vm_upl_lifetime/apfs_media_solidstate_check.py
 | 提供空闲锁 | 65 | 当前线程持有锁，选中第 0 桶，85C0DCC 缺池计数。 |
 | 按已有两条单元素链提供计数 2，扩容标志为 0 | 43 | 先写计数 3，再写对象链指针和第 0 桶，释放锁。861F5E4 收到相同对象。 |
 
-这条软件路径止于 `IOService::serviceMatching` 内部，待取得服务字典和
-实际服务对象。原现场的启动阶段、符号分配区、数据堆和锁计数缺口分别保留。
+原现场的启动阶段、符号分配区、数据堆和锁计数缺口分别保留。
 
 ```sh
 python -B research/vm_upl_lifetime/apfs_media_service_check.py
@@ -1328,3 +1327,87 @@ python -B research/vm_upl_lifetime/apfs_service_symbol_check.py
 python -B research/vm_upl_lifetime/apfs_service_string_check.py
 python -B research/vm_upl_lifetime/apfs_service_intern_check.py
 ```
+
+### 匹配字典中的类名
+
+从 861F5E4 恢复，两组都经 87 条执行 `OSSymbol::withString`，
+保留原符号。861F6AC 首缺字典元类指针。858A2E4 的独立 7 条写入
+指针后，构造字典执行 323 条至 8088EE4，缺默认堆的 601 区缓存。
+提供该软件库存，再执行 115 条，得到容量 2 的新字典，停在 861F600。
+
+此时还缺 `gIOProviderClassKey`。在同一符号池上从 861A2E4
+执行 671 条初始化指令，861A2F4 发布该键。八桶软件池的第 0 桶此时
+依次指向 `IOProviderClass` 和原有的 `IOMedia`。恢复匹配函数后执行
+327 条，858884C 写键，85888CC 写值，858893C 发布元素个数。
+A71D8C0 得到一项字典，值指针仍指向本次生成的同一对象。
+对应公开源码为 `IOService.cpp:458,6702–6752`、`OSSymbol.cpp:244,424`
+和 `IOKitKeys.h:89`。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_service_dictionary_check.py
+```
+
+### 从设备号到全局类表
+
+APFS 从 `0x01000000` 拆出主设备号 1、次设备号 0。两组软件现场
+均在 A71D8C0 继续，先运行 465 条抵达 OSNumber 元类读取。派生指针
+发布 7 条，恢复 14 条到 85B7584 的专用分配区读取。选择通用堆的
+独立软件分支后，执行 2654 条生成两个 32 位 OSNumber 并写入第二张
+字典。另在同一符号池上运行 643 条发布 `gIOPropertyMatchKey`，
+再经 257 条将两层字典交给 861ED24。下面的值由内存中的字典项解码。
+
+```json
+{"IOProviderClass":"IOMedia","IOPropertyMatch":{"BSD Major":1,"BSD Minor":0}}
+```
+
+| 调用与状态 | KC 实际路径 | 公开 XNU 10063.141.1 对照 |
+|---|---|---|
+| 设备匹配 | 861ED24 调用 copyMatchingService；首缺 861ED40 读取的通知锁 | `IOService.cpp:6196`、`OSNumber.cpp:57,85` |
+| 通知锁 | 861AC8C 调用分配器，85EDF38 缺 IOLockGroup。软件静态组及 40 字节类型描述符对应的库存使原构造器发布递归锁 | `IOLocks.cpp:178,199`、`IOService.cpp:614` |
+| 服务筛选 | 8610550 收到原字典和 4、1，45 条读回 IOMedia 符号。861A524 的 575 条产生另一符号 IOResources，随后走普通类名查找 | `IOService.cpp:505,6056–6087` |
+| 类型关系 | 独立构造器从 85C03A4 执行 28 条，只把 857D8B8 写出的父类字段接回 OSSymbol | `OSMetaClass.cpp` 构造器、`OSSymbol.cpp:424` |
+| 类表锁 | 85B9A60 起执行 19 条，802760C 首缺分配描述符。单独提供每元素 16 字节的库存后，324 条创建并发布三把锁。查询恢复 8 条至 857F634，缺类表指针 | `OSMetaClass.cpp:340–342,1157–1179` |
+
+在这条路径中，类表锁、停滞类锁和实例锁分别在 85B9A78、85B9A84、
+85B9A90 发布。组内互斥锁总数从 1 增到 4，通知锁和类表锁由同一线程
+持有。观察点保留两边各自的 RAM、寄存器和待恢复指令。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_service_device_check.py
+python -B research/vm_upl_lifetime/apfs_service_lookup_check.py
+python -B research/vm_upl_lifetime/apfs_service_instances_check.py
+python -B research/vm_upl_lifetime/apfs_class_locks_check.py
+python -B research/vm_upl_lifetime/apfs_class_directory_check.py
+python -B research/vm_upl_lifetime/apfs_service_miss_check.py
+python -B research/vm_upl_lifetime/apfs_limits_publish_check.py
+```
+
+### 空类表分支与设备字段发布
+
+原查询保留在 857F634。独立运行 `postModLoad` 的初次构造片段，
+用它新建且尚未登记类的表走一次未命中分支。运行中 iPad 的类、实例
+和媒体属性仍需独立输入。对照 `OSMetaClass.cpp:839,916,1157–1179`。
+
+* 857E988 起各 334 条进入 640 字节请求。普通堆采用 `kalloc_init`
+  写到 AC14AB8 的 22 个 32 位档位，见 `typed_heap/data_heap_init.c`
+  和 `osfmk/kern/kalloc.h:333–366`。第 10 档是 768 字节，先前用的
+  29 项固定类型表在此处是 256。再执行 306 条，857EA10 发布类表，
+  容量 48，排序开启，条目数 0。查找再用 35 条解开类表锁。
+* 861A5B0 起的 784 条发布 `IOCompatibilityMatch`，消费 72 条后
+  A71DA3C 收到空服务，通知锁的持有者和深度已清零。
+  858981C 使用单独的释放描述符 7AEF500，统计选择沿用软件通用堆。
+  析构共 3002 条。按入表的原地址逐项核对，32 字节区收回两个数字、
+  两个条目数组，48 字节区收回内外字典。再执行 178 条返回调用方。
+
+| A6FA7C0 后的写入 | 调用方来源 | 只读样本 | 可写样本 |
+|---|---|---:|---:|
+| A6FA7C4 → 设备 +4F8 | FP−54，特性字 | 0 | 0 |
+| A6FA7C8 → 设备 +4FC | FP−58，可写 | 0 | 1 |
+| A6FA7D0 → 设备 +500 | FP−5C，空服务分支的 W24 | 0 | 0 |
+| A6FA7D8 → 设备 +504 | SP+5C，固态查询值 | 0 | 0 |
+
+`apfs_device_limits_publish` 手写实现四次发布和紧随的三个分支。
+只读路径 10 条到 A6FA960。可写且特性位 4 清零时 28 条到 85ED478，
+请求为 32 位块大小左移两位后与 16384 取大。独立控制还覆盖了
+可写且该位置位时对 +4F0 向下按 16 对齐的路径、等于和超过下限、
+最后一项读取缺失。比较包含每次栈访问、对象写入、寄存器和停点。

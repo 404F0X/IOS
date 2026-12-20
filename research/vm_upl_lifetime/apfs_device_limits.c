@@ -62,3 +62,50 @@ int apfs_device_limits_reference(const mapper_bus *b,U x[31],U *sp,
      * performing the subsequent queries and four caller stores. */
     r->returned=0;halt(&h,4,K(a6fa1b8),K(a6fa1b8),0);
 }
+
+int apfs_device_limits_publish(const mapper_bus *b,U entry,U x[31],U *sp,
+    U q[64],unsigned *nzcv,U end,apfs_query_result *r){
+    (void)q;
+    if(!r || !x || !sp || !nzcv)return 4;
+    *r=(apfs_query_result){0};
+    Host h={.b=b,.r=r};
+    if(setjmp(h.escape))return (int)r->status;
+    if(entry!=K(a6fa7c0))halt(&h,4,entry,entry,0);
+    const U device=x[19],fp=x[29];
+    /* The two destinations of LDP commit together. */
+    const U writable=rd(&h,K(a6fa7c0),fp-0x58,4);
+    const U features=rd(&h,K(a6fa7c0),fp-0x54,4);
+    x[8]=writable;x[9]=features;
+    wr(&h,K(a6fa7c4),device+0x4f8,4,features);
+    wr(&h,K(a6fa7c8),device+0x4fc,4,writable);
+    x[10]=rd(&h,K(a6fa7cc),fp-0x5c,4);
+    wr(&h,K(a6fa7d0),device+0x500,4,x[10]);
+    x[10]=rd(&h,K(a6fa7d4),*sp+0x5c,4);
+    wr(&h,K(a6fa7d8),device+0x504,4,x[10]);
+
+    if(writable && (features&16)){
+        x[8]=rd(&h,K(a6fa7e4),device+0x4f0,4);
+        x[9]=x[8]>>4;
+        wr(&h,K(a6fa7ec),device+0x24,4,x[9]);
+        x[0]=x[8]&~UINT64_C(15);
+        x[30]=K(a6fa7f8);r->stop=K(85ed4c4);
+    }else{
+        wr(&h,K(a6fa8e4),*sp+0x50,8,x[20]);
+        r->stop=K(a6fa960);
+        if(writable){
+            x[8]=0;x[21]=1;x[22]=0x4000;x[23]=0x28;x[24]=K(ae14000);
+            x[9]=1;x[26]=K(ae14d50);x[27]=1;
+            const uint32_t bytes=(uint32_t)rd(&h,K(a6fa910),device+0x4f4,4)<<2;
+            const uint32_t delta=bytes-0x4000;
+            const unsigned overflow=((bytes^0x4000u)&(bytes^delta))>>31;
+            *nzcv=((delta>>31)<<3)|((delta==0)<<2)|((bytes>=0x4000)<<1)|overflow;
+            x[9]=bytes;x[0]=bytes>0x4000?bytes:0x4000;
+            x[28]=device;
+            wr(&h,K(a6fa924),device+0x78,4,x[0]);
+            x[28]+=0x78;x[20]=x[28]-0x10;
+            x[30]=K(a6fa930);r->stop=K(85ed478);
+        }
+    }
+    if(r->stop!=end)halt(&h,4,r->stop,r->stop,0);
+    r->value=x[0];r->returned=1;return 0;
+}
