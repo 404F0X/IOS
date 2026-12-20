@@ -1239,3 +1239,30 @@ python -B research/vm_upl_lifetime/apfs_property_check.py
 python -B research/vm_upl_lifetime/apfs_symbol_check.py
 python -B research/vm_upl_lifetime/apfs_dictionary_check.py
 ```
+
+### 从 IOMedia 初始化到 APFS 的可写性结果
+
+目标为 J717AP、iPadOS 17.6.1 21G101，执行使用已对齐的 21G93 KC 指令。
+下列地址均省略基址 `0xfffffe0000000000`。苹果的
+[macOS 14.6 发行树](https://github.com/apple-oss-distributions/distribution-macOS/tree/19f03746a6c6bc6fe315423d41fb53e040b8f368)
+固定了 IOStorageFamily 的公开对照版本。字段语义可对照
+[IOMedia::init](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMedia.cpp#L1250-L1318)、
+[isWritable](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMedia.cpp#L1192-L1199)
+和 [BSD 客户端](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMediaBSDClient.cpp#L1519-L1527)。
+偏移、寄存器和控制流取自 iPad 内核。
+
+* A159AD0 进入初始化。扩展对象为空时停在 A159B74 的分配调用前，已有扩展但
+  `_openClients` 为空时停在 A159BAC 的父类初始化路径。重新初始化按基址、
+  大小、首选块长、可写性顺序比较。几何相同且旧可写性缺失时停在 A159B48。
+* 软件对象把首选块长从 4096 改为 512，比较在块长处短路。两种 X6 各执行
+  40 条，写出属性、整盘标志、可写性、块长、基址和大小。A159BF0 将 X6
+  经 W28 写入 `IOMedia+0x9d`。在 A159BFC 保存字段，后续初始化尚未执行。
+* 各自把这六个字段接回同侧的驱动检查点。A15997C 取一字节，A15E160
+  写四字节到 APFS 回调帧 `SP+0x28`。两组各 43 条、29 次有序访存，
+  `errno` 都是 0，输出分别是 0 和 1。A6FA28C 判断查询是否成功，
+  A6FA344 准备发出 `DKIOCISSOLIDSTATE`，其结果使用独立的 `SP+0x24`。
+  保留原现场时仍在 A15997C 缺一字节，物理介质的 X6 来源未知。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_media_writable_check.py
+```

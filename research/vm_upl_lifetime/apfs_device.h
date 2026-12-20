@@ -16,6 +16,10 @@ int apfs_device_dispatch_return(const mapper_bus *,mapper_word x[31],mapper_word
  * IOMedia::getSize accessor. Restores the actual driver frame on return. */
 int apfs_device_media_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
     const upl_context_free_cpu *,apfs_query_result *);
+/* Resume the isWritable getter. The next VNOP_IOCTL has not run at A6FA344. */
+int apfs_media_writable_reference(const mapper_bus *,mapper_word entry,
+    mapper_word x[31],mapper_word *sp,mapper_word q[64],unsigned *nzcv,
+    mapper_word end,apfs_query_result *);
 /* Inline APFS initialization through the two logical block size stores. */
 int apfs_device_geometry_reference(const mapper_bus *,mapper_word x[31],mapper_word *sp,
     const upl_context_free_cpu *,apfs_query_result *);

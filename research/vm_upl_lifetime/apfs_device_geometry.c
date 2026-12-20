@@ -25,6 +25,27 @@ static void context(Host *h,U pc,U x[31],U *sp,const upl_context_free_cpu *cpu){
     apfs_query_result r;apfs_device_context_reference(h->b,pc,x,sp,cpu,&r);merge(h,&r);
     if(!r.returned)halt(h,4,r.stop,r.stop,0);
 }
+/* The callback and a saved getter frame share the same driver epilogue. */
+static void writable_return(Host *h,U x[31],U *sp,unsigned *nzcv){
+    x[0]=rd(h,K(a15997c),x[0]+0x9d,1);
+    x[21]=0;wr(h,K(a15e160),x[19],4,x[0]);
+    x[8]=rd(h,K(a15d318),x[29]-0x60,8);x[9]=K(7e9a000);
+    x[9]=rd(h,K(a15d320),x[9]+0x218,8);
+    x[9]=rd(h,K(a15d324),x[9],8);
+    if(nzcv){
+        U d=x[9]-x[8];
+        *nzcv=(unsigned)((d>>63)<<3)|(!d<<2)|((x[9]>=x[8])<<1)
+            |(unsigned)(((x[9]^x[8])&(x[9]^d))>>63);
+    }
+    if(x[9]!=x[8])halt(h,4,K(a15f200),K(a15f200),0);
+    x[0]=x[21];
+    x[29]=rd(h,K(a15d334),*sp+0x120,8);x[30]=rd(h,K(a15d334),*sp+0x128,8);
+    x[20]=rd(h,K(a15d338),*sp+0x110,8);x[19]=rd(h,K(a15d338),*sp+0x118,8);
+    x[22]=rd(h,K(a15d33c),*sp+0x100,8);x[21]=rd(h,K(a15d33c),*sp+0x108,8);
+    x[24]=rd(h,K(a15d340),*sp+0xf0,8);x[23]=rd(h,K(a15d340),*sp+0xf8,8);
+    x[26]=rd(h,K(a15d344),*sp+0xe0,8);x[25]=rd(h,K(a15d344),*sp+0xe8,8);
+    x[28]=rd(h,K(a15d348),*sp+0xd0,8);x[27]=rd(h,K(a15d348),*sp+0xd8,8);*sp+=0x130;
+}
 /* Generic IOMedia ioctl: the property queries require the live service-plane
  * object. Its missing global is retained as an exact Bus read boundary. */
 static void media_info(Host *h,U x[31],U *sp){
@@ -54,18 +75,7 @@ static void media_info(Host *h,U x[31],U *sp){
         x[17]=0x5d0;x[16]+=x[17];x[8]=rd(h,K(a15db10),x[16],8);x[9]=x[16];
         x[17]=(x[9]&UINT64_C(0xffffffffffff))|UINT64_C(0x4391000000000000);x[30]=K(a15db24);
         if(x[8]!=K(a159978))halt(h,4,K(a15db20),x[8],0);
-        x[0]=rd(h,K(a15997c),x[0]+0x9d,1);
-        x[21]=0;wr(h,K(a15e160),x[19],4,x[0]);
-        x[8]=rd(h,K(a15d318),x[29]-0x60,8);x[9]=rd(h,K(a15d320),K(7e9a218),8);
-        x[9]=rd(h,K(a15d324),x[9],8);
-        if(x[9]!=x[8])halt(h,4,K(a15f200),K(a15f200),0);
-        x[0]=x[21];
-        x[29]=rd(h,K(a15d334),*sp+0x120,8);x[30]=rd(h,K(a15d334),*sp+0x128,8);
-        x[20]=rd(h,K(a15d338),*sp+0x110,8);x[19]=rd(h,K(a15d338),*sp+0x118,8);
-        x[22]=rd(h,K(a15d33c),*sp+0x100,8);x[21]=rd(h,K(a15d33c),*sp+0x108,8);
-        x[24]=rd(h,K(a15d340),*sp+0xf0,8);x[23]=rd(h,K(a15d340),*sp+0xf8,8);
-        x[26]=rd(h,K(a15d344),*sp+0xe0,8);x[25]=rd(h,K(a15d344),*sp+0xe8,8);
-        x[28]=rd(h,K(a15d348),*sp+0xd0,8);x[27]=rd(h,K(a15d348),*sp+0xd8,8);*sp+=0x130;
+        writable_return(h,x,sp,NULL);
         return;
     }
     x[16]=x[2]-0x40046448;x[17]=K(a15f228);
@@ -151,6 +161,26 @@ int apfs_device_media_reference(const mapper_bus *b,U x[31],U *sp,
     if(!r || !x || !sp)return 4;
     *r=(apfs_query_result){0};Host h={.b=b,.r=r};if(setjmp(h.escape))return (int)r->status;
     media(&h,x,sp);r->value=x[0];r->stop=x[30];r->returned=1;return 0;
+}
+int apfs_media_writable_reference(const mapper_bus *b,U entry,U x[31],U *sp,
+    U q[64],unsigned *nzcv,U end,apfs_query_result *r){
+    (void)q;
+    if(!r || !x || !sp || !nzcv)return 4;
+    *r=(apfs_query_result){0};Host h={.b=b,.r=r};
+    if(setjmp(h.escape))return (int)r->status;
+    if(entry!=K(a15997c) || end!=K(a6fa344) || x[30]!=K(a15db24))
+        halt(&h,4,entry,entry,0);
+    writable_return(&h,x,sp,nzcv);
+    if(x[30]!=K(81dfd50))halt(&h,4,x[30],x[30],0);
+    apfs_query_result part;
+    apfs_device_dispatch_return(b,x,sp,NULL,&part);merge(&h,&part);
+    if(!part.returned || part.stop!=K(a6fa28c))halt(&h,4,part.stop,part.stop,0);
+    if(x[8]!=0x4004641d)halt(&h,4,part.stop,x[8],0);
+    *nzcv=8; /* cmp x8, x9 at 81DFD60, 0x4004641d < 0x80046418 */
+    if((uint32_t)x[0])halt(&h,4,K(a6fa290),K(a6fa290),0);
+    x[0]=rd(&h,K(a6fa330),x[24],8);x[1]=x[25]+0x32;
+    x[2]=*sp+0x24;x[3]=0;x[4]=x[23];
+    r->stop=end;r->value=x[0];r->returned=1;return 0;
 }
 int apfs_device_geometry_reference(const mapper_bus *b,U x[31],U *sp,
     const upl_context_free_cpu *cpu,apfs_query_result *r){
