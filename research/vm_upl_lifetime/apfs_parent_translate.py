@@ -58,6 +58,12 @@ def translate(pc,word,op,args):
         body+=f'U vector[2]={{0,0}};for(unsigned j=0;j<16;j++){{U l=(q[{left}+j/8]>>((j%8)*8))&255,r=(q[{right}+j/8]>>((j%8)*8))&255;vector[j/8]|=(l>r?UINT64_C(255):0)<<((j%8)*8);}}q[{dst}]=vector[0];q[{dst+1}]=vector[1];'
     elif op=='movi' and a[0].endswith('.2d'):
         dst=int(a[0][1:].split('.')[0])*2;body+=f'q[{dst}]={val(a[1])};q[{dst+1}]={val(a[1])};'
+    elif op=='dup' and a[0].endswith('.4h') and a[1].startswith('w'):
+        dst=int(a[0][1:].split('.')[0])*2
+        body+=f'q[{dst}]=({val(a[1])}&65535)*UINT64_C(0x0001000100010001);q[{dst+1}]=0;'
+    elif op=='cmtst' and all(s.endswith('.4h') for s in a):
+        dst,left,right=[int(s[1:].split('.')[0])*2 for s in a]
+        body+=f'U bits=q[{left}]&q[{right}],v=0;for(unsigned j=0;j<64;j+=16){{if((bits>>j)&65535)v|=UINT64_C(65535)<<j;}}q[{dst}]=v;q[{dst+1}]=0;'
     elif op=='fmov':
         body+=put(a[0],val(a[1]))
     elif op=='umov':
@@ -123,14 +129,16 @@ def translate(pc,word,op,args):
         if op=='msub':v=f'({val(a[3])})-({v})'
         if op in ('udiv','sdiv'):v=f'({r})?({l})/({r}):0' if op=='udiv' else f'({r})?(U)((int64_t)sx({l},{width(a[0])})/(int64_t)sx({r},{width(a[0])})):0'
         body+=put(a[0],v)
+    elif op=='umulh':
+        body+=put(a[0],f'(U)(((__uint128_t){val(a[1])}*{val(a[2])})>>64)')
     elif op=='rbit':
         body+=f'U input={val(a[1])},result=0;for(unsigned i=0;i<{width(a[0])};i++){{result=(result<<1)|(input&1);input>>=1;}}'
         body+=put(a[0],'result')
     elif op=='clz':body+=put(a[0],f'({val(a[1])})?__builtin_clzll({val(a[1])})-{64-width(a[0])}:{width(a[0])}')
     elif op=='mrs':body+=put(a[0],f'mrs(h,p,{imm(word)})')
     elif op=='dmb':body+=f'{{U unused=0;if(!h->b->action(h->b->opaque,11,p,{imm(word)},&unused))stop(h,3,p,{imm(word)},0);h->r->actions++;}}'
-    elif op.startswith(('ldr','ldur','str','stur','ldp','stp','ldaxr','ldxr','ldar','stlr','stlur')) or op.startswith(('cas','ldadd')):
-        pair=op.startswith(('ldp','stp'));atomic=op.startswith(('cas','ldadd'));idx=2 if pair or atomic else 1
+    elif op.startswith(('ldr','ldur','str','stur','ldp','stp','stnp','ldaxr','ldxr','ldar','stlr','stlur')) or op.startswith(('cas','ldadd')):
+        pair=op.startswith(('ldp','stp','stnp'));atomic=op.startswith(('cas','ldadd'));idx=2 if pair or atomic else 1
         mem=a[idx];m=re.fullmatch(r'\[(.*)\]!?',mem)
         if not m:address=val(mem);base=None
         else:

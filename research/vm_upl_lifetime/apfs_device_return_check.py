@@ -21,7 +21,7 @@ ALLOC=B+0x85ed478
 INCOMPATIBLE=B+0xa7eb444
 
 
-def compare(cases,words,fn,block,missing):
+def compare(cases,words,fn,block,missing,*,expected_count=8388753):
     before=cases['target'];d=before['registers'][19]
     slot=before['device_output'];sp=before['sp']
     compatible=bool(block) and max(block,4096)%block==0
@@ -49,7 +49,7 @@ def compare(cases,words,fn,block,missing):
     assert not t['strict'] and t['stop']==end
     count=value(memory(before['blocks']),d+0x510)
     unit=max(4096,block);total=count*block
-    assert count==8388753 and x[27]==total and x[22]==unit
+    assert count==expected_count and x[27]==total and x[22]==unit
     writes=[(pc-B,a-d,n) for op,pc,a,n,_ in t['accesses'] if op=='w' and d<=a<d+0x568]
     if compatible:
         normalized,remainder=divmod(total,unit)

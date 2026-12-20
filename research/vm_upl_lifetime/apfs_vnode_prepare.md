@@ -1476,3 +1476,54 @@ python -B research/vm_upl_lifetime/apfs_device_caller_check.py
 python -B research/vm_upl_lifetime/apfs_device_log_check.py
 python -B research/vm_upl_lifetime/apfs_device_return_check.py
 ```
+
+## 21G101 容器第零块到 nx_mount
+
+恢复镜像中 Apple_APFS 分区的第零块是 NXSB。块长 4096、事务号 423，
+块数 1708544，容器长度 6998196224 字节。输入来自本地 UDIF 已存区段。
+设备第一个读取缓冲由第 735 区分配。下面各条路径使用独立的软件运行态。
+
+| 路径 | 观察到的状态 |
+|---|---|
+| 两个 APFS 缓存均为空 | A6FA140 起 239 条，将一个逻辑块折算为八个 512 字节单位。再走 54 条进入 buf_getblk，块号 0、大小 4096、操作 BLK_META。 |
+| XNU 缓存哈希为空 | buf_getblk 18 条到缺 bufhashtbl，64 桶空表和空闲锁下 48 条进入 getnewbuf，实际锁仍由本线程持有。 |
+| APFS 第一个已分配缓冲含第零块 | 软件输入有效长度 4096，原指令 1209 条完成查找、拷贝和解锁。目标缓冲与镜像全部字节相同。 |
+| 容器头检查 | 24 条到 A70E9F8，1367 条完成 Fletcher 核对，180 条消费字段。A7EB3A4 收到 0。另测短输入、错误魔数、较长输入、四个字段分支和缺块数。 |
+| 设备整块共 4295041536 字节 | 块头检查成功，外层 20 条进入 nx_dev_init 第 781 行诊断，两个实参为 6998196224、4295041536。 |
+| 设备整块共 6998196224 字节 | 重新执行 IOMedia 的 getSize 路径 530 条，回传 13668352 个 512 字节块。把该发布值及媒体长度移入第 306 行日志之前，重新执行换算、读取和块头检查，容量比较相等。 |
+
+校验过程读取偏移 8 至 4095，使用原镜像里的 16 个 SIMD 权重。
+对照包括通用寄存器、向量寄存器、条件码、栈和访存序列。
+APFS 头与设备容量分开判定。缓存内容由恢复镜像装入，物理存储控制器
+尚未进入这条路径。邻近公开源码为 XNU 10063.141.1 的
+`bsd/vfs/vfs_bio.c:149,3074` 和 `bsd/sys/buf.h:982–989`。
+
+### 挂载参数与缓存初值
+
+A7EB034 的 X1 为空可以进入设备构造。通过容量比较后，A7EB614 会读
+X23+8 的两字节，空指针样本停在这里。另一组提供十字节输入，前两个字为
+0 和 0xffffffff，标志为 0。另设标志 0x100，检查 SIMD 掩码的第二个半字。
+按各自执行器移交父栈及保存寄存器区，构造器退栈实际恢复 X23，块头返回后
+39 条进入 `kernel_sysctlbyname`，参数为 `hw.memsize` 和长度 8。
+
+原始现场分别保留几何锁与注册树缺口。空树对照返回 ENOENT，日志第 1121 行
+报告回退到 512 MiB，W26 取 2500，随后查询 `apfs_obj_cache_size`。
+手写函数 `apfs_nx_initial_cache_limit` 以 768 MiB 为门槛，达到门槛后
+将字节数先除以 57 再除以块大小，最少取 4096，向上对齐到 1024。
+九个样本与机器码一致，其中 4 KiB 块、8 GiB 和 16 GiB 软件输入得到
+36864 和 73728。这里记录的是启动参数覆盖前的计数。真机内存值尚缺。
+
+```sh
+python -B research/recovery/apfs_system_volume.py --container-only
+python -B research/vm_upl_lifetime/apfs_device_first_block_check.py
+python -B research/vm_upl_lifetime/apfs_buf_getblk_check.py
+python -B research/vm_upl_lifetime/apfs_device_image_geometry_check.py
+live=../../sptm-boot-region-transition-live
+python -B research/vm_upl_lifetime/apfs_nx_header_check.py --phase prefix --parent "$live/apfs-device-first-block/w1"
+python -B research/vm_upl_lifetime/apfs_object_sum_check.py
+python -B research/vm_upl_lifetime/apfs_nx_header_check.py --phase fields --checksum "$live/apfs-object-sum/w1"
+python -B research/vm_upl_lifetime/apfs_nx_mount_check.py
+python -B research/vm_upl_lifetime/apfs_nx_options_check.py
+python -B research/vm_upl_lifetime/apfs_nx_memsize_check.py
+python -B research/vm_upl_lifetime/apfs_nx_cache_check.py
+```

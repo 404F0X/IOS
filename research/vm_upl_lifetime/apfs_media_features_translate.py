@@ -16,7 +16,8 @@ def translate(pc,word,op,args):
         if a[1].endswith('!'):body+=base.put(register,'address')
         if len(a)>2:body+=base.put(register,f'{base.val(register)}+{base.val(a[2])}')
         return f'case {base.imm(pc)}:{{ /* {op} {args} */ {body}p={base.imm(pc+4)};break;}}'
-    if op not in ('ldp','ldpsw'):return base.translate(pc,word,op,args)
+    # LDNP and STNP differ in the allocation hint, not the two data beats.
+    if op not in ('ldp','ldpsw','ldnp'):return base.translate(pc,word,op,args)
     m=re.fullmatch(r'\[(.*)\]!?',a[2]);parts=base.split(m[1]);register=parts[0]
     address=base.val(register)
     if len(parts)>1:address=f'({address})+({base.shifted(parts[1],parts[2:])})'

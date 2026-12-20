@@ -5,8 +5,6 @@ from pathlib import Path
 import plistlib
 import struct
 
-import lzfse
-
 from firmware_restore import RangeFile, URL, write_json
 
 ROOT = Path('../recovered-artifacts')
@@ -85,6 +83,7 @@ class SystemImage:
         if method != 0x80000007 or count > 8192:
             raise ValueError('expected one bounded LZFSE run')
         if first not in self.cache:
+            import lzfse
             data = lzfse.decompress(self.read(self.data_offset+at,n))
             assert len(data) == count*512
             self.cache[first] = data
@@ -96,9 +95,18 @@ class SystemImage:
                                  kind=kind, checksum=hex(uint(block,0)), run_sector=first))
         return block
 
-    def resolve(self):
+    def container_block(self):
         nx = self.block(0,1)
         assert nx[32:36] == b'NXSB' and uint(nx,36,4) == 4096 and uint(nx,40)*8 == self.sectors
+        dest = self.out/'21G101-NXSB.bin'
+        if dest.exists() and dest.read_bytes() != nx:
+            raise ValueError('existing NXSB does not match block zero')
+        if not dest.exists():
+            dest.write_bytes(nx)
+        return nx
+
+    def resolve(self):
+        nx = self.container_block()
         count, first = uint(nx,104,4), uint(nx,112)
         index, length = uint(nx,136,4), uint(nx,140,4)
         # The restore image has one active checkpoint map followed by its NXSB.
@@ -154,5 +162,11 @@ if __name__ == '__main__':
     parser.add_argument('--fetch',action='store_true',help='Fetch missing bounded ranges from Apple')
     parser.add_argument('--root',type=Path,default=ROOT)
     parser.add_argument('--output',type=Path,default=OUT)
+    parser.add_argument('--container-only',action='store_true',help='Export just the first APFS partition block')
     args = parser.parse_args()
-    SystemImage(args.root,args.output,args.fetch).resolve()
+    image = SystemImage(args.root,args.output,args.fetch)
+    if args.container_only:
+        block=image.container_block()
+        print(image.name,'NXSB',uint(block,40),'blocks, XID',uint(block,16))
+    else:
+        image.resolve()
