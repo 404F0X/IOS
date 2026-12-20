@@ -19,6 +19,12 @@ int apfs_device_property_publish(const mapper_bus *,mapper_word entry,
     mapper_word x[31],mapper_word *sp,mapper_word q[64],unsigned *nzcv,
     mapper_word end,apfs_query_result *);
 
+/* Return the constructed device through the A7EB124 caller's stack slot.
+ * Stop before the first block allocation or at the non-divisor branch. */
+int apfs_device_constructor_return(const mapper_bus *,mapper_word entry,
+    mapper_word x[31],mapper_word *sp,mapper_word q[64],unsigned *nzcv,
+    mapper_word end,apfs_query_result *);
+
 #define APFS_DEVICE_LIMITS_ENTRY UINT64_C(0xfffffe000a6fa798)
 #define APFS_DEVICE_LIMITS_FRAME_OFFSET 0xc0
 #endif

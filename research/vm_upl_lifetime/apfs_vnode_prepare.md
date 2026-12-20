@@ -1450,3 +1450,29 @@ python -B research/vm_upl_lifetime/apfs_device_locks_check.py
 python -B research/vm_upl_lifetime/apfs_device_property_check.py
 python -B research/vm_upl_lifetime/apfs_device_property_model_check.py
 ```
+
+## 设备对象返回与块单位换算
+
+A7EB034 的空可选参数路径经 A7EB124 进入设备构造。软件平台字节 +13 的
+位 2 置位。分配对象长 0x568，传出槽是调用方 FP−0xF8。描述符 +10 的
+路径为空时 A6FA738 将设备 +560 清零。把前段已执行的字段移入清零对象，
+构造器计费只算一次。两组沿用各自原有的栈与回调结果。
+
+* A6FA9C4 后进入 dev_init 日志。首次缺时钟，原指令与 C 在 27 条后
+  同停 85CC6FC。单 CPU 样本采用 24 MHz 软件时间、初始消息环和未配置
+  的视频控制台。两次输出各 14491、16229 条，消息环内读回的时间相差
+  1 微秒。第 303 行打印属性值 0 和编译时间，第 306 行打印 512、
+  8388753、features 0 及 internal。字段来自软件媒体与空注册表。
+* A6FAB28 把 X19 写到 X20 指向的栈槽。退栈 0xD0 后，A7EB2F0 从该槽
+  读回 X24。手写 C 对比原指令的寄存器、读写顺序及内存。正常各 35 条，
+  设备 +4F0 保留 512，+4F4 变为 4096，+510 变为 1048594。X27 仍为
+  4295041536 字节，整块换算余 512 字节。下一次申请大小为 4096。
+* 块宽 4096、8192 的对照均跳过改写。3000 和 0 转 A7EB444。省去
+  块数时停 A7EB310，传出槽及上游写入保留。两个构造现场与五个对照
+  均通过。接续包为 20261220-apfs-device-caller-return.tar.gz。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_device_caller_check.py
+python -B research/vm_upl_lifetime/apfs_device_log_check.py
+python -B research/vm_upl_lifetime/apfs_device_return_check.py
+```

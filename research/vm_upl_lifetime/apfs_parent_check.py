@@ -86,7 +86,12 @@ def reference(lib,c):
         raw=v.to_bytes(n,'little');cells.update(enumerate(raw,a));accesses.append(['w',pc,a,n,raw.hex()]);return 1
     @Action
     def action(_,kind,pc,word,out):
-        if kind==8:out[0]=c['architecture']['tpidr_el1']
+        if kind==8:
+            name={0xd538d080:'tpidr_el1',0xd53be0c0:'cntvctss_el0'}.get(word&~31)
+            if name not in c['architecture']:
+                events.append(dict(kind=kind,pc=pc,operand=word))
+                strict.append([3,pc,word,0]);return 0
+            out[0]=c['architecture'][name]
         elif kind==11:out[0]=0
         else:strict.append([3,pc,word,0]);return 0
         events.append(dict(kind=kind,pc=pc,operand=word,value=out[0]));return 1

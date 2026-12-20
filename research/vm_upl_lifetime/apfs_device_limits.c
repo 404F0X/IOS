@@ -126,3 +126,53 @@ int apfs_device_property_publish(const mapper_bus *b,U entry,U x[31],U *sp,
     if(end!=K(a6fa9c4))halt(&h,4,K(a6fa9c4),K(a6fa9c4),0);
     r->stop=end;r->value=x[0];r->returned=1;return 0;
 }
+
+static unsigned compare_blocks(uint32_t a,uint32_t b){
+    const uint32_t d=a-b;
+    return ((d>>31)<<3)|((d==0)<<2)|((a>=b)<<1)|(((a^b)&(a^d))>>31);
+}
+
+int apfs_device_constructor_return(const mapper_bus *b,U entry,U x[31],U *sp,
+    U q[64],unsigned *nzcv,U end,apfs_query_result *r){
+    (void)q;
+    if(!r || !x || !sp || !nzcv)return 4;
+    *r=(apfs_query_result){0};
+    Host h={.b=b,.r=r};
+    if(setjmp(h.escape))return (int)r->status;
+    if(entry!=K(a6fab24))halt(&h,4,entry,entry,0);
+    x[0]=0;
+    wr(&h,K(a6fab28),x[20],8,x[19]);
+    const unsigned regs[]={29,20,22,24,26,28};
+    for(unsigned j=0;j<6;j++){
+        const U pc=K(a6fab2c)+4*j,slot=*sp+0xc0-16*j;
+        const U first=rd(&h,pc,slot,8);
+        const U second=rd(&h,pc,slot+8,8);
+        x[regs[j]]=first;x[j?regs[j]-1:30]=second;
+    }
+    *sp+=0xd0;
+    if(x[30]!=K(a7eb128))halt(&h,4,x[30],x[30],0);
+    wr(&h,K(a7eb2e8),*sp+0x78,8,x[25]);
+    wr(&h,K(a7eb2ec),*sp+0xb8,4,0);
+    x[24]=rd(&h,K(a7eb2f0),x[29]-0xf8,8);
+    x[20]=rd(&h,K(a7eb30c),x[24]+0x4f4,4);
+    x[8]=rd(&h,K(a7eb310),x[24]+0x510,8);
+    const uint32_t block=(uint32_t)x[20],unit=block>4096?block:4096;
+    *nzcv=compare_blocks(block,4096);
+    x[22]=unit;x[27]=x[8]*block;x[25]=K(ae14de0);
+    /* UDIV returns zero for a zero divisor. MSUB then leaves unit. */
+    x[9]=block?unit%block:unit;
+    if(x[9]){
+        r->stop=K(a7eb444);
+    }else{
+        x[21]=unit;
+        *nzcv=compare_blocks(unit,block);
+        if(unit>block){
+            x[8]=x[27]/unit;
+            wr(&h,K(a7eb34c),x[24]+0x4f4,4,unit);
+            wr(&h,K(a7eb350),x[24]+0x510,8,x[8]);
+        }
+        x[0]=unit;x[30]=K(a7eb35c);r->stop=K(85ed478);
+    }
+    if(r->stop!=end)halt(&h,4,r->stop,r->stop,0);
+    r->value=x[0];r->returned=1;return 0;
+}
