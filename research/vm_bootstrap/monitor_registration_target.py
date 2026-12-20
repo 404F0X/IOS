@@ -43,11 +43,11 @@ def prepare():
     assert struct.unpack_from('<QQ',seed.info,0x18)==(ROWS,ROWS+1200)
     check.pe._admit(arg,ROWS,bytes(seed)[:1456])
     check.pe._admit(arg,CORRECT,bytes([seed.config_correct]))
-    return arg,code,root,capacity,tree
+    return k,arg,code,root,capacity,tree
 
 
 def original(inputs):
-    arg,code,root,capacity,tree=prepare()
+    _,arg,code,root,capacity,tree=prepare()
     g=check.dt.original(dict(arg,return_sentinel=REGISTER),*code,system=matrix.steps(inputs,True))
     assert not g['status'] and g['stop']==REGISTER,(
         hex(g['stop']),g['strict'][:1],g['instructions'])

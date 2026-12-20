@@ -44,7 +44,7 @@ def original(c,w,d,*,system=None):
   # instructions. The handler advances PC only when the operation succeeds.
   marker="if op=='mrs':"
   assert text.count(marker)==1
-  text=text.replace(marker,"""if op in ('mrs','msr','isb'):
+  text=text.replace(marker,"""if op in ('mrs','msr','isb') or (op=='pacibsp' and pc in c.get('cpu_sign_sites',())):
             if not system(machine,pc,op,word,events):
                 status=3;missing=word;break
         elif op=='mrs':""")

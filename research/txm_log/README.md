@@ -327,6 +327,31 @@ of cluster offsets, iteration state, SP and CPU0 argument. Execution stops
 at the first registration call at `815B890`. Later independent rows and
 the revision check have their own entry frames.
 
+### First CPU registration call
+
+```sh
+python -B research/txm_log/monitor_session.py --phase handoff --ap-matrix 0xf --ap-cpu-request strict
+python -B research/txm_log/monitor_session.py --phase handoff --ap-matrix 0xf --ap-cpu-request software
+python -B research/txm_log/monitor_cpu_request_check.py
+```
+
+The [call adapter](../vm_bootstrap/monitor_cpu_request.c) consumes the
+physical number from CPU0's row, its logical index, the relocated row
+address and the topology parser's stack. The earlier registration result
+remains available as the state immediately before the call. The
+`xnu_cpu_request` field gives the later state inside the XNU entry code.
+The non-stack inputs in this comparison come from the same projection.
+
+The strict profile preserves the first unavailable thread register read.
+The software profile permits the architectural thread register on Unicorn
+MAX. Both use the original two return-address instructions on their own
+guest CPUs. The comparison includes the six saved words, their write order,
+the frame pointer and the stack pointer. The compact result omits register
+contents and stack data. Strict mode retires 14 additional instructions.
+The software CPU reads a zero thread pointer and retires 16, totaling
+84,180 since COPY. It stops at the unavailable GXF status read, before
+entering the monitor. No CPU registration response is provided.
+
 ### TXM published fields and branch writes
 
 [monitor_globals.c](monitor_globals.c) reconstructs the numeric stores
