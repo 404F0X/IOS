@@ -2412,3 +2412,8 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 - 结果。PASS_MONITOR_AP_PE_RETURN。目标从 PE 入口连续 58852 条，尾调用 2416 条，三项参数均缺省，根节点没有 target-is-fpga，发布 mask 0、factor 1。C 的 158 次尾调用外层访问、8 个恢复寄存器与 SP 一致。原解析函数对照新增24例通过，改用共享解析函数的18例拓扑参数通过。见 monitor-platform-clock/ap-helper/pe-return.json。
 - 后续假设。arm_init.c:371 的调用点紧接内联 BootCpuData 初始化。沿同一原始 COPY 入口、58 条初始化、三条调用点、PE 与 libsptm_init 连续执行，预期 X19/X20 来自本次 COPY，返回 814F824 后由 X20 读 SPTMArgs，125B 写入与独立接收端一致，并在后续寄存器操作之前停下。任意重置帧、移植指针或读取未提供字节均排除该假设。
 - 结果。PASS_MONITOR_AP_COPY_PE_LIBSPTM。目标在 J717AP 私有模板投影上只进一次 COPY，442＋58＋3＋58852＋56＝59411 条，PE 真实返回 814F824，通过恢复的 X20 完成 libsptm_init 到 814F82C。C 的 1544B 双副本、1072B BootCpuData、8 个恢复寄存器、SP、36 次库访问和 125B 配置对齐，写掩码与独立读者相同。原 18832B 树未从 PE 进入该库。见 monitor-platform-clock/ap-helper/arm-init.json。
+
+## 2026-12-20 · arm_init 计时器与 WFE
+- 假设。目标 814F82C 后的两次 Apple 定时器写入在公开 configure_timer_apple_regs 里为空实现，必须显式区分未提供的硬件和软件寄存器模型。后续 wfe_timeout_configure 应由同轮 AP 参数和 PE 时基产生 arm64_eventi。24MHz、默认每秒一百万次时预期为 4。核对原指令的访问、寄存器事件、返回状态及公开 C 结果；保留缺寄存器的首个停点。若模拟器不支持架构寄存器则只对明确提供的输入继续。
+- 结果。PASS_AP_ARM_INIT_WFE。私有模板投影＋软件计时器累计 59843 条，新增 432 条，4 项字段访问和 5 个寄存器/屏障事件与 C 一致。24MHz、24 ticks→索引 4，软件旧值 0→0x4f，独立非零例 0x320→0x36f。无设备模型停在 814F830，只记录厂商写入时停在 814F850。公开源码 75 例和目标指令 8 组对照通过。见 monitor-platform-clock/ap-helper/wfe/compact.json。
+- 后续假设。按 osfmk/arm64/sptm/arm_init_sptm.c:646–680，定时器之后以启动 CPU 标志调用 configure_misc_apple_regs，再选页面大小。先辨认目标函数和读写来源，判断它是否能消费当前状态独立返回。遇到新硬件输入时保留精确停点，另列软件输入。

@@ -85,8 +85,13 @@ static void projected_identity(void *opaque,const unsigned char *tree,size_t n) 
     const txm_session_input *input=reader->input;
     r->attempted|=TXM_SESSION_AP_TEMPLATE_CLOCK;
     if (vm_monitor_cpu_identity(&r->platform,input->ap,input->pe_seed,input->identity_seed,tree,n,
-                                input->observe_names,input->names_context,&r->template_identity))
+                                input->observe_names,input->names_context,&r->template_identity)) {
         r->failed|=TXM_SESSION_AP_TEMPLATE_CLOCK;
+    } else if (input->timer) {
+        r->attempted|=TXM_SESSION_AP_TIMER;
+        int rc=vm_monitor_arm_timer(&r->platform,input->ap,&r->template_identity,input->timer,&r->timer);
+        if (rc<0 || rc==2) r->failed|=TXM_SESSION_AP_TIMER;
+    }
 }
 
 static void runtime_identity(const vm_monitor_source *s,vm_monitor_publication *view,
@@ -148,6 +153,7 @@ static int run(const vm_monitor_source *s,uint32_t offset,
         (offset!=0x75d50 && offset!=0x75e3c) || (tail && offset!=0x75d50) ||
         (input->current_fields && !tail) || (input->vm && !input->ap) ||
         (input->cpu_seed && (!input->capture_state || !input->ap || !input->pe_seed)) ||
+        (input->timer && (!sample || !input->cpu_seed || !input->identity_seed)) ||
         (input->project_rows && !input->cpu_seed) || (input->observe_row && !input->project_rows))
         return -1;
     if (sample) memset(sample->out,0,sizeof *sample->out);

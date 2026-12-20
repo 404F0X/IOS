@@ -33,13 +33,22 @@ def bind(k):
   public_source='xnu10063.141.1 osfmk/arm64/sptm/arm_init_sptm.c:1617..1688')
  return w,d,receipt
 
-def original(c,w,d):
+def original(c,w,d,*,system=None):
  text=inspect.getsource(oracle.original).replace('for _ in range(500):','for _ in range(200000):')
  text=text.replace("if pc==c['registers'][30]:break","if pc==c.get('stop_pc',c['registers'][30]):break")
  text=text.replace('initial=frame()','initial=frame();before=initial')
  text=text.replace('op,args=decoded[pc];','before=frame();op,args=decoded[pc];')
  text=text.replace('initial_frame=initial,frame=frame(),','initial_frame=initial,frame=frame(),strict_before_frame=before,')
- ns=dict(vars(oracle));exec(compile(text,__file__+':original-layout-CPU','exec'),ns)
+ if system is not None:
+  # Explicit device/CPU boundary for callers that continue through system
+  # instructions. The handler advances PC only when the operation succeeds.
+  marker="if op=='mrs':"
+  assert text.count(marker)==1
+  text=text.replace(marker,"""if op in ('mrs','msr','isb'):
+            if not system(machine,pc,op,word,events):
+                status=3;missing=word;break
+        elif op=='mrs':""")
+ ns=dict(vars(oracle),system=system);exec(compile(text,__file__+':original-layout-CPU','exec'),ns)
  return ns['original'](c,w,d)
 
 def prepare(k,parent,out):

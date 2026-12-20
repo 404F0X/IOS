@@ -31,7 +31,7 @@ def binding(kernel):
     return words,decoded
 
 
-def original():
+def prepare():
     ap,model,join,pe=check.ap,check.model,check.join,check.pe
     kernel=ap.KC(join.KERNEL)
     case=model.load(join.ROOT/'exit/input.json.gz')
@@ -61,6 +61,12 @@ def original():
         pe._admit(arg,BASE+offset,data)
     assert len(tree)<=capacity
     pe._admit(arg,root,tree)
+    return kernel,arg,instructions,root,capacity,tree,markers
+
+
+def original():
+    ap,model,join,pe=check.ap,check.model,check.join,check.pe
+    _,arg,instructions,root,capacity,tree,markers=prepare()
     guest=check.dt.original(arg,*instructions)
     assert not guest['status'] and guest['stop']==join.CALL+8, (
         'arm_init',hex(guest['stop']),guest['strict'][:1],guest['instructions'])

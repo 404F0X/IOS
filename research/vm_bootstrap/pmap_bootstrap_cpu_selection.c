@@ -277,6 +277,14 @@ int vm_boot_argument32(const unsigned char *line, size_t room, const char *key, 
     return found;
 }
 
+int vm_boot_argument64(const unsigned char *line, size_t room, const char *key, uint64_t *value)
+{
+    if (!line || !key || !key[0] || !value || room > 1024) return -1;
+    const unsigned char *end = memchr(line, 0, room);
+    if (!end) return -1;
+    return scalar_argument(line, end, key, 8, value);
+}
+
 int vm_boot_cpu_arguments(const unsigned char *line, size_t room, vm_boot_cpu_options *out)
 {
     if (!line || !out || room > 1024) return -1;

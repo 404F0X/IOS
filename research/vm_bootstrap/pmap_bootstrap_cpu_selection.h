@@ -11,6 +11,7 @@ typedef struct {
 int vm_boot_cpu_arguments(const unsigned char *, size_t, vm_boot_cpu_options *);
 /* 1 for present, 0 for absent, -1 for an incomplete bounded command. */
 int vm_boot_argument32(const unsigned char *, size_t, const char *, uint32_t *);
+int vm_boot_argument64(const unsigned char *, size_t, const char *, uint64_t *);
 
 /* Ordinary DT row production only. No registration or service return occurs.
  * The cursor survives independent row calls; arrays retain their cold bytes. */

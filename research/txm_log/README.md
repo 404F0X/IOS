@@ -213,6 +213,49 @@ the CPU factor is 1. The parser is compared separately with the public
 XNU function on 24 configuration and 18 topology cases. Compact output
 omits the command, chip identifier, values from `/chosen` and raw memory.
 
+### Boot CPU timer and WFE event stream
+
+Run the session or the [comparison](monitor_arm_timer_check.py) under the
+research WSL interpreter.
+
+```sh
+python -B research/txm_log/monitor_session.py --phase handoff --ap-timer record
+python -B research/txm_log/monitor_arm_timer_check.py
+```
+
+`--ap-timer` includes the AP rows and firmware comparison. It keeps the
+saved handoff's missing property separate from the firmware projection.
+The [C implementation](../vm_bootstrap/monitor_arm_timer.c) reads the
+AP command via the platform boot pointer and the timebase from the PE
+clock. The absent `wfe_events_sec` option selects 1,000,000 events/s.
+At the default 24 MHz this gives 24 ticks. Rounding to 32 ticks and
+selecting the falling edge gives `arm64_eventi = 4`. The target ORs
+`0x4f` into the previous counter control value, preserving its other bits.
+
+| Mode | Last observed operation on the projection |
+| --- | --- |
+| `strict` | First implementation-defined timer write pending at `814F830` |
+| `record` (default when the flag is bare) | Two writes recorded, index published, counter control read pending at `814F850` |
+| `software` | The modeled counter starts at zero, reaches `0x4f` and resumes at `814F860` |
+
+The [original kernel run](../vm_bootstrap/monitor_wfe_target.py) continues
+in the same frame from COPY through the timer, 59,843 instructions in
+total. The last 432 agree with C on four selected memory accesses, five
+register/barrier events, the stop and SP. Unicorn executes the architectural
+ISB and counter instructions. A recording device accepts the Apple writes
+without simulating their hardware effects. Eight separate controls include
+nonzero prior bits, missing inputs, option bounds and the invalid index
+branch. The saved handoff supplies no native counter control value.
+
+The [public comparison](../vm_bootstrap/monitor_wfe_public_check.py) builds
+the original XNU 10063.141.1 parser and `wfe_timeout_configure` on the host.
+All 75 defined cases match. Zero ticks and signed shifts outside the C
+expression's defined range are excluded from this reference. See
+`osfmk/arm64/sptm/arm_init_sptm.c:646–651` and
+`osfmk/arm64/machine_routines.c:2362–2476`. The public Apple timer
+configuration body is empty, so the two preceding writes come from the
+target instructions.
+
 ### TXM published fields and branch writes
 
 [monitor_globals.c](monitor_globals.c) reconstructs the numeric stores

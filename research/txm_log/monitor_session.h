@@ -9,6 +9,7 @@
 #include "monitor_diagnostic_writes.h"
 #include "../vm_bootstrap/monitor_cpu_inventory.h"
 #include "../vm_bootstrap/monitor_cpu_first.h"
+#include "../vm_bootstrap/monitor_arm_timer.h"
 #include "../vm_bootstrap/monitor_boot_origin.h"
 #include "../vm_bootstrap/monitor_publication.h"
 #include "../vm_bootstrap/monitor_boot_cpu.h"
@@ -52,6 +53,7 @@ typedef struct {
     const vm_monitor_identity_seed *identity_seed;
     vm_monitor_pe_observer observe_names;
     void *names_context;
+    const vm_monitor_timer_input *timer;
 } txm_session_input;
 
 enum txm_session_path {
@@ -65,7 +67,7 @@ enum txm_session_path {
     TXM_SESSION_FIRMWARE_WRITES=524288, TXM_SESSION_AP_CPU_FIRST=1048576,
     TXM_SESSION_AP_CPU_ROWS=2097152, TXM_SESSION_AP_PLATFORM=4194304,
     TXM_SESSION_AP_REVISION=8388608, TXM_SESSION_AP_CLOCK=16777216,
-    TXM_SESSION_AP_TEMPLATE_CLOCK=33554432
+    TXM_SESSION_AP_TEMPLATE_CLOCK=33554432, TXM_SESSION_AP_TIMER=67108864
 };
 
 typedef struct {
@@ -97,6 +99,7 @@ typedef struct {
     vm_monitor_pe_result platform;
     vm_monitor_revision_result revision;
     vm_monitor_identity_result runtime_identity,template_identity;
+    vm_monitor_timer_result timer;
 } txm_session_state;
 
 /* 21G101 j717ap. The two entry offsets select an existing input ABI.
