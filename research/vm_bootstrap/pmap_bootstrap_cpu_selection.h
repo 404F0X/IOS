@@ -32,6 +32,13 @@ typedef struct {
     uint64_t search_cursor, arm_io, tpidr_el0, tpidrro_el0;
 } vm_boot_topology_publication;
 
+/* Publish chip revision and DT search position through 815C300.
+ * Return 1 on success or -1 on invalid input. No boot CPU is required.
+ * The two thread-register fields are untouched at this boundary. */
+int vm_boot_topology_revision(const unsigned char *tree, size_t bytes,
+                              uint64_t tree_address, unsigned char *info,
+                              vm_boot_topology_publication *publication);
+
 /* Initialized flat DT, cold-or-accumulated info, and the completed CPU rows.
  * Addresses in the publication are guest addresses. Stop before the epilogue. */
 int vm_boot_topology_publish(const unsigned char *tree, size_t bytes,
