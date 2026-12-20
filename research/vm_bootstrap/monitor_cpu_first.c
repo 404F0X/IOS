@@ -8,22 +8,24 @@ static uint64_t little(const unsigned char *p,unsigned n) {
     return v;
 }
 
-int vm_monitor_cpu_walk(vm_monitor_read physical,void *ctx,uint64_t count_pa,uint64_t rows_pa,
-                        const vm_monitor_boot_recipient_result *ap,
-                        const vm_monitor_cpu_inventory_result *inv,
-                        const vm_monitor_cpu_seed *seed,vm_monitor_cpu_first_result *out,
-                        vm_monitor_cpu_rows_result *rows,vm_monitor_cpu_row_observer observe,
-                        void *observer_ctx) {
+typedef struct {
+    uint64_t tree,tree_bytes,cpus,cpus_end;
+} cpu_span;
+
+static int walk(vm_monitor_read physical,void *ctx,uint64_t count_pa,uint64_t rows_pa,
+                const vm_monitor_boot_recipient_result *ap,const cpu_span *span,
+                const vm_monitor_cpu_seed *seed,vm_monitor_cpu_first_result *out,
+                vm_monitor_cpu_rows_result *rows,vm_monitor_cpu_row_observer observe,
+                void *observer_ctx) {
     if (rows) *rows=(vm_monitor_cpu_rows_result){.status=-1};
     if (!out) return -1;
     *out=(vm_monitor_cpu_first_result){.status=-1};
-    if (!physical || !ap || !inv || !seed || ap->status || inv->status ||
-        ap->copy.stage!=VM_KERNEL_COPY_DONE || !inv->completed ||
-        inv->cpus_matches!=1 || inv->completed!=inv->declared_children ||
+    if (!physical || !ap || !span || !seed || ap->status ||
+        ap->copy.stage!=VM_KERNEL_COPY_DONE ||
         memchr(ap->boot_written+96,0,12)) return -1;
     const uint64_t root=little(ap->boot+96,8),capacity=little(ap->boot+104,4);
-    if (root!=inv->tree || inv->tree_bytes>capacity || inv->cpus<root ||
-        inv->cpus_end<=inv->cpus || inv->cpus_end-root>inv->tree_bytes ||
+    if (root!=span->tree || span->tree_bytes>capacity || span->cpus<root ||
+        span->cpus_end<=span->cpus || span->cpus_end-root>span->tree_bytes ||
         little(seed->info+4,4) || little(seed->info+12,4)) return out->status=-2;
     /* PE_boot_args() returns the AP's own copy. Only the written prefix
      * through the first NUL is needed. Never use the TXM command source. */
@@ -33,7 +35,7 @@ int vm_monitor_cpu_walk(vm_monitor_read physical,void *ctx,uint64_t count_pa,uin
         if (!ap->boot[0x6c+room-1]) break;
     }
     if (vm_boot_cpu_arguments(ap->boot+0x6c,room,&out->arguments)) return out->status=-5;
-    out->subtree_bytes=inv->cpus_end-inv->cpus;
+    out->subtree_bytes=span->cpus_end-span->cpus;
     if (out->subtree_bytes>SIZE_MAX) return out->status=-2;
     vm_monitor_regions memory;
     int rc=vm_monitor_regions_open(&memory,physical,ctx,count_pa,rows_pa);
@@ -44,7 +46,7 @@ int vm_monitor_cpu_walk(vm_monitor_read physical,void *ctx,uint64_t count_pa,uin
             vm_monitor_regions_close(&memory);
             return out->status=-3;
         }
-        if (!vm_monitor_region_read(&memory,inv->cpus,subtree,(size_t)out->subtree_bytes))
+        if (!vm_monitor_region_read(&memory,span->cpus,subtree,(size_t)out->subtree_bytes))
             rc=1;
     }
     out->missing=memory.missing;
@@ -91,6 +93,29 @@ int vm_monitor_cpu_walk(vm_monitor_read physical,void *ctx,uint64_t count_pa,uin
     }
     free(subtree);
     return out->status=0;
+}
+
+int vm_monitor_cpu_from_pe(vm_monitor_read physical,void *ctx,uint64_t count_pa,uint64_t rows_pa,
+                           const vm_monitor_boot_recipient_result *ap,const vm_monitor_pe_result *pe,
+                           const vm_monitor_cpu_seed *seed,vm_monitor_cpu_first_result *out,
+                           vm_monitor_cpu_rows_result *rows,vm_monitor_cpu_row_observer observe,
+                           void *observer_ctx) {
+    cpu_span span;
+    int ready=pe && !pe->status && pe->stage==VM_MONITOR_PE_DONE;
+    if (ready) span=(cpu_span){pe->tree,pe->serialized,pe->cpus,pe->cpus_end};
+    return walk(physical,ctx,count_pa,rows_pa,ap,ready ? &span : NULL,seed,out,rows,observe,observer_ctx);
+}
+
+int vm_monitor_cpu_walk(vm_monitor_read physical,void *ctx,uint64_t count_pa,uint64_t rows_pa,
+                        const vm_monitor_boot_recipient_result *ap,const vm_monitor_cpu_inventory_result *inv,
+                        const vm_monitor_cpu_seed *seed,vm_monitor_cpu_first_result *out,
+                        vm_monitor_cpu_rows_result *rows,vm_monitor_cpu_row_observer observe,
+                        void *observer_ctx) {
+    cpu_span span;
+    int ready=inv && !inv->status && inv->completed && inv->cpus_matches==1 &&
+              inv->completed==inv->declared_children;
+    if (ready) span=(cpu_span){inv->tree,inv->tree_bytes,inv->cpus,inv->cpus_end};
+    return walk(physical,ctx,count_pa,rows_pa,ap,ready ? &span : NULL,seed,out,rows,observe,observer_ctx);
 }
 
 int vm_monitor_cpu_first(vm_monitor_read physical,void *ctx,uint64_t count_pa,uint64_t rows_pa,

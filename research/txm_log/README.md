@@ -113,14 +113,18 @@ the child index nor `cpu-id` supplies an affinity for the other records.
 
 ```sh
 python -B research/txm_log/monitor_session.py --phase handoff --ap-topology --compare-firmware
-python -B research/txm_log/monitor_session.py --phase handoff --ap-topology-rows
+python -B research/txm_log/monitor_session.py --phase handoff --ap-topology-rows --compare-firmware
 python -B research/vm_bootstrap/monitor_cpu_args_check.py
 python -B research/txm_log/monitor_cpu_rows_check.py
+python -B research/txm_log/monitor_cpu_identity_check.py
 ```
 
-`--ap-topology` includes `--state`. The [first-row adapter](../vm_bootstrap/monitor_cpu_first.c)
-checks the AP copy's tree pointer and capacity and reads the serialized
-`/cpus` span from this session's SPTM publication. The independent
+`--ap-topology` includes `--state`. The [platform adapter](../vm_bootstrap/monitor_cpu_pe.c)
+starts with the AP copy and cold storage. PE publishes the tree pointer,
+capacity, end and ready flag. SecureDT looks up `/cpus` and a separate
+skip-tree call measures its 10,532-byte extent. The [first-row adapter](../vm_bootstrap/monitor_cpu_first.c)
+uses these results to read the subtree through this session's published regions.
+The independent
 [XNU row builder](../vm_bootstrap/pmap_bootstrap_cpu_selection.c) starts
 with the saved 21G93 cold declarations. It reads `cpus` and `cpumask` from
 the AP's own copied command line and stops before the first registration.
@@ -151,6 +155,40 @@ last slot is reserved until it appears. These inputs produce six E rows
 and three P rows. The node with physical ID 259 is visited and skipped.
 The last slot retains its cold bytes, both boot pointers remain empty and
 cluster offsets are 0 and 6. The device's online CPU set remains unknown.
+
+The next [publication](../vm_bootstrap/monitor_cpu_revision_target.py) writes
+the default chip revision `0xff` and moves the search cursor before the load
+of `boot_cpu` at `815C304`. Both inputs match all 112 topology information
+bytes, the location of `arm-io` and the cursor. The two original paths take
+2,309 and 2,391 instructions respectively.
+
+### Clock and platform identity
+
+The saved handoff stops at a missing `arm-io/device_type`. The clock
+does not return and both name buffers retain their initial bytes.
+With `--compare-firmware`, the same AP and TXM consumers can also read a
+separate 299,284-byte projection of the J717AP file. The original handoff
+and the projection keep separate outputs. The [clock and name comparison](monitor_cpu_identity_check.py)
+uses the same software lookup input as the AP topology parser. The original
+clock call takes 45,053 instructions and both root searches take another
+2,590. C matches all 200 clock bytes, 64 SoC bytes, 48 name bytes, the
+8-byte final cursor and 417 ordered non-stack accesses in the searches.
+XNU reads `J717` and `iPad16,3`. TXM reports identity 2. No CPU node
+declares `running`, so the 24 MHz timebase and the bus and CPU frequency
+fields come from the kernel's defaults. They are not hardware measurements.
+
+The [continuous PE run](../vm_bootstrap/monitor_cpu_chosen_target.py)
+keeps the same original frame through 58,852 instructions, including
+8,637 instructions for `/chosen` and 2,416 for the configuration tail.
+The C model agrees on all four property destinations (144 bytes), 1,077
+ordered non-stack accesses during these queries, 158 outer accesses in
+the tail, eight restored registers and the caller's SP. The firmware
+version uses a 128-byte destination including its NUL terminator. The
+three configuration options are absent and the root has no
+`target-is-fpga` property. The resulting configuration mask is 0 and
+the CPU factor is 1. The parser is compared separately with the public
+XNU function on 24 configuration and 18 topology cases. Compact output
+omits the command, chip identifier, property values and raw memory.
 
 ### TXM published fields and branch writes
 
@@ -412,9 +450,8 @@ four external page requests. Each consumer reads the version and copies
 the same 124 bytes in the same order, then sets one ready byte. Padding
 is excluded. The AP fragments have separate entry points.
 
-[Platform identification](../vm_bootstrap/monitor_platform_model_check.py)
-uses the PE publication, two root searches and the TXM diagnostic. The
-clock call and intervening TXM calls remain separate. The software tree
+[The independent name-query comparison](../vm_bootstrap/monitor_platform_model_check.py)
+isolates two root searches and the TXM diagnostic. The software tree
 has three root properties. XNU leaves both name buffers untouched and
 TXM logs the absence of a model before reporting its default identity 1.
 The 299,284-byte j717ap file with 86 property-length markers cleared on
@@ -470,9 +507,10 @@ The private j717ap projection compares the 248-byte input and 576-byte C
 state against an independent component run, including its guest field
 checks. All 81,920 bytes of log and table storage, including unused space,
 match the target execution. The model lookup reports identity 2. On the
-AP side, the preceding clock call requires an absent `arm-io/device_type`
-in the saved tree or a runtime helper input in the projected case. The
-separate name lookups above are still downstream of that call.
+AP side, the isolated clock check below omits the lookup helper input
+to measure its first dependency. The integrated comparison above supplies
+the saved software input and preserves the original handoff's missing
+`arm-io/device_type` separately.
 
 ```sh
 python -B research/txm_log/monitor_input_check.py

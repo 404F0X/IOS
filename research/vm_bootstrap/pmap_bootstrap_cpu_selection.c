@@ -239,13 +239,11 @@ string_value: {
     }
 }
 
-int vm_boot_cpu_arguments(const unsigned char *line, size_t room, vm_boot_cpu_options *out)
+static int scalar_argument(const unsigned char *line, const unsigned char *end,
+                           const char *key, unsigned size, uint64_t *value)
 {
-    if (!line || !out || room > 1024) return -1;
-    const unsigned char *end = memchr(line, 0, room);
-    if (!end) return -1;
-    *out = (vm_boot_cpu_options){ .mask = UINT64_MAX, .limit = CPU_CAPACITY,
-                                  .command_bytes = (uint32_t)(end - line) };
+    size_t length = strlen(key);
+    int found = 0;
     const unsigned char *p = line;
     while (p < end) {
         while (p < end && (*p == ' ' || *p == '\t')) ++p;
@@ -260,14 +258,35 @@ int vm_boot_cpu_arguments(const unsigned char *line, size_t room, vm_boot_cpu_op
             if (p < end && *p == '=') continue;
         }
         size_t width = *arg == '=' ? (size_t)(p - arg) : 0;
-        if (n == 4 && !memcmp(name, "cpus", 4)) {
-            out->limit = (uint32_t)cpu_argument_value(arg, width, out->limit, 4);
-            out->limit_present = 1;
-        } else if (n == 7 && !memcmp(name, "cpumask", 7)) {
-            out->mask = cpu_argument_value(arg, width, out->mask, 8);
-            out->mask_present = 1;
+        if (n == length && !memcmp(name, key, n)) {
+            *value = cpu_argument_value(arg, width, *value, size);
+            found = 1;
         }
     }
+    return found;
+}
+
+int vm_boot_argument32(const unsigned char *line, size_t room, const char *key, uint32_t *value)
+{
+    if (!line || !key || !key[0] || !value || room > 1024) return -1;
+    const unsigned char *end = memchr(line, 0, room);
+    if (!end) return -1;
+    uint64_t result = *value;
+    int found = scalar_argument(line, end, key, 4, &result);
+    if (found) *value = (uint32_t)result;
+    return found;
+}
+
+int vm_boot_cpu_arguments(const unsigned char *line, size_t room, vm_boot_cpu_options *out)
+{
+    if (!line || !out || room > 1024) return -1;
+    const unsigned char *end = memchr(line, 0, room);
+    if (!end) return -1;
+    *out = (vm_boot_cpu_options){ .mask = UINT64_MAX, .command_bytes = (uint32_t)(end - line) };
+    uint64_t limit = CPU_CAPACITY;
+    out->limit_present = scalar_argument(line, end, "cpus", 4, &limit);
+    out->limit = (uint32_t)limit;
+    out->mask_present = scalar_argument(line, end, "cpumask", 8, &out->mask);
     return 0;
 }
 
@@ -499,27 +518,44 @@ static int boot_row(const unsigned char *info, const unsigned char *cpu_rows,
     return 1;
 }
 
+/* ml_parse_cpu_topology, 21G93 815C240..815C300. This publication precedes
+ * the first boot_cpu load, so an absent boot row does not prevent it. */
+int vm_boot_topology_revision(const unsigned char *tree, size_t bytes,
+                              uint64_t tree_address, unsigned char *info,
+                              vm_boot_topology_publication *publication)
+{
+    if (!tree || !info || !publication ||
+        bytes > UINT64_MAX - tree_address)
+        return -1;
+    vm_boot_topology_publication result = {0};
+    uint32_t revision;
+    if (chip_revision(tree, bytes, tree_address, &result, &revision) < 0)
+        return -1;
+    write32(info + INFO_REVISION, revision);
+    publication->search_cursor = result.search_cursor;
+    publication->arm_io = result.arm_io;
+    return 1;
+}
+
 /* ml_parse_cpu_topology, 21G93 815C240..815C320. */
 int vm_boot_topology_publish(const unsigned char *tree, size_t bytes,
                              uint64_t tree_address, unsigned char *info,
                              const unsigned char *cpu_rows,
                              vm_boot_topology_publication *publication)
 {
-    if (!tree || !info || !cpu_rows || !publication ||
-        bytes > UINT64_MAX - tree_address)
+    if (!cpu_rows)
         return -1;
+    int revised = vm_boot_topology_revision(tree, bytes, tree_address, info,
+                                           publication);
+    if (revised != 1)
+        return revised;
     const unsigned char *row;
     int found = boot_row(info, cpu_rows, &row);
     if (found != 1)
         return found;
-    vm_boot_topology_publication result = {0};
-    uint32_t revision;
-    if (chip_revision(tree, bytes, tree_address, &result, &revision) < 0)
-        return -1;
-    write32(info + INFO_REVISION, revision);
-    result.tpidr_el0 = (read32(row) & 0xfff) | ((read32(row + 8) & 0xff) << 12);
-    result.tpidrro_el0 = 0;
-    *publication = result;
+    publication->tpidr_el0 = (read32(row) & 0xfff) |
+        ((read32(row + 8) & 0xff) << 12);
+    publication->tpidrro_el0 = 0;
     return 1;
 }
 

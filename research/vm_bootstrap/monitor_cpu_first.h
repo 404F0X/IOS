@@ -2,6 +2,7 @@
 #define VM_MONITOR_CPU_FIRST_H
 #include "monitor_cpu_inventory.h"
 #include "monitor_boot_recipient.h"
+#include "monitor_cpu_pe.h"
 #include "pmap_bootstrap_cpu_selection.h"
 
 /* One target layout. The CPU and cluster guest pointers are already
@@ -39,6 +40,12 @@ int vm_monitor_cpu_walk(vm_monitor_read,void *,uint64_t,uint64_t,
                         const vm_monitor_cpu_inventory_result *,
                         const vm_monitor_cpu_seed *,vm_monitor_cpu_first_result *,
                         vm_monitor_cpu_rows_result *,vm_monitor_cpu_row_observer,void *);
+
+/* Session path: consume the platform's lookup and skip results directly. */
+int vm_monitor_cpu_from_pe(vm_monitor_read,void *,uint64_t,uint64_t,
+                           const vm_monitor_boot_recipient_result *,const vm_monitor_pe_result *,
+                           const vm_monitor_cpu_seed *,vm_monitor_cpu_first_result *,
+                           vm_monitor_cpu_rows_result *,vm_monitor_cpu_row_observer,void *);
 
 /* Independent XNU row ABI, using the copied AP command line. The first
  * completed row is the last observable state before external registration. */

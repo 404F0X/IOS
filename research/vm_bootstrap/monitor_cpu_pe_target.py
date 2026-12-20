@@ -40,7 +40,7 @@ def inputs(phase,binding):
     return raw,boot,capacity,copied['instructions']
 
 
-def run(phase,binding):
+def run(phase,binding,*,capture_pe=None):
     sel=rows.selection
     raw,boot,capacity,copy_words=inputs(phase,binding)
     arg=sel.stage_input(raw,raw['blocks'],'pe')
@@ -51,6 +51,8 @@ def run(phase,binding):
     root,size,end=struct.unpack('<QQQ',rows.cpu.read(cells,sel.boot.dt.ROOT,24))
     assert (root,size,end)==(raw['tree_address'],capacity,raw['tree_address']+capacity)
     assert rows.cpu.read(cells,copy.ap.BOOT_COPY,0x480)==boot
+    if capture_pe is not None:
+        capture_pe(pe)
     arg=sel.stage_input(raw,pe['blocks'],'parse')
     target=rows.group.original(arg,*binding,limit=80000)
     assert not target['status'] and target['stop']==sel.REGISTER,(

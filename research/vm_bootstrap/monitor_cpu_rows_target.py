@@ -16,7 +16,7 @@ def code():
     return words,decoded
 
 
-def target_rows(raw,first,binding,*,archive_template=False):
+def target_rows(raw,first,binding,*,archive_template=False,after_offsets=None):
     assert raw['template_edit'] is None
     assert first['stop']==rows.selection.REGISTER and not first['status']
     assert (first['frame']['sp'],first['frame']['x'][29])==(rows.SP,rows.FP)
@@ -60,6 +60,8 @@ def target_rows(raw,first,binding,*,archive_template=False):
     offsets=rows.cpu.read(cells,rows.OFFSETS,16)
     assert rows.cpu.read(cells,rows.selection.ROWS,1456)==stages[-1]['topology'][:-1]
     assert cells[rows.selection.CORRECT]==stages[-1]['topology'][-1]
+    if after_offsets is not None:
+        after_offsets(raw,guest,tail)
     return stages,offsets,tail['instructions'],len(tail['accesses'])
 
 

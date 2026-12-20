@@ -26,8 +26,9 @@ static int read_projected(void *ctx,uint32_t pc,uint64_t a,unsigned n,uint8_t *o
     return vm_monitor_region_read(&p->memory,a,out,n);
 }
 
-int txm_firmware_diagnostic(const txm_monitor_options *o,vm_monitor_read physical,void *ctx,
-                            const txm_firmware_sample *sample) {
+int txm_firmware_with_projection(const txm_monitor_options *o,vm_monitor_read physical,void *ctx,
+                                 const txm_firmware_sample *sample,txm_projection_reader reader,
+                                 void *reader_context) {
     if (!o || !sample || !sample->out || !physical || !sample->source || !sample->size) return -1;
     txm_firmware_profile *r=sample->out;
     txm_model_seed *seed=&r->diagnostic;
@@ -37,6 +38,7 @@ int txm_firmware_diagnostic(const txm_monitor_options *o,vm_monitor_read physica
     projection p={.tree=out,.size=sample->size,.output=r};
     r->initial_messages=seed->state.completed;
     int rc=vm_monitor_tree_project(sample->source,sample->size,out,sample->size,&r->file);
+    if (!rc && reader) reader(reader_context,out,sample->size);
     if (!rc)
         rc=vm_monitor_regions_open(&p.memory,physical,ctx,o->count_pa,o->rows_pa);
     if (!rc)
@@ -47,4 +49,9 @@ int txm_firmware_diagnostic(const txm_monitor_options *o,vm_monitor_read physica
     free(out);
     r->status=rc;
     return rc;
+}
+
+int txm_firmware_diagnostic(const txm_monitor_options *o,vm_monitor_read physical,void *ctx,
+                            const txm_firmware_sample *sample) {
+    return txm_firmware_with_projection(o,physical,ctx,sample,NULL,NULL);
 }

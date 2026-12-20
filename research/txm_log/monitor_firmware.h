@@ -24,4 +24,8 @@ typedef struct {
  * nor the primary consumer can see the private template projection. */
 int txm_firmware_diagnostic(const txm_monitor_options *,vm_monitor_read,void *,
                             const txm_firmware_sample *);
+/* A sibling consumer can read the bounded projection before it is released. */
+typedef void (*txm_projection_reader)(void *,const unsigned char *,size_t);
+int txm_firmware_with_projection(const txm_monitor_options *,vm_monitor_read,void *,
+                                 const txm_firmware_sample *,txm_projection_reader,void *);
 #endif

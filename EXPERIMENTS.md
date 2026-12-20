@@ -2399,3 +2399,14 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 - 后续假设。将各自目标交接快照中的 AP BootArgs 和完整原树直接送入 PE 初始化及 XNU 解析器，检查其实际选择的 cpus 限额和掩码、查找所得 /cpus 起点及首行。若命令选择不同、树范围不足或目标停止在首行之前，保留实际分歧。启动命令、整树和 RAM 保留在本地。
 - 结果。目标 COPY 各442条、PE 各149条，解析器 constructor 17768条、exit 17796条。两棵树已知18728/18832B，原容量均311296B，实际 /cpus 在 +4852/+4956。各自命令长16B，原指令读取全选掩码，限额10，首行物理号0。下一步将 C 的固定参数换为 AP 副本解析，以公开 XNU 原函数和同轮目标状态对照。若参数或受控掩码下选行不同则保留分歧。
 - 结果。PASS_PUBLIC_CPU_ARGUMENTS，固定源码原 PE_parse_boot_argn_internal 与 C 的 18 组参数一致，未写到终止符时 C 停止。PASS_MONITOR_AP_ROWS，两次完整原树分别有 128183 和 128200 条分段原指令（含 COPY/PE/首行和后续普通行）。各自 1152B BootArgs、两项参数、10 个拓扑检查点及偏移匹配。两个实际原树的后续普通行分别执行 109824/109813 条，均 17332 次访问。仍缺运行树的启动核声明和实际注册结果。见 Q/sptm-boot-region-transition-live/monitor-waiting-rows/ap-rows.json。
+
+## 2026-12-20 · AP 平台初始化与 XNU 拓扑发布
+- 假设。C 应能从本次 AP COPY 的 BootArgs、目标冷声明和已发布内存，执行 PE_init_platform、SecureDTLookupEntry 及子树边界计算，自行得到 /cpus。预期两条完整树的 PE 公开存储、非栈访问序列及 /cpus 位置逐项匹配原内核，保留 311296B 容量但仅从实际序列化树读数据。若需要旧 inventory 的节点地址、额外填充或目标返回其他位置则排除。
+- 假设。目标 815C240 开始的修订号发布先于 815C304 读取 boot_cpu。无 running 的原树仍应产生修订号、arm-io 查找结果和搜索游标。两套原始 offsets 末态与各自 C 结果比较，若需借用启动核或提前结束则排除。
+- 结果。PASS_MONITOR_AP_PLATFORM_REVISION。PE 208B 和每套45次公开访问匹配，/cpus 查找234/236次、独立求界各3811词310次访问，原输出地址与源树一致。两个原树的修订号前缀2309/2391词，发布0xff并到815C304；112B信息及 arm-io/游标相同。见 monitor-waiting-rows/ap-platform-revision.json。
+- 后续假设。PE 时钟路径可复用同一软件声明的 SecureDT 输入并接入机型读取。以 21G101 的 J717AP 模板独立投影和完整等待节点树做正例，预期时钟返回并发布默认时基与两项平台名称；用实际交接树保留缺 device_type 的停点。对照原内核的 64B SoC、200B clock、48B名称和查询顺序，有未提供的字节则停在首缺。
+- 结果。PASS_MONITOR_AP_CLOCK_NAMES。原交接树 18832B 在 arm-io/device_type 断开，未写名称。J717AP 模板 299284B 清除 86 个长度标记后，原内核时钟 45053 条、名称 2590 条，C 的 64B SoC、200B 时钟、48B 名称、8B 游标及 417 次有序非栈访问一致。全部 waiting，默认时基 24MHz，AP 的 J717、iPad16,3 与 TXM 的 identity 2 同源。见 monitor-platform-clock/ap-helper/compact.json。
+- 后续假设。公开 pe_init.c:406–515 的新鲜 PE 调用从 COPY 后直接进入，沿时钟、两项根名称、/chosen 四项查询到本版本尾部。预期一段连续原指令重现分段的时钟和名称，/chosen 只发布实际存在的字段。保留读不到的输入。若完整调用需要先前未提供的寄存器、其他树或运行时状态，则记录最早分歧。只导出属性存在性及汇总计数。
+- 结果。PASS_MONITOR_AP_PE_CHOSEN。目标用同一 PE 帧从入口到尾分支共 56436 条，内含 /chosen 8637 条及帧恢复 7 条。C 至恢复帧之前，四项属性的 144B、节点地址和 1077 次有序非栈访问全部一致，固件版本 256B 源截至 128B，末字节置零。见 monitor-platform-clock/ap-helper/pe-chosen.json。
+- 后续假设。公开 pexpert/gen/pe_gen.c 的 pe_init_debug 通过同一 AP BootArgs 上的三次选项解析和根节点查询完成。预期固件投影的 PE 帧能恢复后进入尾调用，最终返回软件调用者。以原内核实际寄存器、写序列、根查询和调用结果为准。若尾调用依赖未声明状态，记录真实停点，不补造返回。
+- 结果。PASS_MONITOR_AP_PE_RETURN。目标从 PE 入口连续 58852 条，尾调用 2416 条，三项参数均缺省，根节点没有 target-is-fpga，发布 mask 0、factor 1。C 的 158 次尾调用外层访问、8 个恢复寄存器与 SP 一致。原解析函数对照新增24例通过，改用共享解析函数的18例拓扑参数通过。见 monitor-platform-clock/ap-helper/pe-return.json。

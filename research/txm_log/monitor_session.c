@@ -1,4 +1,5 @@
 #include "monitor_session.h"
+#include <stdlib.h>
 #include <string.h>
 
 static int kernel_store(void *opaque,uint64_t pc,uint64_t a,unsigned n,uint64_t value) {
@@ -73,6 +74,43 @@ static int tree(const txm_monitor_options *o,vm_monitor_publication *view,txm_se
     return rc;
 }
 
+typedef struct {
+    const txm_session_input *input;
+    txm_session_state *state;
+} identity_reader;
+
+static void projected_identity(void *opaque,const unsigned char *tree,size_t n) {
+    identity_reader *reader=opaque;
+    txm_session_state *r=reader->state;
+    const txm_session_input *input=reader->input;
+    r->attempted|=TXM_SESSION_AP_TEMPLATE_CLOCK;
+    if (vm_monitor_cpu_identity(&r->platform,input->ap,input->pe_seed,input->identity_seed,tree,n,
+                                input->observe_names,input->names_context,&r->template_identity))
+        r->failed|=TXM_SESSION_AP_TEMPLATE_CLOCK;
+}
+
+static void runtime_identity(const vm_monitor_source *s,vm_monitor_publication *view,
+                             const txm_session_input *input,txm_session_state *r) {
+    r->attempted|=TXM_SESSION_AP_CLOCK;
+    vm_monitor_identity_result *out=&r->runtime_identity;
+    vm_monitor_regions memory;
+    int rc=vm_monitor_regions_open(&memory,vm_monitor_published_read,view,s->count_pa,s->rows_pa);
+    size_t size=(size_t)r->platform.serialized;
+    unsigned char *tree=rc ? NULL : malloc(size);
+    if (!tree || !vm_monitor_region_read(&memory,r->platform.tree,tree,size)) {
+        out->status=rc ? rc : -1;
+        out->missing=memory.missing;out->width=memory.width;
+        r->failed|=TXM_SESSION_AP_CLOCK;
+    } else {
+        rc=vm_monitor_cpu_identity(&r->platform,input->ap,input->pe_seed,input->identity_seed,tree,size,
+                                   NULL,NULL,out);
+        /* An explicit property dependency is a recognized stop, not a return. */
+        if (rc && !out->timing.required_property) r->failed|=TXM_SESSION_AP_CLOCK;
+    }
+    free(tree);
+    vm_monitor_regions_close(&memory);
+}
+
 static void vm_prefix(const vm_monitor_source *s,vm_monitor_publication *view,
                       const txm_session_input *input,txm_session_state *r) {
     txm_session_vm *vm=input->vm;
@@ -109,7 +147,7 @@ static int run(const vm_monitor_source *s,uint32_t offset,
     if (!s || !entry || !input || !log || !table || !r ||
         (offset!=0x75d50 && offset!=0x75e3c) || (tail && offset!=0x75d50) ||
         (input->current_fields && !tail) || (input->vm && !input->ap) ||
-        (input->cpu_seed && (!input->capture_state || !input->ap)) ||
+        (input->cpu_seed && (!input->capture_state || !input->ap || !input->pe_seed)) ||
         (input->project_rows && !input->cpu_seed) || (input->observe_row && !input->project_rows))
         return -1;
     if (sample) memset(sample->out,0,sizeof *sample->out);
@@ -219,23 +257,41 @@ static int run(const vm_monitor_source *s,uint32_t offset,
         r->layout_status=txm_monitor_layout(&o,&r->txm,vm_monitor_published_read,view,&r->layout);
         if (r->layout_status) r->failed|=TXM_SESSION_LAYOUT;
     }
+    if (input->cpu_seed && (r->attempted&TXM_SESSION_TREE) &&
+        !(r->failed&(TXM_SESSION_TREE|TXM_SESSION_AP_COPY))) {
+        r->attempted|=TXM_SESSION_AP_PLATFORM;
+        if (vm_monitor_cpu_pe(vm_monitor_published_read,view,s->count_pa,s->rows_pa,
+                              input->ap,r->tree.consumed,input->pe_seed,
+                              input->observe_pe,input->pe_context,&r->platform))
+            r->failed|=TXM_SESSION_AP_PLATFORM;
+    }
+    int identify=input->identity_seed && (r->attempted&TXM_SESSION_AP_PLATFORM) &&
+                 !(r->failed&TXM_SESSION_AP_PLATFORM);
+    if (identify) runtime_identity(s,view,input,r);
     if (sample && sample->out->diagnostic.image) {
+        identity_reader reader={input,r};
         r->attempted|=TXM_SESSION_FIRMWARE;
-        if (txm_firmware_diagnostic(&o,vm_monitor_published_read,view,sample))
+        if (txm_firmware_with_projection(&o,vm_monitor_published_read,view,sample,
+                                         identify ? projected_identity : NULL,&reader))
             r->failed|=TXM_SESSION_FIRMWARE;
     }
     if (input->capture_state) {
-        if (input->cpu_seed && (r->attempted&TXM_SESSION_CPU_INVENTORY) &&
-            !(r->failed&(TXM_SESSION_CPU_INVENTORY|TXM_SESSION_AP_COPY))) {
+        if ((r->attempted&TXM_SESSION_AP_PLATFORM) && !(r->failed&TXM_SESSION_AP_PLATFORM)) {
             r->attempted|=TXM_SESSION_AP_CPU_FIRST;
-            if (vm_monitor_cpu_walk(vm_monitor_published_read,view,s->count_pa,s->rows_pa,
-                                     input->ap,&r->inventory,input->cpu_seed,&r->first_cpu,
-                                     input->project_rows ? &r->cpu_rows : NULL,
-                                     input->observe_row,input->row_context))
+            if (vm_monitor_cpu_from_pe(vm_monitor_published_read,view,s->count_pa,s->rows_pa,
+                                        input->ap,&r->platform,input->cpu_seed,&r->first_cpu,
+                                        input->project_rows ? &r->cpu_rows : NULL,
+                                        input->observe_row,input->row_context))
                 r->failed|=TXM_SESSION_AP_CPU_FIRST;
             else if (input->project_rows) {
                 r->attempted|=TXM_SESSION_AP_CPU_ROWS;
                 if (r->cpu_rows.status) r->failed|=TXM_SESSION_AP_CPU_ROWS;
+                else {
+                    r->attempted|=TXM_SESSION_AP_REVISION;
+                    if (vm_monitor_cpu_revision(vm_monitor_published_read,view,s->count_pa,s->rows_pa,
+                                                &r->platform,r->cpu_rows.output.info,&r->revision))
+                        r->failed|=TXM_SESSION_AP_REVISION;
+                }
             }
         }
         if ((r->attempted&TXM_SESSION_CPU) && !(r->failed&TXM_SESSION_CPU)) {

@@ -38,6 +38,30 @@ static void short_copy(H*h,U dst,U src,U n){
  for(;n-off>=8;off+=8){U v=rd(h,K(7fc0af8),src+off,8);wr(h,K(7fc0afc),dst+off,8,v);}
  for(;off<n;off++){U v=rd(h,K(7fc0b10),src+off,1);wr(h,K(7fc0b14),dst+off,1,v);}
 }
+static void read_line(H*h,U pc,U a,U v[4]){
+ for(unsigned i=0;i<4;i++)v[i]=rd(h,pc+(i/2)*4,a+8*i,8);
+}
+static void write_line(H*h,U pc,U a,const U v[4]){
+ for(unsigned i=0;i<4;i++)wr(h,pc+(i/2)*4,a+8*i,8,v[i]);
+}
+/* Firmware version can occupy the full 128-byte destination. Preserve the
+ * initial unaligned copy, aligned middle and overlapping final 32 bytes. */
+static void property_copy(H*h,U dst,U src,U n){
+ if(n<64){short_copy(h,dst,src,n);return;}
+ if(dst-src<n)halt(h,4,K(7fc0b2c),K(7fc0b2c),0);
+ U first[4],current[4],last[4],off=32-(dst&31);
+ read_line(h,K(7fc0a7c),src,first);
+ read_line(h,K(7fc0a8c),src+off,current);
+ write_line(h,K(7fc0a9c),dst,first);
+ while(off+64<n){
+  write_line(h,K(7fc0aac),dst+off,current);
+  off+=32;
+  read_line(h,K(7fc0ab8),src+off,current);
+ }
+ read_line(h,K(7fc0ad0),src+n-32,last);
+ write_line(h,K(7fc0ad8),dst+off,current);
+ write_line(h,K(7fc0ae4),dst+n-32,last);
+}
 static U pixel_format(H*h,U dst,U src,U capacity){
  U len=length(h,src),n=len+1;int truncated=n>=capacity;
  if(truncated){if(!capacity)return len;n=capacity-1;}
@@ -100,6 +124,41 @@ static void platform_names(H*h,const U input[31]){
  h->r->value=result;
  h->r->stop=K(8703088);
 }
+/* pe_init.c:465..511. The iPad image queries four properties, with no
+ * macOS-only second-stage firmware version lookup. Stop at the epilogue. */
+static void platform_chosen(H*h,const U input[31]){
+ static const struct {U start,key,dst;unsigned capacity;} fields[]={
+  {K(87030a8),K(70afb43),K(7ad549c),4},
+  {K(87030f8),K(70afb51),K(aba43b0),128},
+  {K(8703158),K(70afb62),K(aba4464),8},
+  {K(87031a8),K(70afb71),K(aba446c),4}
+ };
+ U x[31];memcpy(x,input,sizeof x);
+ U sp=h->sp;
+ x[0]=0;x[1]=K(70afb3b);x[2]=sp+0x38;
+ U result=dt_query(h,K(8700a50),x,K(870309c));
+ if(result==1){
+  x[19]=rd(h,K(87030a4),sp+0x38,8);
+  for(unsigned i=0;i<4;++i){
+   U pc=fields[i].start;
+   x[4]=rd(h,pc,x[22]+0x3d8,8);
+   x[5]=rd(h,pc+4,x[23]+0x3e8,8)-x[4];
+   x[0]=x[19];x[1]=fields[i].key;x[2]=sp+0x28;x[3]=sp+0x34;
+   result=dt_query(h,K(8700d6c),x,pc+0x24);
+   if(result!=1)continue;
+   U n=rd(h,pc+0x2c,sp+0x34,4);
+   if(n>fields[i].capacity)n=fields[i].capacity;
+   if(i!=3)wr(h,pc+0x3c,sp+0x34,4,n);
+   U src=rd(h,pc+(i==3?0x3c:0x40),sp+0x28,8);
+   U dst=fields[i].dst;
+   property_copy(h,dst,src,n);
+   if(i==1)wr(h,K(8703154),dst+(uint32_t)(n-1),1,0);
+   result=dst;
+  }
+ }
+ h->r->value=result;
+ h->r->stop=K(87031f4);
+}
 static void run(H*h,const U x[31]){
  U args=x[1],value=x[0];
  if(!rd(h,K(8702e60),PE,4)){
@@ -128,6 +187,7 @@ int vm_pe_bootstrap_reference(const mapper_bus*b,U entry,const U x[31],U sp,U re
   if(profile!=7)halt(&h,3,entry,profile,0);
   if(entry==K(8702e2c))run(&h,x);
   else if(entry==K(8702f64)){h.sp=sp;platform_names(&h,x);}
+  else if(entry==K(8703088)){h.sp=sp;platform_chosen(&h,x);}
   else halt(&h,4,entry,entry,0);
  }
  (void)ret;return(int)r->status;

@@ -46,6 +46,12 @@ typedef struct {
     unsigned project_rows;
     vm_monitor_cpu_row_observer observe_row;
     void *row_context;
+    const vm_monitor_pe_seed *pe_seed;
+    vm_monitor_pe_observer observe_pe;
+    void *pe_context;
+    const vm_monitor_identity_seed *identity_seed;
+    vm_monitor_pe_observer observe_names;
+    void *names_context;
 } txm_session_input;
 
 enum txm_session_path {
@@ -57,7 +63,9 @@ enum txm_session_path {
     TXM_SESSION_COMMAND=16384, TXM_SESSION_GLOBALS=32768, TXM_SESSION_ORIGIN=65536,
     TXM_SESSION_CPU_INVENTORY=131072, TXM_SESSION_RUNTIME_WRITES=262144,
     TXM_SESSION_FIRMWARE_WRITES=524288, TXM_SESSION_AP_CPU_FIRST=1048576,
-    TXM_SESSION_AP_CPU_ROWS=2097152
+    TXM_SESSION_AP_CPU_ROWS=2097152, TXM_SESSION_AP_PLATFORM=4194304,
+    TXM_SESSION_AP_REVISION=8388608, TXM_SESSION_AP_CLOCK=16777216,
+    TXM_SESSION_AP_TEMPLATE_CLOCK=33554432
 };
 
 typedef struct {
@@ -86,6 +94,9 @@ typedef struct {
     txm_diagnostic_writes runtime_writes,firmware_writes;
     vm_monitor_cpu_first_result first_cpu;
     vm_monitor_cpu_rows_result cpu_rows;
+    vm_monitor_pe_result platform;
+    vm_monitor_revision_result revision;
+    vm_monitor_identity_result runtime_identity,template_identity;
 } txm_session_state;
 
 /* 21G101 j717ap. The two entry offsets select an existing input ABI.

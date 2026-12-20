@@ -29,6 +29,9 @@ int from_source(char *args, uint32_t *limit, uint64_t *mask) {
     int b = PE_parse_boot_argn_internal(args, "cpumask", mask, 8, FALSE);
     return a | (b << 1);
 }
+int from_source32(char *args, const char *key, uint32_t *result) {
+    return PE_parse_boot_argn_internal(args, key, result, 4, FALSE);
+}
 ''')
     path=Path(tmp)/'cpu-options.so'
     subprocess.run(['gcc','-std=c11','-O2','-shared','-fPIC',str(src),
@@ -36,6 +39,8 @@ int from_source(char *args, uint32_t *limit, uint64_t *mask) {
     lib=C.CDLL(str(path))
     lib.from_source.argtypes=[C.c_char_p,C.POINTER(C.c_uint32),C.POINTER(C.c_uint64)]
     lib.vm_boot_cpu_arguments.argtypes=[C.c_char_p,C.c_size_t,C.POINTER(Arguments)]
+    lib.from_source32.argtypes=[C.c_char_p,C.c_char_p,C.POINTER(C.c_uint32)]
+    lib.vm_boot_argument32.argtypes=[C.c_char_p,C.c_size_t,C.c_char_p,C.POINTER(C.c_uint32)]
     return lib
 
 
@@ -63,6 +68,22 @@ def controls(lib):
     return len(lines)
 
 
+def configuration(lib):
+    cases=(b'',b'assertions=1 statistics=0',b'cpu-factor=4',b'statistics=2 cpu-factor=0x10',
+           b'assertions',b'cpu-factor=23 cpu-factor=6',b'cpu-factor =7',b'cpu-factor=3K')
+    checked=0
+    for line in cases:
+        for key in (b'assertions',b'statistics',b'cpu-factor'):
+            expected=C.c_uint32(int(key==b'cpu-factor'))
+            actual=C.c_uint32(expected.value)
+            result=lib.from_source32(line,key,C.byref(expected))
+            got=lib.vm_boot_argument32(line,len(line)+1,key,C.byref(actual))
+            assert (got,actual.value)==(result,expected.value),(checked,key)
+            checked+=1
+    return checked
+
+
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
-        print('PASS_PUBLIC_CPU_ARGUMENTS',controls(build(tmp)))
+        lib=build(tmp)
+        print('PASS_PUBLIC_CPU_ARGUMENTS',controls(lib),'PE_CONFIGURATION',configuration(lib))

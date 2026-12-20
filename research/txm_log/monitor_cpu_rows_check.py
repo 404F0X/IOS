@@ -8,6 +8,7 @@ from monitor_cpu_first import cold_seed
 from monitor_cpu_rows_target import OUT,target_rows,code
 import monitor_cpu_pe_target as pe
 import monitor_cpu_args_check as arguments
+from monitor_cpu_platform_check import Comparison
 
 
 def checkpoint(image,cursor):
@@ -16,15 +17,20 @@ def checkpoint(image,cursor):
 
 
 def compare(fn,name,seed,binding,public):
-    origin,boot,raw,parser=pe.run('exit' if name=='handoff' else name,binding)
-    stages,offsets,tail_words,tail_accesses=target_rows(raw,parser,binding)
+    platform=Comparison()
+    origin,boot,raw,parser=pe.run('exit' if name=='handoff' else name,binding,capture_pe=platform.capture_pe)
+    platform.capture_lookup(raw,parser,binding)
+    stages,offsets,tail_words,tail_accesses=target_rows(raw,parser,binding,after_offsets=platform.capture_revision)
     ap=BootRecipient()
     seen=[]
     def observe(_,image,cursor):
         seen.append(checkpoint(image.contents,cursor.contents))
     state,*_=execute(fn,name,tail=Return(),ap=ap,current_fields=CurrentFields(),
-                     capture_state=True,cpu_seed=seed,project_rows=True,observe_row=observe)
-    assert not state.failed and state.attempted&2097152, (name,state.failed,state.attempted)
+                     capture_state=True,cpu_seed=seed,project_rows=True,observe_row=observe,
+                     observe_pe=platform.observe)
+    assert not state.failed and state.attempted&2097152, (
+        name,state.failed,state.attempted,state.platform.summary(),state.revision.status)
+    platform_result=platform.compare(state)
     first,rows=state.first_cpu,state.cpu_rows
     assert boot==bytes(ap.boot) and all(ap.boot_written)
     assert origin['cpus_offset']==state.inventory.cpus-state.inventory.tree
@@ -52,7 +58,8 @@ def compare(fn,name,seed,binding,public):
     summary_row=summary(name,state)['xnu_ordinary_rows']
     assert summary_row['produced']==9 and summary_row['cluster_cpu_counts']==[6,3]
     assert not summary_row['boot_cpu_selected'] and not summary_row['boot_cluster_selected']
-    return dict(phase=name,original=origin,boot_copy_bytes_equal=len(boot),public_arguments_equal=True,
+    return dict(phase=name,original=origin,ap_platform=platform_result,
+                boot_copy_bytes_equal=len(boot),public_arguments_equal=True,
                 row_and_tail_words=sum(s['words'] for s in stages[1:])+tail_words,
                 row_and_tail_accesses=sum(s['accesses'] for s in stages[1:])+tail_accesses,
                 checkpoints=len(seen),topology_bytes_per_checkpoint=1456,
@@ -69,8 +76,8 @@ if __name__=='__main__':
         public=arguments.build(tmp)
         cases=[compare(fn,name,seed,binding,public) for name in ('constructor','handoff')]
     assert bytes(seed)==before
-    report=dict(status='PASS_MONITOR_AP_ROWS',cases=cases,parser_returned=False,
-                scope='Unedited all-waiting subtree. Independent XNU row and offset ABIs. Online set unknown.')
+    report=dict(status='PASS_MONITOR_AP_PLATFORM_REVISION',cases=cases,parser_returned=False,
+                scope='AP platform, lookup, separate ordinary rows, offsets and revision. Online set unknown.')
     OUT.mkdir(parents=True,exist_ok=True)
-    write(OUT/'ap-rows.json',report)
-    print(report,flush=True)
+    write(OUT/'ap-platform-revision.json',report)
+    print(report['status'],[case['ap_platform'] for case in cases],flush=True)

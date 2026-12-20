@@ -27,6 +27,8 @@ from monitor_command_check import Result as CommandResult
 from monitor_cpu_inventory_check import Row as Declaration,Result as Inventory
 from monitor_diagnostic_writes_check import Result as DiagnosticWrites
 from monitor_cpu_first import Seed as CpuSeed,First as FirstCpu,Rows as CpuRows,RowObserve,cold_seed
+from monitor_cpu_pe import Seed as PeSeed,Platform,Revision,Observe as PeObserve,cold_platform
+from monitor_cpu_pe import IdentitySeed,Identity,cold_identity
 
 ROOTS={'caller':caller.preamble.PUBLISHER,'constructor':ROOT,'handoff':HANDOFF/'constructor'}
 TAILS={'constructor':ROOT/'tail','handoff':HANDOFF/'tail'}
@@ -93,7 +95,9 @@ class Input(C.Structure):
               ('account',C.POINTER(Account)),('observe_account',AccountObserve),('account_context',P),
               ('capture_state',I),('observe_global',GlobalObserve),('global_context',P),
               ('observe_progress',ProgressObserve),('progress_context',P),('cpu_seed',C.POINTER(CpuSeed)),
-              ('project_rows',I),('observe_row',RowObserve),('row_context',P)]
+              ('project_rows',I),('observe_row',RowObserve),('row_context',P),('pe_seed',C.POINTER(PeSeed)),
+              ('observe_pe',PeObserve),('pe_context',P),('identity_seed',C.POINTER(IdentitySeed)),
+              ('observe_names',PeObserve),('names_context',P)]
 
 
 class Startup(C.Structure):
@@ -109,14 +113,17 @@ class Session(C.Structure):
               ('origin',Origin),('command',CommandResult),('slot_fields',SlotFieldRow*10),
               ('field_result',SlotFieldResult),('globals',GlobalImage),('transfer',Transfer),
               ('declarations',Declaration*10),('inventory',Inventory),('runtime_writes',DiagnosticWrites),
-              ('firmware_writes',DiagnosticWrites),('first_cpu',FirstCpu),('cpu_rows',CpuRows)]
+              ('firmware_writes',DiagnosticWrites),('first_cpu',FirstCpu),('cpu_rows',CpuRows),
+              ('platform',Platform),('revision',Revision),
+              ('runtime_identity',Identity),('template_identity',Identity)]
 
 
 def compile_session(tmp):
     units=('monitor_kernel_config','libsptm_initialize','monitor_tree','monitor_boot_cpu','secure_dt',
            'monitor_boot_recipient','monitor_kernel_copy','arm_vm_handoff','monitor_vm_prefix',
            'monitor_boot_origin','monitor_slot_fields','monitor_cpu_inventory',
-           'monitor_cpu_first','pmap_bootstrap_cpu_selection')
+           'monitor_cpu_first','pmap_bootstrap_cpu_selection','pe_bootstrap','monitor_cpu_pe',
+           'monitor_platform_clock')
     lib=build(tmp,('model_layout.c','monitor_session.c','monitor_firmware.c',
                    'monitor_account.c','boot_extent.c','monitor_range.c','monitor_globals.c','monitor_command.c',
                    'monitor_diagnostic_writes.c',
@@ -153,7 +160,7 @@ def open_input(name,include_fields=False):
 def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,firmware=None,ap=None,
             current_fields=None,observe_cpu=None,vm=None,account=None,observe_account=None,
             capture_state=False,observe_global=None,omit_range=None,observe_progress=None,cpu_seed=None,
-            project_rows=False,observe_row=None):
+            project_rows=False,observe_row=None,observe_pe=None,observe_names=None):
     if tail is not None and name not in TAILS:
         raise ValueError('the caller ABI has no constructor frame')
     if current_fields is not None and tail is None:
@@ -163,6 +170,8 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
         raise ValueError('AP topology requires the AP copy and CPU inventory')
     if (project_rows and cpu_seed is None) or (observe_row is not None and not project_rows):
         raise ValueError('CPU row observation requires a seed and independent row projection')
+    if observe_names is not None and (not project_rows or firmware is None):
+        raise ValueError('name observation requires AP topology rows and a firmware projection')
     case,saved,offset,domain,register_read=open_input(name,current_fields is not None)
     errors,actions,requests=[],[],[]
     try:
@@ -206,8 +215,13 @@ def execute(fn,name,*,records=0,vector=b'',entries=2049,tail=None,observer=None,
         source=Source(base,*anchors,physical,action,Observe(observer) if observer else Observe(),None)
         inputs=Input(0,0,log.BOOT+0x800 if records else 0,records,entries,read_list,None)
         inputs.capture_state=int(capture_state)
-        if cpu_seed is not None: inputs.cpu_seed=C.pointer(cpu_seed)
+        if cpu_seed is not None:
+            inputs.cpu_seed=C.pointer(cpu_seed)
+            inputs.pe_seed=C.pointer(cold_platform())
+            if observe_pe is not None: inputs.observe_pe=PeObserve(observe_pe)
         inputs.project_rows=int(project_rows)
+        if project_rows: inputs.identity_seed=C.pointer(cold_identity())
+        if observe_names is not None: inputs.observe_names=PeObserve(observe_names)
         if observe_row is not None: inputs.observe_row=RowObserve(observe_row)
         if observe_global is not None: inputs.observe_global=GlobalObserve(observe_global)
         if observe_progress is not None: inputs.observe_progress=ProgressObserve(observe_progress)
@@ -359,6 +373,8 @@ def summary(name,state,tail=None,firmware=None,ap=None,current_fields=None,vm=No
             branch['numeric_writes']=dict(status=writes.status,lanes=writes.writes,
                 bytes=writes.bytes_stored,table_bytes=writes.table_bytes,links=writes.link_writes,
                 stop=hex(writes.stop))
+    if state.attempted&4194304:
+        result['xnu_platform']=state.platform.summary()
     if state.attempted&1048576:
         x=state.first_cpu
         result['xnu_first_cpu']=dict(status=x.status,subtree_bytes=x.subtree_bytes,
@@ -372,6 +388,12 @@ def summary(name,state,tail=None,firmware=None,ap=None,current_fields=None,vm=No
                 command_bytes=x.arguments.command_bytes)
     if state.attempted&2097152:
         result['xnu_ordinary_rows']=state.cpu_rows.summary()
+    if state.attempted&8388608:
+        result['xnu_chip_revision']=state.revision.summary(state.platform.tree)
+    if state.attempted&16777216:
+        result['xnu_platform_clock']=state.runtime_identity.summary()
+    if state.attempted&33554432:
+        result['xnu_firmware_clock']=state.template_identity.summary()
     return result
 
 
@@ -395,7 +417,7 @@ if __name__=='__main__':
     parser.add_argument('--ap-topology',action='store_true',
                         help='Include --state and build the XNU first CPU row using the AP command line')
     parser.add_argument('--ap-topology-rows',action='store_true',
-                        help='Include --ap-topology and independent row and offset ABIs without CPU registration')
+                        help='Include --ap-topology, row and offset ABIs, chip revision and PE clock queries')
     args=parser.parse_args()
     if args.ap_topology_rows: args.ap_topology=True
     if args.ap_topology: args.state=True
