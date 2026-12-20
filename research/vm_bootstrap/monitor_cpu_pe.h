@@ -41,6 +41,10 @@ int vm_monitor_cpu_pe(vm_monitor_read,void *,uint64_t,uint64_t,
                       const vm_monitor_pe_seed *,vm_monitor_pe_observer,void *,
                       vm_monitor_pe_result *);
 
+/* Resolve the CPU subtree anew against the caller's projected bytes. */
+int vm_monitor_pe_projected_cpus(const vm_monitor_pe_result *,const vm_monitor_pe_seed *,
+                                 const unsigned char *,size_t,uint64_t,vm_monitor_pe_result *);
+
 typedef struct {
     vm_boot_topology_publication publication;
     unsigned char info[0x70];

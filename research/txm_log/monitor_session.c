@@ -95,6 +95,12 @@ static void projected_identity(void *opaque,const unsigned char *tree,size_t n) 
             r->attempted|=TXM_SESSION_AP_MATRIX;
             rc=vm_monitor_arm_matrix(&r->timer,&r->platform,input->ap,input->matrix,&r->matrix);
             if (rc<0 || rc==2) r->failed|=TXM_SESSION_AP_MATRIX;
+            if (!rc) {
+                r->attempted|=TXM_SESSION_AP_REGISTRATION;
+                rc=vm_monitor_arm_registration(&r->timer,&r->matrix,&r->platform,input->ap,input->pe_seed,
+                                               input->cpu_seed,tree,n,&r->registration);
+                if (rc<0) r->failed|=TXM_SESSION_AP_REGISTRATION;
+            }
         }
     }
 }

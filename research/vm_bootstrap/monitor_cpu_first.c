@@ -12,6 +12,43 @@ typedef struct {
     uint64_t tree,tree_bytes,cpus,cpus_end;
 } cpu_span;
 
+static int first_row(const unsigned char *subtree,const vm_monitor_cpu_seed *seed,
+                     vm_monitor_cpu_first_result *out,vm_boot_topology_cursor *cursor,
+                     unsigned char offsets[16]) {
+    vm_boot_topology_rows_begin(cursor,out->arguments.mask,offsets);
+    cursor->cpu_limit=out->arguments.limit;
+    out->output=*seed;
+    vm_monitor_cpu_seed *s=&out->output;
+    if (out->arguments.limit_present && out->arguments.mask_present) s->config_correct=0;
+    int rc=vm_boot_topology_rows_next(subtree,(size_t)out->subtree_bytes,s->cpus,s->clusters,
+                                      s->info,&s->config_correct,cursor);
+    out->visited=cursor->visited;
+    if (rc!=1) return out->status=rc<0 ? -4 : 2;
+    out->logical=(uint32_t)little(s->cpus,4);
+    out->physical=(uint32_t)little(s->cpus+4,4);
+    out->cluster=(uint32_t)little(s->cpus+8,4);
+    out->cluster_type=(uint32_t)little(s->cpus+0x10,4);
+    out->boot_cpu_selected=little(s->info+0x28,8)!=0;
+    out->boot_cluster_selected=little(s->info+0x30,8)!=0;
+    out->registration_pending=1;
+    return out->status=0;
+}
+
+int vm_monitor_cpu_projected_first(const unsigned char *tree,size_t bytes,
+                                   const vm_monitor_pe_result *pe,const vm_monitor_cpu_seed *seed,
+                                   const vm_boot_cpu_options *arguments,vm_monitor_cpu_first_result *out,
+                                   vm_boot_topology_cursor *cursor,unsigned char offsets[16]) {
+    if (!out) return -1;
+    *out=(vm_monitor_cpu_first_result){.status=-1};
+    if (!tree || !pe || pe->status || pe->stage!=VM_MONITOR_PE_DONE || pe->serialized!=bytes ||
+        pe->cpus<pe->tree || pe->cpus_end<=pe->cpus || pe->cpus_end-pe->tree>bytes ||
+        !seed || little(seed->info+4,4) || little(seed->info+12,4) ||
+        !arguments || !cursor || !offsets) return -1;
+    out->arguments=*arguments;
+    out->subtree_bytes=pe->cpus_end-pe->cpus;
+    return first_row(tree+(pe->cpus-pe->tree),seed,out,cursor,offsets);
+}
+
 static int walk(vm_monitor_read physical,void *ctx,uint64_t count_pa,uint64_t rows_pa,
                 const vm_monitor_boot_recipient_result *ap,const cpu_span *span,
                 const vm_monitor_cpu_seed *seed,vm_monitor_cpu_first_result *out,
@@ -58,30 +95,13 @@ static int walk(vm_monitor_read physical,void *ctx,uint64_t count_pa,uint64_t ro
     }
     vm_boot_topology_cursor cursor;
     unsigned char offsets[16];
-    vm_boot_topology_rows_begin(&cursor,out->arguments.mask,offsets);
-    cursor.cpu_limit=out->arguments.limit;
-    out->output=*seed;
-    vm_monitor_cpu_seed *s=&out->output;
-    if (out->arguments.limit_present && out->arguments.mask_present) s->config_correct=0;
-    rc=vm_boot_topology_rows_next(subtree,(size_t)out->subtree_bytes,s->cpus,s->clusters,
-                                  s->info,&s->config_correct,&cursor);
-    out->visited=cursor.visited;
-    if (rc!=1) {
-        free(subtree);
-        return out->status=rc<0 ? -4 : 2;
-    }
-    out->logical=(uint32_t)little(s->cpus,4);
-    out->physical=(uint32_t)little(s->cpus+4,4);
-    out->cluster=(uint32_t)little(s->cpus+8,4);
-    out->cluster_type=(uint32_t)little(s->cpus+0x10,4);
-    out->boot_cpu_selected=little(s->info+0x28,8)!=0;
-    out->boot_cluster_selected=little(s->info+0x30,8)!=0;
-    out->registration_pending=1;
+    rc=first_row(subtree,seed,out,&cursor,offsets);
+    if (rc) {free(subtree);return rc;}
     if (rows) {
-        rows->output=*s;
+        rows->output=out->output;
         rows->cursor=cursor;
         memcpy(rows->offsets,offsets,sizeof offsets);
-        s=&rows->output;
+        vm_monitor_cpu_seed *s=&rows->output;
         do {
             if (observe) observe(observer_ctx,s,&rows->cursor);
             rc=vm_boot_topology_rows_next(subtree,(size_t)out->subtree_bytes,s->cpus,s->clusters,

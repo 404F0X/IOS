@@ -162,6 +162,38 @@ static int query(platform_bus *b,mapper_bus *bus,uint64_t entry,uint64_t x[31],u
     return 0;
 }
 
+static int find_cpus(platform_bus *b,mapper_bus *bus,uint64_t x[31],uint64_t sp) {
+    vm_monitor_pe_result *r=b->out;
+    r->stage=VM_MONITOR_PE_LOOKUP;
+    x[0]=0; x[1]=K(70af9b1); x[2]=sp+0x70; x[29]=sp+0x110; x[30]=K(815b828);
+    uint64_t found;
+    int rc=query(b,bus,K(8700a50),x,sp,&found);
+    if (rc) return rc;
+    if (found!=1) return -4;
+    r->cpus=little(b->stack+(sp+0x70-STACK),8);
+    if (!within(r->cpus,8,r->tree,r->serialized)) return -5;
+    /* A separate skip-tree call bounds the host's read-only subtree view. */
+    r->stage=VM_MONITOR_PE_EXTENT;
+    x[0]=r->cpus; x[30]=UINT64_C(0x110000);
+    rc=query(b,bus,K(8700f14),x,sp,&r->cpus_end);
+    if (!rc && (r->cpus_end<=r->cpus || r->cpus_end-r->tree>r->serialized)) rc=-5;
+    if (!rc) r->stage=VM_MONITOR_PE_DONE;
+    return rc;
+}
+
+int vm_monitor_pe_projected_cpus(const vm_monitor_pe_result *pe,const vm_monitor_pe_seed *seed,
+                                 const unsigned char *tree,size_t n,uint64_t sp,
+                                 vm_monitor_pe_result *r) {
+    if (!r || !pe || pe->status || pe->stage!=VM_MONITOR_PE_DONE || !seed || !tree ||
+        !n || n>pe->capacity || !within(sp,0x120,STACK,0x4000)) return -1;
+    *r=(vm_monitor_pe_result){.globals=pe->globals,.boot=pe->boot,.tree=pe->tree,
+                             .capacity=pe->capacity,.serialized=n};
+    platform_bus b={.out=r,.seed=seed,.tree=tree};
+    mapper_bus bus={.opaque=&b,.read=read_word,.write=write_word};
+    uint64_t x[31]={0};
+    return r->status=find_cpus(&b,&bus,x,sp);
+}
+
 int vm_monitor_cpu_pe(vm_monitor_read physical,void *context,uint64_t count_pa,uint64_t rows_pa,
                       const vm_monitor_boot_recipient_result *ap,uint64_t serialized,
                       const vm_monitor_pe_seed *seed,vm_monitor_pe_observer observe,void *opaque,
@@ -211,20 +243,7 @@ int vm_monitor_cpu_pe(vm_monitor_read physical,void *context,uint64_t count_pa,u
         r->missing=b.memory.missing; r->width=b.memory.width;
         goto done;
     }
-    x[1]=K(70af9b1); x[2]=SP+0x70; x[29]=SP+0x110; x[30]=K(815b828);
-    uint64_t found;
-    rc=query(&b,&bus,K(8700a50),x,SP,&found);
-    if (rc) goto done;
-    if (found!=1) {rc=-4;goto done;}
-    r->cpus=little(b.stack+(SP+0x70-STACK),8);
-    if (!within(r->cpus,8,r->tree,serialized)) {rc=-5;goto done;}
-
-    /* Independent skip-tree ABI on the same published DT globals. */
-    r->stage=VM_MONITOR_PE_EXTENT;
-    x[0]=r->cpus; x[30]=UINT64_C(0x110000);
-    rc=query(&b,&bus,K(8700f14),x,SP,&r->cpus_end);
-    if (!rc && (r->cpus_end<=r->cpus || r->cpus_end-r->tree>serialized)) rc=-5;
-    if (!rc) r->stage=VM_MONITOR_PE_DONE;
+    rc=find_cpus(&b,&bus,x,SP);
 done:
     vm_monitor_regions_close(&b.memory);
     return r->status=rc;

@@ -145,7 +145,7 @@ original reservation of 311,296 bytes. Only the serialized tree is supplied.
 `--ap-topology-rows` preserves the first CPU0/E stop separately and runs the
 ordinary row and cluster-offset calculations as independent function segments.
 The [comparison](monitor_cpu_rows_check.py) checks the 1,152-byte AP copy,
-each 1,456-byte topology image, the configuration flag, the iteration state
+each 1,456-byte observation window, the configuration flag, the iteration state
 and both final offsets. The original kernel and C implementation each carry
 their own memory forward. No registration is executed or given a return.
 
@@ -158,8 +158,8 @@ cluster offsets are 0 and 6. The device's online CPU set remains unknown.
 
 The next [publication](../vm_bootstrap/monitor_cpu_revision_target.py) writes
 the default chip revision `0xff` and moves the search cursor before the load
-of `boot_cpu` at `815C304`. Both inputs match all 112 topology information
-bytes, the location of `arm-io` and the cursor. The two original paths take
+of `boot_cpu` at `815C304`. Both inputs match all 112 bytes captured from
+the topology info address, the location of `arm-io` and the cursor. The two original paths take
 2,309 and 2,391 instructions respectively.
 
 ### From the AP copy through platform identification to libsptm
@@ -288,6 +288,44 @@ uses Unicorn MAX's own architectural reads. Separate controls can
 record the SME register operands that this CPU cannot execute.
 The model covers instruction selection, register operands and memory
 publication. Execution of AMX and SME arithmetic is outside this scope.
+
+### Page size and the first CPU registration argument
+
+After a completed matrix stage the session emits
+`xnu_firmware_registration`. The [continuation](../vm_bootstrap/monitor_arm_registration.c)
+accepts the observed default options and uses the same AP boot pointer
+for all five lookups. This target stores 14 in both page-shift locations,
+giving 16 KiB kernel pages and 16 KiB pages advertised to 32-bit tasks.
+The parser obtains a fresh `/cpus` pointer on the projected tree. Its
+offset is 22,024 bytes, compared with 4,956 on the saved handoff.
+The C lookup uses a separate skip-tree call to bound the 10,532-byte
+subtree. The original CPU parser runs directly on the complete projection.
+
+The [comparison](monitor_arm_registration_check.py) keeps the same
+software timer, AMXIDR input and two relocated array pointers. The
+1,456-byte memory span has several owners.
+
+| Bytes | Owner |
+| ---: | --- |
+| 1,200 | Ten CPU slots |
+| 144 | Two cluster slots |
+| 88 | Topology information through the three cluster-type counts |
+| 4 | Adjacent `arm64_eventi`, already written by the WFE setup |
+| 20 | Other captured bytes, preserved verbatim |
+
+See `osfmk/arm/machine_routines.h:443–458` and
+`osfmk/arm64/machine_routines.c:155–177`. The two paths agree on all
+1,432 topology bytes. The independent row experiment retains the cold
+event index. The continuous invocation carries the timer's value of 4.
+The parser consumes one mask bit for CPU0, leaving 63 set bits on its
+stack. Its original option and its current iterator are separate fields.
+
+The full run takes 84,164 original instructions, including 1,182 from
+the end of matrix setup to the topology call and 22,702 inside the parser.
+The live C result matches the whole window, configuration byte, 16 bytes
+of cluster offsets, iteration state, SP and CPU0 argument. Execution stops
+at the first registration call at `815B890`. Later independent rows and
+the revision check have their own entry frames.
 
 ### TXM published fields and branch writes
 

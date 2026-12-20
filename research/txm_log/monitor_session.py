@@ -26,7 +26,7 @@ from monitor_slot_fields_check import Row as SlotFieldRow,Result as SlotFieldRes
 from monitor_command_check import Result as CommandResult
 from monitor_cpu_inventory_check import Row as Declaration,Result as Inventory
 from monitor_diagnostic_writes_check import Result as DiagnosticWrites
-from monitor_cpu_first import Seed as CpuSeed,First as FirstCpu,Rows as CpuRows,RowObserve,cold_seed
+from monitor_cpu_first import Seed as CpuSeed,First as FirstCpu,Rows as CpuRows,RowObserve,cold_seed,Cursor
 from monitor_cpu_pe import Seed as PeSeed,Platform,Revision,Observe as PeObserve,cold_platform
 from monitor_cpu_pe import IdentitySeed,Identity,cold_identity
 import monitor_arm_timer as arm_timer
@@ -107,6 +107,29 @@ class Startup(C.Structure):
     _fields_=[('metadata',Metadata),('status',C.c_int),('attempted',I),('runtime',Seed)]
 
 
+class Registration(C.Structure):
+    _fields_=[('first',FirstCpu),('cursor',Cursor)]+[
+        (key,U) for key in ('stop','sp','boot','cpus','tree_bytes','missing','width')
+    ]+[('offsets',Y*16)]+[
+        (key,I) for key in ('kernel_shift','user32_shift','pointer_reads','defaults_checked')
+    ]+[('status',C.c_int)]
+
+    def summary(self,root):
+        x=dict(status=self.status,stop=hex(self.stop),projection_bytes=self.tree_bytes,
+               boot_pointer_reads=self.pointer_reads,defaults_checked=self.defaults_checked,
+               registration_pending=bool(self.first.registration_pending),registration_calls=0)
+        if self.kernel_shift:
+            x.update(kernel_page_bytes=1<<self.kernel_shift,user32_page_bytes=1<<self.user32_shift)
+        if not self.status:
+            x.update(cpus_offset=self.cpus-root,subtree_bytes=self.first.subtree_bytes,
+                     visited=self.first.visited,logical=self.first.logical,physical=self.first.physical,
+                     cluster=self.first.cluster,cluster_type=self.first.cluster_type,
+                     boot_cpu_selected=bool(self.first.boot_cpu_selected),
+                     remaining_mask_bits=self.cursor.mask.bit_count(),
+                     adjacent_arm64_eventi=int.from_bytes(self.first.output.info[0x58:0x5c],'little'))
+        return x
+
+
 class Session(C.Structure):
     _fields_=[('prefix',Prefix),('publication',Publication),('kernel',Kernel),
               ('txm',Run),('record',Pending),('layout',Layout),('tree',Tree),
@@ -119,7 +142,7 @@ class Session(C.Structure):
               ('firmware_writes',DiagnosticWrites),('first_cpu',FirstCpu),('cpu_rows',CpuRows),
               ('platform',Platform),('revision',Revision),
               ('runtime_identity',Identity),('template_identity',Identity),('timer',arm_timer.Result),
-              ('matrix',arm_matrix.Result)]
+              ('matrix',arm_matrix.Result),('registration',Registration)]
 
 
 def compile_session(tmp):
@@ -127,7 +150,7 @@ def compile_session(tmp):
            'monitor_boot_recipient','monitor_kernel_copy','arm_vm_handoff','monitor_vm_prefix',
            'monitor_boot_origin','monitor_slot_fields','monitor_cpu_inventory',
            'monitor_cpu_first','pmap_bootstrap_cpu_selection','pe_bootstrap','monitor_cpu_pe',
-           'monitor_platform_clock','monitor_arm_timer','monitor_arm_matrix')
+           'monitor_platform_clock','monitor_arm_timer','monitor_arm_matrix','monitor_arm_registration')
     lib=build(tmp,('model_layout.c','monitor_session.c','monitor_firmware.c','../ane_sender/typed_cold.c',
                    'monitor_account.c','boot_extent.c','monitor_range.c','monitor_globals.c','monitor_command.c',
                    'monitor_diagnostic_writes.c',
@@ -410,6 +433,8 @@ def summary(name,state,tail=None,firmware=None,ap=None,current_fields=None,vm=No
         result['xnu_firmware_timer']=state.timer.summary()
     if state.attempted&134217728:
         result['xnu_firmware_matrix']=state.matrix.summary()
+    if state.attempted&268435456:
+        result['xnu_firmware_registration']=state.registration.summary(state.platform.tree)
     return result
 
 

@@ -11,6 +11,7 @@
 #include "../vm_bootstrap/monitor_cpu_first.h"
 #include "../vm_bootstrap/monitor_arm_timer.h"
 #include "../vm_bootstrap/monitor_arm_matrix.h"
+#include "../vm_bootstrap/monitor_arm_registration.h"
 #include "../vm_bootstrap/monitor_boot_origin.h"
 #include "../vm_bootstrap/monitor_publication.h"
 #include "../vm_bootstrap/monitor_boot_cpu.h"
@@ -70,7 +71,7 @@ enum txm_session_path {
     TXM_SESSION_AP_CPU_ROWS=2097152, TXM_SESSION_AP_PLATFORM=4194304,
     TXM_SESSION_AP_REVISION=8388608, TXM_SESSION_AP_CLOCK=16777216,
     TXM_SESSION_AP_TEMPLATE_CLOCK=33554432, TXM_SESSION_AP_TIMER=67108864,
-    TXM_SESSION_AP_MATRIX=134217728
+    TXM_SESSION_AP_MATRIX=134217728, TXM_SESSION_AP_REGISTRATION=268435456
 };
 
 typedef struct {
@@ -104,6 +105,7 @@ typedef struct {
     vm_monitor_identity_result runtime_identity,template_identity;
     vm_monitor_timer_result timer;
     vm_monitor_matrix_result matrix;
+    vm_monitor_registration_result registration;
 } txm_session_state;
 
 /* 21G101 j717ap. The two entry offsets select an existing input ABI.

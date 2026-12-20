@@ -5,8 +5,10 @@
 #include "monitor_cpu_pe.h"
 #include "pmap_bootstrap_cpu_selection.h"
 
-/* One target layout. The CPU and cluster guest pointers are already
- * relocated in the supplied info declaration. No array is synthesized. */
+/* The last 0x70 bytes are a captured window, not sizeof(ml_topology_info_t).
+ * The struct occupies 0x58 bytes, followed by arm64_eventi and 20 bytes
+ * outside both objects. The two guest array pointers are already relocated. */
+enum { VM_MONITOR_TOPOLOGY_INFO_BYTES=0x58 };
 typedef struct {
     unsigned char cpus[10*0x78],clusters[2*0x48],info[0x70],config_correct;
 } vm_monitor_cpu_seed;
@@ -32,6 +34,11 @@ typedef struct {
 
 typedef void (*vm_monitor_cpu_row_observer)(void *,const vm_monitor_cpu_seed *,
                                             const vm_boot_topology_cursor *);
+
+int vm_monitor_cpu_projected_first(const unsigned char *,size_t,const vm_monitor_pe_result *,
+                                   const vm_monitor_cpu_seed *,const vm_boot_cpu_options *,
+                                   vm_monitor_cpu_first_result *,vm_boot_topology_cursor *,
+                                   unsigned char offsets[16]);
 
 /* A successful first row stays intact if a later row fails. The return value
  * describes the first row. Optional rows carry their own status. */

@@ -8,8 +8,9 @@
  *
  * Input is the little-endian /cpus node itself.
  * Output buffers are caller-supplied KC cold bytes: 10 * 0x78 CPU bytes,
- * 2 * 0x48 cluster bytes, and 0x70 info bytes.  Guest bases in info+0x18
- * and info+0x20 remain unchanged; boot pointers use those bases.
+ * 2 * 0x48 cluster bytes and a 0x70-byte observation window. The initial
+ * 0x58 bytes of that window are topology info. The next four bytes belong
+ * to arm64_eventi. Guest bases in info+0x18 and info+0x20 remain unchanged.
  *
  * A row is complete immediately before its sptm_register_cpu call.  limit
  * caps the number of logical rows reached, independently of cpus=10.
