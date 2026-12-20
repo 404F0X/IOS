@@ -6,6 +6,7 @@ the two-live-symbol profile. The return at 85C1A18 is a new OSSymbol object,
 before the string has been allocated or interned.
 """
 import argparse
+import copy
 from pathlib import Path
 
 from apfs_media_service_check import (ACTORS, B, EARLY_BOOT, KC, LIVE, META,
@@ -14,6 +15,36 @@ from apfs_media_service_check import (ACTORS, B, EARLY_BOOT, KC, LIVE, META,
 
 ENTRY,COUNT,RESUME=B+0x85bfea0,META+0x24,B+0x85c1a18
 VTABLE=B+0x7a92ad0
+NCPUS=B+0x79d3b78
+SMR_DOMAIN=B+0xab3e180
+SMR_FREE=B+0x85c0794
+
+
+def enable_smr(root,cases,k,words,stock):
+    # Run the zone configuration without reinitializing the live symbol pool.
+    helpers=copy.deepcopy(cases)
+    decoder=parent.Cs(parent.CS_ARCH_ARM64,parent.CS_MODE_ARM)
+    for pc in range(B+0x80903bc,B+0x809048c,4):
+        raw=k.word(pc)[0];i=next(decoder.disasm(raw,pc))
+        words[0][pc]=raw;words[1][pc]=(i.mnemonic,i.op_str)
+    for c in helpers.values():
+        c.update(entry=B+0x85c03e0,sp=parent.SP)
+    before=drive(root/'smr-input',helpers,words,k,B+0x85c0408)
+    assert before[-1]['strict']==[[1,B+0x8090420,NCPUS,4]],before[-1]
+    for a,c in helpers.items():
+        compressed(root/f'missing-cpu-count-{a}.json.gz',c)
+        parent.dictionary.replace(c,NCPUS,4,1)
+    after=drive(root/'smr-enable',helpers,words,k,B+0x85c0408)
+    assert not after[-1]['strict'],after[-1]
+    for a,c in helpers.items():
+        cells=memory(c['blocks']);zone=stock['zone'];cache=stock['cache']
+        assert value(cells,cache+0x30)==SMR_DOMAIN and value(cells,cache+0x38)==SMR_FREE
+        assert value(cells,zone+0x3c,4)&0x80
+        thread=c['architecture']['tpidr_el1']
+        assert value(cells,thread+0x1a8,4)==value(memory(cases[a]['blocks']),thread+0x1a8,4)
+        cases[a]['blocks']=c['blocks']
+        cases[a]['symbol_smr']='zone_enable_smr on the existing single-CPU profile'
+    return dict(request=before,enable=after)
 
 
 def stock(cases,k):
@@ -40,6 +71,7 @@ def run(args):
         root=args.output/f'w{w}'
         cases={a:load(args.parent/f'w{w}'/f'early-{a}.json.gz') for a in ACTORS}
         stock_info=stock(cases,k)
+        smr=enable_smr(root,cases,k,words,stock_info)
         allocated=drive(root/'allocate',cases,words,k,RESUME)
         print('allocate',w,allocated[-1],flush=True)
         assert allocated[-1]['strict']==[[1,B+0x85bfee0,COUNT,4]]
@@ -61,7 +93,7 @@ def run(args):
             assert value(cells,COUNT,4)==3 and value(cells,obj+0xc,20)==0
             assert value(cells,stock_info['cache']+4,2)==7
             compressed(root/f'{a}.json.gz',c)
-        reports.append(dict(writable=w,allocation=allocated,constructor_return=tail,
+        reports.append(dict(writable=w,smr=smr,allocation=allocated,constructor_return=tail,
             magazine_remaining=7,instances=3,object_bytes=32,reference_count=1))
     status='PASS_APFS_SERVICE_SYMBOL_ALLOCATION'
     save(args.output/'compact.json',dict(status=status,reports=reports,

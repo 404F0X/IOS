@@ -82,6 +82,7 @@ static void media_info(Host *h,U x[31],U *sp){
     x[16]=(U)(int64_t)(int32_t)rd(h,K(a15d388),x[17]+x[16]*4,4);x[17]=K(a15d38c);x[16]+=x[17];
     if(x[2]==0x4004644c){pc=K(a15db28);branch=K(a15db40);}
     else if(x[2]==0x4004644f){pc=K(a15dde8);branch=K(a15de00);}
+    else if(x[2]==0x40046456){pc=K(a15ded0);branch=K(a15dee8);}
     else {halt(h,4,K(a15d394),x[16],0);}
     if(x[16]!=pc)halt(h,4,K(a15d394),x[16],0);
     x[8]=x[27]+x[28]*0x50;x[9]=rd(h,pc+0x10,K(7e9a238),8);
@@ -108,7 +109,7 @@ static void media(Host *h,U x[31],U *sp){
     x[8]=rd(h,K(a15f3a8),x[24]+x[25]*0x50,1);x[9]=5;x[8]&=5;
     if(x[8]!=1)goto inactive;
     x[20]=x[4];x[19]=x[2];
-    if(x[1]==0x4004644c || x[1]==0x4004641d || x[1]==0x4004644f){
+    if(x[1]==0x4004644c || x[1]==0x4004641d || x[1]==0x4004644f || x[1]==0x40046456){
         x[2]=x[19];x[4]=x[20];
         x[29]=rd(h,K(a15f760),*sp+0x40,8);x[30]=rd(h,K(a15f760),*sp+0x48,8);
         x[20]=rd(h,K(a15f764),*sp+0x30,8);x[19]=rd(h,K(a15f764),*sp+0x38,8);

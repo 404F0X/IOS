@@ -75,7 +75,7 @@ def stage(root,index,cases,words):
 
 # startup_phase, class zones and the data heap header have runtime producers.
 # Their on-disk bytes cannot supply initialized state.
-RUNTIME_FIELDS=((B+0x7a92e04,4),(B+0x7a92a78,8),(B+0x7ad5e74,4),
+RUNTIME_FIELDS=((B+0x79d3b78,4),(B+0x7a92e04,4),(B+0x7a92a78,8),(B+0x7ad5e74,4),
                 (B+0x7a921b0,8),(B+0x7a91428,8))
 
 

@@ -35,7 +35,7 @@ def publish(root,cases,words,k):
     size=int.from_bytes(parent.section(k,VIEW+0x2c,4)[0],'little')&0xfffff8
     assert size==16,size
     inventory=parent.Inventory(k)
-    inventory.next_index=722;inventory.next_address=B+0x1d0c0000
+    inventory.next_index=751;inventory.next_address=B+0x1d0c0000
     inventory.zone(helpers,VIEW,size)
     rows=drive(root/'publish',helpers,words,k,B+0x85b9a94)
     assert not rows[-1]['strict'],rows[-1]

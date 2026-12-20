@@ -109,3 +109,20 @@ int apfs_device_limits_publish(const mapper_bus *b,U entry,U x[31],U *sp,
     if(r->stop!=end)halt(&h,4,r->stop,r->stop,0);
     r->value=x[0];r->returned=1;return 0;
 }
+
+int apfs_device_property_publish(const mapper_bus *b,U entry,U x[31],U *sp,
+    U q[64],unsigned *nzcv,U end,apfs_query_result *r){
+    (void)q;
+    if(!r || !x || !sp || !nzcv)return 4;
+    *r=(apfs_query_result){0};
+    Host h={.b=b,.r=r};
+    if(setjmp(h.escape))return (int)r->status;
+    if(entry!=K(a6fa9b4))halt(&h,4,entry,entry,0);
+    x[8]=rd(&h,K(a6fa9b4),*sp+0x60,4);
+    const uint32_t status=(uint32_t)x[0];
+    *nzcv=((status>>31)<<3)|((status==0)<<2)|2u;
+    if(status)x[8]=0;
+    wr(&h,K(a6fa9c0),x[19]+0x508,4,x[8]);
+    if(end!=K(a6fa9c4))halt(&h,4,K(a6fa9c4),K(a6fa9c4),0);
+    r->stop=end;r->value=x[0];r->returned=1;return 0;
+}

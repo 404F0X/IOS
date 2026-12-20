@@ -47,7 +47,8 @@ def notification(root,cases,words,k):
     size=value(memory(helpers['target']['blocks']),VIEW+0x2c,4)&0xfffff8
     assert size==40,size
     inventory=parent.Inventory(k)
-    inventory.next_index=721;inventory.next_address=B+0x1d084000
+    # The data heap reserves all 22 consecutive IDs starting at 720.
+    inventory.next_index=750;inventory.next_address=B+0x1d084000
     inventory.zone(helpers,VIEW,(size+15)&~15)
     publish=advance('publish')
     assert not publish[-1]['strict'],publish[-1]

@@ -1411,3 +1411,42 @@ python -B research/vm_upl_lifetime/apfs_limits_publish_check.py
 请求为 32 位块大小左移两位后与 16384 取大。独立控制还覆盖了
 可写且该位置位时对 +4F0 向下按 16 对齐的路径、等于和超过下限、
 最后一项读取缺失。比较包含每次栈访问、对象写入、寄存器和停点。
+
+### 缓冲区、设备锁和控制器属性
+
+可写样本从 85ED478 进入数据堆。原始的设备几何样本从构造函数中段
+开始，X25 仍是占位值。另从 A6FA6A0 执行 3+1 条，得到计数器地址
+AE14DE0 和对象大小 0x568。这里用无路径分配、计数从零开始的软件
+样本。原循环把两个不同的 16384 字节地址写到 +68、+90，长度写到
++78、+A0。IOKit 与 APFS 各自的计数增量均为 32768。只读样本直接
+进入设备锁初始化。两者都接入同侧 `apfs-volume-sync/construct` 的
+锁组和属性，66 条创建一把读写锁和两把互斥锁，已计数的互斥锁从
+24 变为 26，读写锁从 19 变为 20。
+
+默认回调表 7F64FF0 的 +50 项指向 A6F866C。W1 的 0x40046456
+对应公开 XNU 10063.141.1 `bsd/sys/disk.h:279` 的
+`DKIOCGETENCRYPTIONTYPE`。原上下文复用后进入 VNOP_IOCTL，
+通过 specfs 和 IOMedia 的分发表第 14 项取 `Controller Characteristics`。
+空注册表分支在 A15DF34 显式写零，A6F8708 复制到调用方，状态为
+成功。A6FA9C0 将该值写到 +508。独立 C 控制验证调用成功时保留
+非零值、失败时清零，并验证无论结果如何都先读取输出槽。
+这些数据来自软件注册表，实际 iPad 的该项属性仍未知。
+
+这轮同时修正了两处软件库存配置。
+
+* 数据堆从 720 开始共 22 档，通知锁和类表锁分别移到 750、751。
+  名称需要 27 字节，实际进入 721 区的 32 字节档。
+* `OSSymbol.cpp:400,593–635` 的延迟回收由 85C03E0 开始的
+  `zone_enable_smr` 配置。单 CPU 样本下缓存 +30 为域、+38 为
+  回收回调。分配端耗尽时，原指令进入 `zalloc_cached_import`
+  （`osfmk/kern/zalloc.c:6649`）。独立的部分占用页有 512 个
+  32 字节槽，第 0 槽已占用。493 条从位图取第 1 至 8 槽，剩余
+  503 槽，延迟释放队列中的四个对象保持原顺序。尚未执行宽限期
+  结束后的批量回收。
+
+```sh
+python -B research/vm_upl_lifetime/apfs_device_buffers_check.py
+python -B research/vm_upl_lifetime/apfs_device_locks_check.py
+python -B research/vm_upl_lifetime/apfs_device_property_check.py
+python -B research/vm_upl_lifetime/apfs_device_property_model_check.py
+```
