@@ -124,7 +124,7 @@ def compile_session(tmp):
            'monitor_boot_origin','monitor_slot_fields','monitor_cpu_inventory',
            'monitor_cpu_first','pmap_bootstrap_cpu_selection','pe_bootstrap','monitor_cpu_pe',
            'monitor_platform_clock')
-    lib=build(tmp,('model_layout.c','monitor_session.c','monitor_firmware.c',
+    lib=build(tmp,('model_layout.c','monitor_session.c','monitor_firmware.c','../ane_sender/typed_cold.c',
                    'monitor_account.c','boot_extent.c','monitor_range.c','monitor_globals.c','monitor_command.c',
                    'monitor_diagnostic_writes.c',
                    *('../vm_bootstrap/'+n+'.c' for n in units)))

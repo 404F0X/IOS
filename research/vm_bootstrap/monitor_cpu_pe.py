@@ -1,6 +1,7 @@
 """Cold PE declarations and the ordinary AP platform/CPU publication results."""
 import ctypes as C
-from monitor_cpu_first import saved,U,I,Y
+import json
+from monitor_cpu_first import SOURCE,saved,U,I,Y
 
 
 class Globals(C.Structure):
@@ -9,7 +10,7 @@ class Globals(C.Structure):
 
 class Seed(C.Structure):
     _fields_=[('cold',Globals),('pixels',Y*32),('lengths',Y*32),
-              ('guard',Y*8),('path',Y*6),('name',Y*5)]
+              ('guard',Y*8),('path',Y*6),('name',Y*5),('cpu',Y*0x430),('literal',Y*16)]
 
 
 class Platform(C.Structure):
@@ -17,7 +18,7 @@ class Platform(C.Structure):
         'boot','tree','capacity','serialized','cpus','cpus_end','tree_reads','tree_bytes',
         'highest_tree_end','stop','missing','width')]+[
         (name,I) for name in ('stage','pe_events','lookup_events','extent_events')]+[
-            ('status',C.c_int),('frame',Y*0x80)]
+            ('status',C.c_int),('frame',Y*0x80),('boot_cpu',Y*0x430)]
 
     def summary(self):
         result=dict(status=self.status,stage=self.stage,serialized=self.serialized,
@@ -67,10 +68,15 @@ class Configuration(C.Structure):
         (key,I) for key in ('parsed','found','root_lookup','fpga','returned')]
 
 
+class Library(C.Structure):
+    _fields_=[('data',Y*0x90),('written',Y*0x90),('events',U),('source',U),('published',I)]
+
+
 class Identity(C.Structure):
     _fields_=[('timing',Timing),('soc',Y*64),('clock',Y*200),('names',Y*48),('cursor',Y*8),
               ('tree_size',U),('stop',U),('missing',U),('width',U),('name_events',U),
-              ('stage',I),('written',I),('status',C.c_int),('chosen',Chosen),('config',Configuration)]
+              ('stage',I),('written',I),('status',C.c_int),('chosen',Chosen),('config',Configuration),
+              ('library',Library)]
 
     def summary(self):
         result=dict(status=self.status,tree_bytes=self.tree_size,clock_returned=bool(self.timing.returned),
@@ -90,12 +96,16 @@ class Identity(C.Structure):
             fields=('debug-enabled','firmware-version','unique-chip-id','dram-vendor-id')
             result['chosen']=dict(found=bool(self.chosen.node),events=self.chosen.events,
                 written=[key for i,key in enumerate(fields) if self.chosen.written&(1<<i)])
-        if self.stage==8:
+        if self.stage>=8:
             c=self.config
             result['configuration']=dict(arguments_parsed=c.parsed,arguments_found=c.found.bit_count(),
                 root_lookup=bool(c.root_lookup),target_is_fpga=bool(c.fpga),
                 mask=int.from_bytes(c.mask,'little'),cpu_factor=int.from_bytes(c.factor,'little'),
-                outer_events=c.events,returned_to_software_caller=bool(c.returned))
+                outer_events=c.events,returned_to_arm_init=bool(c.returned))
+        if self.stage==9:
+            result['libsptm']=dict(published=bool(self.library.published),
+                bytes_written=sum(self.library.written),events=self.library.events,
+                source_from_restored_x20=self.library.source==self.config.restored[4]+0xd0)
         return result
 
 
@@ -117,7 +127,12 @@ def cold_platform():
     # These are immutable KC inputs and *pre*-initialization storage only.
     # The live COPY, DT, helper scratch and all PE outputs stay separate.
     inputs=GLOBALS+((0x70afb00,32),(0x7fc6800,32),(0xab4d000,8),(0x70af9b1,6),(0x70afc9f,5))
-    return Seed.from_buffer_copy(_declarations(inputs))
+    rows=json.loads((SOURCE.parents[3]/'cold-windows.json').read_text())['declarations']
+    cold={int(row['address'],16)-BASE:bytes.fromhex(row['data']) for row in rows
+          if int(row['address'],16)-BASE in (0xab4c630,0x700e7f0)}
+    cpu,literal=cold[0xab4c630],cold[0x700e7f0]
+    if (len(cpu),len(literal))!=(0x430,16): raise ValueError('unexpected BootCpuData declarations')
+    return Seed.from_buffer_copy(_declarations(inputs)+cpu+literal)
 
 
 def cold_identity():

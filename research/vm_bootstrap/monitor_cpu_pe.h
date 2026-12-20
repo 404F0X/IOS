@@ -13,11 +13,13 @@ typedef struct {
 typedef struct {
     vm_monitor_pe_globals cold;
     unsigned char pixels[32], lengths[32], guard[8], path[6], name[5];
+    unsigned char cpu[0x430],literal[16];
 } vm_monitor_pe_seed;
 
 enum vm_monitor_pe_stage {
     VM_MONITOR_PE_INIT=1, VM_MONITOR_PE_LOOKUP, VM_MONITOR_PE_EXTENT, VM_MONITOR_PE_DONE,
-    VM_MONITOR_PE_CLOCK, VM_MONITOR_PE_NAMES, VM_MONITOR_PE_CHOSEN, VM_MONITOR_PE_CONFIG
+    VM_MONITOR_PE_CLOCK, VM_MONITOR_PE_NAMES, VM_MONITOR_PE_CHOSEN, VM_MONITOR_PE_CONFIG,
+    VM_MONITOR_PE_LIBSPTM
 };
 
 typedef struct {
@@ -27,6 +29,7 @@ typedef struct {
     uint32_t stage, pe_events, lookup_events, extent_events;
     int status;
     unsigned char frame[0x80];
+    unsigned char boot_cpu[0x430];
 } vm_monitor_pe_result;
 
 /* Optional in-process comparison of non-stack accesses. No backing is supplied
@@ -67,6 +70,12 @@ typedef struct {
 } vm_monitor_pe_config;
 
 typedef struct {
+    unsigned char data[0x90],written[0x90];
+    uint64_t events,source;
+    unsigned published;
+} vm_monitor_pe_library;
+
+typedef struct {
     monitor_platform_clock_result timing;
     unsigned char soc[0x40], clock[0xc8], names[48], cursor[8];
     uint64_t tree_size, stop, missing, width, name_events;
@@ -74,6 +83,7 @@ typedef struct {
     int status;
     vm_monitor_chosen chosen;
     vm_monitor_pe_config config;
+    vm_monitor_pe_library library;
 } vm_monitor_identity_result;
 
 /* The clock result is preserved before the two root searches move the

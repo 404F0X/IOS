@@ -2410,3 +2410,5 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 - 结果。PASS_MONITOR_AP_PE_CHOSEN。目标用同一 PE 帧从入口到尾分支共 56436 条，内含 /chosen 8637 条及帧恢复 7 条。C 至恢复帧之前，四项属性的 144B、节点地址和 1077 次有序非栈访问全部一致，固件版本 256B 源截至 128B，末字节置零。见 monitor-platform-clock/ap-helper/pe-chosen.json。
 - 后续假设。公开 pexpert/gen/pe_gen.c 的 pe_init_debug 通过同一 AP BootArgs 上的三次选项解析和根节点查询完成。预期固件投影的 PE 帧能恢复后进入尾调用，最终返回软件调用者。以原内核实际寄存器、写序列、根查询和调用结果为准。若尾调用依赖未声明状态，记录真实停点，不补造返回。
 - 结果。PASS_MONITOR_AP_PE_RETURN。目标从 PE 入口连续 58852 条，尾调用 2416 条，三项参数均缺省，根节点没有 target-is-fpga，发布 mask 0、factor 1。C 的 158 次尾调用外层访问、8 个恢复寄存器与 SP 一致。原解析函数对照新增24例通过，改用共享解析函数的18例拓扑参数通过。见 monitor-platform-clock/ap-helper/pe-return.json。
+- 后续假设。arm_init.c:371 的调用点紧接内联 BootCpuData 初始化。沿同一原始 COPY 入口、58 条初始化、三条调用点、PE 与 libsptm_init 连续执行，预期 X19/X20 来自本次 COPY，返回 814F824 后由 X20 读 SPTMArgs，125B 写入与独立接收端一致，并在后续寄存器操作之前停下。任意重置帧、移植指针或读取未提供字节均排除该假设。
+- 结果。PASS_MONITOR_AP_COPY_PE_LIBSPTM。目标在 J717AP 私有模板投影上只进一次 COPY，442＋58＋3＋58852＋56＝59411 条，PE 真实返回 814F824，通过恢复的 X20 完成 libsptm_init 到 814F82C。C 的 1544B 双副本、1072B BootCpuData、8 个恢复寄存器、SP、36 次库访问和 125B 配置对齐，写掩码与独立读者相同。原 18832B 树未从 PE 进入该库。见 monitor-platform-clock/ap-helper/arm-init.json。

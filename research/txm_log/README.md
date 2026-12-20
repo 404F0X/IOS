@@ -162,7 +162,30 @@ of `boot_cpu` at `815C304`. Both inputs match all 112 topology information
 bytes, the location of `arm-io` and the cursor. The two original paths take
 2,309 and 2,391 instructions respectively.
 
-### Clock and platform identity
+### From the AP copy through platform identification to libsptm
+
+The [arm_init comparison](monitor_cpu_identity_check.py) gives the original
+kernel one entry frame at `814F6D8`. It reaches `814F82C` after 59,411
+instructions on the private firmware projection. The target does not reload
+a saved register frame between calls. The C path passes the copied addresses
+and the PE frame between components. This comparison covers the following
+outputs and ordered accesses.
+
+| Stage | Original instructions | Matched data |
+| --- | ---: | --- |
+| COPY | 442 | 1,152 BootArgs bytes and 392 SPTMArgs bytes |
+| Inline CPU initialization | 58 | All 1,072 bytes of BootCpuData |
+| PE call site | 3 | Copied BootArgs pointer in X19 and first argument set to zero |
+| PE including its tail call | 58,852 | SoC, clock, names, chosen properties, configuration, restored registers and SP |
+| libsptm call site and initialization | 56 | 36 ordered reads and writes, 124 payload bytes and one ready byte |
+
+PE returns to `814F824`. The subsequent call consumes the restored X20
+and reads the AP's copied SPTMArgs. Its 125 written bytes and write mask
+agree with the session's independent XNU configuration reader. The original
+handoff has its own result and stops before the PE return. The configuration
+reader can also run in isolation, so its ready flag alone does not establish
+that PE returned on that input. The next timer register operations are
+outside this segment.
 
 The saved handoff stops at a missing `arm-io/device_type`. The clock
 does not return and both name buffers retain their initial bytes.
@@ -177,8 +200,8 @@ XNU reads `J717` and `iPad16,3`. TXM reports identity 2. No CPU node
 declares `running`, so the 24 MHz timebase and the bus and CPU frequency
 fields come from the kernel's defaults. They are not hardware measurements.
 
-The [continuous PE run](../vm_bootstrap/monitor_cpu_chosen_target.py)
-keeps the same original frame through 58,852 instructions, including
+The [original PE call](../vm_bootstrap/monitor_cpu_chosen_target.py)
+accounts for 58,852 instructions, including
 8,637 instructions for `/chosen` and 2,416 for the configuration tail.
 The C model agrees on all four property destinations (144 bytes), 1,077
 ordered non-stack accesses during these queries, 158 outer accesses in
@@ -188,7 +211,7 @@ three configuration options are absent and the root has no
 `target-is-fpga` property. The resulting configuration mask is 0 and
 the CPU factor is 1. The parser is compared separately with the public
 XNU function on 24 configuration and 18 topology cases. Compact output
-omits the command, chip identifier, property values and raw memory.
+omits the command, chip identifier, values from `/chosen` and raw memory.
 
 ### TXM published fields and branch writes
 

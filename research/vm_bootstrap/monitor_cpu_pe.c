@@ -1,15 +1,18 @@
 #include "monitor_cpu_pe.h"
 #include "pe_bootstrap.h"
+#include "libsptm_initialize.h"
 #include <stdlib.h>
 #include <string.h>
 
 #define K(x) (UINT64_C(0xfffffe0000000000)+UINT64_C(0x##x))
 #define AP_BOOT K(79d89e8)
+#define AP_ARGS K(79d8e68)
+#define LIBRARY K(7ad6468)
 #define DT K(7ad53d8)
 #define PE K(7ad54c8)
 #define STACK UINT64_C(0x9b04000)
 #define SP (STACK+0x3e80)
-#define CALLER_RETURN UINT64_C(0x110000)
+#define CALLER_RETURN K(814f824)
 #define SOC K(abf8468)
 #define NAMES K(aba4434)
 #define CONFIG K(7ad53f4)
@@ -17,6 +20,10 @@
 static const unsigned char root_keys[]="/\0target-is-fpga";
 static const uint64_t chosen_base[]={K(7ad549c),K(aba43b0),K(aba4464),K(aba446c)};
 static const unsigned chosen_size[]={4,128,8,4};
+
+/* The existing readable BootCpuData producer is shared with typed_cold.c. */
+void cold_cpu_data(unsigned char cpu[0x430],const unsigned char literal[16],
+                   uint16_t number,uint64_t current_thread);
 
 typedef struct {
     const vm_monitor_boot_recipient_result *ap;
@@ -51,6 +58,8 @@ static unsigned char *storage(platform_bus *b,uint64_t a,unsigned n) {
         if (within(a,n,NAMES,48)) return b->identity->names+(a-NAMES);
         if (within(a,n,CONFIG,4)) return b->identity->config.mask+(a-CONFIG);
         if (within(a,n,FACTOR,4)) return b->identity->config.factor+(a-FACTOR);
+        if (b->out->stage==VM_MONITOR_PE_LIBSPTM && within(a,n,LIBRARY,0x90))
+            return b->identity->library.data+(a-LIBRARY);
         if (b->out->stage==VM_MONITOR_PE_CHOSEN) {
             vm_monitor_chosen *c=&b->identity->chosen;
             unsigned char *storage[]={c->debug,c->firmware,c->chip_id,c->memory_id};
@@ -72,6 +81,7 @@ static void event(platform_bus *b,unsigned write,uint64_t pc,uint64_t a,unsigned
     if (r->stage==VM_MONITOR_PE_NAMES) ++b->identity->name_events;
     if (r->stage==VM_MONITOR_PE_CHOSEN) ++b->identity->chosen.events;
     if (r->stage==VM_MONITOR_PE_CONFIG) ++b->identity->config.events;
+    if (r->stage==VM_MONITOR_PE_LIBSPTM) ++b->identity->library.events;
     if (b->observe) b->observe(b->context,r->stage,write,pc,a,n,v);
 }
 
@@ -85,6 +95,10 @@ static int read_word(void *opaque,uint64_t pc,uint64_t a,unsigned n,uint64_t *v)
     if (!p && b->ap && within(a,n,AP_BOOT,sizeof b->ap->boot)) {
         if (memchr(b->ap->boot_written+(a-AP_BOOT),0,n)) return 0;
         p=b->ap->boot+(a-AP_BOOT);
+    }
+    if (!p && b->ap && within(a,n,AP_ARGS,sizeof b->ap->args)) {
+        if (memchr(b->ap->args_written+(a-AP_ARGS),0,n)) return 0;
+        p=b->ap->args+(a-AP_ARGS);
     }
     if (!p && b->identity_seed && within(a,n,K(70afb1d),sizeof b->identity_seed->keys))
         p=b->identity_seed->keys+(a-K(70afb1d));
@@ -120,6 +134,10 @@ static int write_word(void *opaque,uint64_t pc,uint64_t a,unsigned n,uint64_t v)
     for (unsigned i=0;i<n;++i) p[i]=(unsigned char)(v>>(8*i));
     if (b->identity && within(a,n,NAMES,48))
         b->identity->written|=a-NAMES<16 ? 1u : 2u;
+    if (b->identity && b->out->stage==VM_MONITOR_PE_LIBSPTM && within(a,n,LIBRARY,0x90)) {
+        memset(b->identity->library.written+(a-LIBRARY),1,n);
+        if (pc==K(8726980) && a==LIBRARY && n==1 && v==1) b->identity->library.published=1;
+    }
     if (b->identity && b->out->stage==VM_MONITOR_PE_CHOSEN) {
         if (a==SP+0x38 && n==8) b->identity->chosen.node=v;
         for (unsigned i=0;i<4;++i)
@@ -156,9 +174,17 @@ int vm_monitor_cpu_pe(vm_monitor_read physical,void *context,uint64_t count_pa,u
     mapper_bus bus={.opaque=&b,.read=read_word,.write=write_word};
     r->globals=seed->cold;
     r->stage=VM_MONITOR_PE_INIT;
-    /* Fresh software PE ABI, as in pe_bootstrap_check. Preserve its private
-     * frame before the independent CPU lookup reuses scratch storage. */
-    uint64_t x[31]={[1]=AP_BOOT,[30]=CALLER_RETURN};
+    /* COPY published both addresses. Preserve the existing CPU number and
+     * thread while executing just the 58-instruction inline initializer. */
+    if (memchr(ap->globals_written,0,16) || little(ap->globals,8)!=AP_BOOT ||
+        little(ap->globals+8,8)!=ap->copy.copy.value || ap->copy.copy.value!=AP_ARGS) return -1;
+    memcpy(r->boot_cpu,seed->cpu,sizeof r->boot_cpu);
+    cold_cpu_data(r->boot_cpu,seed->literal,(uint16_t)little(seed->cpu,2),little(seed->cpu+0x28,8));
+    /* 814F818..820 calls PE with X0=0 and X1=X19. X20 is needed on return.
+     * Retain the PE frame before the independent CPU lookup uses scratch. */
+    uint64_t x[31]={[19]=little(ap->globals,8),[20]=ap->copy.copy.value,
+                    [21]=little(r->boot_cpu+0x158,8),[29]=ap->fp,[30]=CALLER_RETURN};
+    x[1]=x[19];
     static const unsigned save[]={24,23,22,21,20,19,29,30};
     for (unsigned i=0;i<8;++i)
         if (!write_word(&b,K(8702e34)+(i/2)*4,SP+0x40+8*i,8,x[save[i]])) return r->status;
@@ -333,8 +359,7 @@ int vm_monitor_cpu_identity(const vm_monitor_pe_result *pe,const vm_monitor_boot
         out->width=out->timing.width;
         return out->status=rc ? rc : -2;
     }
-    /* The two searches use the original PE bases and the clock's actual
-     * result storage. The independent register ABI supplies no names. */
+    /* The two searches use the PE bases and the clock's actual storage. */
     local.stage=out->stage=VM_MONITOR_PE_NAMES;
     uint64_t x[31]={[21]=K(7ad5000),[22]=K(7ad5000),[23]=K(7ad5000),
                     [29]=SP+0x70,[30]=K(8702f64)};
@@ -355,6 +380,18 @@ int vm_monitor_cpu_identity(const vm_monitor_pe_result *pe,const vm_monitor_boot
         local.stage=out->stage=VM_MONITOR_PE_CONFIG;
         rc=configuration(&b,&bus);
         out->stop=local.stop;out->missing=local.missing;out->width=local.width;
+    }
+    if (!rc) {
+        /* Run the next ADD/BL on the actual restored X20. Use only this
+         * AP copy for source reads and a separate destination image. */
+        local.stage=out->stage=VM_MONITOR_PE_LIBSPTM;
+        uint64_t caller[31]={[19]=out->config.restored[5],[20]=out->config.restored[4]};
+        out->library.source=caller[20]+0xd0;
+        libsptm_initialize_result init;
+        rc=vm_libsptm_initialize_reference(&bus,out->stop,caller,out->config.sp,K(814f82c),
+                                           7,NULL,NULL,&init);
+        out->stop=init.stop;out->missing=init.missing;out->width=init.width;
+        if (!rc && (!init.returned || init.value || !out->library.published)) rc=-8;
     }
     return out->status=rc;
 }
