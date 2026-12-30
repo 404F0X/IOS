@@ -184,8 +184,8 @@ def translate(pc,word,op,args):
     elif op=='clz':body+=put(a[0],f'({val(a[1])})?__builtin_clzll({val(a[1])})-{64-width(a[0])}:{width(a[0])}')
     elif op=='mrs':body+=put(a[0],f'mrs(h,p,{imm(word)})')
     elif op=='dmb':body+=f'{{U unused=0;if(!h->b->action(h->b->opaque,11,p,{imm(word)},&unused))stop(h,3,p,{imm(word)},0);h->r->actions++;}}'
-    elif op.startswith(('ldr','ldur','str','stur','ldp','stp','stnp','ldaxr','ldxr','ldar','ldapr','stlr','stlur','cas','ldadd','ldset')):
-        pair=op.startswith(('ldp','stp','stnp'));atomic=op.startswith(('cas','ldadd','ldset'));idx=2 if pair or atomic else 1
+    elif op=='swph' or op.startswith(('ldr','ldur','str','stur','ldp','stp','stnp','ldaxr','ldxr','ldar','ldapr','ldapur','stlr','stlur','cas','ldadd','ldset')):
+        pair=op.startswith(('ldp','stp','stnp'));atomic=op=='swph' or op.startswith(('cas','ldadd','ldset'));idx=2 if pair or atomic else 1
         mem=a[idx];m=re.fullmatch(r'\[(.*)\]!?',mem)
         if not m:address=val(mem);base=None
         else:
@@ -208,6 +208,7 @@ def translate(pc,word,op,args):
         if atomic:
             body+=f'U old=rd(h,p,address,{size});'
             if op.startswith('cas'):body+=f'wr(h,p,address,{size},old=={val(a[0])}?{val(a[1])}:old);'+put(a[0],'old')
+            elif op=='swph':body+=f'wr(h,p,address,{size},(uint16_t)({val(a[0])}));'+put(a[1],'old')
             elif op.startswith('ldset'):body+=f'wr(h,p,address,{size},old|{val(a[0])});'+put(a[1],'old')
             else:body+=f'wr(h,p,address,{size},old+{val(a[0])});'+put(a[1],'old')
         elif op.startswith(('st','str')):body+=store(a[0])+ (store(a[1],size) if pair else '')

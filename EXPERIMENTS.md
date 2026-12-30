@@ -2558,3 +2558,14 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 - PASS_APFS_NX_RECYCLE。原块零缓冲头从 BQ_EMPTY 和 invalhash 同时摘出，接入桶 48、vnode clean list，新分配存储复现整张 OMAP 页。旧 specfs 夹具按未注册的 ioctl 槽 0 分派。接入既有 63 项 vnode 操作序号和内置 specfs 方法表，预期槽 2 进入 nop_bwrite，槽 1 转发 spec_strategy，槽 15 仍进 spec_ioctl。
 - PASS_APFS_NX_BWRITE。保存的 XNU 两份 ordinal 表均给出 strategy=1、bwrite=2、ioctl=15。KC 内置 specfs 第三个向量有 36 项。几何 ioctl 仍能分派并返回；写回进入 spec_strategy，v_numoutput 从 0 到 1。沿原 I/O 记账、设备属性查询走到 bdevsw，预期共用 major=1 的同一设备表，不注入请求完成。
 - PASS_APFS_NX_SPEC。KC 元类构造器表明旧父对象为 IOResources，其上依次是 IOService、IORegistryEntry、OSObject。两次 ioctl 均返回 0，SSD 及 mask 输出均为 0。spec_strategy 实际转到 A15D1E0。按公开 IOStorageFamily 的 dkreadwrite 计算，预期块 524400 乘 512 为 268492800，长度 4096，构造单段输出描述符前需读取 kernel_task。
+- PASS_APFS_NX_DK。dkreadwrite 从缓冲头算出长度 4096 和媒体内偏移 268492800，方向 2。独立接 task_init 的 80590DC 起普通分配段。预期 __data 内 proc 大小 0x740 与 task 0x660 合成 0xDA0；用已有保留区默认现场走 zone_create_ext，再供给一个可分配槽，检查原指令是否在 8059160 写入 kernel_task，是否仍需外部映射。
+- PASS_APFS_NX_TASK。两组原分配都产生 proc=0x740、task=0x660、zone 24 的 3488 字节对象。两条独立现场分别停在 task_create_internal 和描述符工厂。沿前者检查 task+0x10 初值，补上 init_task_ledgers 的普通账本模板，再比较原指令的条目、扩容、索引和实例化结果。预期创建同名 zone，若实际不走 zone 分配则排除该路径。
+- PASS_APFS_NX_LEDGER_TEMPLATE。从 16 份 SFI 原始登记和 1 项容量开始，原代码增长到 64 槽，产生 62 项、2048 字节、3 个回调。用上述真实请求 2072 接原 zone_create_ext，预期 task_create_internal 先写引用计数，再创建账本，逐字节与手写 C 核对。
+- PASS_APFS_NX_LEDGER / REFERENCE。实际申请到 2072 字节，两个独立配置的 KC 与转写 C 各一份，都与手写 C 完整一致。公开源码和 21G93 的静态提取也对齐所有 62 项。将 CPU 监控策略留下的完整寄存器、栈和 max_mem 来源接到合并分配入口，检验是否仍得到相同 zone、3488 字节合并对象及 kernel_task。
+- PASS_APFS_NX_TASK_JOIN。带回策略现场原 SP=857ED0、通用及向量寄存器、栈、策略字段后，与分段执行的 3488 字节对象、224 字节分配区及统计和 6 个全局槽相同。以账本返回帧的保留参数独立执行 task.c 的 ledger 发布及 pmap_create_options 普通入口，预期无父任务、64 位、账本引用 1→2、保留区 14 创建 192 字节对象。与计数器、机器任务字段的前序分别留现场。
+- PASS_APFS_NX_PMAP_PREFIX。保留区 14 的 zone 由原 pmap_init 片段创建，192 字节 pmap 和 task 分别通过 +28、+308 引用同一 ledger，引用 1→2。接已有 pmap-bootstrap-asid 的 2048 标识符软件配置，预期原分配使用首个可用编号 1，释放锁并转到页分配，校验实际变更的位图与引用。
+- PASS_APFS_NX_ASID。继承线程的抢占计数为 3，首次分配 ASID 1，锁内 4，退出恢复 3。启动阶段 16 的页请求原返回 6，可抢占对照另停 DAIF 读取。按 pmap.c:2434–2468，预期错误分支回收 ASID、清空 192 字节 pmap、退回分配区并将 ledger 引用减回 1。
+- 首次 pmap 回收在 8088414 发现软件库存使用页首，和 z_elem_offs 冲突。按 zone 24/38/14 实际写入的 0x560/0x698/0x40 修正首槽并串行重跑每条受影响链。另设可抢占输入的 DAIF 两个对照，预期屏蔽中断返回 6，允许中断时按此前真实释放的单页队列拿到一页并进入物理页查询。
+- PASS_APFS_NX_PMAP_UNWIND / PAGE_GRAB。修正库存后原释放路径归还 1 个 ASID、清空并退回 pmap、账本引用 2→1。可抢占且开中断时，旧单页队列 qstate 3→4、空闲数 1→0。现在把已构造的真实 counter_alloc 产物作为 pmap 分段的上游，预期失败分支继续正常释放 8 字节计数器、2072 字节账本，返回 task_init 时为 6。
+- PASS_APFS_NX_TASK_FAILURE。计数器处于活跃分配状态时，pmap 从永久页再申请 32 字节统计区。失败后计数器、账本均回收并返回 6，模板引用降到 1。用保留的 21G101 KC 直接执行账本模板，已得到 62 项。继续按两种配置回放从 bwrite 到 task 和 mapper 的实际 21G93 分段输入，仅当指令字、执行顺序、寄存器、内存、访问及停止原因均相同时确认跨构建可复现。
+- PASS_APFS_NX_BUILD_BINDING。21G101 直接重放 16 段、两组各 71 片，4976 个不同地址、34984 条原指令及 20010 次访问一致。独立模板与空队列唤醒双构建也一致。按 21G93 本地归档缺键投影，原锁与空队列唤醒已跑回 866E92C。实际启动策略待接，描述符等 task+28。

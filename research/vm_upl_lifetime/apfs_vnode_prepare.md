@@ -1951,3 +1951,184 @@ do
     python -B "research/vm_upl_lifetime/apfs_${phase}_check.py" || exit 1
 done
 ```
+
+### 从写回请求到任务对象和内存描述符
+
+这里使用的是 J717AP、iPad16,3 和 21G93 内核。虚拟地址在表中省略
+`FFFFFE0000000000`。写回缓冲区来自前一节的 21G101 恢复映像软件窗口。
+两组内存值是 512 MiB 与 8 GiB 的软件输入。以下区分了原指令写出的值、
+从已有归档接入的值，以及为单个函数提供的调用条件。
+
+| 21G93 位置 | 实际执行和观察 |
+| --- | --- |
+| 8059220 → 8068D00 | 从原任务现场接入各自的 8 字节 max_mem，保留 5120 MiB 的待定 footprint 策略，警告阈值分别为 99%、98%。 |
+| 8702EA0 → 8702EB4，8068D00 → 80590DC | 用单个 NUL 的空命令行对照，执行 BootArgs 指针发布和原参数解析。两次 DT 查询均未命中，CPU 监控采用 50% 和 180 秒。 |
+| 80590DC → 8059130 | proc 原始大小 1856，按 8 字节对齐后仍为 1856。task 大小 1632，合并申请 3488 字节。 |
+| 8059130 → 8059190 | 原 zone_create_ext 创建保留区 24，原分配消费一个空闲槽。先写 kernproc，再按 proc 的对齐后大小写 kernel_task 和栈上 child_task，停在 task_create_internal 入口。 |
+| A15CDE4 → 866708C | 悬停的磁盘调用者只接入已发布的 8 字节任务指针。工厂参数为原缓冲区、4096、方向 2 和该任务。 |
+
+`apfs_nx_task_join_check.py` 保留了策略执行器留下的通用与向量寄存器、
+NZCV、SP、已写栈字节、栈保护值和策略输出，接入 APFS 的单 CPU 分配环境。
+与分段执行相比，两个配置各自的 3488 字节合并对象、192 字节分配区、
+32 字节统计和六个全局槽完全一致。原 footprint 回调仍保留在待提交现场。
+实际计数器与任务地址属于离线分配环境，不能作为设备运行地址使用。
+
+#### 任务资源账本
+
+从 K+873090C 执行 16 份 SFI 启动登记，再从 805AD8C 执行
+init_task_ledgers。每次都从容量 1 的表开始。模板、回调对象及可变长
+数组使用独立的软件分配接口，按目标请求大小建空白存储并释放旧块。
+原代码执行字符串查找、别名比较、表扩容、复制、索引生成和回调注册。
+模板构造在进入 zone_create_ext 前累计执行 39,973 条指令。
+
+| 组成 | 结果 |
+| --- | --- |
+| 固定条目 | 52 项。对照公开 task.c，目标构建略去四项 DEBUG pages_grabbed 统计。 |
+| SFI 等待时间 | 16 个类按账本名称复用 10 项。 |
+| 模板容量 | 64 个槽，62 个有效条目。名称表占用 64 × 112 字节，索引表占 384 字节。 |
+| 实例 | 29 × 16 + 33 × 48 = 2048 字节。加上 24 字节头部，共 2072 字节。 |
+| 注册回调 | phys_footprint、interrupt_wakeups、physical_writes。完整项初始化时写入回调动作标志。 |
+
+`task_ledger_shape.py` 从目标参数、登记记录与 XNU 源码独立提取项目，
+逐项核对顺序、名称、组、单位、宽度、偏移及别名来源。原代码在
+805B79C 发布模板，任务构造在 80592EC 读取模板。动态区 38 是当前
+软件区表的下一个空位。实例计数器取 KC 冷初值，当前实例编号为零。
+`apfs_nx_ledger_reference.c` 只读调用前的模板和计数器，独立构造完整实例。
+两种内存配置的 KC 与转写 C 共四份结果，每份 2072 字节均与手写 C 一致。
+零填充库存使小条目中的填充字节有确定值。
+
+首次联调回收时发现，直接用页首做空闲槽会触发 8088414 的对象位置检查。
+库存现按目标写出的 z_elem_offs 放置首个对象，检查
+`页数 × 16384 = 首槽偏移 + 对象数 × 对象大小`，按完整块末尾设置范围。
+原内核的分配区结构和实际释放路径共同约束了这组值。
+
+| 分配区 | 对象大小 | 块页数 | 每块对象数 | 首槽偏移 |
+| --- | ---: | ---: | ---: | ---: |
+| proc_task，24 | 3488 | 2 | 9 | 1376 |
+| Per-task ledger，38 | 2072 | 2 | 15 | 1688 |
+| pmap，14 | 192 | 1 | 85 | 64 |
+
+公开代码依据为 XNU 10063.141.1 的
+[task_init 和任务构造](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/task.c#L1023-L1559)、
+[SFI 类登记与别名](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/sfi.c#L136-L290)、
+[账本模板与实例化](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/ledger.c#L432-L705)、
+[实例布局](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/ledger.h#L67-L111)
+和[分配区布局](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/zalloc_internal.h#L241-L252)。
+
+#### 计数器、pmap 和两种页分配结果
+
+`counter_alloc` 从 KC 的启动声明创建每 CPU 分配区和统计视图。软件库存为
+一个 16 KiB 永久分配页和一个干净的 8 字节计数器。原代码分配两份各
+32 字节的统计对象，计数器视图记账增加 8，并把返回指针写入 task+360。
+计数器的零值来自干净库存。任务调用帧在 8059350 留存。
+
+下段直接使用这份帧中 X19、X23、W24、W26 的实值，从 8059380 的
+账本写入开始。中间的机器相关任务字段初始化尚未接通。8059380 将实例
+指针写入 task+308，普通无父任务路径以 (ledger, 0, 1) 进入
+pmap_create_options。原 wrapper 增加一份引用。另从 pmap_init 的分配区
+构造块 8143D4C 执行至 8143D70，创建保留区 14。此时永久分配页已启用，
+第三份 32 字节统计区紧接前两份。原分配得到 192 字节对象，其 pmap+28
+指向同一账本。这里的 pmap+28 与稍后 I/O 请求所需的 task+28 属于不同对象。
+
+两边分别接入 `pmap-bootstrap-asid` 中自己的 2048 标识符配置。初始化位图
+共 256 字节，0 已保留。原代码选中编号 1，可用数 2047 → 2046。抢占计数
+在锁内增加一次，释放锁后恢复原值。内核随后以 flags=4 调用
+`pmap_page_alloc`，三种调用条件出现了可区分的结果。
+
+| 调用条件 | 观察到的结果 |
+| --- | --- |
+| 继承 APFS 线程，抢占计数 3，启动阶段 16 | 页请求返回 6，pmap 创建返回空。原代码归还编号 1，位图恢复 2047 个可用编号，分配游标仍为 1。原释放分支将 192 字节清零并退回库存，账本引用从 2 还原为 1。 |
+| 独立可抢占对照，IRQ 屏蔽 | 从 814CE2C 的中断状态读取开始，页请求同样返回 6。 |
+| 独立可抢占对照，IRQ 允许 | 进入 vm_page_grab_options，取出旧归档经 vm_page_release_startup 发布的软件页。空闲数 1 → 0，qstate 3 → 4，队列头重新自指。 |
+
+失败路径再从 805963C 返回任务调用者。原代码分别退回计数器和账本，
+账本模板引用 2 → 1，8059194 收到 KERN_RESOURCE_SHORTAGE（6）。
+这是继承磁盘线程条件的结果。实际启动线程的抢占计数与中断状态仍需现场。
+允许中断的对照在 8726FF8 的物理页查询入口留存。传入的软件物理地址为
+`0x3000100000`。64 字节页描述符、8 字节队列头和 4 字节空闲数与原有
+独立 C 队列结果一致。此时尚未取得查询返回、根页、vm_map 或最终的
+kernel_map，磁盘写回也尚未完成。
+
+相关公开源码为
+[counter_common.c](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/counter_common.c#L79-L96)、
+[SPTM 构建的 XNU pmap 分配与失败清理](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/arm64/sptm/pmap/pmap.c#L2286-L2468)、
+[页分配的抢占条件](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/arm64/sptm/pmap/pmap_data.c#L416-L508)
+和 [vm_resident.c](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/vm/vm_resident.c#L3191)。
+这里执行的是 XNU 一侧的普通资源管理。闭源监控器和 TXM 的运行现场另行保存。
+
+#### 4 KiB 描述符和平台 mapper
+
+原工厂从 192 字节分配桶消费一个空闲槽，构造了 176 字节的
+IOGeneralMemoryDescriptor。类元数据来自已执行的静态构造器，
+对象体由本次执行产生。区间数量为 1，地址和长度保持原写回窗口的
+`K+1DBE0000` 与 4096。对象账本由 192 增至 368，类和直接父类
+实例数各从 0 到 1，OSObject 从 2 到 3。初始化参数为 0x12。
+下列三类证据分别回答固件、采集时设备和启动路径的问题。
+
+| 来源 | 观察与范围 |
+| --- | --- |
+| J717AP 固件 DeviceTree | 两个构建的成员摘要及 ZIP 身份相同。解析 299284 字节、371 个节点、4576 个属性，同名 IOPlatformMapperPresent 命中为零。arm-io 的 iommu-present 是独立属性。 |
+| 2026-12-10 的 21G93 实机归档 | 只读采集白名单包含该键。AppleARMPE 请求成功，返回了 Platform Memory Ranges 等字段，未返回该键。IOMapper 查询可见 IODARTMapper 服务。 |
+| 21G93 内核的启动逻辑 | 866E8EC 存在条件删除操作，866E91C 读取平台实例本地属性，866E920 将是否存在传给 setMapperRequired。采集时的答复与启动期查询有时间差，实际启动参数和当时的 gSystem 仍待确认。 |
+
+按编译时初值 1 执行，原描述符需要在 8658A1C 读取 sMapperLock。
+单独把归档缺键作为查询结果，执行静态构造器中的 IOLockAlloc 和发布逻辑。
+互斥锁库存 5 → 4，锁组计数 4 → 5。原 setMapperRequired(false)
+持锁写入 gSystem=0，解锁后在 8047C74 需要全局等待队列表。
+复用此前的软件空队列，补入 36 字节存储和显式 IRQ 屏蔽值，执行 183 条
+指令后回到 866E92C。尾调用结果为 KERN_NOT_WAITING（48），锁已释放。
+
+把实际发布后的持久字段接回描述符的等待路径，经历加锁、查询和解锁。
+最终 176 字节对象与独立的无系统 mapper 对照一致，临时寄存器 X9、X10
+保留各自的调用现场。对象 flags 为 0x112，区间计数为 1，缓冲区原始
+4096 字节保持完整。两组都在 86645EC 等待 task+28 的 8 字节映射指针。
+task_init 后段还要释放临时映射，并用 kernel_map 替换，见
+[task.c 的启动任务交接](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/task.c#L1135-L1165)。
+这里保留缺失读取，避免把尚在构造的用户 pmap 或任务对象里的初始零当作该映射。
+
+相关公开源码为
+[平台属性读取](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/iokit/Kernel/IOPlatformExpert.cpp#L143-L157)、
+[mapper 发布与等待](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/iokit/Kernel/IOMapper.cpp#L63-L168)
+和[描述符默认 mapper](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/iokit/Kernel/IOMemoryDescriptor.cpp#L2097-L2112)。
+
+#### 21G101 与 21G93 的可复现范围
+
+`apfs_nx_build_binding_check.py` 从保留的 21G101 Mach-O 按地址重新取指、
+解码并回放，给定同一批 21G93 分段入口 RAM 和软件 CPU 环境。
+16 个阶段每种配置各取 71 个片段，合计执行 34984 条指令，比较 20010 次
+有序访问。4976 个不同指令地址中，4555 个属于 com.apple.kernel，
+421 个属于 IOStorageFamily。两份 KC 整体字节不同，这些地址的成员归属
+和指令字一致。142 个片段的执行顺序、寄存器、声明的 RAM、访问和停止原因
+均与保存结果一致。其中 104 个到达指定出口，38 个复现预期的缺输入读取。
+分段条件包含不同分支和补入依赖前后的停点，不能把这些数字相加当作一次开机。
+
+另用 21G101 KC 独立执行 SFI 登记与账本模板，最终寄存器、内存和条目清单
+一致。唤醒尾调用也单独在两份 KC 上运行，两个配置各自的目标和 C 最终现场
+相同。上述额外结果未计入 142 个片段。两份固件的原生启动环境仍各自独立。
+
+在仓库根目录，使用已有 WSL Python、目标 KC 和恢复包中的输入重放。
+命令中的 Q 是外部实验目录，以下顺序包含各脚本的依赖。
+
+```sh
+Q=../..
+V=research/vm_upl_lifetime
+T=research/typed_heap
+K101=../recovered-artifacts/vm-vfs-upl/evidence/target/kernelcache.macho
+L="$Q/sptm-boot-region-transition-live"
+python -B "$T/task_memory_continue.py" --q "$Q" || exit 1
+python -B "$T/task_cpumon_continue.py" --q "$Q" || exit 1
+for phase in task task_join ledger_template ledger ledger_reference counter \
+    pmap asid pmap_unwind task_failure page_grab descriptor mapper \
+    mapper_platform mapper_lock mapper_wakeup
+do
+    python -B "$V/apfs_nx_${phase}_check.py" || exit 1
+done
+python -B "$T/task_ledger_shape.py" || exit 1
+for phase in ledger_template mapper_wakeup
+do
+    folder=$(printf %s "$phase" | tr '_' '-')
+    python -B "$V/apfs_nx_${phase}_check.py" --kernel "$K101" \
+        --output "$L/apfs-nx-$folder-21G101" || exit 1
+done
+python -B "$V/apfs_nx_build_binding_check.py"
+```

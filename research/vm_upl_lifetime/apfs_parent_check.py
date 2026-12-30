@@ -111,7 +111,8 @@ def reference(lib,c):
     @Action
     def action(_,kind,pc,word,out):
         if kind==8:
-            name={0xd538d080:'tpidr_el1',0xd53be0c0:'cntvctss_el0'}.get(word&~31)
+            name={0xd538d080:'tpidr_el1',0xd53be0c0:'cntvctss_el0',
+                  0xd53b4220:'daif'}.get(word&~31)
             if name not in c['architecture']:
                 events.append(dict(kind=kind,pc=pc,operand=word))
                 strict.append([3,pc,word,0]);return 0
