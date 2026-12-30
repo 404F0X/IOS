@@ -1831,3 +1831,123 @@ do
     python -B "research/vm_upl_lifetime/apfs_${phase}_check.py" || exit 1
 done
 ```
+
+### 从卷对象到新事务
+
+这一段沿用同一对离线现场，取 21G93 的指令、21G101 的恢复映像和
+J717AP 设备树模板。两组软件内存配置分别为 512 MiB、8 GiB，
+使用同一份 1,708,544 块的系统映像。下文地址沿用本篇的内核相对地址。
+
+卷构造器的手写 C 已从 A7CBD9C 接至 A7F7D58。
+`apfs_volume_complete_reference` 合并前段、锁初始化和尾段，
+恢复保存寄存器、栈指针及返回值。两组分别对齐整个 8,936 字节卷对象和
+4,096 字节 APSB。尾段从显式时钟输入生成小时边界，取 192 字节计时存储，
+生成设备名 disk0s1s1。手写实现把计时服务返回值和分配地址作为输入。
+
+**范围树与检查点选择**
+
+A7EC820 返回后，空间管理器在 8872 号块中给出两项输入。
+A77092C 先登记位图，再登记内部池。相邻记录各自保留，最后叶节点
+剩余 3,304 字节。手写 C 和原指令在两次插入后逐页对齐。
+
+| 起始块 | 块数 | 对应区域 |
+|---:|---:|---|
+| 0 | 1 | 初始容器头 |
+| 8866 | 5648 | 检查点数据区 |
+| 14514 | 162 | 内部池 |
+| 14676 | 60 | 检查点描述符区 |
+| 14736 | 16 | 内部池位图 |
+
+A7ED000 之后，原始日志记录最大和最佳 XID 均为 423，候选槽为 3。
+A72EF00 查询设备树。既有 `ane-driver-device-tree/published-plane.json.gz`
+提供 IORegistry 根和 IODeviceTree 平面。固件
+`DeviceTree.j717ap.im4p.payload` 给出根下 24 个节点的顺序及第二个节点
+`/chosen` 的 74 个属性名。Python 按这部分数据组织集合，属性值保持未映射。
+XNU 自行定位、持有、查询并释放节点。模板缺少请求的键，
+临时 OSSymbol 归还触发一次满仓轮换，原来的 8 项仍在 depot 中。
+此处使用恢复包模板，启动时引导程序还可追加属性。
+
+A7F96E0 遍历缓存中的 6 个对象。第二条日志在 nx_mount 第 1644 行
+打印稳定索引 desc 2、data 4。候选槽号 3 与数据区索引 4 各有独立含义。
+检查点原页在 +0x88 至 +0x97 保留四个 32 位值 2、2、4、5，
+工作头的同一窗口清零。A80C1FC 收到新事务号 424。
+
+| 阶段 | +0x28/+0x2c | +0x30/+0x34 | +0x38/+0x3c |
+|---|---|---|---|
+| A7ED6A8 刚刚返回 | 60 / 5648 | 4 / 9 | 60 / 5648 |
+| A7ED6F8 写入后 | 60 / 5648 | 4 / 9 | 2 / 4 |
+
+事务占 232 字节，容量字段为 (4096 − 40) ÷ 40 向下取整的 101。
+4 个节点各占 144 字节，每个节点连到两个不同的 4 KiB 缓冲。
+APFS 计账增加 33,576 字节，I/O 计账增加 32,768 字节。
+`apfs_nx_transaction_init.c` 从输入库存独立建立双向队列，
+在返回与发布两个位置各比较 33,576 字节。这里观察到的是事务初始化，
+磁盘页上最新的有效检查点仍为 423。
+
+### 元数据区域与分配表
+
+`spaceman_metazone_init` 依据设备字节数和块大小分段计算预算。
+对于 4 KiB 块，本样本落在 [6 GiB, 16 GiB) 分段，固定取 512 MiB，
+共 131,072 块。原指令给出两个相接的半开区间，
+[1577472, 1643008) 和 [1643008, 1708544)，各为 65,536 块。
+以 32,768 块为一个分块，从零起算，与该范围相交的第 48 至 52 项
+均增加 0x04000000 标记。两个端点跨过部分分块，所以涉及五项。
+
+`apfs_nx_metazone.c` 实现分段计算和单设备空分区路径。
+每组对照 9,476 字节，包含空间管理器、原始页、新表及 53 个分块字。
+另将纯计算片段与 69 个容量边界样本对照。A7CF214 随后创建
+1,328 字节的分配管理对象及 134 × 24 字节的数组。槽 0 保留，
+空闲链为 1 → 2 → … → 133 → 0。第二个设备块数为零，跳过构造。
+
+
+### 同步请求如何走回 XNU
+
+两份现场中，`nx_mount_initiate_free_space_trims` 首先走到设备同步。
+进入同步时，离线读入的两个 16 KiB 窗口各保留 4 KiB 有效数据，
+起始块为 65550、8874。长度字段也参与输出条件判断。以下首次输出是
+这一软件输入的执行结果，实际机器是否在挂载时写出这两页仍需设备记录。
+
+1. 设备取窗口 0，插入一项在途区间。设备扇区 512 字节，APFS 块 4,096 字节。
+   块 65550 换算为逻辑扇区 524400。XNU 以 BLK_META 查询桶 48，未命中。
+2. `getnewbuf` 从 BQ_EMPTY 和 invalhash 取回最初读取块零后归还的同一个头。
+   原始头重新挂到 vnode 的 clean list 和桶 48，存储由 KHEAP_VFS_BIO
+   重新分配。复制结果与卷 OMAP 的 4,096 字节完全相同，页上 XID 为 419。
+   独立 C 从该头出队前的现场构造 336 字节缓冲头、整页数据和队列等字段，
+   每组比较 4,550 字节。
+3. 旧的单一 ioctl 输入曾使用静态描述符的零初始化值。现改用 XNU
+   注册代码已经写出的 63 个序号，再取内置 specfs 表的 36 项及默认方法。
+   strategy、bwrite、ioctl 分别为槽 1、2、15。块大小和块数量查询在更新后的
+   分派表下重新通过。原始写回走槽 2 的 nop_bwrite，进入 buf_bwrite，
+   vnode 在途输出数增加到 1，再经槽 1 进入 spec_strategy。
+4. 两次设备查询 DKIOCISSOLIDSTATE、DKIOCGETTHROTTLEMASK 返回码均为 0，
+   软件注册表给出的结果也均为 0。这里父对象使用 IOResources 的虚表。
+   其元类继承链由 8619258、86190F8、85FD508、85810E8 四个构造调用确认，
+   依次为 IOResources、IOService、IORegistryEntry 和 OSObject。
+5. major 1 的策略和 ioctl 来自内核 ADF5E10 处同一张设备表。
+   dkstrategy 在 A15D1E0 转入 dkreadwrite，选择 minor 0，检查媒体格式与容量。
+   两条计算得到相同的媒体内偏移 524400 × 512 = 65550 × 4096 = 268492800。
+   请求长度 4,096，方向 kIODirectionOut。A15CDE4 即将读取 kernel_task。
+   窗口仍在途，设备完成回调尚待执行。
+
+公开源码对照采用本地 `xnu-xnu-10063.141.1` 的
+`bsd/vfs/vfs_bio.c` 3261–3330、3689–3715、3873 起，
+`bsd/miscfs/specfs/spec_vnops.c` 131–171、2497 起，
+`specdev.h` 179 以及 `osfmk/kern/thread.c` 2753 起。
+Apple 的 [IOMediaBSDClient.cpp 设备入口](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMediaBSDClient.cpp#L1240-L1249)、
+[单段内存描述符](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMediaBSDClient.cpp#L2816-L2823)
+和[范围检查](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMediaBSDClient.cpp#L2900-L2944)
+用于核对方法含义。上述分派槽、运行参数和停止位置均来自目标 KC 与保存现场。
+
+在仓库根目录的 WSL Python 环境中，恢复卷交接包和本次所用的设备树平面、
+固件模板、vnode 序号表之后，可依次执行以下各段。带 reference 后缀的
+手写实现使用保存的输入输出做对照。容量函数另以 `--kernel` 传入原始 KC
+时可执行分段样本。
+
+```sh
+for phase in volume_finish nx_spaceman nx_spaceman_ranges nx_stable nx_chosen \
+    nx_indices nx_transaction nx_transaction_init nx_metazone nx_metazone_reference \
+    nx_sm_table nx_sync nx_recycle nx_recycle_reference nx_bwrite nx_spec nx_dk
+do
+    python -B "research/vm_upl_lifetime/apfs_${phase}_check.py" || exit 1
+done
+```

@@ -29,7 +29,7 @@ def image(k):
 def leaf(m,buf):
     assert value(m,buf+32,4)==7 and value(m,buf+42,2)==576
     count=value(m,buf+36,4);toc=buf+56;keys=toc+576;tail=buf+4056
-    assert count<=3
+    assert count<=576//4
     entries=[]
     for i in range(count):
         offset=value(m,toc+4*i,2);distance=value(m,toc+4*i+2,2)

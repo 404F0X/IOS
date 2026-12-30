@@ -2547,3 +2547,14 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 - PASS_APFS_NX_CONSTRUCT。来自挂载的卷对象直接进入 A7CB8F0，两种容量的构造前段各 2119 条、854 次可见访存，现场计数增量为 2704 字节、22 把互斥锁、13 把读写锁、1 把自旋锁。继续 A7CBD9C，预期按计时器取整到小时并分配 192 字节，按已有软件设备名和卷索引生成 disk0s1s1，构造器返回 0，卷查询获得同一对象。
 - PASS_APFS_NX_CONSTRUCT_RETURN。两组 A7F7D58 及 A76E830 均返回 0，+0x21f0 为 disk0s1s1，时钟结构增加 192 字节，后段再建两把互斥锁和一把读写锁。APSB +0x80 给出卷 OMAP 块 65550。下一步取现有 UDIF 本地段，预期只需读取这一页便可检查剩余空卷槽并回到 A7EC820。
 - PASS_APFS_NX_VOLUME_MAP。APSB 423 引用 XID 419 的卷 OMAP 块 65550，根块字段 65604。两组均只实际读 65550，检查 13 个空槽后回到 A7EC820，返回值 0。构造器前段相比独立样本少 5 次 8026D7C 的统计指针读取。下一步从已保存现场继续 A7EC854 分支，核对空间管理器给出的物理范围及后续临时对象释放。
+- 从 A7EC820 的 mode 2 成功现场继续。预期 A77092C 接收 8872 页给出的两组范围，两次发布均保留原有 3 项；若发生合并，则按实际叶记录修正。跟随 A7ED000 交接，记录两张临时页归还次序与计数。独立 C 并行复原这两次插入及卷构造器尾段。
+- PASS_APFS_NX_SPACEMAN。两次插入登记 [14736,16] 和 [14514,162]，相邻记录分别保存，叶剩 3304 字节，空间管理器引用恢复。接 A7ED000，预期打印最大和最佳事务均为 423、槽 3，容器头只读兼容特性为 0 时进入 /chosen 查询。用此前已建树现场或实际固件 DT 验证普通路径，不注入返回值。
+- PASS_APFS_NX_STABLE。日志给出最大和最佳事务 423、槽 3。J717AP 的 21G101 固件模板给出 24 个根子节点和 74 个 chosen 属性名，预期 XNU 路径查询选中第二个节点、临时符号归还时轮换 8 个已占槽位。接着检查缓存链、稳定索引及下一事务的参数，若旧头与工作头同时清空则排除双份头部独立维护。
+- PASS_APFS_NX_CHOSEN、PASS_APFS_NX_INDICES。模板路径命中及释放、满仓八项换入 depot、缓存 6 个对象及索引 2/4 均由原指令执行。XID 423 原始头保留 2/2/4/5，工作头四个字段归零。下一步从 A80C1FC 的 424 请求建立 232 字节事务，预期非只读路径分配 4 个 144 字节节点与 8 张页，核对返回前后的索引及计数。
+- PASS_APFS_NX_TRANSACTION。事务 424 默认 60/5648，返回后改为稳定索引 2/4，实际建 4 个节点、8 个不同缓冲，APFS/I/O 计数增 33576/32768。接 A76A96C，预期 1708544 个块的设备按 1/32 划出 53392 个元数据块并标记第 50 至 52 个分块（从零起），用日志和分块数组一起判断。
+- PASS_APFS_NX_METAZONE。A76B120 以字节数右移 34 位，本样本命中固定 512 MiB，修正 1/32 假设。两组均得到 1577472→1643008→1708544，改第 48..52 项，4 个内存槽关联到磁盘页中的记录。下一步 A7CF214 预期主设备创建 134 个 24 字节槽，次设备无分配，回到 A7ED9B0 的空闲空间处理。
+- PASS_APFS_NX_SM_TABLE。主设备 134 槽，空闲链 1→133→0，次设备为空。下步跟踪 nx_mount_initiate_free_space_trims 首次同步。离线窗口 65550/8874 的非零长度也能触发输出路径，预期先向 XNU 请求逻辑块 524400、大小 4096、BLK_META=16，并观察是否能复用先前返回 BQ_EMPTY 的头。
+- PASS_APFS_NX_SYNC。首次设备同步产生 65550×8=524400，哈希桶 48 未命中。沿 getnewbuf 实际出队，预期复用初次块零读取释放的头，替换 4 KiB 存储，把 XID 419 的页送到 buf_bawrite。检查 invalid hash、空队列、vnode 及实际复制字节。
+- PASS_APFS_NX_RECYCLE。原块零缓冲头从 BQ_EMPTY 和 invalhash 同时摘出，接入桶 48、vnode clean list，新分配存储复现整张 OMAP 页。旧 specfs 夹具按未注册的 ioctl 槽 0 分派。接入既有 63 项 vnode 操作序号和内置 specfs 方法表，预期槽 2 进入 nop_bwrite，槽 1 转发 spec_strategy，槽 15 仍进 spec_ioctl。
+- PASS_APFS_NX_BWRITE。保存的 XNU 两份 ordinal 表均给出 strategy=1、bwrite=2、ioctl=15。KC 内置 specfs 第三个向量有 36 项。几何 ioctl 仍能分派并返回；写回进入 spec_strategy，v_numoutput 从 0 到 1。沿原 I/O 记账、设备属性查询走到 bdevsw，预期共用 major=1 的同一设备表，不注入请求完成。
+- PASS_APFS_NX_SPEC。KC 元类构造器表明旧父对象为 IOResources，其上依次是 IOService、IORegistryEntry、OSObject。两次 ioctl 均返回 0，SSD 及 mask 输出均为 0。spec_strategy 实际转到 A15D1E0。按公开 IOStorageFamily 的 dkreadwrite 计算，预期块 524400 乘 512 为 268492800，长度 4096，构造单段输出描述符前需读取 kernel_task。

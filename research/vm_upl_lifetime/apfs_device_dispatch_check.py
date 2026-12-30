@@ -1,6 +1,7 @@
 """Actual VNOP_IOCTL/specfs geometry dispatch and real-frame caller unwind."""
 import argparse
 import ctypes as C
+from functools import lru_cache
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -8,8 +9,7 @@ from tempfile import TemporaryDirectory
 import apfs_device_context_check as context
 import apfs_resource_caller_check as caller
 from apfs_hash_setup_check import ACTORS, B, KC, LIVE, select
-from apfs_name_select_check import HERE, THREAD, ctor, memory, put, save, value
-from apfs_query_decode_check import declare
+from apfs_name_select_check import HERE, THREAD, ctor, load, memory, put, save, value
 
 ENTRY, DRIVER, BACK = (B+p for p in (0x81d3100, 0xa15f35c, 0x81dfd50))
 SPANS = [(0x81d3100,0x81d31fc),(0x81dfc80,0x81dfdb0)]
@@ -17,6 +17,45 @@ UNITS = ('apfs_device_dispatch',)
 SPEC, VECTOR, CTX, OUTPUT, VNODE = (B+p for p in
     (0x18d00000,0x18d01000,0x18d03000,0x18d04000,0x18d05000))
 BLOCKSIZE, BLOCKCOUNT = 0x40046418, 0x40086419
+STRATEGY,BWRITE,IOCTL=(B+o for o in (0xab31628,0xab316a8,0xab313e8))
+
+
+@lru_cache(maxsize=2)
+def spec_vector(k,actor):
+    """Pair the initialized XNU descriptor offsets with spec_vnodeop_entries."""
+    from apfs_device_limits_check import fixups
+    root=LIVE.parent/'vfs-vnode-ops-initialize'
+    saved=load(root/('ordinals-target.json.gz' if actor=='target' else 'C/ordinals-C.json.gz'))
+    m=memory(saved['blocks']);count=value(m,B+0xab86b50,4)
+    fix=fixups(k)
+    desc=fix[B+0xab30740+2*8]['target']
+    entries=fix[desc+8]['target']
+    assert count==63 and entries==B+0x7a68440
+    offsets={};methods={}
+    for j in range(count):
+        p=entries+16*j
+        if p not in fix:
+            from vnode_ops_initialize_check import section
+            assert section(k,p,16)[0]==bytes(16)
+            break
+        key=fix[p]['target'];slot=value(m,key,4)
+        assert slot<count and slot not in methods
+        methods[slot]=fix[p+8]['target'];offsets[key]=slot
+    assert len(methods)==36 and [offsets[key] for key in (STRATEGY,BWRITE,IOCTL)]==[1,2,15]
+    vector=b''.join(methods.get(i,methods[0]).to_bytes(8,'little') for i in range(count))
+    return offsets,vector
+
+
+def install_spec(c,k,actor='target'):
+    # Also upgrade old saved software frames that only supplied ioctl at 0.
+    from apfs_device_limits_check import omit
+    offsets,vector=spec_vector(k,actor)
+    for key in (STRATEGY,BWRITE,IOCTL):
+        omit(c,key,4)
+        c['blocks'].append(dict(address=key,data=offsets[key].to_bytes(4,'little').hex()))
+    omit(c,VECTOR,len(vector))
+    c['blocks'].append(dict(address=VECTOR,data=vector.hex()))
+    c['specfs_vector']='XNU saved ordinals, 36 built-in entries and default fill'
 
 
 def stock(c,k,vnode):
@@ -28,11 +67,9 @@ def stock(c,k,vnode):
     ctor.add(c,vnode,0x100)
     ctor.add(c,SPEC,0x40)
     ctor.add(c,VECTOR,0x1000)
-    declare(c,k,B+0xab313e8,4)
-    slot=value(memory(c['blocks']),B+0xab313e8,4)
-    assert slot<0x200
+    install_spec(c,k)
     for a,v,n in [(vnode+0x70,3,2),(vnode+0x78,SPEC,8),(vnode+0xd0,VECTOR,8),
-                  (SPEC+0x18,0x1000000,4),(VECTOR+slot*8,B+0x81dfc80,8)]:
+                  (SPEC+0x18,0x1000000,4)]:
         put(c,a,v,n)
     route=B+0xab3bb78+0x38+0x18
     ctor.add(c,route,8)

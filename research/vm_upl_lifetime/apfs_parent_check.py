@@ -49,6 +49,8 @@ NX_BTREE_ID=679
 NX_REAPER_ID,NX_REAP_LIST_ID,NX_SPACEMAN_ID=680,681,682
 NX_OMAP_ID=683
 NX_VOLUME_ID=684
+NX_TRANSACTION_ID,NX_TRANSACTION_NODE_ID=685,686
+NX_SM_TABLE_ID=687
 
 
 def actual(c,words,decoded):
@@ -251,7 +253,8 @@ def publication(c,k,actor,objects):
         c['blocks'].append(dict(address=address,data=bytes(cells[address+j] for j in range(n)).hex(),
                               source=f'apfs-iterator/registry-object/initializer/{actor}.json.gz'))
     dictionary.replace(c,count.MEDIA+0x18,8,iterator.REGDICT)
-    # A standard software-published IOService edge. Both arrays and ownership
+    # Synthetic IOService-plane edge with the IOResources subclass vtable
+    # (8616A28 / 8619244). Both arrays and ownership
     # are the normal OSArray/IORegistryEntry layouts in the local XNU source.
     for address,n in [(LINKS,40),(LINKDATA,16),(PARENT,48),(EXTENSION,0x80),(LOCK,0x28)]:ctor.add(c,address,n)
     for a,n,v in [(LINKS,8,AVTABLE),(LINKS+8,4,0x10001),(LINKS+0x14,4,1),

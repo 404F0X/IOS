@@ -80,9 +80,10 @@ def translate(pc,word,op,args):
     elif op in ('umaxv','uminv') and a[1].endswith('.16b'):
         src=int(a[1][1:].split('.')[0])*2;dst=int(a[0][1:])*2
         body+=f'U extreme={0 if op=="umaxv" else 255};for(unsigned j=0;j<16;j++){{U byte=(q[{src}+j/8]>>((j%8)*8))&255;if(byte{" > " if op=="umaxv" else " < "}extreme)extreme=byte;}}q[{dst}]=extreme;q[{dst+1}]=0;'
-    elif op=='cmhi' and a[0].endswith('.16b'):
+    elif op in ('cmhi','cmeq') and len(a)==3 and all(s.endswith('.16b') for s in a):
         dst,left,right=[int(s[1:].split('.')[0])*2 for s in a]
-        body+=f'U vector[2]={{0,0}};for(unsigned j=0;j<16;j++){{U l=(q[{left}+j/8]>>((j%8)*8))&255,r=(q[{right}+j/8]>>((j%8)*8))&255;vector[j/8]|=(l>r?UINT64_C(255):0)<<((j%8)*8);}}q[{dst}]=vector[0];q[{dst+1}]=vector[1];'
+        compare='==' if op=='cmeq' else '>'
+        body+=f'U vector[2]={{0,0}};for(unsigned j=0;j<16;j++){{U l=(q[{left}+j/8]>>((j%8)*8))&255,r=(q[{right}+j/8]>>((j%8)*8))&255;vector[j/8]|=(l{compare}r?UINT64_C(255):0)<<((j%8)*8);}}q[{dst}]=vector[0];q[{dst+1}]=vector[1];'
     elif op=='movi' and a[0].endswith('.2d'):
         dst=int(a[0][1:].split('.')[0])*2;body+=f'q[{dst}]={val(a[1])};q[{dst+1}]={val(a[1])};'
     elif op=='dup' and a[0].endswith('.2d') and a[1].startswith('x'):
