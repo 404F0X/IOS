@@ -140,6 +140,8 @@ def translate(pc,word,op,args):
         if op.endswith('s'):
             body+=(f'f=flags({l},{v},{int(sub)},{width(a[0])});' if arith else f'f=((({expr})&{imm(1<<(width(a[0])-1))})?8:0)|((({expr})&mask({width(a[0])}))?0:4);')
         body+=put(a[0],expr)
+    elif op=='adc':
+        body+=put(a[0],f'({val(a[1])})+({val(a[2])})+((f>>1)&1)')
     elif op in ('mvn','neg','negs'):
         v=shifted(a[1],a[2:]);body+=(f'f=flags(0,{v},1,{width(a[0])});' if op=='negs' else '')+put(a[0],f'{"~" if op=="mvn" else "-"}({v})')
     elif op in ('lsl','lsr','asr','ror'):

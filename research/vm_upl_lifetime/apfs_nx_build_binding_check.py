@@ -50,6 +50,17 @@ DESCRIPTOR_STAGES={
     'nx-mount-return':('retained lookup found released missing-zone ready scan volume '
                        'apsb scanned published returned'),
 }
+VOLUME_STAGES={
+    'nx-volume-enter':('index args-view args-zone allocated mode entry held clock clocked '
+                       'notice publish success retry busy dev mounting'),
+    'nx-volume-log':('named ready kernproc sparse self found names format logged '
+                     'media match dictionary lookup released missing'),
+    'nx-volume-unwind':('eligibility device empty lookup rejected diagnostics flags '
+                        'decremented freed cleanup unmount'),
+    'nx-volume-release':'closed sync not-open errno waitq awake remove uuid class',
+    'nx-volume-vfs-return':('published string matched drop dropped list lock initialized '
+                            'cleaned returned'),
+}
 CHECK=('initial_frame','frame','status','stop','strict','instructions','trace',
        'architecture_events','accesses','Device','blocks')
 
@@ -104,12 +115,12 @@ def template(root):
 def run(args):
     primary=KC(args.kernel);second=KC(args.retained)
     assert primary.raw!=second.raw
-    descriptor=args.scope=='descriptor'
-    selected=DESCRIPTOR_STAGES if descriptor else STAGES
+    selected={'task':STAGES,'descriptor':DESCRIPTOR_STAGES,'volume':VOLUME_STAGES}[args.scope]
+    label='build' if args.scope=='task' else args.scope
     if args.output is None:
-        args.output=args.root/('apfs-nx-descriptor-binding' if descriptor else 'apfs-nx-build-binding')
+        args.output=args.root/f'apfs-nx-{label}-binding'
     words,members,stages,cases=bind(primary,second,args.root,selected)
-    built=None if descriptor else template(args.root)
+    built=template(args.root) if args.scope=='task' else None
     print(len(cases),'slices',len(words[0]),'distinct instruction addresses',flush=True)
     rows=[];profiles=Counter()
     for stage,profile,folder in cases:
@@ -123,7 +134,7 @@ def run(args):
         profiles[profile]+=1
         rows.append(dict(path=str(folder.relative_to(args.root)),steps=actual['instructions'],
             stop=hex(actual['stop']),status=actual['status'],accesses=len(actual['accesses'])))
-    status='PASS_APFS_NX_DESCRIPTOR_BINDING' if descriptor else 'PASS_APFS_NX_BUILD_BINDING'
+    status=f'PASS_APFS_NX_{label.upper()}_BINDING'
     args.output.mkdir(parents=True,exist_ok=True)
     compressed(args.output/'words.json.gz',[[pc,w.hex()] for pc,w in sorted(words[0].items())])
     save(args.output/'compact.json',dict(status=status,profiles=profiles,
@@ -141,6 +152,6 @@ if __name__=='__main__':
     p.add_argument('--kernel',type=Path,default=select.KERNEL)
     p.add_argument('--retained',type=Path,default=Path('../recovered-artifacts/vm-vfs-upl/evidence/target/kernelcache.macho'))
     p.add_argument('--root',type=Path,default=LIVE)
-    p.add_argument('--scope',choices=('task','descriptor'),default='task')
+    p.add_argument('--scope',choices=('task','descriptor','volume'),default='task')
     p.add_argument('--output',type=Path)
     run(p.parse_args())

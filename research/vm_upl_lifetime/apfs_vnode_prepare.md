@@ -2331,3 +2331,79 @@ do
 done
 python -B "$V/apfs_nx_build_binding_check.py" --scope descriptor
 ```
+
+## 从缓存卷挂载到 VFS 的失败返回
+
+### 同一个卷有三个返回值
+
+在 J717AP 的软件配置里，`nx_mount` 交回了容器，`apfs_mount` 也成功取得卷对象。
+随后 VFS 要求找到相应媒体服务。两轮查询都返回空，`apfs_iokit_mount_eligibility`
+给出 1，调用方撤销本次挂载。卷内的时间戳、引用和设备号在这个过程中有明确的生存期。
+这三个返回值对应三个函数边界，报道中应分别引用。
+
+| 位置（去掉统一高位） | 执行结果 | 证据脚本 |
+| --- | --- | --- |
+| `nx_mount` 到组件哨兵 `A708EEC` | 0，输出槽得到容器 | `apfs_nx_mount_return_check.py` |
+| `A77FF48`、`A77FFEC`、`A780380` | 建立 VFS 栈，324 字节请求落入 384 字节槽。参数偏移 8 的模式 2 经跳表选中 W26=1，vnode 给出设备号 0x01000000 | `apfs_nx_volume_enter_check.py` |
+| `A780864` → `A780BAC` → `A7C7E84` → `A780BB0` | 槽 0 选中 OID 1026，APSB 位于块 65537，XID 423。首次返回 0，输出卷。成功态副本立即再调返回 16，清空本次输出，归还重查取得的引用 | 同上 |
+| `A79D05C`、`A72E04C` | 读到磁盘名 `disk0s1s1` 和卷名 `DawnG21G101.J717J718J720J721OS`。第一次匹配 IOMedia 为空 | `apfs_nx_volume_log_check.py` |
+| `A72E110` → `A7815A0` | 卷和容器均无现成节点，经容器设备 vnode 重查 0x01000000，仍为空，返回 1。日志行号依次为 2833、2842、2897 | `apfs_nx_volume_unwind_check.py` |
+| `A781A58` → `A77989C` | 卷标志 0x20→0x800，容器挂载计数 1→0，324 字节记账撤销，全槽 384 字节清零并归还 | 同上 |
+| `A7C84D8` → `A72DACC` | 再次同步返回 0xe00002cd，转换为 13。清理继续，标志 0x800→0xa00→0x200，时间戳、设备号清零。空队列唤醒返回 48 | `apfs_nx_volume_release_check.py` |
+
+### 哪些值来自固件，哪些来自软件输入
+
+- 21G101 系统映像中的 APSB 提供卷名、OID 和事务号。容器 UUID 由 NXSB 偏移 0x48 的 16 字节取得。
+  21G93 内核回放使用同一份 21G101 文件系统输入，日志中的版本字符串来自这份输入。
+- 容器组件先返回到自身测试哨兵。VFS 从独立的原始函数入口另起栈帧，在分配后指定模式 2。
+  参数复制、挂载表遍历、按设备取得已有容器和选择槽 0 是这次拼接的前提。
+  再次调用使用成功帧的副本，主路径继续沿用首次成功的输出。
+- 两档 CPU 时间都采用 24 MHz、24,000,216 ticks、零历元、零校时。按 XNU 定点换算得到
+  1,000,008,999 ns。日志按微秒显示 1.000009 秒。这个时间是测试时钟值。
+- 原 VFS 线程先缺 `kernproc`，接上 `task_init` 的发布值后又缺原进程的名字。
+  两处停点单独保留。日志用例以已分配的进程 0 为当前进程，执行 `bsd_init` 的两段名称和引用初始化，
+  得到 `kernel_task`。查找父进程时引用字 0x140→0x240→0x140，线程持有数同样恢复。
+- 第二次媒体查询先保留符号库存耗尽的停点。单独提供四个 32 字节空槽后，查找由原始代码执行。
+  返回 1 的直接条件是此软件注册表缺少匹配的媒体服务。先前同步产生的 13 另有来源。
+  64 项等待表沿用前一阶段，卷事件只补对应的空槽。没有设备写入或原生开机测量。
+
+公开源码用于解释可见的 XNU 边界。对应版本是 `xnu-10063.141.1` 的
+[日历比例](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/clock.c#L1109-L1120)、
+[设备号访问器](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/kpi_vfs.c#L1833)、
+[进程初始化](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/kern/bsd_init.c#L545-L607)、
+[进程名查询](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/kern/kern_proc.c#L1314-L1442)、
+[锁分配](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/iokit/Kernel/IOLocks.cpp#L54-L57)
+和 [errno 定义](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/sys/errno.h#L90-L108)。
+APFS 私有字段的偏移与分支来自目标内核映像。
+
+### 卷释放与外层返回
+
+`apfs_nx_volume_vfs_return_check.py` 从缺失的 OSString 元类读取处接续。
+运行构造函数的发布段，将 24 字节 OSString 放入单独的 32 字节软件槽，并按已有 OSSymbol 子类占用一份计数。
+原始代码把 NXSB 的 UUID 格式化为 `9E8E4FD0-6B00-4A09-B694-7EC08E16627E`，
+作为 `AppleAPFSContainer` 的匹配条件。空匹配后，临时字符串被归还，卷引用字从
+`0x14000000000` 减至 `0x4000000000`。最后一份是本来就存在的缓存状态。
+
+设备表锁首次读取缺失。单独从 `A72E7AC` 运行初始化段，使用已有的锁组和空槽，
+四次调用 `IOLockAlloc`，写入锁指针并清空链表头。恢复原先等待的 `/dev/disk0s1` 查询后，
+空表分支释放锁，调用方保留错误 1。VFS 组件执行原始函数尾声，恢复 X19–X30 和 SP，
+以 `EPERM` 返回到独立入口保存的哨兵 `A708EEC`。此用例最终没有安装挂载点。
+
+两份手写 C 分别从挂载入口和资格检查前的输入开始。首次、重入共 20 个阶段样本，
+每个比较 27,516 字节。错误撤销共 36 个阶段样本，每个比较 20,464 字节。
+撤销模型把媒体查找返回空作为外部输入，核对回退设备号、状态、计数、整槽归还和清理调用参数。
+IORegistry 实际查找与最终函数尾声由原始指令和逐指令 C 回放覆盖。
+
+```sh
+V=research/vm_upl_lifetime
+for part in volume_enter volume_enter_reference volume_log volume_unwind \
+  volume_unwind_reference volume_release volume_vfs_return
+do
+  python -B "$V/apfs_nx_${part}_check.py" || exit 1
+done
+python -B "$V/apfs_nx_build_binding_check.py" --scope volume
+```
+
+`--scope volume` 覆盖上述 5 个原始指令程序。两档各 92 段，共 184 段、6,851 个不同指令地址、
+176,554 条动态指令和 81,736 次有序访问。用 21G101 的对应代码字重放 21G93 的相同软件输入，
+各段的帧、指令轨迹、访问次序、停止原因和声明内存一致。
