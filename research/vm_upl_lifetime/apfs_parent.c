@@ -3,6 +3,9 @@
  * storage and architectural inputs still cross the strict Bus. */
 #include "apfs_device.h"
 #include <setjmp.h>
+#ifndef APFS_STOP_ORDINAL
+#define APFS_STOP_ORDINAL 1
+#endif
 typedef mapper_word U;
 typedef struct {const mapper_bus *b;apfs_query_result *r;jmp_buf j;} H;
 static _Noreturn void stop(H *h,unsigned s,U p,U a,U n){h->r->status=s;h->r->stop=p;h->r->missing=a;h->r->width=n;longjmp(h->j,1);}
@@ -29,8 +32,9 @@ int apfs_parent_reference(const mapper_bus *b,U entry,U x[31],U *sp,U q[64],
     (void)q;(void)sp;
     *r=(apfs_query_result){0};H state={.b=b,.r=r},*h=&state;volatile U p=entry;volatile unsigned f=*nzcv;
     if(setjmp(state.j)){*nzcv=f;return (int)r->status;}
+    unsigned left=APFS_STOP_ORDINAL;
     for(unsigned budget=0;budget<30000;budget++){
-        if(p==end){r->stop=p;r->value=x[0];r->returned=1;*nzcv=f;return 0;}
+        if(p==end && !--left){r->stop=p;r->value=x[0];r->returned=1;*nzcv=f;return 0;}
         switch(p){
 #include APFS_PARENT_TRANSLATION
         default:stop(h,4,p,p,0);

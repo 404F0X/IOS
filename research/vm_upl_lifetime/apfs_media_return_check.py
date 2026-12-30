@@ -78,6 +78,8 @@ def zva_writes(target,cases):
 
 def stage(root,index,cases,words,*,end=END,stack_pcs=()):
     folder=root/f'slice-{index:02d}';folder.mkdir(parents=True,exist_ok=True)
+    ordinal=cases['target'].get('stop_ordinal',1)
+    assert ordinal==cases['C'].get('stop_ordinal',1) and 1<=ordinal<=30000
     for c in cases.values():c.update(name=f'media-return-{index:02d}',return_sentinel=end)
     same=(folder/'target.json.gz').exists() and all(load(folder/f'{a}-input.json.gz')==c for a,c in cases.items())
     if same and (folder/'checks.json').exists() and load(folder/'checks.json')['status']=='PASS':
@@ -94,6 +96,7 @@ def stage(root,index,cases,words,*,end=END,stack_pcs=()):
     with TemporaryDirectory() as tmp:
         so=Path(tmp)/'media-return.so'
         subprocess.run(['gcc','-std=c11','-Wall','-Wextra','-Werror','-Wno-unused-function','-O2','-fPIC','-shared',
+                        f'-DAPFS_STOP_ORDINAL={ordinal}',
                         '-DAPFS_MEDIA_RETURN_TRANSLATION="'+str(translation.resolve())+'"',
                         str(HERE/'apfs_media_return.c'),'-o',str(so)],check=True)
         result=reference(C.CDLL(str(so)),cases['C']);compressed(folder/'C.json.gz',result)

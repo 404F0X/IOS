@@ -4,6 +4,10 @@ import apfs_parent_translate as base
 
 
 def translate(pc,word,op,args):
+    if 0xfffffe000a6e97b0<=pc<0xfffffe000a6e9958:
+        # Same KC Fletcher vector loop as the stand-alone NXSB validator.
+        from apfs_object_sum_check import translate as checksum
+        return checksum(pc,word,op,args)
     a=base.split(args)
     if op=='dc' and word==0xd50b7423:
         # DC ZVA, X3 in the 64-byte software CPU profile. The caller

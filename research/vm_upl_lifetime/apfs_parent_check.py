@@ -53,6 +53,12 @@ def actual(c,words,decoded):
     # The 4096-bucket initialization loop exceeds 20k instructions. Keep
     # both executors on the same finite budget as apfs_parent_reference.
     source=inspect.getsource(symbol.oracle.original).replace('for _ in range(500):','for _ in range(30000):')
+    if c.get('stop_ordinal',1)>1:
+        # Repeated calls at a cache-window boundary. Stop before executing
+        # the selected visit, including an entry at the sentinel as visit 1.
+        source=source.replace("    stop=c['entry']","    stop=c['entry'];left=c['stop_ordinal']")
+        source=source.replace("if pc==c.get('return_sentinel',c['registers'][30]):break",
+            "if pc==c['return_sentinel']:\n            left-=1\n            if not left:break")
     source=source.replace("        elif op=='paciza':", "        elif op=='dmb':\n            events.append(dict(kind=11,pc=pc,operand=word,value=0));machine.emu_start(pc,0,count=1)\n        elif op=='paciza':")
     source=source.replace('            try:machine.emu_start(pc,0,count=1)\n            except Fault:break',
         '            before=machine.context_save()\n            try:machine.emu_start(pc,0,count=1)\n            except Fault:machine.context_restore(before);break')
