@@ -63,7 +63,8 @@ def reader():
     with TemporaryDirectory() as tmp:
         so=Path(tmp)/'volume.so'
         subprocess.run(['gcc','-std=c11','-Wall','-Wextra','-Werror','-O2','-fPIC',
-            '-shared',str(HERE/'apfs_restore_volume.c'),'-o',str(so)],check=True)
+            '-shared',str(HERE/'apfs_restore_volume.c'),str(HERE/'apfs_nx_select.c'),
+            '-o',str(so)],check=True)
         fn=C.CDLL(str(so)).apfs_restore_read_volume
         fn.argtypes=[Read,C.c_void_p,C.c_uint32,C.POINTER(Volume),C.POINTER(C.c_uint64)]
         fn.restype=C.c_int

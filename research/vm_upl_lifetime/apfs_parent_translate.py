@@ -52,6 +52,23 @@ def translate(pc,word,op,args):
         halves=(0,) if a[0].endswith('.8b') else (0,1)
         body+=''.join(f'q[{ids[0]+j}]=q[{ids[1]+j}]{sym}q[{ids[2]+j}];' for j in halves)
         if len(halves)==1:body+=f'q[{ids[0]+1}]=0;'
+    elif op=='movi' and a[0].startswith('d') and len(a)==2:
+        dst=int(a[0][1:])*2
+        body+=f'q[{dst}]={val(a[1])};q[{dst+1}]=0;'
+    elif op=='ld1r' and re.fullmatch(r'\{v\d+\.2s\}',a[0]) and len(a)==2:
+        dst=int(a[0][2:].split('.')[0])*2
+        body+=f'U word=rd(h,{imm(pc)},{val(a[1][1:-1])},4);q[{dst}]=word|(word<<32);q[{dst+1}]=0;'
+    elif op in ('movi','dup') and a[0].endswith('.2s') and len(a)==2:
+        dst=int(a[0][1:].split('.')[0])*2
+        body+=f'U word=(uint32_t)({val(a[1])});q[{dst}]=word|(word<<32);q[{dst+1}]=0;'
+    elif op in ('ushl','cmeq') and all(s.endswith('.2s') for s in a):
+        dst,left,right=[int(s[1:].split('.')[0])*2 for s in a]
+        body+=f'U bits=0;for(unsigned i=0;i<64;i+=32){{uint32_t l=q[{left}]>>i,r=q[{right}]>>i;'
+        if op=='ushl':
+            # USHL interprets just the low byte of each shift as signed.
+            body+='int shift=(int)(r&127)-(int)(r&128);uint32_t lane=shift<=-32||shift>=32?0:shift<0?l>>(-shift):l<<shift;'
+        else:body+='uint32_t lane=l==r?UINT32_MAX:0;'
+        body+=f'bits|=(U)lane<<i;}}q[{dst}]=bits;q[{dst+1}]=0;'
     elif op=='movi' and a[0].endswith('.4h') and len(a)==2:
         dst=int(a[0][1:].split('.')[0])*2
         body+=f'q[{dst}]=({val(a[1])}&65535)*UINT64_C(0x0001000100010001);q[{dst+1}]=0;'
@@ -145,6 +162,9 @@ def translate(pc,word,op,args):
         body+=put(a[0],v)
     elif op in ('mul','madd','msub','umull','umaddl','smull','smaddl','udiv','sdiv'):
         l,r=val(a[1]),val(a[2]);v=f'({l})*({r})'
+        # UMULL/UMADDL widen the W operands before the product. Casting
+        # only the destination loses bits 32..63 under C's integer rules.
+        if op in ('umull','umaddl'):v=f'(U)({l})*({r})'
         if op.startswith('sm'):v=f'sx({l},32)*sx({r},32)'
         if op in ('madd','umaddl','smaddl'):v=f'({v})+({val(a[3])})'
         if op=='msub':v=f'({val(a[3])})-({v})'
@@ -160,8 +180,8 @@ def translate(pc,word,op,args):
     elif op=='clz':body+=put(a[0],f'({val(a[1])})?__builtin_clzll({val(a[1])})-{64-width(a[0])}:{width(a[0])}')
     elif op=='mrs':body+=put(a[0],f'mrs(h,p,{imm(word)})')
     elif op=='dmb':body+=f'{{U unused=0;if(!h->b->action(h->b->opaque,11,p,{imm(word)},&unused))stop(h,3,p,{imm(word)},0);h->r->actions++;}}'
-    elif op.startswith(('ldr','ldur','str','stur','ldp','stp','stnp','ldaxr','ldxr','ldar','ldapr','stlr','stlur')) or op.startswith(('cas','ldadd')):
-        pair=op.startswith(('ldp','stp','stnp'));atomic=op.startswith(('cas','ldadd'));idx=2 if pair or atomic else 1
+    elif op.startswith(('ldr','ldur','str','stur','ldp','stp','stnp','ldaxr','ldxr','ldar','ldapr','stlr','stlur','cas','ldadd','ldset')):
+        pair=op.startswith(('ldp','stp','stnp'));atomic=op.startswith(('cas','ldadd','ldset'));idx=2 if pair or atomic else 1
         mem=a[idx];m=re.fullmatch(r'\[(.*)\]!?',mem)
         if not m:address=val(mem);base=None
         else:
@@ -184,6 +204,7 @@ def translate(pc,word,op,args):
         if atomic:
             body+=f'U old=rd(h,p,address,{size});'
             if op.startswith('cas'):body+=f'wr(h,p,address,{size},old=={val(a[0])}?{val(a[1])}:old);'+put(a[0],'old')
+            elif op.startswith('ldset'):body+=f'wr(h,p,address,{size},old|{val(a[0])});'+put(a[1],'old')
             else:body+=f'wr(h,p,address,{size},old+{val(a[0])});'+put(a[1],'old')
         elif op.startswith(('st','str')):body+=store(a[0])+ (store(a[1],size) if pair else '')
         else:body+=load(a[0])+(load(a[1],size) if pair else '')

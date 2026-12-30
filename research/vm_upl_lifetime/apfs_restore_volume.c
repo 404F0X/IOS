@@ -1,4 +1,5 @@
 #include "apfs_restore_volume.h"
+#include "apfs_nx_select.h"
 #include <string.h>
 
 enum { BS = APFS_RESTORE_BLOCK_SIZE, TRAILER = 40, TOC = 56, OMAP_PAIR = 16 };
@@ -51,9 +52,11 @@ static enum apfs_restore_status fetch(medium *m, uint64_t block, unsigned kind)
     return le16(m->raw + 0x18) == kind ? APFS_RESTORE_OK : APFS_RESTORE_FORMAT;
 }
 
-static enum apfs_restore_status lookup(const uint8_t *node, apfs_restore_volume *v)
+static enum apfs_restore_status lookup(const uint8_t *node, apfs_restore_volume *v,
+    uint64_t referencing_xid)
 {
-    if (le64(node + 8) != v->tree || le64(node + 16) != v->xid ||
+    if (le64(node + 8) != v->tree || !le64(node + 16) ||
+        le64(node + 16) > referencing_xid ||
         le32(node + 28) != 11)
         return APFS_RESTORE_FORMAT;
     /* Fixed-key root leaf. Key offsets start after the TOC. Value
@@ -84,6 +87,51 @@ static enum apfs_restore_status lookup(const uint8_t *node, apfs_restore_volume 
     if (le32(selected) != 0 || le32(selected + 4) != BS)
         return APFS_RESTORE_UNSUPPORTED;
     v->volume_block = le64(selected + 8);
+    return APFS_RESTORE_OK;
+}
+
+static enum apfs_restore_status select_volume(const uint8_t *p,
+    uint32_t volume_index, apfs_restore_volume *v)
+{
+    const uint32_t slots = le32(p + 0xb4);
+    if (slots > 100) return APFS_RESTORE_FORMAT;
+    if (volume_index >= slots) return APFS_RESTORE_NOT_FOUND;
+    v->volume_oid = le64(p + 0xb8 + 8 * volume_index);
+    if (!v->volume_oid) return APFS_RESTORE_NOT_FOUND;
+    v->omap = le64(p + 0xa0);
+    return APFS_RESTORE_OK;
+}
+
+static enum apfs_restore_status read_omap_volume(medium *m, uint32_t volume_index,
+    apfs_restore_volume *v, apfs_restore_volume *out)
+{
+    const uint8_t *p = m->raw;
+    enum apfs_restore_status status = fetch(m, v->omap, 11);
+    if (status) return status;
+    /* The saved XID-422 checkpoint references an unchanged XID-419 OMAP
+     * and root leaf. Physical metadata can be inherited from an earlier
+     * transaction; require nonzero XIDs bounded by the referencing object. */
+    const uint64_t omap_xid = le64(p + 16);
+    if (le64(p + 8) != v->omap || !omap_xid || omap_xid > v->xid)
+        return APFS_RESTORE_FORMAT;
+    v->tree = le64(p + 48);
+    status = fetch(m, v->tree, 2);
+    if (status) return status;
+    status = lookup(p, v, omap_xid);
+    if (status) return status;
+    status = fetch(m, v->volume_block, 13);
+    if (status) return status;
+    if (memcmp(p + 32, "APSB", 4) || le64(p + 8) != v->volume_oid ||
+        le64(p + 16) != v->volume_xid || le32(p + 36) != volume_index)
+        return APFS_RESTORE_FORMAT;
+    v->fs_flags = le64(p + 0x108);
+    v->incompatible = le64(p + 0x38);
+    for (unsigned i = 0; i < 3; i++)
+        v->tree_types[i] = le32(p + 0x74 + 4 * i);
+    memcpy(v->name, p + 0x2c0, sizeof v->name);
+    if (!memchr(v->name, 0, sizeof v->name)) return APFS_RESTORE_FORMAT;
+    memcpy(v->superblock, p, BS);
+    *out = *v;
     return APFS_RESTORE_OK;
 }
 
@@ -122,33 +170,74 @@ enum apfs_restore_status apfs_restore_read_volume(apfs_restore_read read, void *
     if (memcmp(p + 32, "NXSB", 4) || memcmp(uuid, p + 72, sizeof uuid) ||
         le64(p + 16) != v.xid || le32(p + 36) != BS || le64(p + 40) != v.blocks)
         return APFS_RESTORE_FORMAT;
-    const uint32_t slots = le32(p + 0xb4);
-    if (slots > 100) return APFS_RESTORE_FORMAT;
-    if (volume_index >= slots) return APFS_RESTORE_NOT_FOUND;
-    v.volume_oid = le64(p + 0xb8 + 8 * volume_index);
-    if (!v.volume_oid) return APFS_RESTORE_NOT_FOUND;
-    v.omap = le64(p + 0xa0);
-    status = fetch(&m, v.omap, 11);
+    status = select_volume(p, volume_index, &v);
     if (status) return status;
-    if (le64(p + 8) != v.omap || le64(p + 16) != v.xid)
+    return read_omap_volume(&m, volume_index, &v, out);
+}
+
+static int scan_read(void *context, uint64_t block, uint8_t *out)
+{
+    medium *m = context;
+    *m->last = block;
+    return block < m->limit && m->read(m->context, block, out) == 1;
+}
+
+enum apfs_restore_status apfs_restore_scan_volume(apfs_restore_read read, void *context,
+    uint32_t volume_index, apfs_restore_volume *out, uint64_t *last_block)
+{
+    if (!read || !out || !last_block)
         return APFS_RESTORE_FORMAT;
-    v.tree = le64(p + 48);
-    status = fetch(&m, v.tree, 2);
+    medium m = {.read = read, .context = context, .limit = 1, .last = last_block};
+    apfs_restore_volume v = {0};
+    const uint8_t *p = m.raw;
+    enum apfs_restore_status status = fetch(&m, 0, 1);
     if (status) return status;
-    status = lookup(p, &v);
-    if (status) return status;
-    status = fetch(&m, v.volume_block, 13);
-    if (status) return status;
-    if (memcmp(p + 32, "APSB", 4) || le64(p + 8) != v.volume_oid ||
-        le64(p + 16) != v.volume_xid || le32(p + 36) != volume_index)
+    if (memcmp(p + 32, "NXSB", 4) || le64(p + 8) != 1 ||
+        le32(p + 24) != APFS_NX_SELECT_NX_TYPE || le32(p + 28))
         return APFS_RESTORE_FORMAT;
-    v.fs_flags = le64(p + 0x108);
-    v.incompatible = le64(p + 0x38);
-    for (unsigned i = 0; i < 3; i++)
-        v.tree_types[i] = le32(p + 0x74 + 4 * i);
-    memcpy(v.name, p + 0x2c0, sizeof v.name);
-    if (!memchr(v.name, 0, sizeof v.name)) return APFS_RESTORE_FORMAT;
-    memcpy(v.superblock, p, BS);
-    *out = v;
-    return APFS_RESTORE_OK;
+    if (le32(p + 36) != BS || (le64(p + 64) & ~UINT64_C(2)))
+        return APFS_RESTORE_UNSUPPORTED;
+    v.blocks = m.limit = le64(p + 40);
+    const uint32_t count = le32(p + 0x68);
+    const uint64_t base = le64(p + 0x70);
+    if (count & UINT32_C(0x80000000))
+        return APFS_RESTORE_UNSUPPORTED;
+    if (count < 8 || count > 4096 || !base || base >= v.blocks || count > v.blocks - base)
+        return APFS_RESTORE_FORMAT;
+    uint8_t primary[BS];
+    memcpy(primary, p, sizeof primary);
+    apfs_nx_select_result selected;
+    const enum apfs_nx_select_status scan = apfs_nx_select(scan_read, &m, primary, &selected);
+    if (scan == APFS_NX_SELECT_NOT_FOUND)
+        return APFS_RESTORE_NOT_FOUND;
+    if (scan != APFS_NX_SELECT_OK)
+        return APFS_RESTORE_FORMAT;
+    if (selected.type != APFS_NX_SELECT_NX_TYPE)
+        return APFS_RESTORE_FORMAT;
+    v.checkpoint = selected.physical_block;
+    v.xid = selected.xid;
+    status = fetch(&m, v.checkpoint, 1);
+    if (status) return status;
+    if (le32(p + 24) != APFS_NX_SELECT_NX_TYPE || le32(p + 28) ||
+        memcmp(p + 32, "NXSB", 4) || le64(p + 8) != le64(primary + 8) ||
+        memcmp(p + 72, primary + 72, 16) || le64(p + 16) != v.xid ||
+        le32(p + 36) != BS || le64(p + 40) != v.blocks ||
+        le32(p + 0x68) != count || le64(p + 0x70) != base)
+        return APFS_RESTORE_FORMAT;
+    if (le64(p + 64) & ~UINT64_C(2))
+        return APFS_RESTORE_UNSUPPORTED;
+    const uint32_t index = le32(p + 0x88), length = le32(p + 0x8c);
+    if (length != 2)
+        return APFS_RESTORE_UNSUPPORTED;
+    if (index >= count || (index + 1) % count != selected.slot)
+        return APFS_RESTORE_FORMAT;
+    v.checkpoint_map = base + index;
+    status = select_volume(p, volume_index, &v);
+    if (status) return status;
+    status = fetch(&m, v.checkpoint_map, 12);
+    if (status) return status;
+    if (le32(p + 24) != APFS_NX_SELECT_MAP_TYPE || le32(p + 28) ||
+        le64(p + 16) != v.xid)
+        return APFS_RESTORE_FORMAT;
+    return read_omap_volume(&m, volume_index, &v, out);
 }
