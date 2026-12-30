@@ -61,6 +61,41 @@ VOLUME_STAGES={
     'nx-volume-vfs-return':('published string matched drop dropped list lock initialized '
                             'cleaned returned'),
 }
+LOOKUP_STAGES={
+    'nx-volume-path':'volume-entry volume control-entry control',
+    'nx-volume-register':'lock initialized allocate linked cold ready open nameidata inner',
+    'nx-volume-lookup':('get ref opened device matched mount callback checked put level released '
+                        'publish published returned selected entry'),
+}
+REGISTERED_STAGES={
+    'nx-volume-registered':('mounted media absent rejected rollback unmount closed sync '
+                            'not-open errno waitq awake remove uuid class published match '
+                            'listed last io-state bsd-state container'),
+}
+DETACH_STAGES={
+    'nx-volume-detach':('defrag reaper closing ready dispose buffers manager tree-case tree '
+                        'device-view device cache'),
+}
+DRAIN_STAGES={
+    'nx-volume-drain':{
+        'vm':('free11 free11-view descD descB free12 free12-view desc1 array '
+              'freeD freeD-view freeB freeB-view magazine'),
+        '8g':('descB free12 free12-view free11 free11-view descD desc1 array '
+              'freeB freeB-view magazine'),
+    },
+}
+RECIRCULATE_STAGES={
+    'nx-volume-recirculate':{
+        'vm':('replaced extent sm-case spaceman record nx-case container aux cache returned close'),
+        '8g':('replaced extent sm-case spaceman volume-case volume record nx-case container '
+              'aux cache returned close'),
+    },
+}
+CLOSE_STAGES={
+    'nx-volume-close':('open-count ordinal spec stock locked unlocked flushed route driver '
+                       'missing-lock driver-locks client ok-closed ok-unlinked ok-released ok-return '
+                       'error-closed error-unlinked error-released error-return'),
+}
 CHECK=('initial_frame','frame','status','stop','strict','instructions','trace',
        'architecture_events','accesses','Device','blocks')
 
@@ -73,7 +108,8 @@ def bind(a,b,root,selected=STAGES):
         assert load(folder/'compact.json')['status'].startswith('PASS')
         used=set()
         for profile in ('vm','8g'):
-            for name in names.split():
+            sequence=names[profile] if isinstance(names,dict) else names
+            for name in sequence.split():
                 path=folder/profile/name
                 record=load(path/'checks.json')['rows']
                 slices=[path/f"slice-{r['slice']:02d}"/'source.json' for r in record]
@@ -115,7 +151,10 @@ def template(root):
 def run(args):
     primary=KC(args.kernel);second=KC(args.retained)
     assert primary.raw!=second.raw
-    selected={'task':STAGES,'descriptor':DESCRIPTOR_STAGES,'volume':VOLUME_STAGES}[args.scope]
+    selected={'task':STAGES,'descriptor':DESCRIPTOR_STAGES,'volume':VOLUME_STAGES,
+              'lookup':LOOKUP_STAGES,'registered':REGISTERED_STAGES,
+              'detach':DETACH_STAGES,'drain':DRAIN_STAGES,
+              'recirculate':RECIRCULATE_STAGES,'close':CLOSE_STAGES}[args.scope]
     label='build' if args.scope=='task' else args.scope
     if args.output is None:
         args.output=args.root/f'apfs-nx-{label}-binding'
@@ -152,6 +191,6 @@ if __name__=='__main__':
     p.add_argument('--kernel',type=Path,default=select.KERNEL)
     p.add_argument('--retained',type=Path,default=Path('../recovered-artifacts/vm-vfs-upl/evidence/target/kernelcache.macho'))
     p.add_argument('--root',type=Path,default=LIVE)
-    p.add_argument('--scope',choices=('task','descriptor','volume'),default='task')
+    p.add_argument('--scope',choices=('task','descriptor','volume','lookup','registered','detach','drain','recirculate','close'),default='task')
     p.add_argument('--output',type=Path)
     run(p.parse_args())

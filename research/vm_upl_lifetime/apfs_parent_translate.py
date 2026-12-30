@@ -89,11 +89,13 @@ def translate(pc,word,op,args):
     elif op=='dup' and a[0].endswith('.2d') and a[1].startswith('x'):
         dst=int(a[0][1:].split('.')[0])*2
         body+=f'q[{dst}]=q[{dst+1}]={val(a[1])};'
-    elif op in ('cmhs','add') and all(r.endswith('.2d') for r in a):
+    elif op in ('cmhs','add','sub') and all(r.endswith('.2d') for r in a):
         dst,left,right=[int(r[1:].split('.')[0])*2 for r in a]
         for j in range(2):
             l,r=f'q[{left+j}]',f'q[{right+j}]'
-            v=f'({l}>={r}?UINT64_MAX:0)' if op=='cmhs' else f'({l}+{r})'
+            if op=='cmhs':v=f'({l}>={r}?UINT64_MAX:0)'
+            elif op=='sub':v=f'({l}-{r})'
+            else:v=f'({l}+{r})'
             body+=f'q[{dst+j}]={v};'
     elif op=='xtn' and a[0].endswith('.2s') and a[1].endswith('.2d'):
         dst,src=[int(r[1:].split('.')[0])*2 for r in a]
@@ -186,8 +188,8 @@ def translate(pc,word,op,args):
     elif op=='clz':body+=put(a[0],f'({val(a[1])})?__builtin_clzll({val(a[1])})-{64-width(a[0])}:{width(a[0])}')
     elif op=='mrs':body+=put(a[0],f'mrs(h,p,{imm(word)})')
     elif op=='dmb':body+=f'{{U unused=0;if(!h->b->action(h->b->opaque,11,p,{imm(word)},&unused))stop(h,3,p,{imm(word)},0);h->r->actions++;}}'
-    elif op=='swph' or op.startswith(('ldr','ldur','str','stur','ldp','stp','stnp','ldaxr','ldxr','ldar','ldapr','ldapur','stlr','stlur','cas','ldadd','ldset')):
-        pair=op.startswith(('ldp','stp','stnp'));atomic=op=='swph' or op.startswith(('cas','ldadd','ldset'));idx=2 if pair or atomic else 1
+    elif op in ('swph','ldclr') or op.startswith(('ldr','ldur','str','stur','ldp','stp','stnp','ldaxr','ldxr','ldar','ldapr','ldapur','stlr','stlur','cas','ldadd','ldset')):
+        pair=op.startswith(('ldp','stp','stnp'));atomic=op in ('swph','ldclr') or op.startswith(('cas','ldadd','ldset'));idx=2 if pair or atomic else 1
         mem=a[idx];m=re.fullmatch(r'\[(.*)\]!?',mem)
         if not m:address=val(mem);base=None
         else:
@@ -211,6 +213,7 @@ def translate(pc,word,op,args):
             body+=f'U old=rd(h,p,address,{size});'
             if op.startswith('cas'):body+=f'wr(h,p,address,{size},old=={val(a[0])}?{val(a[1])}:old);'+put(a[0],'old')
             elif op=='swph':body+=f'wr(h,p,address,{size},(uint16_t)({val(a[0])}));'+put(a[1],'old')
+            elif op=='ldclr':body+=f'wr(h,p,address,{size},old&~({val(a[0])}));'+put(a[1],'old')
             elif op.startswith('ldset'):body+=f'wr(h,p,address,{size},old|{val(a[0])});'+put(a[1],'old')
             else:body+=f'wr(h,p,address,{size},old+{val(a[0])});'+put(a[1],'old')
         elif op.startswith(('st','str')):body+=store(a[0])+ (store(a[1],size) if pair else '')

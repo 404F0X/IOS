@@ -2407,3 +2407,167 @@ python -B "$V/apfs_nx_build_binding_check.py" --scope volume
 `--scope volume` 覆盖上述 5 个原始指令程序。两档各 92 段，共 184 段、6,851 个不同指令地址、
 176,554 条动态指令和 81,736 次有序访问。用 21G101 的对应代码字重放 21G93 的相同软件输入，
 各段的帧、指令轨迹、访问次序、停止原因和声明内存一致。
+
+## 从挂载来源找到卷槽，再登记容器
+
+前一节把已选的容器和槽 0 作为调用前提。这一组从保存的模式分派现场分出，
+让原始代码产生槽号、构造设备表项，并把选中的容器交到卷挂载入口。
+新分支保留了设备表项，清理过程与空表用例分开记录。
+
+| 问题 | 观测 | 依据 |
+| --- | --- | --- |
+| 槽 0 是否来自栈初值 | `/dev/disk0s1s1` 被拆为 `/dev/disk0s1` 和 0。多位数对照 `snapshot@/dev/disk0s1s12` 得到同一容器路径和 11。两次均捕获 `A7837E8` 对槽号的四字节写入 | `apfs_nx_volume_path_check.py` |
+| 设备表怎样产生 | 空设备表经 `A71C278` 查找未命中，分配 96 字节表项，写入路径，首字指向原表头，偏移 0x18 为 0x40000000。就绪发布段把初始计数写为 1，本次获取后增至 2 | `apfs_nx_volume_register_check.py` |
+| vnode 从哪里来 | `vnode_open` 传入打开模式 0x13，408 字节 nameidata 和 456 字节属性对象分别占 416、464 字节槽。到达内部打开调用后，软件条件指定现有块设备 vnode。引用数从零开始，`vnode_get` 取得 I/O 引用，`vnode_ref_ext` 按栈中 0x13 各加一份使用和写引用，返回段写回 vnode 并归还两个临时对象 | `apfs_nx_volume_lookup_check.py` |
+| 容器如何交给回调 | 媒体匹配返回空后，`A71C958` 真正调用 `nx_mount`。在该函数边界使用已保存的同档、同执行侧返回值和容器指针，回接 `A71C95C`。回调 `A7831C0` 核对槽号、NXSB 数量、非空 OID 等，返回 0 | 同上 |
+| 表项何时可用 | `vnode_setmountedon` 写入设备标记，`vnode_put` 使 I/O 引用回到 0。随后 `A71CFBC` 写入容器和 vnode，状态字为 0x06000001。两层原函数退栈至 `A780864`，继续执行后 `apfs_mount` 的 X0–X3、X24–X26、SP、LR 与先前样本相同 | 同上 |
+
+**复现所用的外部条件。** 挂载来源用缓存中的设备名和固件中的 `/dev/` 前缀组装，假定前面的 VFS 挂载表扫描未命中。
+设备表初始化和就绪写入来自两个独立执行片段。内部 `vn_open` 的实际路径解析及打开结果仍由软件配置给出。
+旧 `nx_mount` 输出来自另一帧，交接时比对容器地址和前 256 字节。这里保留两个执行现场各自的栈。
+`SI_MOUNTEDON` 是设备 vnode 的标记，最终是否安装挂载点还要看后续资格检查和清理。
+
+XNU 对照点为 [vnode_open](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L7698-L7745)、
+[vnode_get](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6278)、
+[vnode_put](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6436)
+和 [vnode_setmountedon](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/kpi_vfs.c#L2256-L2271)。
+`--scope lookup` 在两档内存配置各回放 35 段，共 3,609 个不同指令地址、21,452 条执行指令及
+10,520 次有序访问。21G93 与 21G101 同输入一致。
+
+### 设备表命中时，卷失败如何转为容器清理
+
+保留上节原代码登记的设备，重走 `apfs_mount` 至释放。软件媒体表仍查不到对应的 IOMedia，资格检查返回 1。
+`apfs_nx_volume_registered_check.py` 记录到卷引用已退回，设备表中仍挂着同一路径、容器和 vnode。
+最后一份引用退出后，表项偏移 0x18 从 0x06000001 变成 0x46000000。先前空表样本的返回点在这条路径上还没有到达。
+
+`is_system_shutting_down` 依次读取 I/O 与 BSD 状态。各自保留首次缺读，再给普通运行时的 0、0 输入。
+XNU 对照为 [IOPMrootDomain.cpp](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/iokit/Kernel/IOPMrootDomain.cpp#L532)
+和 [kern_shutdown.c](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/kern/kern_shutdown.c#L74)。
+调用到 `A7EDB24` 时 X0 是原容器，LR 是 `A71BDEC`，设备 vnode 上的 `SI_MOUNTEDON` 仍然置位。
+`--scope registered` 对齐 100 段、6,394 个指令地址、158,622 条指令及 74,480 次有序访存。
+
+### 事务 424 与设备句柄的释放
+
+`apfs_nx_volume_detach_check.py` 从容器的事务链读出各节点和缓冲区。释放端的分配器视图使用原分配点已发布的软件 zone 与统计指针。
+匹配条件是 KC 中的名称、类型签名两项重定位目标及标志和长度。设备单槽补齐沿用 `apfs_nx_unwind_check.device_stock` 的页描述和空闲槽。
+下表按进入 `nx_unmount` 时的 APFS 字节计数计算累计差额，I/O 字节计数为另一个口径，不能相加。
+
+| 执行位置 | 原指令产生的状态 | APFS 累计减少 |
+|---|---|---:|
+| `A7EDBDC` | 归还 56 字节的整理状态，容器偏移 0x368 清零 | 56 |
+| `A7EDBE4` | 容器偏移 0xF0 清零。reaper 引用字从 0x14000000000 降到 0x4000000000，仍留在缓存 | 56 |
+| `A80F014 → A7EDC30` | 事务标志从 0 到 1，传入容器和 8，调用返回 0 | 56 |
+| `A80C55C → A7EDDE4` | 四个 144 字节节点和八个 4096 字节缓冲区逐一清零并归还。此时事务管理器还在 | 33,400 |
+| `A7EDE0C` | 归还 232 字节事务管理器，累计少两把互斥锁 | 33,632 |
+| `A7EDE54` | 类型 0x88000002 经原表项分派至 `A7F0564`，释放 4096 字节数据及 272 字节对象 | 38,000 |
+| `A7EDE80` | 归还两个 16 KiB 设备缓冲区、带终止符的 8 字节设备名和 1384 字节句柄 | 72,160 |
+
+4 KiB zone 的两组槽初始分别有 4、3 项。前五次归还填满原空闲组，交换用途后其余三项进入原分配组，最终两组分别有 8、7 项。
+两边都逐项核对原有地址和八个事务缓冲区的地址。此时 I/O 字节计数共减少 65,544。
+`nx_unmount` 以尾调用把缓存交给 `A7F1064`，SP 恢复到入口，LR 仍为 `A71BDEC`。
+`--scope detach` 对齐 26 段、1,596 个指令地址、21,644 条指令及 154,372 次有序访存。
+
+### 缓存清理的顺序与 XNU 分配器
+
+两档软件内存都从 `nx_unmount` 的原尾调用进入缓存回收。全局管理器中的三个计数分别扣除本容器对应的值。
+在 `A7F1108`，`sub v0.2d, v1.2d, v0.2d` 同时扣减两个 64 位计数。旧翻译漏掉了高半部，第一次差异出现在
+`A7F110C` 的第二笔写入，残值为 524,288。修正两路向量减法，补齐原子 `LDCLR` 后，原指令与标量 C 两侧都写出 0。
+
+| 软件配置 | 指针表 | 到首次缺少分配区为止，按类型首次释放的顺序 | 自进入缓存清理起 APFS 计数减少 |
+|---|---:|---|---:|
+| 512 MiB | 8 KiB | reaper、reap list、卷、OMAP | 62,180 |
+| 8 GiB | 32 KiB | reap list、reaper、OMAP | 70,828 |
+
+两个 OMAP 均已归还。相同类型复用同一分派表项，故按返回的槽逐个检查对象。
+8 GiB 配置中的卷在后续回收阶段释放。两档的三个全局计数初值分别为
+(10,240,000, 524,288, 10,240,000) 和 (41,222,144, 524,288, 41,222,144)，随后都变为 (0, 0, 0)。
+`--scope drain` 在两档分别比对 17、13 段，共 1,503 个指令地址、58,596 条指令和 157,335 次有序访存。
+
+4 KiB 分配区的两组槽都满后，`80887C4` 首次读取 `zc_magazine_zone`。
+该字段由 [zone_init](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/zalloc.c#L10465-L10468)
+创建。磁盘映像里该位置的零值不适用于启动后的运行现场。默认分支在此保留缺读。
+
+`apfs_nx_volume_recirculate_check.py` 使用另一组明确的输入。在释放 OMAP 前给回收队列提供一个空的 magazine，
+为原空闲组单独留出 16 字节头，将原有槽内容照原序移入，避免覆盖另一组的末两个元素。
+[XNU 的回收逻辑](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/zalloc.c#L5844-L5886)
+随后从队列弹出该空组，将已满的八个地址交给回收队列，原本等待归还的 4 KiB 缓冲区进入新组的首槽。
+两个分支各自留存，后面的设备关闭使用这个具有空组的分支。
+
+`--scope recirculate` 对齐 26 段、1,433 个不同指令地址、18,439 条指令、79,869 次有序访存。
+原指令释放空闲区间缓存、spaceman、容器、2048 字节辅助数组及对象缓存，经 `A71BDEC` 回到 APFS 调用方。
+软件计数此时为 432。随后 `vnode_clearmountedon` 清除挂载标记，`vnode_get` 重新取得 I/O 引用，
+`A71BE58` 调用 `vnode_close`，模式为 3。
+
+### 为什么在关闭阶段发现打开模型少了一份引用
+
+按 [vn_open_auth_finish](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_vnops.c#L185-L202)
+及 [vnode_ref_ext](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L2332-L2372)，
+带 `FWRITE` 的打开在持有 I/O 引用时还会增加写计数。早期输入直接指定使用引用，关闭时原代码走到了写计数诊断。
+现在从打开阶段执行两段原始函数，并从那里重放至关闭。以下按使用引用、I/O 引用、写引用的顺序记数。
+
+| 位置 | 三个计数 | 发生的操作 |
+|---|---|---|
+| 路径解析给出的块设备 vnode | 0 / 0 / 0 | 模型输入给出 vnode 身份 |
+| `81A50D4` 返回 | 0 / 1 / 0 | 取得 I/O 引用 |
+| `81A4C3C` 返回 | 1 / 1 / 1 | 使用栈中 0x13 作为打开模式 |
+| 登记时的 `vnode_put` 返回 | 1 / 0 / 1 | 归还临时引用 |
+| 关闭入口 `81A9740` | 1 / 1 / 1 | 重新取得 I/O 引用 |
+| 进入 `VNOP_CLOSE` 前 | 0 / 1 / 0 | 块设备先释放使用和写引用 |
+
+最后一行对应 [vn_close 的特殊设备路径](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_vnops.c#L809-L839)。
+`si_opencount` 是另一项计数。单独从已保存的打开帧执行 [spec_open 的块设备成功尾部](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/miscfs/specfs/spec_vnops.c#L456-L462)，
+采用前述外部打开成功条件，令 `81E0DF8` 写出 1。只将这个结果接到关闭帧。设备驱动的打开过程仍由该条件替代。
+
+### 关闭设备的实际停点和调用方对照
+
+1. 先前 XNU 初始化样本给出 `VNOP_CLOSE` 为槽 9、`VNOP_INACTIVE` 为槽 41。按实际 specfs 表，槽 9 进入 `81E0744`。
+   [devsw_lock 和 devsw_unlock](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/kern/bsd_stubs.c#L349-L411)
+   使用初始空队列，两次 40 字节申请各占 48 字节槽。
+2. [spec_close](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/miscfs/specfs/spec_vnops.c#L2838-L2870)
+   对最后一个块设备打开执行同步及缓冲区失效。再次持锁时打开次数从 1 降到 0。
+   主设备号 1 的关闭槽在固件初始表里是通用占位入口。已登记软件设备使用和 strategy、ioctl 同一张 IOMedia 表的关闭入口 `A15AA54`。
+3. `A15AA7C` 缺少第一把运行时锁。独立执行 `A15FF80–A15FF94`，用原有的最后一个 16 字节槽和补充的一个槽，
+   经两次 `IOLockAlloc` 写入并持有两把锁。设备记录沿用几何查询的 minor 0，媒体指针存在，扇区大小为 512。
+   **真实指令分支保存在 `A15AC44`**。下一步要读取 minor 偏移 8 的 BSD 客户端，该字段在当前软件记录里为零。
+   早期几何查询只需要媒体对象。这里缺少可供关闭的客户端、打开状态及其发布过程。
+
+### 对照试验如何与驱动现场分开
+
+`apfs_nx_volume_close_check.py` 保留驱动入口帧，再从两份独立副本回到 `81E096C`。
+0 和 6 是调用方实验给定的两个返回值，6 用于检验关闭失败是否覆盖更早的挂载错误。
+`target.json.gz`、`C.json.gz` 始终保存缺少客户端时的驱动分支，调用方返回现场分别保存为 `ok-return-*` 和 `error-return-*`。
+
+| 给定的 d_close 返回 | vnode_close 实际返回 | vnode 三个计数 | 设备表 | VFS 组件返回 |
+|---:|---:|---|---|---:|
+| 0 | 0 | 0 / 0 / 0 | 解除链接，归还 96 字节 | 1 |
+| 6 | 6 | 0 / 0 / 0 | 解除链接，归还 96 字节 | 1 |
+
+调用方均恢复 X19–X30 和 SP，最后回到组件哨兵 `A708EEC`。这条带登记项的路径与空表路径有不同的清理过程。
+设备计数从 2 回到 1，表头为零。APFS 统计字在释放表项时从 432 减到 336。
+分配阶段 `A71C410` 领取槽后，本样本未观察到同一统计字增加 96，故这里分别列出实际槽归还情况和计数器变化。
+两者不能直接换算为剩余活跃对象的总大小。
+
+`--scope close` 对齐两档各 28 段，涵盖 2,073 个不同指令地址、58,200 条指令和 29,374 次有序访存。
+从路径解析开始的六组新增比对共 308 段、336,953 条指令、505,950 次访问。
+连同前面三组，九组共 896 段、679,429 条指令、707,944 次访问。统计包含两档、独立片段、分支、未补输入的停点及条件对照。
+各段使用相同软件输入，分别执行 21G93 与 21G101 对应成员的指令，比较寄存器帧、执行顺序、声明内存和访存事件。
+这组数衡量所列样本，不用于估计完整系统的复原比例。
+
+### 从上一个卷入口存档继续
+
+恢复 `20261230-apfs-volume-enter.tar.gz` 及其前置存档，保留两份本地内核映像。
+新存档 `20261230-apfs-volume-registration.tar.gz` 保存两侧阶段现场、XNU 操作表序号和二次构建回放输入。
+在仓库根目录、既有 WSL 研究环境中依次运行以下程序。若只检查归档的两个构建，恢复新存档后执行第二段循环即可。
+
+```sh
+set -e
+d=research/vm_upl_lifetime
+for part in path register lookup registered detach drain recirculate close
+do
+    python -B "$d/apfs_nx_volume_${part}_check.py"
+done
+for part in lookup registered detach drain recirculate close
+do
+    python -B "$d/apfs_nx_build_binding_check.py" --scope "$part"
+done
+```

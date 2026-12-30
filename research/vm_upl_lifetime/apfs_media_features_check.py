@@ -75,7 +75,10 @@ def stage(root,index,cases,words):
 
 # startup_phase, class zones and the data heap header have runtime producers.
 # Their on-disk bytes cannot supply initialized state.
-RUNTIME_FIELDS=((B+0x79d3b78,4),(B+0x7a65668,8),(B+0x7a92e04,4),(B+0x7a92a78,8),(B+0x7ad5e74,4),
+# zc_magazine_zone is published by zone_init, even though its KC slot is in __DATA_CONST.
+# The major-1 d_close slot is also republished when IOMedia registers.
+# Its file fixup points at the generic pre-registration placeholder.
+RUNTIME_FIELDS=((B+0xab3bbb8,8),(B+0x79d3b78,4),(B+0x79d3b90,8),(B+0x7a65668,8),(B+0x7a92e04,4),(B+0x7a92a78,8),(B+0x7ad5e74,4),
                 (B+0x7a921b0,8),(B+0x7a91428,8),(B+0x7ad5588,8),(B+0x7ad5568,8))
 
 
