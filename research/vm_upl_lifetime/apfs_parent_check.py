@@ -36,11 +36,23 @@ CVTABLE,AVTABLE=B+0x7a90fd0,B+0x7a90c18
 HEAP,STATS=B+0x7a93b10,B+0x1c800000
 STACK,SP=0x9e00000,0x9e01000
 
+# Software IDs. The default heap occupies 600..621. Kheap_free at
+# 8027314..31C checks the byte displacement against the real zone_array.
+BOOLEAN_ID,SYMBOL_ID=630,631
+DATA_BASE=640
+DATA_HEAP=B+0x7ad5e60
+NOTIFY_LOCK_ID,CLASS_LOCK_ID,DEVICE_ID=670,671,672
+NX_GLOBAL_ID,NX_CACHE_ID=673,674
+NX_DATA_ID,NX_OBJECT_ID,NX_REF_ID=675,676,677
+NX_KEYBAG_ID=678
+
 
 def actual(c,words,decoded):
     # Unicorn can change a load destination before reporting a missing byte.
     # Retain the pre-instruction CPU context for a resumable strict boundary.
-    source=inspect.getsource(symbol.oracle.original).replace('for _ in range(500):','for _ in range(20000):')
+    # The 4096-bucket initialization loop exceeds 20k instructions. Keep
+    # both executors on the same finite budget as apfs_parent_reference.
+    source=inspect.getsource(symbol.oracle.original).replace('for _ in range(500):','for _ in range(30000):')
     source=source.replace("        elif op=='paciza':", "        elif op=='dmb':\n            events.append(dict(kind=11,pc=pc,operand=word,value=0));machine.emu_start(pc,0,count=1)\n        elif op=='paciza':")
     source=source.replace('            try:machine.emu_start(pc,0,count=1)\n            except Fault:break',
         '            before=machine.context_save()\n            try:machine.emu_start(pc,0,count=1)\n            except Fault:machine.context_restore(before);break')
@@ -170,8 +182,16 @@ class Inventory:
     def __init__(self,k):self.k=k;self.next_index=500;self.next_address=B+0x1c000000;self.zones={}
     def zone(self,cases,view,size):
         index=self.next_index;self.next_index+=1
+        assert 0<=index*0xc0 < (0x40b<<7),index
+        # The 16-byte name2oid allocation and larger I/O buffers belong
+        # to the same data heap. Read its ID from the immutable descriptor.
+        data_zone=DATA_BASE<=index<DATA_BASE+22
+        heap_id=section(self.k,DATA_HEAP+0x10,1)[0][0] if data_zone else 1
         zone=B+0xab60f40+index*0xc0;stats=STATS+index*0x40;cache=B+0x1c900000+index*0x100;slots=cache+0x40;freed=cache+0x80
-        pointers=[self.next_address+j*0x4000 for j in range(8)];self.next_address+=8*0x4000
+        # Keep the 32 KiB bucket-array elements disjoint. Only the page
+        # containing each element start has a metadata consumer here.
+        stride=(size+0x3fff)&~0x3fff
+        pointers=[self.next_address+j*stride for j in range(8)];self.next_address+=8*stride
         for c in cases.values():
             for address,n in [(zone,0xc0),(stats,0x30),(cache,0xc0)]:ctor.add(c,address,n)
             for a,n,v in [(zone,8,zone),(zone+8,8,stats),(zone+0x30,4,((1<<32)+size-1)//size),
@@ -181,10 +201,10 @@ class Inventory:
             for j,p in enumerate(pointers):
                 ctor.add(c,p,size);put(c,slots+8*j,p)
                 dictionary.replace(c,meta+((p>>14)&0xffffffff)*16,16,index)
-            dictionary.replace(c,B+0x79d69a8+index*4,4,0x100)
+            dictionary.replace(c,B+0x79d69a8+index*4,4,heap_id<<8)
             low=value(cells,B+0x79d3ab0);high=value(cells,B+0x79d3ab8)
             dictionary.replace(c,B+0x79d3ab0,8,min(low,pointers[0]))
-            dictionary.replace(c,B+0x79d3ab8,8,max(high,pointers[-1]+0x4000))
+            dictionary.replace(c,B+0x79d3ab8,8,max(high,pointers[-1]+stride))
             if view:
                 dictionary.replace(c,view,8,zone);dictionary.replace(c,view+8,8,stats)
         self.zones[view or size]=dict(index=index,zone=zone,stats=stats,cache=cache,pointers=pointers)

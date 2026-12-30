@@ -1309,7 +1309,7 @@ python -B research/vm_upl_lifetime/apfs_media_solidstate_check.py
 计数为 3，新对象引用计数为 1，返回到 85C1A18。
 
 随后每组运行 18 条，在 8026C78 读取数据堆头时缺 2 字节。单独提供
-散列值为 0、起始区号为 720 的软件数据堆。首个规格的 16 字节取自
+散列值为 0、起始区号为 640 的软件数据堆。首个规格的 16 字节取自
 内核的分配大小表。恢复 195 条，申请 8 字节，复制 7 个字符，
 独立缓冲区内容为 `IOMedia\0`，对象中的长度为 8。
 
@@ -1434,8 +1434,8 @@ AE14DE0 和对象大小 0x568。这里用无路径分配、计数从零开始的
 
 这轮同时修正了两处软件库存配置。
 
-* 数据堆从 720 开始共 22 档，通知锁和类表锁分别移到 750、751。
-  名称需要 27 字节，实际进入 721 区的 32 字节档。
+* 数据堆从 640 开始共 22 档，通知锁和类表锁分别位于 670、671。
+  名称需要 27 字节，实际进入 641 区的 32 字节档。
 * `OSSymbol.cpp:400,593–635` 的延迟回收由 85C03E0 开始的
   `zone_enable_smr` 配置。单 CPU 样本下缓存 +30 为域、+38 为
   回收回调。分配端耗尽时，原指令进入 `zalloc_cached_import`
@@ -1481,7 +1481,7 @@ python -B research/vm_upl_lifetime/apfs_device_return_check.py
 
 恢复镜像中 Apple_APFS 分区的第零块是 NXSB。块长 4096、事务号 423，
 块数 1708544，容器长度 6998196224 字节。输入来自本地 UDIF 已存区段。
-设备第一个读取缓冲由第 735 区分配。下面各条路径使用独立的软件运行态。
+设备第一个读取缓冲由第 655 区分配。下面各条路径使用独立的软件运行态。
 
 | 路径 | 观察到的状态 |
 |---|---|
@@ -1526,4 +1526,66 @@ python -B research/vm_upl_lifetime/apfs_nx_mount_check.py
 python -B research/vm_upl_lifetime/apfs_nx_options_check.py
 python -B research/vm_upl_lifetime/apfs_nx_memsize_check.py
 python -B research/vm_upl_lifetime/apfs_nx_cache_check.py
+```
+
+## 首块、卷对象与容器缓存
+
+这组实验使用 iPad16 发行内核的已对齐指令和 21G101 恢复镜像的 APFS 数据。
+内核版本为 10063.142.1~1。公开的 xnu-10063.141.1 用于核对接口和字段语义。
+下列地址为相对内核基址的十六进制偏移。两份执行现场分别沿用上一阶段的
+ARM64 状态和 C 状态。按指令生成的 C 用来检查执行语义，另写的 C 模型用于
+检查布局、计算和结构关系。所有内存容量、运行时表、库存和时钟都保留输入来源。
+
+### 从首块定位系统卷
+
+* `apfs_buf_incore.c` 和 `apfs_buf_store_check.py` 经过 XNU 的缓冲区查找和
+  分配。APFS 上层缓存为空，XNU 下层给定已完成的块 0。复制 4096 字节后，
+  `apfs_buf_release_check.py` 观察到解除关联、释放存储、回到无效散列和空队列。
+* `apfs_restore_volume.c` 通过块读取回调依次取得 0、14678、14679、65539、
+  65540、65537。集成用例由上述缓存提供块 0，其余五块来自离线镜像。
+  首块与选中的检查点头在偏移 984 有差异，两者分别通过校验。
+  容器为 1708544 × 4096 字节。卷对象号 1026，事务号 423，
+  卷名 `DawnG21G101.J717J718J720J721OS`，卷头与提取的 APSB 全部字节相符。
+  读取器支持本镜像的平坦检查点环和根即叶的 OMAP。测试覆盖逐块缺失和空卷槽。
+
+### 两次内存查询决定分配和错误返回
+
+空 sysctl 树下，第一次 ENOENT 触发 512 MiB 回退，第二次触发
+`obj_mem_mgr_init:6986` 和 `nx_mount:1279`。释放设备和数据缓冲后返回
+A708EEC，错误码 2，IO 记账归零，APFS 记账仍有 432 字节。
+有树的路径使用原有 `sysctl`、`hw`、`name2oid` 和 `memsize` 四条描述符，
+执行注册函数 8737184 和处理函数 8476640。两次查询各自返回八字节。
+公开源码参见 `bsd/kern/kern_newsysctl.c`、`bsd/kern/kern_mib.c:921`。
+
+| max_mem 来源 | 覆盖前数量 | 最终对象上限 | 桶数 | 缓存字节上限 | 全局预算（字节） |
+|---|---:|---:|---:|---:|---:|
+| 启动模型 512 MiB | 2500 | 2500 | 1024 | 10240000 | 10737418 |
+| 软件对照 8 GiB | 36864 | 10064 | 4096 | 41222144 | 171798691 |
+
+`apfs_nx_cache_state.c` 独立构造全局管理器、容器缓存、桶数组、2048 字节
+辅助数组与八个空队列。对照范围分别为管理器 [0x28,0x1b0)、缓存
+[0x188,0x510) 和两张完整数组。两组共比较 11536 和 36112 字节。
+锁和记账由原指令路径单独检查。表中容量属于软件实验输入。
+
+### 容器对象发布
+
+A7F4D60 发起三次分配，分别取得 4096 字节数据、0x4a8 字节 nx_t 和
+8 字节引用状态。类型描述符的 A76D540、A76D300 完成临时 NXSB、
+设备与缓存关联和辅助对象初始化。此时临时头 XID 为 1，镜像头 XID 为
+423。A7F4C04 后将同一对象接入桶 1、队列 0、调用方输出槽，并解开缓存锁。
+XNU `fs_buffer_cache_gc_register`（`bsd/vfs/vfs_bio.c:4762`）在空表中
+写入第一个回调与 nx_t，16 槽全满时返回 ENOMEM，两条路径均释放锁。
+无可选服务的调用方写回设备的对象引用，随后调用 DKIOCISVIRTUAL。
+
+恢复相邻归档后，从仓库根目录在 WSL 中按顺序运行。若已有六块输入，
+可直接运行读取器。缺少块时，先对本地恢复镜像运行
+`apfs_restore_volume_check.py --prepare`。
+
+```sh
+for phase in buf_incore buf_release restore_volume buf_volume \
+    nx_cache_setup nx_globals nx_unwind sysctl_oids sysctl_memsize \
+    nx_manager nx_cache_init nx_cache_handoff nx_cache_state nx_object nx_publish nx_gc
+do
+    python -B "research/vm_upl_lifetime/apfs_${phase}_check.py" || exit 1
+done
 ```

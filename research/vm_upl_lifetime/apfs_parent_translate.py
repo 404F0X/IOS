@@ -49,7 +49,16 @@ def translate(pc,word,op,args):
     a=split(args);n=imm(pc+4);body=f'p={n};'
     if op in ('orr','and','eor') and a[0].startswith('v'):
         ids=[int(s[1:].split('.')[0])*2 for s in a];sym={'orr':'|','and':'&','eor':'^'}[op]
-        body+=''.join(f'q[{ids[0]+j}]=q[{ids[1]+j}]{sym}q[{ids[2]+j}];' for j in (0,1))
+        halves=(0,) if a[0].endswith('.8b') else (0,1)
+        body+=''.join(f'q[{ids[0]+j}]=q[{ids[1]+j}]{sym}q[{ids[2]+j}];' for j in halves)
+        if len(halves)==1:body+=f'q[{ids[0]+1}]=0;'
+    elif op=='movi' and a[0].endswith('.4h') and len(a)==2:
+        dst=int(a[0][1:].split('.')[0])*2
+        body+=f'q[{dst}]=({val(a[1])}&65535)*UINT64_C(0x0001000100010001);q[{dst+1}]=0;'
+    elif op=='ushll' and a[0].endswith('.4s') and a[1].endswith('.4h') and a[2]=='#0':
+        dst,src=[int(r[1:].split('.')[0])*2 for r in a[:2]]
+        body+=f'U lanes=q[{src}];q[{dst}]=(lanes&65535)|((lanes&UINT64_C(0xffff0000))<<16);'
+        body+=f'q[{dst+1}]=((lanes>>32)&65535)|((lanes>>16)&UINT64_C(0xffff00000000));'
     elif op in ('umaxv','uminv') and a[1].endswith('.16b'):
         src=int(a[1][1:].split('.')[0])*2;dst=int(a[0][1:])*2
         body+=f'U extreme={0 if op=="umaxv" else 255};for(unsigned j=0;j<16;j++){{U byte=(q[{src}+j/8]>>((j%8)*8))&255;if(byte{" > " if op=="umaxv" else " < "}extreme)extreme=byte;}}q[{dst}]=extreme;q[{dst+1}]=0;'
@@ -58,6 +67,18 @@ def translate(pc,word,op,args):
         body+=f'U vector[2]={{0,0}};for(unsigned j=0;j<16;j++){{U l=(q[{left}+j/8]>>((j%8)*8))&255,r=(q[{right}+j/8]>>((j%8)*8))&255;vector[j/8]|=(l>r?UINT64_C(255):0)<<((j%8)*8);}}q[{dst}]=vector[0];q[{dst+1}]=vector[1];'
     elif op=='movi' and a[0].endswith('.2d'):
         dst=int(a[0][1:].split('.')[0])*2;body+=f'q[{dst}]={val(a[1])};q[{dst+1}]={val(a[1])};'
+    elif op=='dup' and a[0].endswith('.2d') and a[1].startswith('x'):
+        dst=int(a[0][1:].split('.')[0])*2
+        body+=f'q[{dst}]=q[{dst+1}]={val(a[1])};'
+    elif op in ('cmhs','add') and all(r.endswith('.2d') for r in a):
+        dst,left,right=[int(r[1:].split('.')[0])*2 for r in a]
+        for j in range(2):
+            l,r=f'q[{left+j}]',f'q[{right+j}]'
+            v=f'({l}>={r}?UINT64_MAX:0)' if op=='cmhs' else f'({l}+{r})'
+            body+=f'q[{dst+j}]={v};'
+    elif op=='xtn' and a[0].endswith('.2s') and a[1].endswith('.2d'):
+        dst,src=[int(r[1:].split('.')[0])*2 for r in a]
+        body+=f'q[{dst}]=(uint32_t)q[{src}]|(q[{src+1}]<<32);q[{dst+1}]=0;'
     elif op=='dup' and a[0].endswith('.4h') and a[1].startswith('w'):
         dst=int(a[0][1:].split('.')[0])*2
         body+=f'q[{dst}]=({val(a[1])}&65535)*UINT64_C(0x0001000100010001);q[{dst+1}]=0;'
@@ -66,7 +87,7 @@ def translate(pc,word,op,args):
         body+=f'U bits=q[{left}]&q[{right}],v=0;for(unsigned j=0;j<64;j+=16){{if((bits>>j)&65535)v|=UINT64_C(65535)<<j;}}q[{dst}]=v;q[{dst+1}]=0;'
     elif op=='fmov':
         body+=put(a[0],val(a[1]))
-    elif op=='umov':
+    elif op=='umov' or (op=='mov' and a[1].startswith('v') and '[' in a[1]):
         m=re.fullmatch(r'v([0-9]+)\.([bhsd])\[([0-9]+)\]',a[1]);idx,kind,lane=m.groups();bits={'b':8,'h':16,'s':32,'d':64}[kind];offset=int(lane)*bits
         body+=put(a[0],f'(q[{int(idx)*2+offset//64}]>>{offset%64})&mask({bits})')
     elif op in ('pacibsp','autibsp','bti','nop','clrex') or op.startswith(('pacda','autda','pacia','autia','xpac')):pass
@@ -129,6 +150,8 @@ def translate(pc,word,op,args):
         if op=='msub':v=f'({val(a[3])})-({v})'
         if op in ('udiv','sdiv'):v=f'({r})?({l})/({r}):0' if op=='udiv' else f'({r})?(U)((int64_t)sx({l},{width(a[0])})/(int64_t)sx({r},{width(a[0])})):0'
         body+=put(a[0],v)
+    elif op=='rev':
+        body+=put(a[0],f'__builtin_bswap{width(a[0])}({val(a[1])})')
     elif op=='umulh':
         body+=put(a[0],f'(U)(((__uint128_t){val(a[1])}*{val(a[2])})>>64)')
     elif op=='rbit':
@@ -137,7 +160,7 @@ def translate(pc,word,op,args):
     elif op=='clz':body+=put(a[0],f'({val(a[1])})?__builtin_clzll({val(a[1])})-{64-width(a[0])}:{width(a[0])}')
     elif op=='mrs':body+=put(a[0],f'mrs(h,p,{imm(word)})')
     elif op=='dmb':body+=f'{{U unused=0;if(!h->b->action(h->b->opaque,11,p,{imm(word)},&unused))stop(h,3,p,{imm(word)},0);h->r->actions++;}}'
-    elif op.startswith(('ldr','ldur','str','stur','ldp','stp','stnp','ldaxr','ldxr','ldar','stlr','stlur')) or op.startswith(('cas','ldadd')):
+    elif op.startswith(('ldr','ldur','str','stur','ldp','stp','stnp','ldaxr','ldxr','ldar','ldapr','stlr','stlur')) or op.startswith(('cas','ldadd')):
         pair=op.startswith(('ldp','stp','stnp'));atomic=op.startswith(('cas','ldadd'));idx=2 if pair or atomic else 1
         mem=a[idx];m=re.fullmatch(r'\[(.*)\]!?',mem)
         if not m:address=val(mem);base=None

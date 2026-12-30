@@ -10,7 +10,7 @@ from apfs_media_service_check import (ACTORS, B, KC, LIVE, NAME, compressed,
     drive, image, load, memory, parent, save, select, value)
 from apfs_service_symbol_check import RESUME
 
-HEAP=B+0x7ad5e60
+HEAP=parent.DATA_HEAP
 INSERT=B+0x85c0bac
 
 
@@ -18,16 +18,17 @@ def data_heap(cases,k):
     size=parent.ordinary_sizes()[0]
     assert size==16
     inventory=parent.Inventory(k)
-    inventory.next_index=720;inventory.next_address=B+0x1d040000
+    inventory.next_index=parent.DATA_BASE;inventory.next_address=B+0x1d040000
     inventory.zone(cases,None,size)
     zone=inventory.zones[size]
     for c in cases.values():
         assert HEAP+0x14 not in memory(c['blocks'])
         assert parent.declare(c,k,HEAP+0x10,1)==b'\x02'
+        assert value(memory(c['blocks']),B+0x79d69a8+zone['index']*4,4)==0x200
         parent.dictionary.replace(c,HEAP,8,zone['stats'])
         parent.dictionary.replace(c,HEAP+0x14,2,0)
         parent.dictionary.replace(c,HEAP+0x16,2,zone['index'])
-        c['heap_profile']='software data heap, hash 0, first size class at zone 720'
+        c['heap_profile']=f"software data heap, hash 0, first size class at zone {zone['index']}"
     return zone
 
 

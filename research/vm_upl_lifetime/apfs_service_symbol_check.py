@@ -53,7 +53,7 @@ def stock(cases,k):
     assert int.from_bytes(raw,'little')==0x52800403
     size=(int.from_bytes(raw,'little')>>5)&0xffff
     inventory=parent.Inventory(k)
-    inventory.next_index=711;inventory.next_address=B+0x1d020000
+    inventory.next_index=parent.SYMBOL_ID;inventory.next_address=B+0x1d020000
     inventory.zone(cases,None,size)
     stock=inventory.zones[size]
     for c in cases.values():

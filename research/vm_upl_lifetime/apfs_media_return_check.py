@@ -47,14 +47,45 @@ def reference(lib,c):
     return parent.reference(SimpleNamespace(apfs_parent_reference=lib.apfs_media_return_reference),c)
 
 
+def zva_writes(target,cases):
+    """Keep raw probes in the saved target, compare the architectural bytes."""
+    pc=B+0x7fc0c48
+    lines=target['trace'].count(pc)
+    if not lines:return target
+    for c in cases.values():
+        profile=c['cpu_profile']
+        assert profile['dczid_el0']==4 and profile['zva_el1_allowed']
+    writes=[];offset=0;done=0
+    for row in target['accesses']:
+        if row[1]!=pc:
+            assert offset==0
+            writes.append(row)
+            continue
+        op,_,address,n,data=row
+        assert (op,n,data)==('w',1,'00')
+        if offset==0:
+            line=address
+            assert line%64==0
+        # Unicorn may probe the first byte several times before advancing.
+        if offset==1 and address==line:continue
+        assert address==line+offset
+        writes.append(row)
+        offset=(offset+1)%64
+        if not offset:done+=1
+    assert done==lines and offset==0
+    return dict(target,accesses=writes)
+
+
 def stage(root,index,cases,words,*,end=END,stack_pcs=()):
     folder=root/f'slice-{index:02d}';folder.mkdir(parents=True,exist_ok=True)
     for c in cases.values():c.update(name=f'media-return-{index:02d}',return_sentinel=end)
     same=(folder/'target.json.gz').exists() and all(load(folder/f'{a}-input.json.gz')==c for a,c in cases.items())
-    if same and (folder/'checks.json').exists():
+    if same and (folder/'checks.json').exists() and load(folder/'checks.json')['status']=='PASS':
         saved={a:load(folder/f'{a}.json.gz') for a in ACTORS}
-        same=not (saved['target']['status']==4 and saved['target']['stop'] in words[0])
-        if same:return saved
+        if not (saved['target']['status']==4 and saved['target']['stop'] in words[0]):
+            if parent.frames(cases,saved['target'],saved['C']):return saved
+        else:same=False
+    save(folder/'checks.json',dict(status='RUNNING'))
     for a,c in cases.items():compressed(folder/f'{a}-input.json.gz',c)
     if same:target=load(folder/'target.json.gz')
     else:target=parent.actual(cases['target'],*words);compressed(folder/'target.json.gz',target)
@@ -67,7 +98,7 @@ def stage(root,index,cases,words,*,end=END,stack_pcs=()):
                         str(HERE/'apfs_media_return.c'),'-o',str(so)],check=True)
         result=reference(C.CDLL(str(so)),cases['C']);compressed(folder/'C.json.gz',result)
     # APFS result locals are observable query data despite their stack address.
-    _,beats=select.compare_memory(target,result,(ctor.STACK,boolean.SP+0x100),
+    _,beats=select.compare_memory(zva_writes(target,cases),result,(ctor.STACK,boolean.SP+0x100),
         stack_pcs=(B+0xa6fa1ec,B+0xa6fa26c,B+0xa15e160)+stack_pcs)
     assert parent.frames(cases,target,result)
     save(folder/'checks.json',dict(status='PASS',words=target['instructions'],stop=hex(target['stop']),

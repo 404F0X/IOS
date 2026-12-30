@@ -36,7 +36,7 @@ def data_zone(root,cases,k):
         cells=memory(c['blocks']);zone=c['registers'][0]
         index,rem=divmod(zone-ZONE_BASE,0xc0)
         base=value(cells,HEAP+0x16,2)
-        assert not rem and index==721 and base==720
+        assert not rem and index==base+1 and base==parent.DATA_BASE
         assert sizes[index-base-1]<len(b'Controller Characteristics\0')<=sizes[index-base]
         compressed(root/f'missing-data-zone-{a}.json.gz',c)
     inventory=parent.Inventory(k)
@@ -128,7 +128,7 @@ def run(args):
             assert c['registers'][2]==value(cells,B+0xaba4290)
             assert c['registers'][19]==sp-0x34
         name=drive(root/'registry',cases,words,k,BACK,stack_pcs=DRIVER_PCS)
-        assert name[-1]['strict']==[[1,B+0x8088ee4,ZONE_BASE+721*0xc0+0x40,8]],name[-1]
+        assert name[-1]['strict']==[[1,B+0x8088ee4,ZONE_BASE+(parent.DATA_BASE+1)*0xc0+0x40,8]],name[-1]
         data_zone(root,cases,k)
         empty=drive(root/'empty',cases,words,k,BACK,stack_pcs=DRIVER_PCS)
         assert empty[-1]['strict']==[[1,B+0x8089ec8,DISABLED,1]],empty[-1]

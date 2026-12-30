@@ -31,10 +31,10 @@ def allocate(root,cases,k,words,w):
     initial=drive(root/'request',cases,words,k,READ)
     zone=cases['target']['registers'][0]
     index,rem=divmod(zone-ZONE_BASE,0xc0)
-    assert not rem and index==735 and parent.ordinary_sizes()[index-720]==UNIT
+    assert not rem and index==parent.DATA_BASE+15 and parent.ordinary_sizes()[index-parent.DATA_BASE]==UNIT
     assert initial[-1]['strict']==[[1,B+0x8088ee4,zone+0x40,8]],initial[-1]
     for a,c in cases.items():
-        assert c['registers'][0]==zone and value(memory(c['blocks']),HEAP+0x16,2)==720
+        assert c['registers'][0]==zone and value(memory(c['blocks']),HEAP+0x16,2)==parent.DATA_BASE
         compressed(root/f'missing-zone-{a}.json.gz',c)
     inv=parent.Inventory(k)
     inv.next_index=index;inv.next_address=B+0x1d240000

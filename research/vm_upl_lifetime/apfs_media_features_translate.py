@@ -5,6 +5,12 @@ import apfs_parent_translate as base
 
 def translate(pc,word,op,args):
     a=base.split(args)
+    if op=='dc' and word==0xd50b7423:
+        # DC ZVA, X3 in the 64-byte software CPU profile. The caller
+        # checks the complete aligned lines against the emulator writes.
+        return (f'case {base.imm(pc)}:{{U line={base.val("x3")}&~UINT64_C(63);'
+                f'for(unsigned j=0;j<64;j++)wr(h,{base.imm(pc)},line+j,1,0);'
+                f'p={base.imm(pc+4)};break;}}')
     if op in ('ldr','ldur') and a[0].startswith(('q','d','s','h','b')):
         m=re.fullmatch(r'\[(.*)\]!?',a[1]);parts=base.split(m[1]);register=parts[0]
         address=base.val(register)

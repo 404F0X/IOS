@@ -19,6 +19,10 @@ def image(k):
 
 def checked(root,source,k):
     cases={a:load(source/f'hit-{a}.json.gz') for a in ACTORS}
+    return validate(root,cases,k)
+
+
+def validate(root,cases,k):
     _,cases,prefix=header.prefix(root,cases,k)
     _,cases,body=checksum.advance(root/'object-sum',cases,k)
     _,cases,tail=header.fields(root,cases,k)

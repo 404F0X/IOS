@@ -58,7 +58,7 @@ def allocate(root,cases,words,k):
         cells=memory(c['blocks'])
         base=value(cells,HEAP+0x16,2);zone=c['registers'][0]
         index,rem=divmod(zone-ZONE_BASE,0xc0)
-        assert base==720 and not rem and index-base==19,(hex(zone),first[-1])
+        assert base==parent.DATA_BASE and not rem and index-base==19,(hex(zone),first[-1])
         assert first[-1]['strict']==[[1,B+0x8088ee4,zone+0x40,8]],first[-1]
         compressed(root/f'missing-buffer-zone-{a}.json.gz',c)
     size=sizes[index-base];assert size==16384

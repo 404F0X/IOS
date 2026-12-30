@@ -68,7 +68,7 @@ def drive(root,cases,words,k,end):
 
 
 def stock(cases,k):
-    inventory=parent.Inventory(k);inventory.next_index=710;inventory.next_address=B+0x1d000000
+    inventory=parent.Inventory(k);inventory.next_index=parent.BOOLEAN_ID;inventory.next_address=B+0x1d000000
     for c in cases.values():
         ctor.add(c,STACK,0x2000,0xcc)
         # Known post-OSMetaClass-constructor fields, from actual constructor

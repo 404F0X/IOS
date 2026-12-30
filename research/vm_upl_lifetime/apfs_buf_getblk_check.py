@@ -22,32 +22,38 @@ def image(k):
         (0x81d10a4,0x81d10b0),(0x8186d00,0x8186e20)])
 
 
+def prepare(root,cases,k,words):
+    """Follow the metadata request up to the first buffer hash read."""
+    assert all(c['entry']==REQUEST for c in cases.values())
+    call=drive(root/'request',cases,words,k,GETBLK)
+    assert not call[-1]['strict'],call[-1]
+    for a,c in cases.items():
+        x=c['registers'];cells=memory(c['blocks'])
+        vp=value(cells,x[21])
+        assert value(cells,vp+0x70,2)==3 and x[:6]==[vp,0,UNIT,0,0,0x10]
+        assert x[30]==B+0xa6f9c28
+        compressed(root/f'getblk-{a}.json.gz',c)
+    start=drive(root/'hash',cases,words,k,NEWBUF)
+    assert start[-1]['strict']==[[1,B+0x8186d48,HASH,8]],start[-1]
+    for a,c in cases.items():
+        compressed(root/f'missing-hash-{a}.json.gz',c)
+        cells=memory(c['blocks'])
+        for addr,n in ((MASK,16),(MUTEX+8,8),(BUCKETS,64*8)):
+            assert not any(addr+i in cells for i in range(n))
+        parent.dictionary.replace(c,MASK,8,63)
+        parent.dictionary.replace(c,HASH,8,BUCKETS)
+        ctor.add(c,MUTEX+8,8)
+        ctor.add(c,BUCKETS,64*8)
+        c['buf_profile']='64 empty hash buckets, unlocked buf_mtx owner word'
+    return call,start,vp
+
+
 def run(args):
     k=KC(args.kernel);words=image(k);reports=[]
     for w in (0,1):
         root=args.output/f'w{w}'
         cases={a:load(args.parent/f'w{w}'/f'cold-{a}.json.gz') for a in ACTORS}
-        assert all(c['entry']==REQUEST for c in cases.values())
-        call=drive(root/'request',cases,words,k,GETBLK)
-        assert not call[-1]['strict'],call[-1]
-        for a,c in cases.items():
-            x=c['registers'];cells=memory(c['blocks'])
-            vp=value(cells,x[21])
-            assert value(cells,vp+0x70,2)==3 and x[:6]==[vp,0,UNIT,0,0,0x10]
-            assert x[30]==B+0xa6f9c28
-            compressed(root/f'getblk-{a}.json.gz',c)
-        start=drive(root/'hash',cases,words,k,NEWBUF)
-        assert start[-1]['strict']==[[1,B+0x8186d48,HASH,8]],start[-1]
-        for a,c in cases.items():
-            compressed(root/f'missing-hash-{a}.json.gz',c)
-            cells=memory(c['blocks'])
-            for addr,n in ((MASK,16),(MUTEX+8,8),(BUCKETS,64*8)):
-                assert not any(addr+i in cells for i in range(n))
-            parent.dictionary.replace(c,MASK,8,63)
-            parent.dictionary.replace(c,HASH,8,BUCKETS)
-            ctor.add(c,MUTEX+8,8)
-            ctor.add(c,BUCKETS,64*8)
-            c['buf_profile']='64 empty hash buckets, unlocked buf_mtx owner word'
+        call,start,vp=prepare(root,cases,k,words)
         miss=drive(root/'empty',cases,words,k,NEWBUF)
         assert not miss[-1]['strict'],miss[-1]
         for a,c in cases.items():
