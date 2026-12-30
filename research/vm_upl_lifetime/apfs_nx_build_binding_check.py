@@ -29,25 +29,49 @@ STAGES={
     'nx-mapper-platform':'snapshot-query-policy',
     'nx-mapper-lock':'constructor policy-unlocked policy-wakeup descriptor',
 }
+DESCRIPTOR_STAGES={
+    'nx-map-range':'publication query span reserve',
+    'nx-descriptor-finish':'finish',
+    'nx-descriptor-prepare':'prepare wire tag unbound-stack classify',
+    'nx-dynamic-buffer':'ready output bwrite write strategy solid mask attached driver range',
+    'nx-wire-layout':'static built request',
+    'nx-static-lookup':'query',
+    'nx-upl-miss':'reader miss unwind',
+    'nx-upl-resident':'found object',
+    'nx-iopl':'context created published',
+    'nx-iopl-return':'filled released prepared dispatch',
+    'nx-media-write':'access initialized rejected cleanup mask published provider generation',
+    'nx-iopl-complete':'commit committed disposed returned',
+    'nx-descriptor-release':'release log logged result',
+    'nx-biodone':'callback remove release detach disk dispatch apfs window second',
+    'nx-second-window':('attach allocated copied range media rejected completed released '
+                        'window drain ioctl synchronize status errno transaction'),
+    'nx-freeze-return':'unlock clear wake waitq resumed error log returned',
+    'nx-mount-return':('retained lookup found released missing-zone ready scan volume '
+                       'apsb scanned published returned'),
+}
 CHECK=('initial_frame','frame','status','stop','strict','instructions','trace',
        'architecture_events','accesses','Device','blocks')
 
 
-def bind(a,b,root):
+def bind(a,b,root,selected=STAGES):
     decoder=Cs(CS_ARCH_ARM64,CS_MODE_ARM)
     cases=[];raw={};assembly={};members=Counter();stages={}
-    for stage,names in STAGES.items():
+    for stage,names in selected.items():
         folder=root/('apfs-'+stage)
         assert load(folder/'compact.json')['status'].startswith('PASS')
         used=set()
         for profile in ('vm','8g'):
             for name in names.split():
                 path=folder/profile/name
-                slices=sorted(path.glob('slice-*/source.json'))
+                record=load(path/'checks.json')['rows']
+                slices=[path/f"slice-{r['slice']:02d}"/'source.json' for r in record]
                 assert slices,(stage,profile,name)
                 for i,src in enumerate(slices):
                     assert src.parent.name==f'slice-{i:02d}'
-                    assert load(src.parent/'checks.json')['status']=='PASS'
+                    check=load(src.parent/'checks.json')
+                    assert check['status']=='PASS' and check['stop']==record[i]['stop']
+                    assert check['words']==record[i]['words'] and check['strict']==record[i]['strict']
                     cases.append((stage,profile,src.parent))
                     for pc,h,*_ in load(src):
                         used.add(pc)
@@ -80,8 +104,12 @@ def template(root):
 def run(args):
     primary=KC(args.kernel);second=KC(args.retained)
     assert primary.raw!=second.raw
-    words,members,stages,cases=bind(primary,second,args.root)
-    built=template(args.root)
+    descriptor=args.scope=='descriptor'
+    selected=DESCRIPTOR_STAGES if descriptor else STAGES
+    if args.output is None:
+        args.output=args.root/('apfs-nx-descriptor-binding' if descriptor else 'apfs-nx-build-binding')
+    words,members,stages,cases=bind(primary,second,args.root,selected)
+    built=None if descriptor else template(args.root)
     print(len(cases),'slices',len(words[0]),'distinct instruction addresses',flush=True)
     rows=[];profiles=Counter()
     for stage,profile,folder in cases:
@@ -95,7 +123,7 @@ def run(args):
         profiles[profile]+=1
         rows.append(dict(path=str(folder.relative_to(args.root)),steps=actual['instructions'],
             stop=hex(actual['stop']),status=actual['status'],accesses=len(actual['accesses'])))
-    status='PASS_APFS_NX_BUILD_BINDING'
+    status='PASS_APFS_NX_DESCRIPTOR_BINDING' if descriptor else 'PASS_APFS_NX_BUILD_BINDING'
     args.output.mkdir(parents=True,exist_ok=True)
     compressed(args.output/'words.json.gz',[[pc,w.hex()] for pc,w in sorted(words[0].items())])
     save(args.output/'compact.json',dict(status=status,profiles=profiles,
@@ -113,5 +141,6 @@ if __name__=='__main__':
     p.add_argument('--kernel',type=Path,default=select.KERNEL)
     p.add_argument('--retained',type=Path,default=Path('../recovered-artifacts/vm-vfs-upl/evidence/target/kernelcache.macho'))
     p.add_argument('--root',type=Path,default=LIVE)
-    p.add_argument('--output',type=Path,default=LIVE/'apfs-nx-build-binding')
+    p.add_argument('--scope',choices=('task','descriptor'),default='task')
+    p.add_argument('--output',type=Path)
     run(p.parse_args())

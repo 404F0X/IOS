@@ -2132,3 +2132,202 @@ do
 done
 python -B "$V/apfs_nx_build_binding_check.py"
 ```
+
+## 同一笔写回从内存描述符到媒体入口
+
+这里跟踪的是 21G101 映像中卷 OMAP 的物理块 65550（XID 419），作为
+事务 424 所用的软件预装缓存窗口。512 字节扇区号 524400 和 4096 字节块号
+65550 指向相同的字节偏移 **268492800**。以下每项均有 512 MiB 和 8 GiB
+两组软件配置。原始数据来自镜像，磁盘写入只走离线组件执行。
+
+### 从临时映射到描述符
+
+先前停在 K+86645EC 的请求需要读取 task 的 map。旧 VFS 实验保存了
+`kmem_init` 在 8733F08 发布全局映射后的帧，下一条为 8733F0C。
+`apfs_nx_map_range_check.py` 取指针及页移位两个字段，执行
+task_init 的 80591DC..8059200 独立赋值块，把原指令产生的 task+28
+接回暂停的描述符。该赋值块的前提是旧临时映射已经释放。
+上游的成功建 task、释放临时映射和 kmem_init 完整返回仍单列。
+
+| 现场 | 实际输入与结果 |
+| --- | --- |
+| 80E2A64 范围查询 | 有效长度 4096，页移位 14，按页覆盖 16384，页数 1 |
+| 866399C 初始化管理数据 | 48 字节头 + 8 字节页信息 + 两个 40 字节 ioPLBlock 容量，共 136 字节 |
+| A15CEF4 工厂返回 | 描述符 K+1DD1C000，MixedData K+1DE1C000，数据 K+1DD18000，已用 48 |
+| 8661F90 → 8662170 | 调用者传 0，描述符提供 Out=2。DMA 读，已用 48→56，wireCount=0 |
+| 8110F9C 记账标签 | 未绑定栈的线程首先缺 0x3FF0。保存栈独立且无 allocation_name 的软件条件下，当前帧在栈外，返回 0，IOKit 取 3 |
+
+MixedData 的类元数据来自相邻静态构造器已返回的归档。对象由有限的
+typed 库存分配，可变长度视图用编译期声明及普通堆。实际启动后处理的
+视图仍缺。映射的 pmap 采用已有 published-state 结果中的规范指针身份。
+K 表示 0xFFFFFE0000000000。
+
+### 地址分类决定是否进入 UPL 调用
+
+`arm-vm-layout/collection-adjust-checkpoint.json.gz` 内的静态判断区间为
+[K+0700C000, K+42000000)。原缓冲 K+1DBE0000 落在区间内。
+原 `wireVirtual` 把范围扩大为 16384，调用 814519C，转入
+`mmu_kvtop`，在 7FC60F8 首次读取缺失的 DAIF 时停止，物理翻译结果待取。
+这一支没有进入动态 UPL 调用。
+
+动态对照选用同一份软件布局的第一行地址 K+50000000，行首 PA
+0x3040000000，页移位 14 对应首个软件页号 0xC10000。
+`apfs_nx_dynamic_buffer_check.py` 从 8182538 的 allocbuf 入口分支，
+继承已接挂的 BQ_EMPTY 头。追加一个地址取自该行的空闲槽后，由内核分配
+4096 字节，再由 APFS 完成数据复制和回调注册，沿 bwrite、spec_strategy
+和 dkreadwrite 到 A15CD90。原始地址与动态地址两份 OMAP 内容逐字节相同。
+`apfs_nx_wire_layout_check.py` 在此继承动态分配记录，以已发布无 mapper
+的配置执行工厂和 prepare。后续释放用到的 zone 归属来自本次分配输入。
+该软件行用于构造一致的测试输入，设备页表与硬件页号仍待实测。
+
+### 同一组 UPL 参数在两种映射下的结果
+
+原调用在 8662854 进入 80FB0A4。x0 是 kernel_map，x1 是上述动态地址，
+*x2=4096，x3 指向输出 UPL 指针，x4 是外部页槽 K+1DD18030，*x5=1，
+*x6=0x1401（COPYOUT_FROM、SET_LITE、SET_IO_WIRE），x7=3。
+原 swap 案例使用 0x441 和内部页表，这里使用外部页表。
+
+- **刚发布的空映射**取归档的锁与空树根。读者数 0→1→0，线程锁计数
+  1→2→1。原查找返回未命中，vm_map_create_upl 返回 KERN_FAILURE (5)，
+  prepare 转为 kIOReturnCannotWire (0xE00002DE)。长度 56→48，
+  容量仍为 136，wireCount=0，返回 A15CFDC。
+- **普通单页驻留对照**沿用 acquisition_check.py 的无分页器对象形状，
+  在独立输入中明确给出单节点映射、一个驻留页及空闲库存。
+  映射插入和物理分配为外部前提。查找命中后对象标为 true_share，
+  引用 7→8，释放对象锁、映射读锁，80FBB78 接到长 4096 的请求。
+  这一步原地的内存类型输出已经为 0，寄存器 x6 保留请求标志 0x1401。
+- IOPL 按 16384 的覆盖范围分配外部列表 UPL，发布的 u_size 为 4096。
+  528 字节延迟工作区的首元素偏移为 16，使用后清零并回到释放队列。
+  位图 0→1，外部页号与 highest_page 均为 0xC10000，UPL 标志
+  0x300→0x10300。对象引用 8→7，仍保留一个活动引用。使用初始为零的
+  VM 锁组、释放计数和关闭的跟踪筛选器。
+- 原 prepare 追加一个 40 字节 ioPLBlock，已用 56→96，容量 136，
+  描述符标志 0x112→0x8112，wireCount 0→1。buf+0xC0 保存描述符。
+  随后 A15D198 通过媒体表槽 +0x560 调用 A158FA8，x2 仍为 268492800，
+  x3 仍是该描述符，完成回调为 A160138。
+
+本地 XNU 10063.141.1 的语义依据为
+`iokit/Kernel/IOMemoryDescriptor.cpp` 第 2255–2326、4083–4483、4665 起各段，
+`osfmk/vm/vm_resident.c` 第 9101 起的标签选择，
+`osfmk/vm/vm_pageout.c` 第 6642、9150 起两个入口。
+这里的实际字段偏移、控制流和状态来自 KC 执行，开源版本用于解释对应行为。
+
+### IOMedia 写入与零字节回调
+
+A158FEC 第一次读取 IOMedia+0xB0 时缺少打开状态。保留这个停止点，
+再从同一份保存帧分别执行两种条件下的原始存储指令。
+
+| 输入 | 写入路径 | 可观察结果 |
+| --- | --- | --- |
+| A159C0C 的初始零值 | A158FA8 → A160138 | NotOpen (0xE00002CD)，已传输 0，描述符仍持有一份准备引用 |
+| 聚合访问值 3 经过 A158420 和 A158524 | A158FA8 → 86021C8 | 到 getProvider，在 86021E0 缺注册表对象 +0x10 的 4 字节代数 |
+
+访问值 3 是外部条件。完整打开过程、匹配到的 provider 和实际设备请求仍待接入。
+上表两行的页、偏移和描述符输入相同，原 4096 字节数据在两条路径均未改动。
+
+完成回调传给描述符的是 complete(0)。在这一条写出路径，原代码调用
+upl_commit，参数为 UPL、0、4096、0、0、0。这里释放的是软件页的使用权。
+媒体报告的写出字节数仍为 0。wireCount、页 busy、对象 activity 和位图各自
+从 1 降到 0，对象引用为 7。工作上下文累计归还两次，192 字节头槽和
+16 字节位图清零归还。MixedData 已用长度 96→48，标志 0x8112→0x112。
+首次跟踪 ID 分配到 1，下一可用 ID 变为 2，返回 A160208。
+
+释放阶段沿原始析构链逐一检查 192、48、192、96 字节四个槽的归属、内容
+及释放队列。OSObject 实例记账按 176 + 40 减少 216 字节，根类计数减少 2。
+在 KC 的 IOReturn 表找到对应字符串后，IOLog 走原始格式化函数返回 A16029C。
+到 81837A4 的 buf_biodone 入口，b_error=13 (EACCES)，b_resid=4096，
+B_ERROR 已置位。使用的日志模式字节与计时开关均取冷启动初值。
+
+### 两个异步窗口与最后一次同步
+
+这条分支延续的是软件设备的未打开状态。两个待处理窗口来自前面用固件块
+预装的读缓冲。它们的出现取决于这个输入，不能据此统计真机启动时的写请求。
+
+| 量 | 第一个窗口 | 第二个窗口 |
+|---|---:|---:|
+| 容器物理块，单位 4096 字节 | 65550 | 8874 |
+| 对象号 / XID | 65550 / 419 | 41578 / 423 |
+| 512 字节扇区号 | 524400 | 70992 |
+| 设备字节偏移 | 268492800 | 36347904 |
+| 请求字节 / 回调写出字节 | 4096 / 0 | 4096 / 0 |
+| 回调的 b_error / b_resid | 13 / 4096 | 13 / 4096 |
+| 异步提交返回 | 0 | 0 |
+
+首个回调的 buf_biodone 将 v_numoutput 从 1 减到 0，取走一次性的函数和参数，
+再调用 A6F8FA8。APFS 用 524400 × 512 ÷ 4096 得到原块号 65550。
+A6F8EC4 的单项分支把有效计数从 1 改为 0，旧条目在计数之外仍有原字节。
+buf_brelse 断开数据指针并把实际获得的 4096 字节槽归还原区。释放队列
+4→5，数据清零，缓冲头回到 BQ_EMPTY 和失效哈希。此时错误和残量仍在头内。
+
+第二窗从已有设备字段取出物理块 8874，源数据逐字节匹配归档的
+`apfs-nx-ephemeral/8874.block`。同一个头重新接挂时 b_error 和 b_resid
+均被清零。分配器交换库存，在已有的五个归还槽中取走刚释放的一项。
+原 VA 被再次使用，描述符为另一个实例，跟踪 ID 为 2。这一轮从发送到回调、
+回收和排空都继承前一轮现场。两次写操作结束时，计入此前读取的一轮，
+本例元数据分配和归还计数均为 12288 字节。
+
+两个窗口清空后，原代码调用 buf_flushdirtyblks 相关等待入口 81858FC，
+再进入 VNOP_IOCTL。命令值 0x80186416 对应 DKIOCSYNCHRONIZE，
+24 字节的 offset、length、options、reserved 均为 0。A159188 使用同一个媒体，
+返回 NotOpen。A6F89C0 读到 13，A80C928 收到的也是 13。这是独立同步请求
+的错误，和上表两次异步提交的返回值处在不同调用层。
+
+### 事务冻结失败后，容器如何返回
+
+事务 424 的标志依次为 0xC、0x8、0。解锁后的原始唤醒在 8047C74 缺少
+启动时才发布的 global_waitqs。保留停点后，复用已有 64 项软件等待表模型，
+只提供实际事件哈希命中的空队列。原代码取回 KERN_NOT_WAITING (48)。
+冻结函数保留原错误 13。内核日志缓冲实际新增的一行包含
+`nx_mount_initiate_free_space_trims:929` 和设备 disk0s1，说明发出 TRIM 前
+冻结失败。此分支直接返回 A7ED9B4，随后 nx_mount 继续工作。
+
+1. 缓存中回收器 1025 和回收列表 41575 对应 8870 和 8871。查询期间各取得
+   一个引用，退出时引用字恢复。两个对象的 4096 字节都与固件块一致。
+2. 原类型声明给出 `site.nx_fx_defrag_state_t` 的 56 字节请求。缺少类型区时
+   保留原始读取；在独立软件库存上运行分配和互斥锁初始化，将结果发布到
+   NX+0x368，锁组多一个互斥锁。
+3. 14 个卷槽只有第 0 项为 1026。复查得到的 APSB 对应物理块 65537，
+   4096 字节与归档相同。两份临时 NXSB 各 4096 字节，按顺序清零归还。
+   此段 APFS 记账净变化为 56 − 8192 = −8136 字节。
+4. 组件实际写出容器 K+1D59C000，X0=0，栈指针与保存寄存器恢复。活动头仍为
+   检查点 423，事务对象仍为 424。写入成功、事务持久化、VFS 完整挂载均待取证。
+
+A708EEC 来自 `apfs_device_caller_check.py` 入口注入的 ctor.END。
+它是组件的返回哨兵。APFS 可执行段中直接调用 A7EB034 的 BL 位于
+A715C30、A71C958、A736454，接收槽分别为各自 SP+58、SP+88、SP+A0。
+组件返回使用 SP+10，不能在 A708EEC 上接一条假定的 VFS 调用链。
+
+### 对照范围与重放
+
+六个独立手写 C 模型覆盖范围计算、wireVirtual、映射命中与未命中、
+IOPL 填页、complete 和 buf_biodone。complete 的末帧对照单独排除
+跟踪 ID 分配的 8 字节 Reserved 指针，原始执行另行验证其发布和释放。
+biodone 的两档、两执行器、七节点合计 28 次对照，排除执行私栈后
+累计比较 20450724 字节，差异为 0。此数含同一对象在多个阶段的重复观察。
+
+第二份 KC 复跑使用相同 21G93 入口 RAM、CPU 配置和外部条件，
+重新从 21G101 解码。17 组共 262 段，每档 131 段，130938 条执行指令，
+100248 次有序访问。10017 个不同地址分属 XNU 8105、IOStorageFamily 872、
+APFS 1040，逐段帧、寄存器、轨迹、内存、访问和停止原因均一致。
+其中 180 段抵达目标，80 段复现缺内存输入，2 段复现缺系统寄存器输入。
+这批统计独立于上文的 142 段。代码版本一致性限定在重放过的地址和输入上。
+
+公开源码参照
+[XNU 的 buf_biodone](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_bio.c#L4172-L4320)、
+[buf_brelse](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_bio.c#L2716-L2950)、
+[dk_synchronize_t 和命令号](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/sys/disk.h#L121-L193) 和
+[等待返回值](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/mach/kern_return.h#L306)。
+APFS 事务和容器行为来自目标 KC 及上述条件输入。
+
+```sh
+V=research/vm_upl_lifetime
+for part in map_range descriptor_finish descriptor_prepare dynamic_buffer wire_layout \
+  static_lookup upl_miss upl_resident iopl iopl_return media_write iopl_complete \
+  descriptor_release biodone second_window freeze_return mount_return \
+  map_range_reference wire_reference upl_map_reference iopl_reference \
+  complete_reference biodone_reference
+do
+  python -B "$V/apfs_nx_${part}_check.py" || exit 1
+done
+python -B "$V/apfs_nx_build_binding_check.py" --scope descriptor
+```

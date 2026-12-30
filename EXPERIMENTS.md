@@ -2569,3 +2569,17 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 - PASS_APFS_NX_PMAP_UNWIND / PAGE_GRAB。修正库存后原释放路径归还 1 个 ASID、清空并退回 pmap、账本引用 2→1。可抢占且开中断时，旧单页队列 qstate 3→4、空闲数 1→0。现在把已构造的真实 counter_alloc 产物作为 pmap 分段的上游，预期失败分支继续正常释放 8 字节计数器、2072 字节账本，返回 task_init 时为 6。
 - PASS_APFS_NX_TASK_FAILURE。计数器处于活跃分配状态时，pmap 从永久页再申请 32 字节统计区。失败后计数器、账本均回收并返回 6，模板引用降到 1。用保留的 21G101 KC 直接执行账本模板，已得到 62 项。继续按两种配置回放从 bwrite 到 task 和 mapper 的实际 21G93 分段输入，仅当指令字、执行顺序、寄存器、内存、访问及停止原因均相同时确认跨构建可复现。
 - PASS_APFS_NX_BUILD_BINDING。21G101 直接重放 16 段、两组各 71 片，4976 个不同地址、34984 条原指令及 20010 次访问一致。独立模板与空队列唤醒双构建也一致。按 21G93 本地归档缺键投影，原锁与空队列唤醒已跑回 866E92C。实际启动策略待接，描述符等 task+28。
+- 旧 VFS 归档 own-vfs-kmem-init-real-kernel-map-publication.json.gz 停在 8733F0C，保留全局 kernel_map、map+34=14。按 task_init 最后赋值块独立投影到已分配 task 的 +28，再接回原描述符，预期 4 KiB 区间算作 1 个 16 KiB 页，并进入保留数据分配。实际初始化返回、临时映射释放前置仍分开。
+- PASS_APFS_NX_MAP_RANGE / MAP_RANGE_REFERENCE / DESCRIPTOR_FINISH。两组都算出 48+8+2×40=136，分配完成后实占 48，工厂原路返回 A15CEF4。接入原 prepare 和 wireVirtual，预期方向 2 的单页写回按布局区分静态翻译和动态 UPL 请求。若 vm_tag_bt 或映射缺运行态先保留缺口，禁止用调用结果补齐。
+- PASS_APFS_NX_DESCRIPTOR_CLASSIFY。原线程缺 kernel_stack，独立保存栈且当前帧在栈外时 vm_tag_bt 返回 0，IOKit 选择 tag 3。既有 arm-vm-layout 把原 VA 放在静态区，预期走物理查询；另以同一归档第一行 VA 作为软件缓冲，从 dkreadwrite 的 buf_dataptr 之前重新执行，预期进入动态 UPL 请求。
+- PASS_APFS_NX_WIRE_LAYOUT。原缓冲到 814519C，动态对照从 A15CD90 经工厂和 prepare 到 80FB0A4，4096 字节、1 个外部页槽、0x1401。先投影已发布空映射的锁和树根，应出现 KERN_FAILURE、kIOReturnCannotWire 及长度回滚；再用明确单页驻留输入对照成功路径。
+- PASS_APFS_NX_UPL_MISS。空树的读者数 0→1→0，线程计数 1→2→1，原 UPL 返回 5，prepare 返回 0xe00002de，MixedData 使用长度 56→48。沿用 acquisition_check.py 的单页驻留对象类型，以本次 0x1401 外部页表和 4096 字节请求为判据，验证 map 原查找和锁、对象引用、原 IOPL 参数；不借用旧 0x441 请求的结果。
+- PASS_APFS_NX_UPL_RESIDENT / IOPL。单页驻留映射把对象引用 7→8，进入外部列表分支，实际分配 528 字节工作区、UPL 和位图，原始长度 4096。继续核对页号、所有权、工作区回收、描述符 prepare 及磁盘调用方是否把同一描述符和偏移交到媒体写入入口。
+- PASS_APFS_NX_IOPL_RETURN / WIRE_REFERENCE / UPL_MAP_REFERENCE。已用同一软件 row 的 VA 和首 PPN 0xc10000 替换原 fixture 编号。两组 528 字节工作区清零归还，UPL 页号、位图、活动计数、只读准备、96 字节 MixedData 和 A158FA8 写入入参对齐。继续保存未提供 IOMedia+0xB0 的原始停止，分别执行首次初始化零值及显式打开模式，前者应回调 NotOpen，后者应向 provider 查询。
+- PASS_APFS_NX_MEDIA_WRITE。IOMedia 初始零值经回调送回 NotOpen、0 字节并调用 complete。已打开投影经 getProvider 到 86021E0，缺 registry+10 代数。沿零字节完成回调核对 commit、撤销 busy、位图和 header 归还、首次 descriptorID 分配，目标原 LR A160208。
+- PASS_APFS_NX_IOPL_COMPLETE。NotOpen 携带 0 字节，调用 complete(0) 后走 upl_commit，页 busy 与对象 activity 1→0，头、位图和两个工作上下文均回收到各自库存。下一步检查描述符、MixedData、Reserved 和数据区是否实际归还，并保留 IOLog 调用及其后 errno 转换条件。
+- PASS_APFS_NX_DESCRIPTOR_RELEASE。IOLog 返回后 EACCES、残量 4096，到 buf_biodone。继续实跑发现原对照按字节平移后没有 zone 归属。改从 BQ_EMPTY 接挂后的 allocbuf 入口投放归档 VA 对应的空闲槽，重走 KC 分配、复制、specfs 和描述符到回收，要求回调删去 65550 且原槽经分配器归还。
+- PASS_APFS_NX_DYNAMIC_BUFFER / WIRE_REFERENCE / UPL_MAP_REFERENCE / IOPL_REFERENCE。两个档位均从 allocbuf 拿到软件行首地址，复制出的 4096 字节与静态分支一致，前述冷、热结果保持。第二个窗口若能直接复用回收数据和缓冲头，第二次分配应取首轮归还槽、清除旧 errno，提交物理块 8874 后进入 DKIOCSYNCHRONIZE。对照 8874.block 全部字节，单独核对事务层的最终同步返回码。
+- PASS_APFS_NX_BIODONE / SECOND_WINDOW / COMPLETE_REFERENCE。两组内存配置的第二窗直接复用 655 号区归还的 4096 字节及 BQ_EMPTY 头，ID 2，累计分配和归还各 12288。异步返回 0，DKIOCSYNCHRONIZE 返回 13。下一步从事务 424 的 0xC 标志追到冻结失败的清理及挂载后继，用原等待表缺值和无人等待的独立条件分开记录。
+- PASS_APFS_NX_FREEZE_RETURN。同步返回 13，事务 424 标志 12→8→0，首次缺 global_waitqs。显式空表配置返回 KERN_NOT_WAITING (48)，APFS 记录 nx_mount_initiate_free_space_trims:929，返回 A7ED9B4。继续验证缓存回收器和列表、56 字节整理状态、卷 1026 复查、两个临时头归还及 nx_mount 返回槽；保留原先组件测试的 LR 边界。
+- PASS_APFS_NX_MOUNT_RETURN / BIODONE_REFERENCE / DESCRIPTOR_BINDING。8870、8871、65537 三页与归档全等。nx_mount 在两档下都写出 K+1D59C000，返回 0 至测试哨兵，APFS 记账 −8136。两版同输入 262 段、10017 个指令地址、130938 条执行指令和 100248 次有序访问匹配。独立 C 回调模型 28 个检查点共比较 20450724 字节。
