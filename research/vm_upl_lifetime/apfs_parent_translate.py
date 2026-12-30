@@ -22,6 +22,7 @@ def width(s):return 32 if s.startswith('w') else 64
 
 def val(s):
     if s.startswith('#'):return imm(int(s[1:],0))
+    if s=='xzr':return imm(0)  # ~XZR is an unsigned 64-bit all-ones value.
     v=reg(s)
     return f'(uint32_t)({v})' if s.startswith('w') else v
 
@@ -174,6 +175,8 @@ def translate(pc,word,op,args):
         body+=put(a[0],f'__builtin_bswap{width(a[0])}({val(a[1])})')
     elif op=='umulh':
         body+=put(a[0],f'(U)(((__uint128_t){val(a[1])}*{val(a[2])})>>64)')
+    elif op=='smulh':
+        body+=put(a[0],f'(U)(((__int128)(int64_t){val(a[1])}*(int64_t){val(a[2])})>>64)')
     elif op=='rbit':
         body+=f'U input={val(a[1])},result=0;for(unsigned i=0;i<{width(a[0])};i++){{result=(result<<1)|(input&1);input>>=1;}}'
         body+=put(a[0],'result')
