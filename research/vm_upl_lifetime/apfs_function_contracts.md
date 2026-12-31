@@ -25,7 +25,7 @@
 flowchart TD
     P["APFS 路径处理片段<br/>设备名拆为容器路径和卷槽"] --> O["vnode_open<br/>分配 nameidata 和属性对象，模式 0x13"]
     O --> V{"内部 vn_open<br/>路径解析与驱动打开是否成功？"}
-    V -. "软件条件：现有块设备 vnode，返回 0" .-> G["vnode_get<br/>取得一份 I/O 引用"]
+    V -. "软件条件：现有块设备 vnode，返回 0" .-> G["vnode_getwithref<br/>取得一份 I/O 引用"]
     V -. "解析、授权、d_open 的实际过程待接" .-> VG["缺口：完整打开来源"]
     G --> R["vnode_ref_ext<br/>取得使用引用和写引用"]
     R -. "独立 helper 的内存结果回接打开返回段" .-> OR["vnode_open 返回段<br/>输出 vnode，归还临时对象"]
@@ -51,7 +51,7 @@ flowchart TD
 
 ### C03 · `vn_open` · 本次明确保留的内部打开边界
 
-**职责与前提。** 在公开接口关系中承接名称解析及打开流程，成功时在 `nameidata` 中留下 vnode。目标到达内部入口 `81CB5AC` 后，软件条件提供既有块设备 vnode 和成功结果。辅助调用另行执行 `vnode_get`、`vnode_ref_ext`，再接回 `81A96EC`。
+**职责与前提。** 在公开接口关系中承接名称解析及打开流程，成功时在 `nameidata` 中留下 vnode。目标到达内部入口 `81CB5AC` 后，软件条件提供既有块设备 vnode 和成功结果。辅助调用另行执行 `vnode_getwithref`、`vnode_ref_ext`，再接回 `81A96EC`。
 
 **输出、失败与保护。** 本次交接输出是 `ni_vp` 和返回 0。完整解析、授权判定和设备 `d_open` 的失败传播仍未证，不能由包装层成功返回推得。公开流程的安全检查属于该内部打开链。本条只把它作为待接来源。[交接实现与来源标注](apfs_nx_volume_lookup_check.py#L36)、[XNU 调用点](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L7731)。
 
@@ -59,13 +59,15 @@ flowchart TD
 
 **职责与前提。** XNU 中在打开完成阶段持有 I/O 引用时调用 `vnode_ref_ext(vp, fmode, 0)`，随后发出打开通知。前提由内部打开链提供。本次执行使用独立 `vnode_ref_ext` helper 重现所需的引用结果。
 
-**输出、失败与保护。** `vnode_ref_ext` 失败时原样返回错误，成功后返回 0。源码中的 MAC／kauth 打开通知不能替代此前的打开授权。本函数的整段目标执行和通知回调尚未连接。见[XNU `vn_open_auth_finish`](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_vnops.c#L185)、[修正打开模型的记录](apfs_vnode_prepare.md?plain=1#L2501)。
+**输出、失败与保护。** `vnode_ref_ext` 失败时原样返回错误，成功后返回 0。源码中的 MAC／kauth 打开通知不能替代此前的打开授权。本函数的整段目标执行和通知回调尚未连接。见[XNU `vn_open_auth_finish`](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_vnops.c#L185)、[修正打开模型的记录](apfs_vnode_prepare.md?plain=1#L2502)。
 
-### C05 · `vnode_get`（`81A50D4`） · 取得 I/O 生存期引用
+### C05 · `vnode_getwithref`（`81A50D4`） · 取得 I/O 生存期引用
 
-**职责与前提。** 调用方须已有一个有效 vnode 身份。本次身份由软件路径解析结果提供。关闭前则由仍保留的设备表提供。目标 helper 在 vnode 锁保护下取得 I/O 引用，第一次把三个计数中的 I/O 从 0 增到 1，关闭前再次从 0 增到 1。
+**职责与前提。** 打开时，既有块设备 vnode 由软件路径解析结果提供。关闭前由仍保留的设备表提供。目标在 vnode 锁保护下以 `vid=0, vflags=0` 调用 `vnode_getiocount`，更新 `v_references` 并取得一份 I/O 引用。[XNU 入口](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6333-L6336)、[计数更新](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6730-L6738)。
 
-**输出、失败与保护。** 已执行分支返回 0。XNU 的 `vnode_get_locked` 拒绝 I/O 为零且已终止／死亡的节点，计数溢出触发诊断。这些分支未在本次样本执行。锁和引用保证此处的对象生存期，vnode 身份的真实路径来源仍待接。[helper 执行](apfs_nx_volume_lookup_check.py#L36)、[关闭前重新获取](apfs_nx_volume_recirculate_check.py#L105)、[XNU 实现](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6278)。
+**输出。** 打开与关闭前的调用均返回 0，I/O 引用各从 0 增到 1。打开样本的 `v_references` 从 0 增到 1。[打开时获取](apfs_nx_volume_lookup_check.py#L36)、[关闭前重新获取](apfs_vnode_prepare.md?plain=1#L2499)。
+
+入口名称由 `vm_swap_put` 的调用点交叉定位。目标 `80B7704` 调用 `81A50D4`。公开 XNU 10063.141.1 在对应位置调用 `vnode_getwithref(swf->swp_vp)`，成功后调用 `vm_swapfile_io`。21G93 内核成员的 `LC_SYMTAB` 符号条目数为 0。[目标调用点](README.md?plain=1#L309)、[公开 XNU 调用点](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/vm/vm_compressor_backing_store.c#L1832-L1836)。
 
 ### C06 · `vnode_ref_ext`（`81A4C3C`） · 保留使用和写引用
 
@@ -75,7 +77,7 @@ flowchart TD
 
 ### C07 · `vnode_put`（`81A1B24`） · 交还一份 I/O 引用
 
-**职责与前提。** 登记路径在置位设备标记后归还暂用的 I/O 引用。`vnode_close` 最后也交还关闭入口持有的 I/O 引用。两处前提分别由 `vnode_get` 和设备表保留关系提供。
+**职责与前提。** 登记路径在置位设备标记后归还暂用的 I/O 引用。`vnode_close` 最后也交还关闭入口持有的 I/O 引用。两份引用均由 `vnode_getwithref` 取得，关闭前的 vnode 来自设备表。
 
 **输出、失败与保护。** 登记时返回 0，计数为 `1/0/1`。调用方关闭对照最后为 `0/0/0`。XNU 在 vnode 锁和临时 hold 下处理引用下降及后续 inactive／队列状态。是否进入这些动作由节点状态决定。它不承担模式中的写引用释放，该工作由 `vnode_rele_ext` 完成。[登记返回](apfs_nx_volume_lookup_check.py#L121)、[关闭计数断言](apfs_nx_volume_close_check.py#L185)、[XNU 实现](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6436)。
 
@@ -151,14 +153,14 @@ flowchart TD
     Q -->|"无空组"| Z["80887C4 严格停点<br/>缺 zc_magazine_zone"]
     Q -->|"另一分支提供一组空 magazine"| RC["XNU 回收队列<br/>交出满组，接纳待释放页"]
     RC --> RET["回到 A71BDEC<br/>容器、对象缓存等已归还"]
-    RET --> VM["vnode_clearmountedon<br/>再 vnode_get 后进入关闭"]
+    RET --> VM["vnode_clearmountedon<br/>再 vnode_getwithref 后进入关闭"]
 ```
 
 ### C14 · `is_system_shutting_down` · 容器最终释放前的运行态条件
 
 **职责与前提。** 已登记设备的最后引用退出后，表项状态从 `0x06000001` 变为 `0x46000000`。调用方检查系统关机状态再走容器清理。目标先后缺 I/O 状态和 BSD 状态，各停点独立保留，再提供普通运行时的 `0,0`。
 
-**输出、失败与保护。** 此条件允许走到 `nx_unmount`，当时设备仍有 `SI_MOUNTEDON`。它依赖系统运行态发布，非零输入的清理选择未证。[状态读取与到达清理入口](apfs_nx_volume_registered_check.py#L82)、[公开来源说明](apfs_vnode_prepare.md?plain=1#L2437)。
+**输出、失败与保护。** 此条件允许走到 `nx_unmount`，当时设备仍有 `SI_MOUNTEDON`。它依赖系统运行态发布，非零输入的清理选择未证。[状态读取与到达清理入口](apfs_nx_volume_registered_check.py#L82)、[公开来源说明](apfs_vnode_prepare.md?plain=1#L2438)。
 
 ### C15 · `nx_unmount`（`A7EDB24`） · 拆除容器持有的事务和设备资源
 
@@ -166,7 +168,7 @@ flowchart TD
 
 **输出与失败。** 目标清零整理状态、解除 reaper 引用但留下缓存引用。设置事务关闭标志，`A80F014` 返回 0。随后归还节点、缓冲区、事务管理器、树以及两个 16 KiB 设备缓冲区、设备名和句柄。到设备释放时 APFS 累计减少 72,160 字节。它以尾调用进入 `A7F1064`，此时尚未完成缓存归还，也尚未关闭设备 vnode。
 
-**保护与边界。** 已核对清零、逐个槽地址、锁计数、类型分派和引用下降。I/O 记账另有口径，不能与 APFS 减少量相加。其他事务关闭错误路径与真实运行态分配器库存未证。[清理入口和类型核对](apfs_nx_volume_detach_check.py#L1)、[逐阶段资源表](apfs_vnode_prepare.md?plain=1#L2449)。
+**保护与边界。** 已核对清零、逐个槽地址、锁计数、类型分派和引用下降。I/O 记账另有口径，不能与 APFS 减少量相加。其他事务关闭错误路径与真实运行态分配器库存未证。[清理入口和类型核对](apfs_nx_volume_detach_check.py#L1)、[逐阶段资源表](apfs_vnode_prepare.md?plain=1#L2450)。
 
 ### C16 · `A7F1064` · 容器缓存与对象的最终回收
 
@@ -174,13 +176,13 @@ flowchart TD
 
 **输出、失败与保护。** 三个全局计数最终均为零。SIMD 双路减法的两份 64 位结果和原子 `LDCLR` 均已在现有结果中对齐。无空组分支在 `80887C4` 首读 `zc_magazine_zone` 时停止。该运行态字段的来源是公开 XNU `zone_init`。另一个显式空 magazine 分支由 XNU 队列交出满组、接收新组，继续释放空闲区间缓存、spaceman、容器、辅助数组及对象缓存，回到 `A71BDEC`。
 
-**库存边界。** 空组是软件条件：保留原八个地址的顺序，并为旧组另留 16 字节头。该分支没有覆盖默认分支的缺读记录。真实启动的 zone 来源和并发回收未证。函数名称未确认。见[预算与停点](apfs_vnode_prepare.md?plain=1#L2470)、[空组供给与队列断言](apfs_nx_volume_recirculate_check.py#L31)、[XNU 回收逻辑](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/zalloc.c#L5844)、[zone 初始化来源](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/zalloc.c#L10465)。
+**库存边界。** 空组是软件条件：保留原八个地址的顺序，并为旧组另留 16 字节头。该分支没有覆盖默认分支的缺读记录。真实启动的 zone 来源和并发回收未证。函数名称未确认。见[预算与停点](apfs_vnode_prepare.md?plain=1#L2471)、[空组供给与队列断言](apfs_nx_volume_recirculate_check.py#L31)、[XNU 回收逻辑](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/zalloc.c#L5844)、[zone 初始化来源](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/osfmk/kern/zalloc.c#L10465)。
 
 ### C17 · `vnode_clearmountedon` · 解除设备占用标记
 
-**职责与前提。** 容器／缓存回收成功返回后，调用方仍从设备表取得 vnode，在 vnode 锁内清除 `SI_MOUNTEDON`，然后重新 `vnode_get`，以模式 3 调用 `vnode_close`。
+**职责与前提。** 容器／缓存回收成功返回后，调用方仍从设备表取得 vnode，在 vnode 锁内清除 `SI_MOUNTEDON`，然后经 `vnode_getwithref` 重新取得 I/O 引用，以模式 3 调用 `vnode_close`。
 
-**输出、失败与保护。** 它为 void。目标关闭入口的标记已清除，三种引用为 `1/1/1`。锁保护的是标记修改，引用配对由相邻调用承担。真实媒体仍缺打开客户端。[已执行顺序](apfs_vnode_prepare.md?plain=1#L2497)、[关闭入口前提](apfs_nx_volume_close_check.py#L124)、[XNU 实现](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/kpi_vfs.c#L2264)。
+**输出、失败与保护。** 它为 void。目标关闭入口的标记已清除，三种引用为 `1/1/1`。锁保护的是标记修改，引用配对由相邻调用承担。真实媒体仍缺打开客户端。[已执行顺序](apfs_vnode_prepare.md?plain=1#L2498)、[关闭入口前提](apfs_nx_volume_close_check.py#L124)、[XNU 实现](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/kpi_vfs.c#L2264)。
 
 ## 四、最后关闭设备 · 保留驱动停点，再看调用方
 
@@ -215,7 +217,7 @@ flowchart TD
 
 **职责与前提。** 由 `vn_close` 传入带 `FWRITE` 的关闭模式，前提是 `vnode_ref_ext` 已建立匹配引用。目标在 `VNOP_CLOSE` 前由 `1/1/1` 变为 `0/1/0`。
 
-**输出、失败与保护。** 源码包装层为 void，内部对使用、写和事件引用的负值／失衡作诊断，并按 I/O／使用计数决定 inactive 状态。本样本因还持 I/O 引用，设备保持可用于关闭调用。打开配对缺写引用时的诊断已在现有记录中发现并修正。其他状态组合未证。[已确认配对](apfs_vnode_prepare.md?plain=1#L2501)、[XNU 内部实现](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L2662)。
+**输出、失败与保护。** 源码包装层为 void，内部对使用、写和事件引用的负值／失衡作诊断，并按 I/O／使用计数决定 inactive 状态。本样本因还持 I/O 引用，设备保持可用于关闭调用。打开配对缺写引用时的诊断已在现有记录中发现并修正。其他状态组合未证。[已确认配对](apfs_vnode_prepare.md?plain=1#L2502)、[XNU 内部实现](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L2662)。
 
 ### C21 · `spec_close`（`81E0744`） · 最后关闭的 specfs 状态与间接驱动调用
 
@@ -245,6 +247,30 @@ flowchart TD
 
 **独立调用方边界。** 在驱动入口副本的返回 ABI 给定 `d_close=0`／6，接回 `81E096C` 继续。原 `target.json.gz`／`C.json.gz` 仍保存驱动停点。两份 `ok-return-*`／`error-return-*` 只证明调用方在这些输入下的行为。[锁初始化及真实停点](apfs_nx_volume_close_check.py#L92)、[驱动实参与现场保存](apfs_nx_volume_close_check.py#L162)、[对照副本建立](apfs_nx_volume_close_check.py#L177)。
 
+### C25 · `container_unload` · 关闭后的设备登记清理
+
+**职责与名称依据。** 这一段从容器清理返回点 `A71BDEC` 接手，关闭块设备、撤下设备表首项并归还槽位。名称来自关闭后的原始诊断文字。此处覆盖的是一个函数的后半段，未恢复的内部路径保持未知。
+
+**输入与交接。** [打开模型](apfs_nx_vnode_open_reference_check.py#L198)生成 256 字节 vnode 和 32 字节 specinfo。先前的路径解析结果和 `vn_open` 成功由实验提供。独立 `d_open` 成功尾段产生的打开次数占其中 4 字节。中间的卷与容器清理仍使用保存的独立现场。[连接程序](apfs_nx_mount_error_reference_check.py#L151)核对对象身份与共享字节，把打开模型生成的两个对象传给清理调用方。
+
+```mermaid
+flowchart TD
+    A["打开后暂时归还 I/O 引用<br/>使用 1，I/O 0，写 1"] --> B["保留同一 vnode 和 specinfo"]
+    C["独立的容器清理现场<br/>设备表、线程和外层栈"] -.-> D["清除挂载占用标志<br/>再次取得 I/O 引用"]
+    B --> D
+    D --> E["v_references 从 1 变为 2<br/>使用、I/O、写引用均为 1"]
+    E --> F["vn_close 归还使用和写引用<br/>spec_close 调用驱动"]
+    F --> G["保留驱动等待现场<br/>设备锁仍持有，I/O 引用仍为 1"]
+    F -.-> H["调用方独立对照<br/>给定关闭结果 0 或 6"]
+    H --> I["解除设备锁并归还 I/O 引用<br/>vnode_close 返回 0 或 6"]
+    I --> J["计数减一，摘下表头<br/>归还 96 字节并释放表锁"]
+    J --> K["恢复调用方栈，返回先前错误 1"]
+```
+
+**顺序与返回值。** [关闭前的重新取引用](apfs_nx_mount_error_reference.c#L76)使用登记时的同一个 `vnode_getwithref` 实现。[XNU 关闭模型](apfs_nx_spec_close_reference.c#L218)在没有驱动返回值时停在驱动调用边界。更深的 IOMedia 停点来自原指令记录。只有两组独立的调用方对照进入下一步。两组都先在计数锁内减一，再在设备表锁内解除首项。XNU 清零整个槽，更新释放统计和 CPU 缓存，再由 APFS 减记 96 字节并释放表锁。外层将原先保存在 `x27` 的错误交回，随后恢复上层寄存器。[移除和释放](apfs_nx_mount_error_reference.c#L100)与[栈恢复和错误返回](apfs_nx_mount_error_reference.c#L176)分别实现。
+
+**保留的差异。** 设备表头已空，设备计数仍为 1。释放时 APFS 统计字从 432 变为 336，已保存的分配区间中未见对应加 96。模型按原来次序更新三个值。现有记录没有给出计数覆盖的全部对象或完整分配史，无法判定这是原实现缺陷还是统计范围差异。
+
 ## 已知返回、对象边界与后续缺口
 
 | 函数／调用层 | 已观察结果 | 所需前提或独立性 |
@@ -259,8 +285,8 @@ flowchart TD
 | `vnode_close` 调用方对照 | 外给 0／6，分别返回 0／6 | 两份独立副本，驱动停点保留 |
 | `apfs_vfsop_mount` 外层 | 两份对照均返回 1，恢复原栈和保存寄存器 | 原先资格错误保留，设备表项解除链接并归还 |
 
-最后的表项释放归还 96 字节槽，设备计数 2→1、表头归零，APFS 统计字 432→336。分配阶段本样本未观察到同一统计字增加 96，因此槽归还与统计字变化各自记录，336 不作为剩余活跃对象大小。[现有记账说明](apfs_vnode_prepare.md?plain=1#L2534)。
+[原始计数与记账记录](apfs_vnode_prepare.md?plain=1#L2546-L2549)保留了表头、计数和实际归还的槽位。
 
-目前可直接继续的缺口有三处：完整 `vn_open`／驱动打开与实际 BSD 客户端发布。真实 IOMedia／原生设备表来源和资格成功路径。启动分配器库存与默认回收分支所需的 `zc_magazine_zone`。成功写入、事务持久化与最终安装挂载点也仍待取证。
+优先补齐 `vn_open`、驱动打开及 BSD 客户端发布。其次需确认真实 IOMedia、原生设备表来源和资格成功路径，并找回启动分配器库存与默认回收分支所需的 `zc_magazine_zone`。成功写入、事务持久化与最终安装挂载点也仍待取证。
 
-本文的 24 份契约中，22 份使用已有函数名称，2 份保留目标地址。`vn_open` 与 `vn_open_auth_finish` 解释源码／软件交接边界，`spec_open` 仅覆盖成功尾部。已有跨构建比较包含独立片段、软件条件和调用方对照，其汇总口径见[原记录](apfs_vnode_prepare.md?plain=1#L2549)。本文只整理已有事实，没有新增执行或重新运行固件、仿真及检查。
+本文的 25 份契约中，23 份使用函数名称或原始诊断中的名称，2 份保留目标地址。`vn_open` 与 `vn_open_auth_finish` 解释源码／软件交接边界，`spec_open` 仅覆盖成功尾部。已有跨构建比较包含独立片段、软件条件和调用方对照，其汇总口径见[原记录](apfs_vnode_prepare.md?plain=1#L2551-L2555)。本轮对照使用留存的原指令和逐指令 C 记录。独立手写 C 的新结果见[实验说明](apfs_vnode_prepare.md#从打开到关闭的内核对象交接)。

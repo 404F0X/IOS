@@ -2418,7 +2418,7 @@ python -B "$V/apfs_nx_build_binding_check.py" --scope volume
 | --- | --- | --- |
 | 槽 0 是否来自栈初值 | `/dev/disk0s1s1` 被拆为 `/dev/disk0s1` 和 0。多位数对照 `snapshot@/dev/disk0s1s12` 得到同一容器路径和 11。两次均捕获 `A7837E8` 对槽号的四字节写入 | `apfs_nx_volume_path_check.py` |
 | 设备表怎样产生 | 空设备表经 `A71C278` 查找未命中，分配 96 字节表项，写入路径，首字指向原表头，偏移 0x18 为 0x40000000。就绪发布段把初始计数写为 1，本次获取后增至 2 | `apfs_nx_volume_register_check.py` |
-| vnode 从哪里来 | `vnode_open` 传入打开模式 0x13，408 字节 nameidata 和 456 字节属性对象分别占 416、464 字节槽。到达内部打开调用后，软件条件指定现有块设备 vnode。引用数从零开始，`vnode_get` 取得 I/O 引用，`vnode_ref_ext` 按栈中 0x13 各加一份使用和写引用，返回段写回 vnode 并归还两个临时对象 | `apfs_nx_volume_lookup_check.py` |
+| vnode 从哪里来 | `vnode_open` 传入打开模式 0x13，408 字节 nameidata 和 456 字节属性对象分别占 416、464 字节槽。到达内部打开调用后，软件条件指定现有块设备 vnode。引用数从零开始，`vnode_getwithref` 取得 I/O 引用，`vnode_ref_ext` 按栈中 0x13 各加一份使用和写引用，返回段写回 vnode 并归还两个临时对象 | `apfs_nx_volume_lookup_check.py` |
 | 容器如何交给回调 | 媒体匹配返回空后，`A71C958` 真正调用 `nx_mount`。在该函数边界使用已保存的同档、同执行侧返回值和容器指针，回接 `A71C95C`。回调 `A7831C0` 核对槽号、NXSB 数量、非空 OID 等，返回 0 | 同上 |
 | 表项何时可用 | `vnode_setmountedon` 写入设备标记，`vnode_put` 使 I/O 引用回到 0。随后 `A71CFBC` 写入容器和 vnode，状态字为 0x06000001。两层原函数退栈至 `A780864`，继续执行后 `apfs_mount` 的 X0–X3、X24–X26、SP、LR 与先前样本相同 | 同上 |
 
@@ -2428,9 +2428,10 @@ python -B "$V/apfs_nx_build_binding_check.py" --scope volume
 `SI_MOUNTEDON` 是设备 vnode 的标记，最终是否安装挂载点还要看后续资格检查和清理。
 
 XNU 对照点为 [vnode_open](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L7698-L7745)、
-[vnode_get](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6278)、
+[vnode_getwithref](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6333-L6336)、
 [vnode_put](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6436)
 和 [vnode_setmountedon](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/kpi_vfs.c#L2256-L2271)。
+`81A50D4` 的入口名由 `vm_swap_put` 的目标调用点与公开 XNU 对应调用交叉定位。[调用点依据](apfs_function_contracts.md?plain=1#L64)。
 `--scope lookup` 在两档内存配置各回放 35 段，共 3,609 个不同指令地址、21,452 条执行指令及
 10,520 次有序访问。21G93 与 21G101 同输入一致。
 
@@ -2495,7 +2496,7 @@ XNU 对照为 [IOPMrootDomain.cpp](https://github.com/apple-oss-distributions/xn
 
 `--scope recirculate` 对齐 26 段、1,433 个不同指令地址、18,439 条指令、79,869 次有序访存。
 原指令释放空闲区间缓存、spaceman、容器、2048 字节辅助数组及对象缓存，经 `A71BDEC` 回到 APFS 调用方。
-软件计数此时为 432。随后 `vnode_clearmountedon` 清除挂载标记，`vnode_get` 重新取得 I/O 引用，
+软件计数此时为 432。随后 `vnode_clearmountedon` 清除挂载标记，`A71BE3C` 调用 `vnode_getwithref` 重新取得 I/O 引用，
 `A71BE58` 调用 `vnode_close`，模式为 3。
 
 ### 为什么在关闭阶段发现打开模型少了一份引用
@@ -2508,7 +2509,7 @@ XNU 对照为 [IOPMrootDomain.cpp](https://github.com/apple-oss-distributions/xn
 | 位置 | 三个计数 | 发生的操作 |
 |---|---|---|
 | 路径解析给出的块设备 vnode | 0 / 0 / 0 | 模型输入给出 vnode 身份 |
-| `81A50D4` 返回 | 0 / 1 / 0 | 取得 I/O 引用 |
+| `vnode_getwithref`（`81A50D4`）返回 | 0 / 1 / 0 | 取得 I/O 引用，`v_references` 从 0 增到 1 |
 | `81A4C3C` 返回 | 1 / 1 / 1 | 使用栈中 0x13 作为打开模式 |
 | 登记时的 `vnode_put` 返回 | 1 / 0 / 1 | 归还临时引用 |
 | 关闭入口 `81A9740` | 1 / 1 / 1 | 重新取得 I/O 引用 |
@@ -2570,4 +2571,31 @@ for part in lookup registered detach drain recirculate close
 do
     python -B "$d/apfs_nx_build_binding_check.py" --scope "$part"
 done
+```
+
+## 从打开到关闭的内核对象交接
+
+目标是保留原固件实际产生的状态和次序。模型控制器的“未覆盖”与固件的错误返回分别处理。关闭尚未返回时，控制器不向上层提交任何结果。下表区分 XNU、私有文件系统和 I/O 驱动各自承担的工作。
+
+| 交接 | 独立 C 的输入与动作 | 停点或输出 |
+|---|---|---|
+| [XNU 打开引用](apfs_nx_vnode_open_reference.c#L111) | 保存的块设备 vnode、模式、路径解析和打开返回条件。执行 `vnode_getwithref`、`vnode_ref_ext`、发布、`vnode_setmountedon` 和 `vnode_put` | 使用、I/O、写引用依次为 0/0/0 → 0/1/0 → 1/1/1 → 1/0/1。独立的成功 `d_open` 尾段贡献 4 字节打开计数 |
+| [APFS 取回同一设备](apfs_nx_mount_error_reference_check.py#L151) | 中间卷与容器清理仍由保存的现场提供。把上一步生成的 256 字节 vnode 和 32 字节 specinfo 交给关闭前的调用方，清占用标志，再取 I/O 引用 | `v_references` 由 1 变为 2，三种引用均为 1，打开次数为 1。按实录比较 40 次非栈访问和 `vnode_close` 的实参 |
+| [XNU 关闭和分派](apfs_nx_spec_close_reference.c#L175) | 沿用同一份内存。先释放使用及写引用，检查设备计数和空队列，随后分派至已登记的块设备驱动 | 不提供驱动结果时保留待返回状态。原指令实录继续到缺少 BSD 客户端处，此时设备锁仍由当前操作持有，I/O 引用为 1 |
+| [关闭调用方与 VFS 返回](apfs_nx_mount_error_reference.c#L100) | 分别给出驱动返回 0、6。归还设备锁和 I/O 引用。保留关闭结果并执行调用方的原清理次序 | 两组均在设备表锁内摘下表项、清零并归还 96 字节、更新统计、解锁。外层取回早先的挂载错误 1。设备表头为空，计数为 1 |
+| [未打开媒体的完成回调](apfs_nx_media_result_reference.c#L115) | 独立的写入样本。原初始化产生访问值 0，完成回调传输 0 字节。取 `b_bufsize` 写残量，读取指定构建的内核错误转换表，按次序写错误号、错误标志 | `b_resid=4096`、`b_error=13`、`B_ERROR`。调用 `complete(0)` 时方向参数仍为 0 |
+| [交给缓冲完成逻辑](apfs_nx_media_result_reference_check.py#L140) | 用写入错误字段前的日志返回现场提供其他状态。交给下游的 336 字节缓冲头来自上一步 C，4096 字节内容来自请求 | `buf_biodone` 消费错误，异步提交返回 0。块 65550 移出在途队列，进入块 8874 的分发入口 |
+
+每种内存配置分别对照原指令记录和逐指令 C 记录。独立打开模型共比较 572 次有序访问。打开与关闭交接、外层清理及空设备表对照共比较 940 次选定访问。日志内部、嵌套分配器的私有栈帧和未声明寄存器不在这项比较内。两次媒体测试分别从 21G93 和 21G101 内核读取错误转换函数，使用相同的保存现场。每次测试的四组输入在七个下游节点逐项比较已声明持久内存，累计比较 20,450,388 字节，差异为零。这里统计的是各节点重复比较的字节数。
+
+已有存档恢复至 `../../sptm-boot-region-transition-live` 后，在仓库根目录的 WSL 研究环境执行以下命令。脚本在临时目录编译，只读原始记录。首两条可以独立检查局部投影，第三条直接连接多个 C 模型。
+
+```sh
+d=research/vm_upl_lifetime
+python -B "$d/apfs_nx_vnode_open_reference_check.py"
+python -B "$d/apfs_nx_spec_close_reference_check.py"
+python -B "$d/apfs_nx_mount_error_reference_check.py"
+python -B "$d/apfs_nx_media_result_reference_check.py" --with-biodone
+python -B "$d/apfs_nx_media_result_reference_check.py" --with-biodone \
+    --kernel ../recovered-artifacts/vm-vfs-upl/evidence/target/kernelcache.macho
 ```

@@ -1,6 +1,6 @@
 # VM / UPL 功能、函数契约与完成边界
 
-本文说明可分页缓冲如何成为 I/O 内存描述符，如何取得、完成和释放 UPL，以及媒体拒绝请求后如何把错误交还缓冲层。主线止于完成回调、`buf_biodone` 和其直接的缓冲归还。挂载、事务冻结及 `dkclose` 的职责由其他文档说明。本文整理已有源码、脚本及留存结论，没有重跑实验。
+本文说明可分页缓冲如何成为 I/O 内存描述符，如何取得、完成和释放 UPL，以及媒体拒绝请求后如何把错误交还缓冲层。主线止于完成回调、`buf_biodone` 和其直接的缓冲归还。挂载、事务冻结及 `dkclose` 的职责由其他文档说明。独立 C 实现已把未打开媒体的错误回调接到缓冲完成逻辑，保留日志服务返回前后的边界。
 
 ## 证据层次和阅读约定
 
@@ -184,8 +184,10 @@ flowchart TD
 - **职责**　完成和释放与 buf 关联的内存描述符，将媒体状态及实际字节数转换为 buf 的错误和残量，再调用 `buf_biodone`。
 - **前提来源**　`IOMedia::write` 的原错误回调带入 buf、NotOpen 和 0。buf 的描述符槽 `+0xC0` 指向 wireCount=1 的对象。
 - **状态 / 结果**　实际调用 `complete(0)`，随后走描述符原析构链和原日志代码。到 `81837A4` 时 `B_ERROR` 已置位、`b_error=13 (EACCES)`、`b_resid=4096`。
-- **不变量**　保存的媒体错误和传输数跨描述符清理保持。先结束内存使用再释放描述符。残量使用请求字节与实际字节的同一单位。
+- **不变量**　保存的媒体错误和传输数跨描述符清理保持。先结束内存使用再释放描述符。残量取自 `b_bufsize` 减去实际传输数。本例中 `b_bcount` 也等于 4096，原始读取位置区分了这两个字段。
 - **证据**　[回调到 complete 的参数](apfs_nx_media_write_check.py#L67)、[释放和错误保留](apfs_nx_descriptor_release_check.py#L92)、[写回结论](apfs_vnode_prepare.md#iomedia-写入与零字节回调)。
+
+[错误转换](apfs_nx_media_result_reference.c#L79)分别读取 21G93、21G101 的 XNU 静态代码与表项，按记录的 `kIOReturnNotOpen` 路径算得 `EACCES`。程序先写残量，再取转换表项，写入错误号及 `B_ERROR`。完成回调的 `complete(0)`、释放与日志仍有独立服务边界。[下游交接](apfs_nx_media_result_reference_check.py#L140)沿用三次写入前的日志返回现场，把 C 生成的 336 字节缓冲头和原有 4096 字节内容交给 `buf_biodone`。异步提交返回 0，缓冲头上的错误为 13，随后到达第二块的分发入口。
 
 ### `IOGeneralMemoryDescriptor::complete` — `8661AE4`
 
@@ -310,4 +312,4 @@ flowchart TD
 - abort 的页策略、活动引用和清理有多组内部入口证据。具体组合的停点及成功返回范围分别见 [abort_range](abort_range.md)、[abort_finish](abort_finish.md)、[abort_return](abort_return.md)。分段内部 ABI 和有限 C 模型的覆盖按各自输入域解释。
 - swap 的获取、文件系统分派与外给完成后的 release 样本分别保留交接契约。回调认证、原子操作及锁 / 分配器结果以既有软件执行 profile 为范围，真实设备并发和原生认证环境需设备现场。
 
-本文的生命周期安全前提集中在：地址和页身份一致，范围及方向合法，锁和引用配对，prepare 与 complete 配对，页使用状态与 bitmap / activity 一致，一次性完成回调和缓冲归还各执行一次，分配与释放归属匹配。每项的已观察状态和未接通输入均在对应函数处给出。
+各阶段都依赖以下条件。地址和页身份一致，范围及方向合法，锁和引用配对，prepare 与 complete 配对，页使用状态与 bitmap / activity 一致，一次性完成回调和缓冲归还各执行一次，分配与释放归属匹配。每项的已观察状态和未接通输入均在对应函数处给出。

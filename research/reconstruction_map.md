@@ -10,7 +10,7 @@
 |---|---|---|
 | [启动与安全域](sptm_startup_memory/boot_function_contracts.md) | 哪些状态由装载方提供，SPTM 负责什么，XNU 和 TXM 分别消费什么 | 启动片段使用了不同入口条件，原生交接未闭合 |
 | [VM 与 UPL](vm_upl_lifetime/upl_function_contracts.md) | `prepare`、`wireVirtual`、`vm_map_create_upl`、提交、撤销、`complete` 与 `biodone` | 驻留页和媒体状态有明确的软件前提 |
-| [APFS 与 VFS](vm_upl_lifetime/apfs_function_contracts.md) | 24 个函数或地址片段，从 `vnode_open`、`nx_mount`、`apfs_mount` 到 `nx_unmount`、`spec_close`、`dkclose` | 完整打开流程、媒体资格成功和真实驱动关闭结果仍缺 |
+| [APFS 与 VFS](vm_upl_lifetime/apfs_function_contracts.md) | 25 个函数或地址片段，从 `vnode_open`、`nx_mount`、`apfs_mount` 到 `nx_unmount`、`spec_close`、`dkclose` | 完整打开流程、媒体资格成功和真实驱动关闭结果仍缺 |
 | [协处理器与驱动](peripheral_function_contracts.md) | SEP 通信、DART、ANE、AVD 的关键路径、设备状态和回调边界 | AP 发送、固件执行和硬件确认是三种不同的证据 |
 
 每章按功能画流程，说明关键函数的职责、所需输入、状态改变、失败去向及安全前提。**未逐一覆盖仓库全部函数或目标系统全部闭源实现。** 一张图可以同时包含多个相互调用的函数。保留地址的片段、项目自写的 C 和已有名称的目标函数各自标注，不能合计成一个“已恢复函数数”。
@@ -66,11 +66,23 @@ flowchart TD
     G --> H
 ```
 
-能够确认的是外层会保留之前的资格错误。真实 `dkclose` 的最终返回值仍未知。[驱动与调用方分支](vm_upl_lifetime/apfs_vnode_prepare.md?plain=1#L2501-L2549)给出了每次交接的位置和现场文件。
+能够确认的是外层会保留之前的资格错误。真实 `dkclose` 的最终返回值仍未知。[驱动与调用方分支](vm_upl_lifetime/apfs_vnode_prepare.md?plain=1#L2502-L2549)给出了每次交接的位置和现场文件。
+
+## 内核行为以哪一版为准
+
+目标固件中能重复观察的行为优先。公开 XNU 用来解释函数与类型。两者有出入时，先保留目标的返回值、字段宽度、调用顺序和对象寿命，再单独记录差异。模型自身的错误要修正。缺失的输入必须有明确来源，不能用预期的结果反填。
+
+| 可观察的差异 | 本轮如何保留 |
+|---|---|
+| 关闭返回 6，最终挂载仍返回 1 | `vnode_close` 将 6 原样交回，外层保留先前的挂载错误。驱动尚未返回的记录单独保存 |
+| 设备表头已空，计数仍为 1 | 只执行目标确实发生的减一，不按链表长度重算。另将统计字 432→336 与槽位释放分开记录 |
+| 写入 0 字节，缓冲头报告 13，异步提交却返回 0 | 保留三种结果的调用层和时间次序。错误码取自各构建自己的内核转换表 |
+
+可直接查看[打开引用与设备关闭的交接](vm_upl_lifetime/apfs_nx_mount_error_reference_check.py#L151)和[媒体回调到缓冲完成的交接](vm_upl_lifetime/apfs_nx_media_result_reference_check.py#L140)。记录中的不对称行为可以用于兼容性验证，归因还需要覆盖相应对象的完整生命周期。
 
 ## 怎样衡量复原进度
 
-上轮新增的六组对照共有 308 段，连同早先三组累计 896 段。这里的一段是一次可重放的执行区间。两档内存、同一函数的不同分支、缺输入时的暂停以及独立对照都会增加计数。两版内核在这些区间结果一致，表示这些样本的执行可复现。[统计定义](vm_upl_lifetime/apfs_vnode_prepare.md?plain=1#L2543-L2555)和[比较程序](vm_upl_lifetime/apfs_nx_build_binding_check.py)可直接核对。
+直接对比两版内核时，后六组对照共有 308 段，连同早先三组累计 896 段。这里的一段是一次可重放的执行区间。两档内存、同一函数的不同分支、缺输入时的暂停以及独立对照都会增加计数。两版内核在这些区间结果一致，表示这些样本的执行可复现。[统计定义](vm_upl_lifetime/apfs_vnode_prepare.md?plain=1#L2551-L2555)和[比较程序](vm_upl_lifetime/apfs_nx_build_binding_check.py)可直接核对。
 
 后续最有用的进度指标是**哪一处原先由外部给定的状态已改由上游代码生成，且下游确实消费了它**。例如，打开阶段原先手工给出使用引用，漏掉写引用。改用原 `vnode_ref_ext` 后，两个引用一起建立，关闭阶段按打开模式分别归还。这是一处真实修正。把一次回放再拆成更多段不会带来这种变化。
 

@@ -59,6 +59,10 @@ def uint(memory, address, size=8):
 
 def replay(lib, parent, expected_root, sample, actor):
     source = Snapshot(parent/sample/f'{actor}.json.gz')
+    return replay_snapshot(lib, source, expected_root, sample, actor)
+
+
+def replay_snapshot(lib, source, expected_root, sample, actor):
     c, original = source.case, source.memory
     assert c['entry'] == B+0x81837a4
     config = Input()
@@ -194,15 +198,19 @@ def replay(lib, parent, expected_root, sample, actor):
         clock_and_window_lock_semantics=True, original_window_pages_unchanged=True)
 
 
+def bind(lib):
+    lib.apfs_nx_biodone_reference.argtypes = [C.POINTER(Input), READ, WRITE, EVENT,
+        C.c_void_p, C.POINTER(Output)]
+    lib.apfs_nx_biodone_reference.restype = C.c_int
+
+
 def run(args):
     args.output.mkdir(parents=True, exist_ok=True)
     so = args.output.resolve()/'apfs_nx_biodone_reference.so'
     subprocess.run(['gcc', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
         '-shared', '-fPIC', str(HERE/'apfs_nx_biodone_reference.c'), '-o', str(so)], check=True)
     lib = C.CDLL(str(so))
-    lib.apfs_nx_biodone_reference.argtypes = [C.POINTER(Input), READ, WRITE, EVENT,
-        C.c_void_p, C.POINTER(Output)]
-    lib.apfs_nx_biodone_reference.restype = C.c_int
+    bind(lib)
     reports = {}
     for sample in ('vm', '8g'):
         reports[sample] = {}

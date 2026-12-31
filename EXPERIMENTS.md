@@ -2598,3 +2598,10 @@ A7E1014 返回至 A79E8CC，成功写入叶标识与树指针，错误 34 保留
 - PASS_APFS_NX_LOOKUP_BINDING（加入打开引用后）。70 段、3609 个指令地址、21452 条指令、10520 次访问。使用及写引用均由原函数生成，I/O 引用 0→1→0。下游 registered、detach 原计数保持，drain 对齐 30 段、1503 个指令地址、58596 条指令、157335 次访问。两档的 OMAP 释放均包括两个对象。
 - PASS_APFS_NX_VOLUME_RECIRCULATE / RECIRCULATE_BINDING。供给一个空组后，原分配器把满组的八个地址放入回收队列。两档均归还 spaceman、容器、辅助数组、对象缓存，A71BDEC 拿回控制，清设备标志，再取一份 I/O 引用进入 vnode_close。两版 26 段、1433 个指令地址、18439 条指令、79869 次访问。继续追到 IOMedia 实际需要的客户端。另以两个 d_close 返回输入区分原始挂载错误与关闭错误。
 - PASS_APFS_NX_VOLUME_CLOSE / CLOSE_BINDING。specfs 初始化槽 9/41；公开的块设备打开成功尾段生成 si_opencount=1，最后关闭和实际表项分派到 A15AA54。IOMedia 初始化片段创建两把锁，原指令到 A15AC44，软件 minor 0 未提供 BSD 客户端。两档各给 d_close=0、6 时 vnode_close 分别返回 0、6，释放登记项并回到 VFS 组件哨兵，均保留资格错误 1。两版 56 段、2073 个指令地址、58200 条指令、29374 次访问一致。
+
+## 2026-12-31　XNU 文件 I/O 与挂载返回的原始语义
+
+- 假设。由已保存的入口和明确的外部条件可以独立推导打开时的各类引用、零字节写入的完成参数、设备关闭次序以及外层挂载错误。若关盘返回 0 和 6 的两组中存在任一组改写先前的挂载错误，或登记项回收、计数、返回现场与实录不符，即排除该模型。对照已有两种内存配置下的原指令与逐指令 C 记录，驱动停点与条件返回分开。
+
+- PASS_APFS_NX_VNODE_OPEN_REFERENCE / SPEC_CLOSE_REFERENCE / MOUNT_ERROR_REFERENCE。交换文件调用点和公开 XNU 确认 81A50D4 对应 vnode_getwithref。独立打开模型四组对齐 572 次有序访问。256 字节 vnode 和 32 字节 specinfo 接入留存容器栈，清占用后 v_references 1→2，取回 I/O 引用。无驱动返回时停止。给定 0 或 6，vnode_close 原样返回，外层始终返回先前错误 1。归还 96 字节，表头空，计数 2→1，统计字 432→336。交接与返回共对齐 940 次选定访问，详见 apfs_vnode_prepare.md 末节。
+- PASS_APFS_NX_MEDIA_BIODONE_HANDOFF。未打开写入先取 b_bufsize 写残量，再分别由 21G93 和 21G101 内核求得 errno 13。每次均将独立生成的 336 字节缓冲头及原始 4096 字节数据传给 biodone，四组七节点持久态对齐，异步提交仍返回 0，后续停在块 8874 分发。其他运行态来自错误写入前的日志返回现场。
