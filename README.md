@@ -2,6 +2,10 @@
 
 Target: M4 iPad Pro (T8132), iPadOS 17.6.1 build 21G101.
 
+[中文流程与函数索引](research/reconstruction_map.md) · [可检索的离线手册](research/function_map/index.html)
+
+在本地用浏览器打开 `research/function_map/index.html`，按 `/` 搜索函数、状态或错误码。正文和流程图可离线阅读，证据链接指向本仓库和 Apple 公开的 XNU 源码。
+
 This repository contains target inspection tools and executable reconstructions of selected functions. Public XNU code is reused as a source baseline; the target kernel identifies itself as `10063.142.1~1`, while the available baseline used by this project is `10063.141.1`.
 
 | Area | Current work |
