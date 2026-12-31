@@ -264,14 +264,16 @@ static int free_cached_open_allocation(const struct memory_bus *bus,
 static int vnode_open_finish(const struct memory_bus *bus,
     const struct vnode_open_reference *in)
 {
-    uint64_t resolved;
-    REQUIRE(in->vn_open_result == 0);
-    /* The path-lookup boundary supplies ni_vp. Its iocount and the
-     * open use/write references have already been produced above. */
+    uint64_t resolved = 0;
+    REQUIRE(in->vn_open_result >= 0);
+    /* 81A96FC frees the attributes on either path. The error branch
+     * skips ni_vp and writes a null output before freeing nameidata. */
     REQUIRE(free_cached_open_allocation(bus, in->thread,
         K(0x7ad97e0), in->attributes));
-    READ(in->nameidata + 0x28, 8, resolved);
-    REQUIRE(resolved == in->vnode);
+    if (in->vn_open_result == 0) {
+        READ(in->nameidata + 0x28, 8, resolved);
+        REQUIRE(resolved == in->vnode);
+    }
     WRITE(in->output_slot, 8, resolved);
     return free_cached_open_allocation(bus, in->thread,
         K(0x7ad8d20), in->nameidata);
@@ -281,7 +283,10 @@ static int spec_open_finish(const struct memory_bus *bus,
     const struct vnode_open_reference *in)
 {
     uint64_t spec, count;
-    REQUIRE(in->d_open_result == 0);
+    /* At 81E0CE8 a rejected open goes straight to the unlock arguments.
+     * The caller still owns its I/O reference. No specinfo access occurs. */
+    if (in->d_open_result)
+        return 1;
     READ(in->vnode + V_SPECINFO, 8, spec);
     READ(spec + 0x1c, 4, count);
     REQUIRE(count < INT32_MAX);

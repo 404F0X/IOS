@@ -47,7 +47,7 @@ flowchart TD
 
 **职责与前提。** 接收路径、模式及输出地址，准备 `nameidata`，委托 `vn_open`。路径与模式 `0x13` 来自 APFS 登记调用方，分配器使用已声明的软件库存。目标现场中的 408 字节 `nameidata`、456 字节属性对象分别占用 416、464 字节槽。
 
-**输出、失败与保护。** 目标成功返回段将 vnode 写入输出，两个临时槽清零归还。XNU 源码还给出失败时输出空指针，以及 FOLLOW／NOFOLLOW、跨挂载查找等标志的转交规则。这些可选路径在本主线未执行。内部查找成功由软件给定，包装层返回 0 的事实以此为前提。[目标分配与内部边界](apfs_nx_volume_register_check.py#L84)、[成功返回与归还](apfs_nx_volume_lookup_check.py#L90)、[XNU `vnode_open`](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L7698)。
+**输出、失败与保护。** 目标成功返回段将 vnode 写入输出，两个临时槽清零归还。单独给定 `vn_open=16` 时，两版都先释放 464 字节的属性槽，跳过 `ni_vp`，清空 `*vpp`，再释放 416 字节的路径槽并原样返回 16。每组的 53 次有序访问与 [C 返回段](apfs_nx_vnode_open_reference.c#L264)一致。内部查找仍为外部条件。[失败返回对照](apfs_nx_vnode_decline_reference_check.py#L34)、[目标分配与内部边界](apfs_nx_volume_register_check.py#L84)、[成功返回与归还](apfs_nx_volume_lookup_check.py#L90)、[XNU `vnode_open`](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L7698)。
 
 ### C03 · `vn_open` · 本次明确保留的内部打开边界
 
@@ -81,11 +81,11 @@ flowchart TD
 
 **输出、失败与保护。** 登记时返回 0，计数为 `1/0/1`。调用方关闭对照最后为 `0/0/0`。XNU 在 vnode 锁和临时 hold 下处理引用下降及后续 inactive／队列状态。是否进入这些动作由节点状态决定。它不承担模式中的写引用释放，该工作由 `vnode_rele_ext` 完成。[登记返回](apfs_nx_volume_lookup_check.py#L121)、[关闭计数断言](apfs_nx_volume_close_check.py#L185)、[XNU 实现](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/vfs/vfs_subr.c#L6436)。
 
-### C08 · `spec_open` · 仅连接块设备成功尾部的打开次数
+### C08 · `spec_open` · 根据块设备打开结果决定是否增加计数
 
 **职责与前提。** `si_opencount` 是 specfs 设备打开次数，与 vnode 的三种引用分开记账。独立片段沿用已保存打开帧，以软件 `d_open=0` 为前提，执行块设备成功尾部，在 `81E0DF8` 写出 1。
 
-**输出、失败与保护。** 只把该字段从独立片段交接到关闭帧，供最后关闭判断和递减配对。实际驱动打开、非成功返回及完整 `spec_open` 尚未执行到尾声。打开次数的增减配对与 `spec_close` 的负数诊断对应。[独立尾部与单字段交接](apfs_nx_volume_close_check.py#L43)、[XNU 成功尾部](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/miscfs/specfs/spec_vnops.c#L456)。
+**输出、失败与保护。** 只把该字段从独立片段交接到关闭帧，供最后关闭判断和递减配对。新实验接收 C28 的结果。下层拒绝时，`81E0CE8` 选择解锁分支，不读写打开次数，原 I/O 引用仍为 1。调用方在解锁后取回错误 16。成功时增加打开次数，再与 `spec_close` 配对。此处和 C02 的 16 分别取自两个入口，之间的 `vn_open` 内部仍未接通。[分支与错误保存](apfs_nx_media_lifecycle_check.py#L47)、[独立尾部与单字段交接](apfs_nx_volume_close_check.py#L43)、[XNU 成功尾部](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/bsd/miscfs/specfs/spec_vnops.c#L456)。
 
 ## 二、容器返回、卷返回与挂载资格是三个边界
 
@@ -245,13 +245,15 @@ flowchart TD
 
 **输出、失败与保护。** 两锁取得后，真实驱动分支保存在 `A15AC44`，下一步需要 minor 偏移 8 的 BSD 客户端，该字段为零。没有已观察到的驱动返回值。客户端、打开状态以及发布它们的真实前驱仍缺。媒体指针本身只足以支撑此前几何查询。
 
+**独立关闭计算。** C27 产生的记录经 C28 成功分支送入[最后关闭模型](apfs_nx_dkclose_balance_reference.c#L53)。关闭时块设备打开次数从 1 减到 0，访问级别 7 清零，首选块大小回到 512。C30 给出后续动作，只有下游关闭完成的独立分支把 0 传回上层。
+
 **独立调用方边界。** 在驱动入口副本的返回 ABI 给定 `d_close=0`／6，接回 `81E096C` 继续。原 `target.json.gz`／`C.json.gz` 仍保存驱动停点。两份 `ok-return-*`／`error-return-*` 只证明调用方在这些输入下的行为。[锁初始化及真实停点](apfs_nx_volume_close_check.py#L92)、[驱动实参与现场保存](apfs_nx_volume_close_check.py#L162)、[对照副本建立](apfs_nx_volume_close_check.py#L177)。
 
 ### C25 · `container_unload` · 关闭后的设备登记清理
 
 **职责与名称依据。** 这一段从容器清理返回点 `A71BDEC` 接手，关闭块设备、撤下设备表首项并归还槽位。名称来自关闭后的原始诊断文字。此处覆盖的是一个函数的后半段，未恢复的内部路径保持未知。
 
-**输入与交接。** [打开模型](apfs_nx_vnode_open_reference_check.py#L198)生成 256 字节 vnode 和 32 字节 specinfo。先前的路径解析结果和 `vn_open` 成功由实验提供。独立 `d_open` 成功尾段产生的打开次数占其中 4 字节。中间的卷与容器清理仍使用保存的独立现场。[连接程序](apfs_nx_mount_error_reference_check.py#L151)核对对象身份与共享字节，把打开模型生成的两个对象传给清理调用方。
+**输入与交接。** [打开模型](apfs_nx_vnode_open_reference_check.py#L206)生成 256 字节 vnode 和 32 字节 specinfo。先前的路径解析结果和 `vn_open` 成功由实验提供。独立 `d_open` 成功尾段产生的打开次数占其中 4 字节。中间的卷与容器清理仍使用保存的独立现场。[连接程序](apfs_nx_mount_error_reference_check.py#L151)核对对象身份与共享字节，把打开模型生成的两个对象传给清理调用方。
 
 ```mermaid
 flowchart TD
@@ -271,6 +273,68 @@ flowchart TD
 
 **保留的差异。** 设备表头已空，设备计数仍为 1。释放时 APFS 统计字从 432 变为 336，已保存的分配区间中未见对应加 96。模型按原来次序更新三个值。现有记录没有给出计数覆盖的全部对象或完整分配史，无法判定这是原实现缺陷还是统计范围差异。
 
+## 五、一个块设备从登记到最后关闭
+
+**原记录和独立实验用不同存储。** 原记录的客户端、名称存储和两个设备节点均为空，仍可读到媒体及首选块长。下图用独立标识补齐四个输入，跟踪同一条 80 字节记录。实线表示已经接入的状态交接，虚线标出需要另给输入的地方。图中的计数顺序为 XNU、BSD。
+
+```mermaid
+flowchart TD
+    A["挂载源与块设备 vnode<br/>设备 1/0，块长 512"] --> B["原几何记录<br/>客户端为空，关闭停在 A15AC44"]
+    A -.-> C["独立登记首个设备<br/>传入四个标识，计数 0 / 0"]
+    C --> D["dkopen 请求 7<br/>先记 BSD 打开，计数 0 / 1"]
+    D --> E["IOMedia 聚合为 7<br/>交给 provider 的级别为 3"]
+    E -.-> F{"给定 provider 打开结果"}
+    F -->|拒绝| G["撤销 BSD 计数，返回 16<br/>记录恢复，计数 0 / 0"]
+    G --> H["spec_open 准备解锁<br/>仍持有一份 I/O 引用"]
+    F -->|同意| I["客户端登记级别 7<br/>媒体存 3，spec_open 计数 1 / 1"]
+    I -.-> J["沿用卷清理现场<br/>资格错误 1，最后关闭"]
+    J --> K["spec_close 与 dkclose<br/>计数 0 / 0，恢复块长"]
+    K -.-> L["给定下游关闭完成<br/>移除客户端，媒体存 0，待重新登记"]
+    L --> M["设备槽与初始 80 字节一致<br/>外层 VFS 返回 1"]
+```
+
+### C26 · `IOMediaBSDClient::createNodes` · 决定设备名和登记参数
+
+**职责与前提。** 公开实现以整盘媒体及其上级服务确定单元号，再沿注册树取分片路径。调用者持有表锁。当前样本只给出挂载源和设备路径。对这一组路径使用单元 0、分片 `s1`，客户端是独立标识。真实服务树、客户端分配和 `start` 仍待接。
+
+**输出与交接。** 两版片段都把媒体、单元号、当前客户端和分片传给 C27。回到调用方可读出属性参数 `BSD Name=disk0s1`、`BSD Unit=0`、`BSD Major=1`、`BSD Minor=0`。止于属性方法的参数准备。[公开调用顺序](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMediaBSDClient.cpp#L506-L600) · [原指令对照](apfs_nx_minor_reference_check.py#L69)
+
+### C27 · `MinorTable::insert` · 把客户端和媒体写入同一个槽
+
+**职责与前提。** 首次登记，空表，块节点与字符节点分配均成功。新桶为 64 × 80 字节，设备名为 `disk0s1` 与 `rdisk0s1`。原先仅有一个槽的几何样本留在原处。新桶第 0 槽设置 assigned，写入客户端、媒体、名称、块长和两个节点，打开次数及访问级别从零开始。
+
+**核对方法。** 将向量写拆成八字节效果后，手写 C 与两版指令逐一比较 23 次写入和全部 80 字节。原槽排除四个标识位置后，剩下的 48 字节相同。引用保留、设备节点创建与对外发布仍需独立记录。[公开结构与插入](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMediaBSDClient.cpp#L3513-L3640) · [C 实现](apfs_nx_minor_reference.c#L43) · [新旧记录](apfs_nx_minor_reference_check.py#L206)
+
+### C28 · `dkopen` · 临时增加打开次数，按媒体结果保留或回退
+
+**职责与前提。** 样本为首次打开可写块设备，槽已分配，无已有块设备或字符设备访问。模式 `0x13` 包含读、写与共享锁。访问值为读写 3 加共享锁位 4，合为 7。驱动先将块设备计数记为 1、级别记为 7，释放表锁后向媒体提交客户端、选项 0 和级别 7。
+
+**输出与保护。** 若下层拒绝，重新取得表锁后撤销临时计数、恢复旧级别，返回 `EBUSY`（16）。同意则保留 1 和 7，返回 0。两条分支共享完全相同的调用前记录。客户端为空时，旧样本不能发起这次调用。[公开实现](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMediaBSDClient.cpp#L939-L1089) · [申请](apfs_nx_dkopen_reference.c#L46) · [结果与回退](apfs_nx_dkopen_outcome_reference.c#L47)
+
+### C29 · `IOMedia::handleOpen` · 区分客户端请求和下层访问级别
+
+**职责与前提。** 活动、可写、原访问级别为 0、尚无已开客户端。请求 7 和空集合在 8 × 8 访问表中选择行 3、列 7。表项 3 解码成聚合值 7。与读写掩码 3 相与后，向下层申请 3。
+
+**输出与保护。** 在已知有下层存储服务的分支，上级先等其打开结果。拒绝时客户端表仍为空。成功后设置 Open 属性，以 32 位数保存客户端请求 7，并在媒体 `+0xB0` 写入 3。旧写入实验在掩码前直接给定 3，能得到相同的字段值。两次输入来源分别保留。[公开处理顺序](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMedia.cpp#L231-L448) · [访问合并](apfs_nx_media_open_reference.c#L32) · [打开后状态](apfs_nx_media_balance_reference.c#L55)
+
+### C30 · `IOMedia::handleClose` · 撤下最后一个客户端
+
+**职责与前提。** C24 的独立关闭分支消耗 C28 的已开记录。块设备计数从 1 降到 0，级别从 7 降到 0，字符设备没有打开者。交给媒体的是同一客户端，仍需获取下层服务。
+
+**输出与保护。** 给定下层服务存在且关闭完成，先关闭下层并置 Open 为假，再移除客户端、清零媒体访问级别。最后一个写客户端离开使待重新登记标志置 1。即使 80 字节设备槽恢复原样，媒体仍保留这项变化。随后外层沿用资格错误 1。[公开关闭逻辑](https://github.com/apple-oss-distributions/IOStorageFamily/blob/e45fbe30a7879e0b16e26dddb78538f1b00e0bff/IOMedia.cpp#L568-L640) · [最后一次块设备关闭](apfs_nx_dkclose_balance_reference.c#L53) · [媒体动作次序](apfs_nx_media_balance_reference.c#L82)
+
+### C31 · `IOService::getProvider` · 检查当前对象的连接代数
+
+**职责与前提。** 比较该对象注册表扩展区中的 `fRegistryEntryGenerationCount` 和缓存中的 provider 代数。有效缓存可直接返回。来自另一个实验的独立新 IOService 已有零化分配、扩展区和锁初始化记录，两个代数均为零，两版均读回空 provider。
+
+**现场边界。** 原媒体在 `86021E0` 需要读取扩展区 `+0x10` 的四字节代数，四组均缺这一字段。其上级服务仍未知。[XNU 的读取逻辑](https://github.com/apple-oss-distributions/xnu/blob/xnu-10063.141.1/iokit/Kernel/IOService.cpp#L1338-L1360) · [初始化与查询](apfs_nx_provider_identity_reference.c#L39) · [两类对象对照](apfs_nx_provider_identity_reference_check.py)
+
+### C32 · `IOService::copyMatchingService` · 按设备身份匹配媒体服务
+
+**职责与前提。** 从选中的块设备 vnode 取 `dev_t=0x01000000`，用高 8 位和低 24 位得到 1/0。独立读取匹配字典的类名、BSD 主次设备号、匹配状态和选项。这里查找的是登记服务，C31 查询的是现有对象的上级连接。
+
+**输出与保护。** VFS、匹配字典和登记参数均为 1/0。保存的类目录容量为 48，条目数为 0，因此返回空服务，C13 随后返回 1。设备号一致没有补出注册实例。[字典与类目录](apfs_nx_service_identity_reference.c#L199) · [匹配与资格结果](apfs_nx_service_identity_reference_check.py#L116) · [整链复现方法](apfs_vnode_prepare.md#bsd-设备登记与打开关闭的状态交接)
+
 ## 已知返回、对象边界与后续缺口
 
 | 函数／调用层 | 已观察结果 | 所需前提或独立性 |
@@ -287,6 +351,6 @@ flowchart TD
 
 [原始计数与记账记录](apfs_vnode_prepare.md?plain=1#L2546-L2549)保留了表头、计数和实际归还的槽位。
 
-优先补齐 `vn_open`、驱动打开及 BSD 客户端发布。其次需确认真实 IOMedia、原生设备表来源和资格成功路径，并找回启动分配器库存与默认回收分支所需的 `zc_magazine_zone`。成功写入、事务持久化与最终安装挂载点也仍待取证。
+优先补齐 `vn_open` 内部失败传播、真实下层打开返回及 BSD 客户端发布。其次需确认真实 IOMedia、原生设备表来源和资格成功路径，并找回启动分配器库存与默认回收分支所需的 `zc_magazine_zone`。成功写入、事务持久化与最终安装挂载点也仍待取证。
 
-本文的 25 份契约中，23 份使用函数名称或原始诊断中的名称，2 份保留目标地址。`vn_open` 与 `vn_open_auth_finish` 解释源码／软件交接边界，`spec_open` 仅覆盖成功尾部。已有跨构建比较包含独立片段、软件条件和调用方对照，其汇总口径见[原记录](apfs_vnode_prepare.md?plain=1#L2551-L2555)。本轮对照使用留存的原指令和逐指令 C 记录。独立手写 C 的新结果见[实验说明](apfs_vnode_prepare.md#从打开到关闭的内核对象交接)。
+本文共有 32 个条目，其中 2 个保留目标地址。C26 至 C32 对照公开 IOStorageFamily、XNU 及两版内核，分别标明可运行范围。`vn_open` 与 `vn_open_auth_finish` 仍有源码和软件交接边界。已有跨构建比较包含独立片段、软件条件和调用方对照，其汇总口径见[原记录](apfs_vnode_prepare.md?plain=1#L2551-L2555)。本轮对照使用留存的原指令和逐指令 C 记录。独立手写 C 的新结果见[实验说明](apfs_vnode_prepare.md#从打开到关闭的内核对象交接)。

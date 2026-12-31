@@ -135,20 +135,14 @@ def compare(phase, accesses, oracles, state, regions, output_slot, cleared=(), e
     return len(seen)
 
 
-def _calculate_open(lib, live, profile, actor, observe=None):
+def _calculate_open(lib, live, profile, actor, observe=None, *, d_open_result=None):
     registration = live / 'apfs-nx-volume-register' / profile
     lookup = live / 'apfs-nx-volume-lookup' / profile
     close = live / 'apfs-nx-volume-close' / profile
     inner = load(registration / f'{actor}.json.gz')
     start_get = load(slice_path(lookup, 'get', actor, entry=True))
-    start_open = load(slice_path(lookup, 'opened', actor, entry=True))
-    start_spec = load(slice_path(close, 'open-count', actor, entry=True))
-    declare_level = load(slice_path(lookup, 'released', actor, entry=True))
     assert inner['entry'] == BASE + 0x81cb5ac
     assert start_get['entry'] == BASE + 0x81a50d4
-    assert start_open['entry'] == BASE + 0x81a96ec
-    assert start_spec['entry'] == BASE + 0x81e0ce8
-    assert declare_level['entry'] == BASE + 0x819e1e8
 
     state = case_memory(inner)
     registers = inner['registers']
@@ -157,12 +151,17 @@ def _calculate_open(lib, live, profile, actor, observe=None):
     nameidata, fmode_address, attrs = registers[:3]
     output_slot = registers[19]
     assert vnode == int(inner['volume_input']['device_vnode'], 16)
-    assert start_spec['registers'][24] == vnode + 0x78
+    if d_open_result is None:
+        start_spec = load(slice_path(close, 'open-count', actor, entry=True))
+        assert start_spec['entry'] == BASE + 0x81e0ce8
+        assert start_spec['registers'][24] == vnode + 0x78
+        d_open_result = start_spec['registers'][0]
     assert value(state, vnode + 0x70, 2) == 3
+    # -1 marks an unobserved vn_open result. Only a separate continuation
+    # below can supply the wrapper result. d_open cannot supply it directly.
     config = OpenInput(
         vnode, thread, nameidata, attrs, output_slot,
-        value(state, fmode_address, 4), start_open['registers'][0],
-        start_spec['registers'][0],
+        value(state, fmode_address, 4), -1, d_open_result,
     )
     model = lib.apfs_nx_vnode_open_reference
     open_count_address = value(state, vnode + 0x78) + 0x1c
@@ -179,8 +178,15 @@ def _calculate_open(lib, live, profile, actor, observe=None):
     # The separately recorded d_open tail branches from the get state.
     spec_state = state.copy()
     step(SPEC, spec_state)
+    if config.d_open_result:
+        # Do not consume the unrelated successful vn_open continuation.
+        assert spec_state == state
+        return config, spec_state
     open_count = read(spec_state, open_count_address, 4)
 
+    start_open = load(slice_path(lookup, 'opened', actor, entry=True))
+    assert start_open['entry'] == BASE + 0x81a96ec and start_open['registers'][0] == 0
+    config.vn_open_result = start_open['registers'][0]
     step(REF, state)
     assert value(state, nameidata + 0x28) == 0
     state.update((nameidata + 0x28 + i, byte) for i, byte in enumerate(vnode.to_bytes(8, 'little')))
@@ -188,6 +194,8 @@ def _calculate_open(lib, live, profile, actor, observe=None):
     assert value(state, output_slot) == vnode
 
     step(SET_MOUNTED, state)
+    declare_level = load(slice_path(lookup, 'released', actor, entry=True))
+    assert declare_level['entry'] == BASE + 0x819e1e8
     level_bytes = read(case_memory(declare_level), DEALLOC_LEVEL, 4)
     state.update((DEALLOC_LEVEL + i, byte) for i, byte in enumerate(level_bytes))
     step(PUT, state)
@@ -195,13 +203,13 @@ def _calculate_open(lib, live, profile, actor, observe=None):
     return config, state
 
 
-def open_snapshot(lib, live, profile, actor):
-    """Return the C-computed state after registration sets SI_MOUNTEDON and puts.
+def open_snapshot(lib, live, profile, actor, *, d_open_result=None):
+    """Return state after registration, or at spec_open rejection before unlock.
 
     Only the separately computed si_opencount crosses from the SPEC branch.
     The returned byte dictionary supports CLEAR_MOUNTED and GET before close.
     """
-    return _calculate_open(lib, live, profile, actor)
+    return _calculate_open(lib, live, profile, actor, d_open_result=d_open_result)
 
 
 def run_case(lib, live, profile, actor):

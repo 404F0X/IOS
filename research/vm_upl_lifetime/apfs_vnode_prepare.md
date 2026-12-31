@@ -2599,3 +2599,52 @@ python -B "$d/apfs_nx_media_result_reference_check.py" --with-biodone
 python -B "$d/apfs_nx_media_result_reference_check.py" --with-biodone \
     --kernel ../recovered-artifacts/vm-vfs-upl/evidence/target/kernelcache.macho
 ```
+
+## BSD 设备登记与打开、关闭的状态交接
+
+同一设备有三种易混淆的量。XNU 的 `si_opencount` 记设备打开次数，BSD 的 `bdevOpenLevel` 记块设备请求级别，IOMedia 的 `_openLevel` 记向下申请的访问级别。新实验让上一层的 C 输出直接成为下一层的输入。测试平台为 J717AP，系统为 iPadOS 17.6.1。21G93 与 21G101 分别提供指令和访问表，vm 与 8g 的 target、C 文件是四组软件输入。
+
+### 哪些字段来自原记录
+
+- 先从 `apfs-nx-volume-register` 读取模式 `0x13`、线程和设备 vnode。从 `apfs-nx-volume-recirculate` 取设备表项、设备路径和媒体首选块大小。挂载源 `/dev/disk0s1s1` 在这组数据中对应设备 `/dev/disk0s1`。独立实验从该路径给出单元号 0 与分片串 `s1`。真实注册树的祖先遍历和单元分配仍缺。
+- 原几何表只声明 1 个槽。长度 80 的记录中，`+8`、`+24`、`+40`、`+56` 四个八字节字段为零，分别对应客户端、名称存储、块节点和字符节点。用原输入运行时，模型报告缺少四项，不提交写入。这个状态码属于实验程序。原关闭现场仍在 `A15AC44`，没有驱动返回值。
+- 独立首桶使用新的匿名存储区。三项对象标识只供复制和比较，名称使用本地缓冲区。媒体和首选块大小 512 来自原记录。两版内核各组执行 180 条登记片段指令，得 64 个槽共 5,120 字节、设备号 `1/0`、名称 `disk0s1` 与 `rdisk0s1`。[手写登记函数](apfs_nx_minor_reference.c#L43)与[对应原指令](apfs_nx_minor_reference_check.py#L69)对照完整 80 字节及 23 次有序写入。这里将 16 字节清零拆成两个八字节效果。与旧记录比较时单独列出四项标识，其余 48 字节一致。
+- 节点分配、客户保留和属性发布有各自的调用边界。这里比较 `BSD Name`、`BSD Unit`、`BSD Major`、`BSD Minor` 四个属性的实参。保存的匹配字典与 VFS 的设备号一致。目录容量 48，实际计数 0，服务查找返回空，随后资格检查返回 1。[设备身份与空目录](apfs_nx_service_identity_reference.c#L199)仍以旧现场为准。
+
+### 同一记录的两个返回分支
+
+| 位置 | provider 拒绝首开 | provider 同意首开，最后关闭也完成 |
+|---|---|---|
+| 交给媒体前 | 块打开次数 1，级别 7 | 同左 |
+| `IOMedia::handleOpen` | 终止，客户端表为空，媒体级别 0 | 记录客户端级别 7，媒体级别 3，Open 属性为真 |
+| `dkopen` | 返回 16，撤销计数和访问级别，80 字节逐字节回到登记后 | 返回 0，保留计数和访问级别 |
+| `spec_open` | 不增加计数，仍有一份 I/O 引用，准备解锁 | 打开计数 0 → 1，交给原成功路径 |
+| 最后一次关闭 | 无已打开设备，停止在拒绝分支 | XNU 与 BSD 的打开次数均从 1 降到 0，恢复 512 字节块长，80 字节与初始记录一致 |
+| 清理后 | 内部 `vn_open` 撤销过程待接 | 媒体级别归零，待重新登记标志为 1。驱动侧条件返回 0，VFS 仍返回资格错误 1 |
+
+原先的写请求样本在掩码前直接给入 3。新实验从打开模式取出读写和共享锁，计算出请求 7。两版的 8 × 8 访问表与公开源码 64 字节逐字节一致。首个客户端选择第 3 行、第 7 列（从 0 起），表项 3 解码为聚合值 7，按读写掩码后得到 3。这解释了两个条件为何能写出相同的媒体级别。旧样本的输入仍记为 3。
+
+[整链检查](apfs_nx_media_lifecycle_check.py#L124)在 provider 未知时首先停下，再给出两种条件。接受分支沿用原来的路径解析成功、`vn_open` 成功、APFS 中间清理帧及库存。关闭模式为 3，打开模式为 `0x13`。已保存的普通新 IOService 有独立的初始化来源，`ExpansionData` 的 `fRegistryEntryGenerationCount` 和缓存代数同为 0，返回空 provider。原媒体的该字段未声明，保留四组原始缺读。[独立对象对照](apfs_nx_provider_identity_reference_check.py)说明了两种对象的来源。
+
+### 包装层失败与驱动拒绝分别取证
+
+单独给定 `vn_open_result=16`，从 `81A96EC` 进入包装层返回段。[失败对照](apfs_nx_vnode_decline_reference_check.py#L34)在两版内核、每版四组现场中分别执行 338 条指令。每组 53 次有序访问与 [C 返回段](apfs_nx_vnode_open_reference.c#L264)一致。先归还 464 字节的 `vnode_attr` 槽，跳过 `ni_vp`，把 `*vpp` 写为零，再归还 416 字节的 `nameidata` 槽，最后携带 16 返回 APFS。这里的 16 来自外部输入。上表的 16 由 `dkopen` 的拒绝分支产生。两者之间仍缺 `vn_open` 内部撤销与错误传播。
+
+### 复现入口与源码版本
+
+在仓库根目录使用有 GCC、Unicorn 和 Capstone 的研究环境。保留原有两份内核、`../../sptm-boot-region-transition-live` 下的 APFS 记录及独立对象样本 `../../avd-registry-object`。公开源码取 Apple [IOStorageFamily 的固定提交](https://github.com/apple-oss-distributions/IOStorageFamily/tree/e45fbe30a7879e0b16e26dddb78538f1b00e0bff)，用来解释语义和核对访问表。匹配的结构大小、字段和次序由目标样本决定。
+
+```sh
+rev=e45fbe30a7879e0b16e26dddb78538f1b00e0bff
+src=../recovered-artifacts/sources/IOStorageFamily-e45fbe30
+mkdir -p "$src"
+for f in IOMedia.cpp IOStorage.h IOMediaBSDClient.cpp; do
+    test -s "$src/$f" || curl -fLsS "https://raw.githubusercontent.com/apple-oss-distributions/IOStorageFamily/$rev/$f" -o "$src/$f"
+done
+d=research/vm_upl_lifetime
+python -B "$d/apfs_nx_media_lifecycle_check.py"
+python -B "$d/apfs_nx_vnode_decline_reference_check.py"
+python -B "$d/apfs_nx_provider_identity_reference_check.py"
+```
+
+复现时主程序输出 `PASS_APFS_NX_MEDIA_LIFECYCLE` 和两版内核的分组结果。可加 `--output` 将两条分支的计数和外部输入写成 JSON。独立对象测试输出 `PASS_APFS_NX_PROVIDER_IDENTITY_REFERENCE`。本组实验单列，不累加到此前的 896 段。

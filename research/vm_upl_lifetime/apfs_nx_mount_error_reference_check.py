@@ -148,8 +148,9 @@ def run_control(lib, entry, config, initial, regions, code):
     return snapshots, regions
 
 
-def close_entry(lib, live, sample, actor):
-    opened, state = opening.open_snapshot(lib, live, sample, actor)
+def close_entry(lib, live, sample, actor, *, d_open_result=None):
+    opened, state = opening.open_snapshot(lib, live, sample, actor, d_open_result=d_open_result)
+    assert not opened.d_open_result, 'a rejected d_open cannot enter mount teardown'
     vp = opened.vnode
     device = value(state, vp + 0x78)
     assert value(state, device + 16) & 1 and value(state, device + 28, 4) == 1
