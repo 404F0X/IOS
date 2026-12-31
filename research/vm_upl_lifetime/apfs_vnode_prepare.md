@@ -2579,7 +2579,7 @@ done
 
 | 交接 | 独立 C 的输入与动作 | 停点或输出 |
 |---|---|---|
-| [XNU 打开引用](apfs_nx_vnode_open_reference.c#L111) | 保存的块设备 vnode、模式、路径解析和打开返回条件。执行 `vnode_getwithref`、`vnode_ref_ext`、发布、`vnode_setmountedon` 和 `vnode_put` | 使用、I/O、写引用依次为 0/0/0 → 0/1/0 → 1/1/1 → 1/0/1。独立的成功 `d_open` 尾段贡献 4 字节打开计数 |
+| [XNU 打开引用](apfs_nx_vnode_open_reference.c#L33) | 保存的块设备 vnode、模式、路径解析和打开返回条件。执行 `vnode_getwithref`、`vnode_ref_ext`、发布、`vnode_setmountedon` 和 `vnode_put` | 使用、I/O、写引用依次为 0/0/0 → 0/1/0 → 1/1/1 → 1/0/1。独立的成功 `d_open` 尾段贡献 4 字节打开计数 |
 | [APFS 取回同一设备](apfs_nx_mount_error_reference_check.py#L151) | 中间卷与容器清理仍由保存的现场提供。把上一步生成的 256 字节 vnode 和 32 字节 specinfo 交给关闭前的调用方，清占用标志，再取 I/O 引用 | `v_references` 由 1 变为 2，三种引用均为 1，打开次数为 1。按实录比较 40 次非栈访问和 `vnode_close` 的实参 |
 | [XNU 关闭和分派](apfs_nx_spec_close_reference.c#L175) | 沿用同一份内存。先释放使用及写引用，检查设备计数和空队列，随后分派至已登记的块设备驱动 | 不提供驱动结果时保留待返回状态。原指令实录继续到缺少 BSD 客户端处，此时设备锁仍由当前操作持有，I/O 引用为 1 |
 | [关闭调用方与 VFS 返回](apfs_nx_mount_error_reference.c#L100) | 分别给出驱动返回 0、6。归还设备锁和 I/O 引用。保留关闭结果并执行调用方的原清理次序 | 两组均在设备表锁内摘下表项、清零并归还 96 字节、更新统计、解锁。外层取回早先的挂载错误 1。设备表头为空，计数为 1 |
@@ -2620,15 +2620,19 @@ python -B "$d/apfs_nx_media_result_reference_check.py" --with-biodone \
 | `dkopen` | 返回 16，撤销计数和访问级别，80 字节逐字节回到登记后 | 返回 0，保留计数和访问级别 |
 | `spec_open` | 不增加计数，仍有一份 I/O 引用，准备解锁 | 打开计数 0 → 1，交给原成功路径 |
 | 最后一次关闭 | 无已打开设备，停止在拒绝分支 | XNU 与 BSD 的打开次数均从 1 降到 0，恢复 512 字节块长，80 字节与初始记录一致 |
-| 清理后 | 内部 `vn_open` 撤销过程待接 | 媒体级别归零，待重新登记标志为 1。驱动侧条件返回 0，VFS 仍返回资格错误 1 |
+| 清理后 | `vn_open_auth` 清空 `ni_vp`，归还最后的 I/O 引用，APFS 撤销临时登记并保留 16 | 媒体级别归零，待重新登记标志为 1。驱动侧条件返回 0，VFS 仍返回资格错误 1 |
 
 原先的写请求样本在掩码前直接给入 3。新实验从打开模式取出读写和共享锁，计算出请求 7。两版的 8 × 8 访问表与公开源码 64 字节逐字节一致。首个客户端选择第 3 行、第 7 列（从 0 起），表项 3 解码为聚合值 7，按读写掩码后得到 3。这解释了两个条件为何能写出相同的媒体级别。旧样本的输入仍记为 3。
 
 [整链检查](apfs_nx_media_lifecycle_check.py#L124)在 provider 未知时首先停下，再给出两种条件。接受分支沿用原来的路径解析成功、`vn_open` 成功、APFS 中间清理帧及库存。关闭模式为 3，打开模式为 `0x13`。已保存的普通新 IOService 有独立的初始化来源，`ExpansionData` 的 `fRegistryEntryGenerationCount` 和缓存代数同为 0，返回空 provider。原媒体的该字段未声明，保留四组原始缺读。[独立对象对照](apfs_nx_provider_identity_reference_check.py)说明了两种对象的来源。
 
-### 包装层失败与驱动拒绝分别取证
+### 从驱动拒绝到挂载组件返回
 
-单独给定 `vn_open_result=16`，从 `81A96EC` 进入包装层返回段。[失败对照](apfs_nx_vnode_decline_reference_check.py#L34)在两版内核、每版四组现场中分别执行 338 条指令。每组 53 次有序访问与 [C 返回段](apfs_nx_vnode_open_reference.c#L264)一致。先归还 464 字节的 `vnode_attr` 槽，跳过 `ni_vp`，把 `*vpp` 写为零，再归还 416 字节的 `nameidata` 槽，最后携带 16 返回 APFS。这里的 16 来自外部输入。上表的 16 由 `dkopen` 的拒绝分支产生。两者之间仍缺 `vn_open` 内部撤销与错误传播。
+单独给定 `vn_open_result=16`，从 `81A96EC` 进入包装层返回段。[失败对照](apfs_nx_vnode_decline_reference_check.py#L34)在两版内核、每版四组现场中分别执行 338 条指令。每组 53 次有序访问与 [C 返回段](apfs_nx_vnode_open_reference.c#L164)一致。先归还 464 字节的 `vnode_attr` 槽，跳过 `ni_vp`，把 `*vpp` 写为零，再归还 416 字节的 `nameidata` 槽，最后携带 16 返回 APFS。该独立包装层检查给定 16，用于与下述跨层结果比较。
+
+[完整拒绝分支](apfs_nx_open_failure_check.py#L140)从未知的两个打开结果开始。以已有查找结果、XNU 操作序号、无争用设备锁库存和独立的媒体登记为前提。四组输入的 vnode 向量均选择序号 7。提供者拒绝后，`dkopen` 撤销块设备打开，产生 16。`spec_open` 解锁，`vn_open_auth` 清除路径结果并调用 `vnode_put`。现场的 `v_freelist.tqe_prev=0` 走队列提前返回。计数已清零，先保留缺少全局回收策略的停点，再从同档 `apfs-nx-volume-lookup` 的 `released` 入口取四字节声明值 0。解锁后 `vnode_put` 返回 0，`vn_open_auth` 原样传出 16，无重试。这里不再单独给定包装层错误。
+
+[APFS 临时登记撤销](apfs_nx_vnode_open_error_result_reference.c#L98)接收包装层已清理的内存。登记计数由 2 降至 1，表头为空，临时 96 字节项归还。`A780054` 停在诊断调用前，`W27` 和外层错误槽均为 16。[后续独立分支](apfs_nx_open_error_caller_reference.c#L95)给出诊断完成，按 324 字节扣减 APFS 请求记账，按 384 字节归还分配器槽，恢复保存寄存器和栈，返回 16 到实验组件哨兵 `A708EEC`。两档计数依次为 150296 → 150200 → 149876、174872 → 174776 → 174452。原生 VFS 上层帧尚缺。
 
 ### 复现入口与源码版本
 
@@ -2644,7 +2648,8 @@ done
 d=research/vm_upl_lifetime
 python -B "$d/apfs_nx_media_lifecycle_check.py"
 python -B "$d/apfs_nx_vnode_decline_reference_check.py"
+python -B "$d/apfs_nx_open_failure_check.py"
 python -B "$d/apfs_nx_provider_identity_reference_check.py"
 ```
 
-复现时主程序输出 `PASS_APFS_NX_MEDIA_LIFECYCLE` 和两版内核的分组结果。可加 `--output` 将两条分支的计数和外部输入写成 JSON。独立对象测试输出 `PASS_APFS_NX_PROVIDER_IDENTITY_REFERENCE`。本组实验单列，不累加到此前的 896 段。
+复现时主程序输出 `PASS_APFS_NX_MEDIA_LIFECYCLE` 和两版内核的分组结果。可加 `--output` 将两条分支的计数和外部输入写成 JSON。完整拒绝分支输出 `PASS_APFS_NX_OPEN_FAILURE`，独立对象测试输出 `PASS_APFS_NX_PROVIDER_IDENTITY_REFERENCE`。本组实验单列，不累加到此前的 896 段。

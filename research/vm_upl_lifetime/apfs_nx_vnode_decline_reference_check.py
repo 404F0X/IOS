@@ -31,7 +31,8 @@ ATTRIBUTE_VIEW = B + 0x7ad97e0
 NAMEIDATA_VIEW = B + 0x7ad8d20
 
 
-def prepare(live, profile, actor):
+def lookup_input(live, profile, actor):
+    """Inner entry before lookup. Neither driver nor vn_open has returned."""
     entry = opening.load(live / 'apfs-nx-volume-register' / profile / f'{actor}.json.gz')
     regs = entry['registers']
     assert entry['entry'] == INNER_ENTRY and regs[30] == CONTINUATION
@@ -42,11 +43,20 @@ def prepare(live, profile, actor):
     assert opening.value(before, nameidata + 0x28) == 0
     inputs = opening.OpenInput(
         vnode, entry['architecture']['tpidr_el1'], nameidata, attributes, regs[19],
-        opening.value(before, fmode_slot, 4), EBUSY, 0,
+        opening.value(before, fmode_slot, 4), -1, -1,
     )
+    return entry, inputs, before
+
+
+def continuation(entry, before, errno):
     end = opening.value(before, entry['sp'] + 0x58)
-    frame = dict(entry, entry=CONTINUATION, registers=[EBUSY, *regs[1:]], return_sentinel=end)
-    return frame, inputs, before
+    return dict(entry, entry=CONTINUATION, registers=[errno, *entry['registers'][1:]], return_sentinel=end)
+
+
+def prepare(live, profile, actor):
+    entry, inputs, before = lookup_input(live, profile, actor)
+    inputs.vn_open_result = EBUSY
+    return continuation(entry, before, EBUSY), inputs, before
 
 
 def code(kernels, source_paths):

@@ -104,20 +104,7 @@ def prepare(root, actor, handoff=None):
     vops = memory(saved_input(root, 'spec', actor))
     for descriptor in (CLOSE_DESC, INACTIVE_DESC):
         declare(state, vops, descriptor, 4)
-    locks = memory(saved_input(root, 'locked', actor))
-    for address, size in ((context, 8), (DEV_HEAD, 16), (DEV_VIEW, 8)):
-        declare(state, locks, address, size)
-    zone = value(state, DEV_VIEW)
-    declare(state, locks, zone + 0x40, 8)
-    cache = value(state, zone + 0x40)
-    declare(state, locks, cache, 192)
-
-    count = value(state, cache + 4, 2)
-    entries = value(state, cache + 8)
-    assert count >= 2 and value(state, cache + 6, 2) == 0
-    lock_slots = tuple(value(state, entries + 8 * (count - offset)) for offset in (1, 2))
-    for slot in lock_slots:
-        declare(state, locks, slot, 48)
+    cache, lock_slots = lock_inventory(root, actor, state, context)
 
     dev = value(state, spec + 0x18, 4)
     route = BDEVSW + (dev >> 24) * 0x38 + 8
@@ -133,9 +120,28 @@ def prepare(root, actor, handoff=None):
     return entry, config, state, regions
 
 
-def model(lib, config, before, regions, driver_result, *, return_state=False):
-    state = dict(before)
-    events = {}
+def lock_inventory(root, actor, state, context=None):
+    """Declare the saved empty device queue and its two per-CPU slots."""
+    locks = memory(saved_input(root, 'locked', actor))
+    if context is not None:
+        declare(state, locks, context, 8)
+    for address, size in ((DEV_HEAD, 16), (DEV_VIEW, 8)):
+        declare(state, locks, address, size)
+    zone = value(state, DEV_VIEW)
+    declare(state, locks, zone + 0x40, 8)
+    cache = value(state, zone + 0x40)
+    declare(state, locks, cache, 192)
+
+    count = value(state, cache + 4, 2)
+    entries = value(state, cache + 8)
+    assert count >= 2 and value(state, cache + 6, 2) == 0
+    lock_slots = tuple(value(state, entries + 8 * (count - offset)) for offset in (1, 2))
+    for slot in lock_slots:
+        declare(state, locks, slot, 48)
+    return cache, lock_slots
+
+
+def memory_callbacks(state):
     errors = []
 
     @READ
@@ -157,6 +163,14 @@ def model(lib, config, before, regions, driver_result, *, return_state=False):
         except Exception as error:
             errors.append(('write', hex(address), size, str(error)))
             return 0
+
+    return reader, writer, errors
+
+
+def model(lib, config, before, regions, driver_result, *, return_state=False):
+    state = dict(before)
+    events = {}
+    reader, writer, errors = memory_callbacks(state)
 
     @EVENT
     def event(_context, phase):

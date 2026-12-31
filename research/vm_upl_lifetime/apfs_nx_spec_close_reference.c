@@ -304,3 +304,51 @@ int apfs_nx_spec_close_reference(const struct close_input *in,
     }
     return 0;
 }
+
+/* Ordinary VBLK d_open error path. Reuse the same object and uncontended
+ * device-queue operations as spec_close. The caller supplies the registered
+ * driver outcome separately. No operation vector or driver is called here. */
+struct open_dispatch {
+    uint64_t descriptor, vnode;
+    uint32_t mode, padding;
+    uint64_t context;
+    uint64_t spec_open, driver_slot, driver_args[4];
+};
+
+int apfs_nx_spec_open_begin(const struct close_input *in, uint64_t descriptor,
+    read_memory read, write_memory write, void *context, struct open_dispatch *out)
+{
+    struct model m = {in, NULL, read, write, NULL, context, false};
+    *out = (struct open_dispatch){.descriptor = descriptor, .vnode = in->vnode,
+                                 .mode = (uint32_t)in->flags, .context = in->context};
+    out->spec_open = vnode_operation(&m, descriptor);
+    uint64_t spec = load(&m, in->vnode + VNODE_SPECINFO, 8);
+    uint64_t dev = load(&m, spec + SPEC_RDEV, 4);
+    uint64_t proc = vfs_context_proc(&m);
+    uint64_t zone = load(&m, in->devsw_view, 8);
+    uint64_t cache = load(&m, zone + ZONE_CACHE, 8);
+    if (!out->spec_open || !proc || m.missing_memory ||
+        load(&m, in->vnode + VNODE_TYPE, 2) != VBLK ||
+        !devsw_lock(&m, cache, dev))
+        return 1;
+    out->driver_slot = in->bdevsw + (dev >> 24) * BDEVSW_STRIDE;
+    out->driver_args[0] = dev;
+    out->driver_args[1] = out->mode;
+    out->driver_args[2] = S_IFBLK;
+    out->driver_args[3] = proc;
+    return 0;
+}
+
+int apfs_nx_spec_open_reject(const struct close_input *in, const struct open_dispatch *call,
+    int32_t driver_error, read_memory read, write_memory write, void *context, int32_t *result)
+{
+    /* 81E0CEC preserves the error until the device unlock has completed. */
+    struct model m = {in, NULL, read, write, NULL, context, false};
+    uint64_t zone = load(&m, in->devsw_view, 8);
+    uint64_t cache = load(&m, zone + ZONE_CACHE, 8);
+    if (driver_error <= 0 || call->vnode != in->vnode || m.missing_memory ||
+        !devsw_unlock(&m, cache, call->driver_args[0]))
+        return 1;
+    *result = driver_error;
+    return 0;
+}

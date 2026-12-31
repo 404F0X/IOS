@@ -31,10 +31,10 @@ UNLOCK_CALL = B + 0x81e0cf8
 COUNT_BRANCH = B + 0x81e0ddc
 
 
-def library(tmp):
+def library(tmp, extra=()):
     shared = Path(tmp) / 'lifetime.so'
     names = ('minor', 'dkopen', 'service_identity', 'dkopen_outcome', 'dkclose_balance',
-             'vnode_open', 'spec_close', 'mount_error')
+             'vnode_open', 'spec_close', 'mount_error', *extra)
     subprocess.run(['gcc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-O2', '-shared', '-fPIC',
                     *(HERE / f'apfs_nx_{name}_reference.c' for name in names), '-o', shared],
                    check=True)

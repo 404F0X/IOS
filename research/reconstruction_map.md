@@ -10,7 +10,7 @@
 |---|---|---|
 | [启动与安全域](sptm_startup_memory/boot_function_contracts.md) | 哪些状态由装载方提供，SPTM 负责什么，XNU 和 TXM 分别消费什么 | 启动片段使用了不同入口条件，原生交接未闭合 |
 | [VM 与 UPL](vm_upl_lifetime/upl_function_contracts.md) | `prepare`、`wireVirtual`、`vm_map_create_upl`、提交、撤销、`complete` 与 `biodone` | 驻留页和媒体状态有明确的软件前提 |
-| [APFS 与 VFS](vm_upl_lifetime/apfs_function_contracts.md) | 32 个条目，覆盖卷和容器、BSD 设备登记、首开拒绝与回退、媒体最后关闭和 VFS 返回 | 完整打开流程、媒体资格成功和真实驱动关闭结果仍缺 |
+| [APFS 与 VFS](vm_upl_lifetime/apfs_function_contracts.md) | 37 个条目，覆盖卷和容器、BSD 设备登记、首开拒绝与回退、媒体最后关闭和 VFS 返回 | 完整打开流程、媒体资格成功和真实驱动关闭结果仍缺 |
 | [协处理器与驱动](peripheral_function_contracts.md) | SEP 通信、DART、ANE、AVD 的关键路径、设备状态和回调边界 | AP 发送、固件执行和硬件确认是三种不同的证据 |
 
 每章按功能画流程，说明关键函数的职责、所需输入、状态改变、失败去向及安全前提。**未逐一覆盖仓库全部函数或目标系统全部闭源实现。** 一张图可以同时包含多个相互调用的函数。保留地址的片段、项目自写的 C 和已有名称的目标函数各自标注，不能合计成一个“已恢复函数数”。
@@ -82,7 +82,7 @@ flowchart TD
 
 ## 怎样衡量复原进度
 
-[BSD 设备生命周期](vm_upl_lifetime/apfs_function_contracts.md#五一个块设备从登记到最后关闭)用一条 80 字节记录串起两种条件结果。拒绝时 `dkopen` 返回 16，登记记录恢复。下层同意且最后关闭完成时，XNU 与 BSD 的打开次数都走过 0 → 1 → 0，设备记录恢复，媒体留下待重新登记标志，外层返回资格错误 1。[整链程序](vm_upl_lifetime/apfs_nx_media_lifecycle_check.py#L171)列出了外部条件。
+[BSD 设备生命周期](vm_upl_lifetime/apfs_function_contracts.md#五一个块设备从登记到最后关闭)用一条 80 字节记录串起两种条件结果。若下层拒绝，`dkopen` 回退登记记录并返回 16。[错误清理](vm_upl_lifetime/apfs_nx_open_failure_check.py#L140)把这个值传给 APFS，归还最后的 I/O 引用和临时登记，给定诊断完成后向组件调用方返回 16。下层同意且最后关闭完成时，XNU 与 BSD 的打开次数都走过 0 → 1 → 0，设备记录恢复，媒体留下待重新登记标志，外层返回资格错误 1。[整链程序](vm_upl_lifetime/apfs_nx_media_lifecycle_check.py#L171)列出了外部条件。
 
 直接对比两版内核时，后六组对照共有 308 段，连同早先三组累计 896 段。这里的一段是一次可重放的执行区间。两档内存、同一函数的不同分支、缺输入时的暂停以及独立对照都会增加计数。两版内核在这些区间结果一致，表示这些样本的执行可复现。[统计定义](vm_upl_lifetime/apfs_vnode_prepare.md?plain=1#L2551-L2555)和[比较程序](vm_upl_lifetime/apfs_nx_build_binding_check.py)可直接核对。
 
