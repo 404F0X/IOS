@@ -1,0 +1,534 @@
+{
+  "source_session": "/mnt/c/Users/Color_Fox/.codex/sessions/2026/12/05/rollout-2026-12-05T10-33-47-01a245c4-62c0-72b0-97bf-54559258311e.jsonl",
+  "method": "Exact chronological FileChange contents/diffs, original in-memory pathlib preparation and copy operations, mechanically decoded original PowerShell literal source edits. No target execution.",
+  "history": [
+    {
+      "row": 84,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "add"
+    },
+    {
+      "row": 117,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "update"
+    },
+    {
+      "row": 125,
+      "file": "vnode-pagein-r73/check.py",
+      "change": "add"
+    },
+    {
+      "row": 164,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "update"
+    },
+    {
+      "row": 188,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "update"
+    },
+    {
+      "row": 221,
+      "file": "vnode-pagein-r73/README.md",
+      "change": "add"
+    },
+    {
+      "row": 261,
+      "file": "vnode-pagein-r73/supervise.py",
+      "change": "add"
+    },
+    {
+      "row": 329,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "update"
+    },
+    {
+      "row": 354,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "update"
+    },
+    {
+      "row": 369,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "update"
+    },
+    {
+      "row": 457,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "update"
+    },
+    {
+      "row": 522,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "update"
+    },
+    {
+      "row": 572,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "update"
+    },
+    {
+      "row": 721,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "update"
+    },
+    {
+      "row": 808,
+      "file": "vnode-pagein-r73/build.py",
+      "change": "update"
+    },
+    {
+      "row": 845,
+      "file": "vnode-pagein-r73/README.md",
+      "change": "add"
+    },
+    {
+      "row": 852,
+      "file": "vnode-pagein-r73/freeze.py",
+      "change": "add"
+    },
+    {
+      "row": 894,
+      "file": "vnode-opvector-r74/prepare.py",
+      "change": "add"
+    },
+    {
+      "row": 894,
+      "source_preparation": "vnode-opvector-r74/prepare.py"
+    },
+    {
+      "row": 910,
+      "file": "vnode-opvector-r74/build.py",
+      "change": "update"
+    },
+    {
+      "row": 925,
+      "file": "vnode-opvector-r74/build.py",
+      "change": "update"
+    },
+    {
+      "row": 991,
+      "file": "vnode-opvector-r74/configure.py",
+      "change": "add"
+    },
+    {
+      "row": 995,
+      "file": "vnode-opvector-r74/check.py",
+      "change": "add"
+    },
+    {
+      "row": 1025,
+      "file": "vnode-opvector-r74/build.py",
+      "change": "update"
+    },
+    {
+      "row": 1047,
+      "file": "vnode-opvector-r74/build.py",
+      "change": "update"
+    },
+    {
+      "row": 1076,
+      "file": "vnode-opvector-r74/build.py",
+      "change": "update"
+    },
+    {
+      "row": 1166,
+      "file": "vnode-opvector-r74/build.py",
+      "change": "update"
+    },
+    {
+      "row": 1210,
+      "file": "vnode-opvector-r74/build.py",
+      "change": "update"
+    },
+    {
+      "row": 1271,
+      "file": "vnode-opvector-r74/build.py",
+      "change": "update"
+    },
+    {
+      "row": 1329,
+      "file": "vnode-opvector-r74/build.py",
+      "change": "update"
+    },
+    {
+      "row": 1386,
+      "file": "vnode-opvector-r74/build.py",
+      "change": "update"
+    },
+    {
+      "row": 1488,
+      "original_powershell_literal_edits": "vnode-opvector-r74/build.py",
+      "replacement_count": 1,
+      "remove_apfs_fileset_block": false
+    },
+    {
+      "row": 1789,
+      "original_powershell_literal_edits": "vnode-opvector-r74/build.py",
+      "replacement_count": 1,
+      "remove_apfs_fileset_block": false
+    },
+    {
+      "row": 1886,
+      "original_powershell_literal_edits": "vnode-opvector-r74/build.py",
+      "replacement_count": 2,
+      "remove_apfs_fileset_block": false
+    },
+    {
+      "row": 1945,
+      "original_powershell_literal_edits": "vnode-opvector-r74/build.py",
+      "replacement_count": 1,
+      "remove_apfs_fileset_block": false
+    },
+    {
+      "row": 2102,
+      "file": "vnode-opvector-r74/build.py",
+      "change": "update"
+    },
+    {
+      "row": 2244,
+      "file": "vnode-opvector-r74/README.md",
+      "change": "add"
+    },
+    {
+      "row": 2294,
+      "copy": "vnode-opvector-r74 -> vnode-opvector-r74-a2"
+    },
+    {
+      "row": 2302,
+      "file": "vnode-opvector-r74-a2/build.py",
+      "change": "update"
+    },
+    {
+      "row": 2401,
+      "copy": "vnode-opvector-r74-a2 -> apfs-vnode-pagein-r77"
+    },
+    {
+      "row": 2409,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 2437,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 2451,
+      "original_powershell_literal_edits": "apfs-vnode-pagein-r77/build.py",
+      "replacement_count": 2,
+      "remove_apfs_fileset_block": true
+    },
+    {
+      "row": 2462,
+      "file": "apfs-vnode-pagein-r77/runtime.py",
+      "change": "add"
+    },
+    {
+      "row": 2510,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 2548,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 2571,
+      "file": "apfs-vnode-pagein-r77/codecheck.py",
+      "change": "add"
+    },
+    {
+      "row": 2602,
+      "file": "apfs-vnode-pagein-r77/engine.py",
+      "change": "add"
+    },
+    {
+      "row": 2628,
+      "file": "apfs-vnode-pagein-r77/registration.py",
+      "change": "add"
+    },
+    {
+      "row": 2635,
+      "file": "apfs-vnode-pagein-r77/check.py",
+      "change": "add"
+    },
+    {
+      "row": 2794,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 2851,
+      "file": "apfs-vnode-pagein-r77/check.py",
+      "change": "update"
+    },
+    {
+      "row": 2887,
+      "file": "apfs-vnode-pagein-r77/check.py",
+      "change": "update"
+    },
+    {
+      "row": 2902,
+      "original_powershell_literal_edits": "apfs-vnode-pagein-r77/build.py",
+      "replacement_count": 1,
+      "remove_apfs_fileset_block": false
+    },
+    {
+      "row": 2917,
+      "file": "apfs-vnode-pagein-r77/README.md",
+      "change": "add"
+    },
+    {
+      "row": 2944,
+      "original_powershell_literal_edits": "apfs-vnode-pagein-r77/check.py",
+      "replacement_count": 5,
+      "remove_apfs_fileset_block": false
+    },
+    {
+      "row": 3005,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3011,
+      "original_powershell_literal_edits": "apfs-vnode-pagein-r77/check.py",
+      "replacement_count": 3,
+      "remove_apfs_fileset_block": false
+    },
+    {
+      "row": 3103,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3145,
+      "original_powershell_literal_edits": "apfs-vnode-pagein-r77/check.py",
+      "replacement_count": 1,
+      "remove_apfs_fileset_block": false
+    },
+    {
+      "row": 3171,
+      "file": "apfs-vnode-pagein-r77/simdcheck.py",
+      "change": "add"
+    },
+    {
+      "row": 3251,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3305,
+      "file": "apfs-vnode-pagein-r77/lifecycle.py",
+      "change": "add"
+    },
+    {
+      "row": 3323,
+      "file": "apfs-vnode-pagein-r77/chain.py",
+      "change": "add"
+    },
+    {
+      "row": 3323,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3369,
+      "file": "apfs-vnode-pagein-r77/lifecycle.py",
+      "change": "update"
+    },
+    {
+      "row": 3421,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3443,
+      "file": "apfs-vnode-pagein-r77/atomiccheck.py",
+      "change": "add"
+    },
+    {
+      "row": 3474,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3505,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3520,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3533,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3574,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3599,
+      "file": "apfs-vnode-pagein-r77/lifecycle.py",
+      "change": "update"
+    },
+    {
+      "row": 3727,
+      "file": "apfs-vnode-pagein-r77/physical.py",
+      "change": "add"
+    },
+    {
+      "row": 3748,
+      "file": "apfs-vnode-pagein-r77/physicalcheck.py",
+      "change": "add"
+    },
+    {
+      "row": 3761,
+      "file": "apfs-vnode-pagein-r77/physical-api-v1.json",
+      "change": "add"
+    },
+    {
+      "row": 3824,
+      "file": "apfs-vnode-pagein-r77/bridge.py",
+      "change": "add"
+    },
+    {
+      "row": 3824,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3832,
+      "file": "apfs-vnode-pagein-r77/bridgecheck.py",
+      "change": "add"
+    },
+    {
+      "row": 3879,
+      "file": "apfs-vnode-pagein-r77/lifecycle.py",
+      "change": "update"
+    },
+    {
+      "row": 3894,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 3930,
+      "file": "apfs-vnode-pagein-r77/lifecycle.py",
+      "change": "update"
+    },
+    {
+      "row": 3989,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 4086,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 4147,
+      "file": "apfs-vnode-pagein-r77/build.py",
+      "change": "update"
+    },
+    {
+      "row": 4155,
+      "file": "apfs-vnode-pagein-r77/stripcheck.py",
+      "change": "add"
+    },
+    {
+      "row": 4188,
+      "file": "apfs-vnode-pagein-r77/STATUS.md",
+      "change": "add"
+    },
+    {
+      "row": 4232,
+      "file": "apfs-vnode-pagein-r77/lifecycle.py",
+      "change": "update"
+    },
+    {
+      "row": 4268,
+      "file": "apfs-vnode-pagein-r77/lifecycle.py",
+      "change": "update"
+    },
+    {
+      "row": 4304,
+      "file": "apfs-vnode-pagein-r77/lifecycle.py",
+      "change": "update"
+    },
+    {
+      "row": 4429,
+      "file": "apfs-vnode-pagein-r77/lifecycle.py",
+      "change": "update"
+    },
+    {
+      "row": 4578,
+      "original_powershell_literal_edits": "apfs-vnode-pagein-r77/build.py",
+      "replacement_count": 1,
+      "remove_apfs_fileset_block": false
+    },
+    {
+      "row": 4627,
+      "original_powershell_literal_edits": "apfs-vnode-pagein-r77/build.py",
+      "replacement_count": 1,
+      "remove_apfs_fileset_block": false
+    },
+    {
+      "row": 4659,
+      "original_powershell_literal_edits": "apfs-vnode-pagein-r77/check.py",
+      "replacement_count": 1,
+      "remove_apfs_fileset_block": false
+    }
+  ],
+  "additional_exact_source_reads": {
+    "vm-vfs-upl/evidence/target/r40-upl-fault-return/lift.py": {
+      "session": "/mnt/c/Users/Color_Fox/.codex/sessions/2026/12/03/rollout-2026-12-03T13-47-19-01a23304-2aaa-7430-8dff-97161ea1bfd5_01a23c28-d9a2-7b63-81b8-c42eb7c3da09.jsonl",
+      "row": 35074,
+      "call_id": "call_61106e90fab541118ae67528304de2f6",
+      "method": "Exact saved Get-Content output, 190 source lines, through terminal __main__ lifted.inc write",
+      "lines": 190
+    },
+    "reconstruction/firmware-runtime/sep-ap-request-r58/fixups.py": {
+      "session": "/mnt/c/Users/Color_Fox/.codex/sessions/2026/12/03/rollout-2026-12-03T13-47-19-01a23304-2aaa-7430-8dff-97161ea1bfd5_01a23c28-d9a2-7b63-81b8-c42eb7c3da09.jsonl",
+      "row": 43030,
+      "call_id": "call_ec3828228b144daab595a06021897461",
+      "method": "Exact saved direct R58 Get-Content output up to next command rg output",
+      "lines": 29
+    }
+  },
+  "import_check": {
+    "scope": "one source import only; no guest or historical behavior checks",
+    "imported": [
+      "reconstruction/firmware-runtime/apfs-vnode-pagein-r77/build.py",
+      "reconstruction/firmware-runtime/apfs-vnode-pagein-r77/lifecycle.py",
+      "reconstruction/firmware-runtime/apfs-vnode-pagein-r77/registration.py",
+      "reconstruction/firmware-runtime/apfs-vnode-pagein-r77/check.py"
+    ],
+    "frame_size": 800,
+    "env_size": 48,
+    "r40_functions": [
+      "addr",
+      "read",
+      "reg",
+      "target",
+      "translate",
+      "val"
+    ],
+    "r58_functions": [
+      "members",
+      "pointer"
+    ],
+    "next_boundary": {
+      "exception": "FileNotFoundError",
+      "detail": "[Errno 2] No such file or directory: '/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/source-receipt.json'",
+      "traceback": "Traceback (most recent call last):\n  File \"<stdin>\", line 13, in <module>\n  File \"<stdin>\", line 5, in module\n  File \"<frozen importlib._bootstrap_external>\", line 995, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 488, in _call_with_frames_removed\n  File \"/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/IOS/research/apfs_pageout/build.py\", line 25, in <module>\n    for fn in json.loads((root/'source-receipt.json').read_text())['functions']:\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/pathlib.py\", line 1029, in read_text\n    with self.open(mode='r', encoding=encoding, errors=errors) as f:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/pathlib.py\", line 1015, in open\n    return io.open(self, mode, buffering, encoding, errors, newline)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: '/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/source-receipt.json'\n"
+    }
+  }
+}

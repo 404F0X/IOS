@@ -1,0 +1,937 @@
+{
+  "scope": "exact historical published parent function ranges; new decoding/build, no historical behavior run",
+  "source": {
+    "session": "/mnt/c/Users/Color_Fox/.codex/sessions/2026/12/05/rollout-2026-12-05T12-08-51-01a2461b-6a2a-7fe0-bea8-0b6e129634b9.jsonl",
+    "command_row": 63,
+    "output_row": 65,
+    "get_functions_limit": 120,
+    "r74_a2_note": "R74-a2 changes RETAA/RETAB translation only; source receipt word ranges unchanged"
+  },
+  "parents": {
+    "vnode-opvector-r74-a2": [
+      {
+        "entry": "0xfffffe00084fc60c",
+        "end": "0xfffffe00084fcbe0",
+        "words": 373
+      },
+      {
+        "entry": "0xfffffe00081a8edc",
+        "end": "0xfffffe00081a8f78",
+        "words": 39
+      },
+      {
+        "entry": "0xfffffe00081a8f78",
+        "end": "0xfffffe00081a9050",
+        "words": 54
+      },
+      {
+        "entry": "0xfffffe0008090af4",
+        "end": "0xfffffe0008090b88",
+        "words": 37
+      },
+      {
+        "entry": "0xfffffe00080ffd54",
+        "end": "0xfffffe00081006c8",
+        "words": 605
+      },
+      {
+        "entry": "0xfffffe00080f96a8",
+        "end": "0xfffffe00080f9834",
+        "words": 99
+      },
+      {
+        "entry": "0xfffffe00084af634",
+        "end": "0xfffffe00084af69c",
+        "words": 26
+      },
+      {
+        "entry": "0xfffffe00084af4fc",
+        "end": "0xfffffe00084af634",
+        "words": 78
+      },
+      {
+        "entry": "0xfffffe0008100e80",
+        "end": "0xfffffe0008100f70",
+        "words": 60
+      },
+      {
+        "entry": "0xfffffe000802ca00",
+        "end": "0xfffffe000802cb98",
+        "words": 102
+      },
+      {
+        "entry": "0xfffffe000819e554",
+        "end": "0xfffffe000819e840",
+        "words": 187
+      },
+      {
+        "entry": "0xfffffe000819e1b4",
+        "end": "0xfffffe000819e554",
+        "words": 232
+      },
+      {
+        "entry": "0xfffffe000819f2d8",
+        "end": "0xfffffe000819f814",
+        "words": 335
+      },
+      {
+        "entry": "0xfffffe00084179d4",
+        "end": "0xfffffe0008417efc",
+        "words": 330
+      },
+      {
+        "entry": "0xfffffe00080f9ab0",
+        "end": "0xfffffe00080fabb4",
+        "words": 1089
+      },
+      {
+        "entry": "0xfffffe0007fc0c80",
+        "end": "0xfffffe0007fc1000",
+        "words": 224
+      },
+      {
+        "entry": "0xfffffe0008198188",
+        "end": "0xfffffe0008198360",
+        "words": 118
+      },
+      {
+        "entry": "0xfffffe0008085140",
+        "end": "0xfffffe000808534c",
+        "words": 131
+      },
+      {
+        "entry": "0xfffffe00081d0154",
+        "end": "0xfffffe00081d06ac",
+        "words": 342
+      },
+      {
+        "entry": "0xfffffe0008125fcc",
+        "end": "0xfffffe0008126044",
+        "words": 30
+      },
+      {
+        "entry": "0xfffffe0007fc68c0",
+        "end": "0xfffffe0007fc6940",
+        "words": 32
+      },
+      {
+        "entry": "0xfffffe00080fe5b0",
+        "end": "0xfffffe00080ffc30",
+        "words": 1440
+      },
+      {
+        "entry": "0xfffffe00080275fc",
+        "end": "0xfffffe000802764c",
+        "words": 20
+      },
+      {
+        "entry": "0xfffffe00080e9f58",
+        "end": "0xfffffe00080e9fe4",
+        "words": 35
+      },
+      {
+        "entry": "0xfffffe000810b0b0",
+        "end": "0xfffffe000810b388",
+        "words": 182
+      },
+      {
+        "entry": "0xfffffe000811097c",
+        "end": "0xfffffe0008110e08",
+        "words": 291
+      },
+      {
+        "entry": "0xfffffe00080e8418",
+        "end": "0xfffffe00080e8e20",
+        "words": 642
+      },
+      {
+        "entry": "0xfffffe000802e72c",
+        "end": "0xfffffe000802e8ac",
+        "words": 96
+      },
+      {
+        "entry": "0xfffffe000808d6a0",
+        "end": "0xfffffe000808d800",
+        "words": 88
+      },
+      {
+        "entry": "0xfffffe00080271b4",
+        "end": "0xfffffe00080272f0",
+        "words": 79
+      },
+      {
+        "entry": "0xfffffe00080f9834",
+        "end": "0xfffffe00080f9ab0",
+        "words": 159
+      },
+      {
+        "entry": "0xfffffe000802fb84",
+        "end": "0xfffffe000802fbd0",
+        "words": 19
+      },
+      {
+        "entry": "0xfffffe0007fc0c00",
+        "end": "0xfffffe0007fc0c80",
+        "words": 32
+      },
+      {
+        "entry": "0xfffffe000808838c",
+        "end": "0xfffffe0008088518",
+        "words": 99
+      },
+      {
+        "entry": "0xfffffe00080fabb4",
+        "end": "0xfffffe00080fae00",
+        "words": 147
+      },
+      {
+        "entry": "0xfffffe0008088eb0",
+        "end": "0xfffffe0008089050",
+        "words": 104
+      },
+      {
+        "entry": "0xfffffe000810c2f0",
+        "end": "0xfffffe000810cba8",
+        "words": 558
+      },
+      {
+        "entry": "0xfffffe0008107f68",
+        "end": "0xfffffe0008108548",
+        "words": 376
+      },
+      {
+        "entry": "0xfffffe0008026c54",
+        "end": "0xfffffe0008026e40",
+        "words": 123
+      },
+      {
+        "entry": "0xfffffe000848001c",
+        "end": "0xfffffe00084800fc",
+        "words": 56
+      },
+      {
+        "entry": "0xfffffe000802dc10",
+        "end": "0xfffffe000802dcbc",
+        "words": 43
+      },
+      {
+        "entry": "0xfffffe000810a688",
+        "end": "0xfffffe000810a8ec",
+        "words": 153
+      },
+      {
+        "entry": "0xfffffe000810f2b4",
+        "end": "0xfffffe000810f590",
+        "words": 183
+      },
+      {
+        "entry": "0xfffffe00081088dc",
+        "end": "0xfffffe0008108f78",
+        "words": 423
+      },
+      {
+        "entry": "0xfffffe000810e20c",
+        "end": "0xfffffe000810e8dc",
+        "words": 436
+      },
+      {
+        "entry": "0xfffffe000802d490",
+        "end": "0xfffffe000802d550",
+        "words": 48
+      },
+      {
+        "entry": "0xfffffe000802dcbc",
+        "end": "0xfffffe000802dd54",
+        "words": 38
+      },
+      {
+        "entry": "0xfffffe000810b388",
+        "end": "0xfffffe000810b548",
+        "words": 112
+      },
+      {
+        "entry": "0xfffffe00080e8e20",
+        "end": "0xfffffe00080e9118",
+        "words": 190
+      },
+      {
+        "entry": "0xfffffe00080e7f84",
+        "end": "0xfffffe00080e8418",
+        "words": 293
+      },
+      {
+        "entry": "0xfffffe000808c2dc",
+        "end": "0xfffffe000808c3e4",
+        "words": 66
+      },
+      {
+        "entry": "0xfffffe00080272f0",
+        "end": "0xfffffe0008027410",
+        "words": 72
+      },
+      {
+        "entry": "0xfffffe000872fd08",
+        "end": "0xfffffe000872fd90",
+        "words": 34
+      },
+      {
+        "entry": "0xfffffe000802bc84",
+        "end": "0xfffffe000802bd6c",
+        "words": 58
+      },
+      {
+        "entry": "0xfffffe0007fc6720",
+        "end": "0xfffffe0007fc6800",
+        "words": 56
+      },
+      {
+        "entry": "0xfffffe0008726ff8",
+        "end": "0xfffffe00087270fc",
+        "words": 65
+      },
+      {
+        "entry": "0xfffffe0008726e18",
+        "end": "0xfffffe0008726fa4",
+        "words": 99
+      },
+      {
+        "entry": "0xfffffe00080912fc",
+        "end": "0xfffffe000809138c",
+        "words": 36
+      },
+      {
+        "entry": "0xfffffe000810e8dc",
+        "end": "0xfffffe000810eba4",
+        "words": 178
+      },
+      {
+        "entry": "0xfffffe00081490f0",
+        "end": "0xfffffe000814a1b4",
+        "words": 1073
+      },
+      {
+        "entry": "0xfffffe00080ea78c",
+        "end": "0xfffffe00080ea8f4",
+        "words": 90
+      },
+      {
+        "entry": "0xfffffe00080f78bc",
+        "end": "0xfffffe00080f7e3c",
+        "words": 352
+      },
+      {
+        "entry": "0xfffffe0008489b88",
+        "end": "0xfffffe0008489c78",
+        "words": 60
+      },
+      {
+        "entry": "0xfffffe0008109fb8",
+        "end": "0xfffffe000810a188",
+        "words": 116
+      },
+      {
+        "entry": "0xfffffe000810a8ec",
+        "end": "0xfffffe000810a9f8",
+        "words": 67
+      },
+      {
+        "entry": "0xfffffe000802b7f4",
+        "end": "0xfffffe000802b874",
+        "words": 32
+      },
+      {
+        "entry": "0xfffffe000810a9f8",
+        "end": "0xfffffe000810ae7c",
+        "words": 289
+      },
+      {
+        "entry": "0xfffffe00080e9118",
+        "end": "0xfffffe00080e987c",
+        "words": 473
+      },
+      {
+        "entry": "0xfffffe00080e7bf8",
+        "end": "0xfffffe00080e7f74",
+        "words": 223
+      },
+      {
+        "entry": "0xfffffe000872fd90",
+        "end": "0xfffffe000872fe8c",
+        "words": 63
+      },
+      {
+        "entry": "0xfffffe0008726c8c",
+        "end": "0xfffffe0008726d1c",
+        "words": 36
+      },
+      {
+        "entry": "0xfffffe000813c03c",
+        "end": "0xfffffe000813c104",
+        "words": 50
+      },
+      {
+        "entry": "0xfffffe00080e987c",
+        "end": "0xfffffe00080e9a14",
+        "words": 102
+      },
+      {
+        "entry": "0xfffffe00081983a8",
+        "end": "0xfffffe0008198418",
+        "words": 28
+      },
+      {
+        "entry": "0xfffffe000a714c0c",
+        "end": "0xfffffe000a714c60",
+        "words": 21
+      },
+      {
+        "entry": "0xfffffe0007fc0a50",
+        "end": "0xfffffe0007fc0c00",
+        "words": 108
+      },
+      {
+        "entry": "0xfffffe0008126370",
+        "end": "0xfffffe0008126424",
+        "words": 45
+      },
+      {
+        "entry": "0xfffffe000802f57c",
+        "end": "0xfffffe000802f5d0",
+        "words": 21
+      },
+      {
+        "entry": "0xfffffe0007fc6820",
+        "end": "0xfffffe0007fc68c0",
+        "words": 40
+      },
+      {
+        "entry": "0xfffffe0008198bb0",
+        "end": "0xfffffe0008198e84",
+        "words": 181
+      },
+      {
+        "entry": "0xfffffe0008475ff8",
+        "end": "0xfffffe00084760ec",
+        "words": 61
+      },
+      {
+        "entry": "0xfffffe0008475e48",
+        "end": "0xfffffe0008475ff8",
+        "words": 108
+      }
+    ],
+    "vnode-lifecycle-r76-a2": [
+      {
+        "entry": "0xfffffe00081a9138",
+        "end": "0xfffffe00081a9158",
+        "words": 8
+      },
+      {
+        "entry": "0xfffffe00081a9158",
+        "end": "0xfffffe00081a91a0",
+        "words": 18
+      },
+      {
+        "entry": "0xfffffe00081a350c",
+        "end": "0xfffffe00081a4c3c",
+        "words": 1484
+      },
+      {
+        "entry": "0xfffffe00084aecd4",
+        "end": "0xfffffe00084aeed8",
+        "words": 129
+      },
+      {
+        "entry": "0xfffffe00080efc34",
+        "end": "0xfffffe00080efd3c",
+        "words": 66
+      },
+      {
+        "entry": "0xfffffe00080eeecc",
+        "end": "0xfffffe00080ef270",
+        "words": 233
+      },
+      {
+        "entry": "0xfffffe00080aad90",
+        "end": "0xfffffe00080aadc4",
+        "words": 13
+      },
+      {
+        "entry": "0xfffffe00080aac94",
+        "end": "0xfffffe00080aacfc",
+        "words": 26
+      },
+      {
+        "entry": "0xfffffe00080aacfc",
+        "end": "0xfffffe00080aad90",
+        "words": 37
+      },
+      {
+        "entry": "0xfffffe00080bcd3c",
+        "end": "0xfffffe00080bcec4",
+        "words": 98
+      },
+      {
+        "entry": "0xfffffe0008090af4",
+        "end": "0xfffffe0008090b88",
+        "words": 37
+      },
+      {
+        "entry": "0xfffffe00081a03e8",
+        "end": "0xfffffe00081a07fc",
+        "words": 261
+      },
+      {
+        "entry": "0xfffffe00080bd2c8",
+        "end": "0xfffffe00080bd364",
+        "words": 39
+      },
+      {
+        "entry": "0xfffffe000802ca00",
+        "end": "0xfffffe000802cb98",
+        "words": 102
+      },
+      {
+        "entry": "0xfffffe000802fb84",
+        "end": "0xfffffe000802fbd0",
+        "words": 19
+      },
+      {
+        "entry": "0xfffffe0008088eb0",
+        "end": "0xfffffe0008089050",
+        "words": 104
+      },
+      {
+        "entry": "0xfffffe00080e9f58",
+        "end": "0xfffffe00080e9fe4",
+        "words": 35
+      },
+      {
+        "entry": "0xfffffe000802e72c",
+        "end": "0xfffffe000802e8ac",
+        "words": 96
+      },
+      {
+        "entry": "0xfffffe00080275fc",
+        "end": "0xfffffe000802764c",
+        "words": 20
+      },
+      {
+        "entry": "0xfffffe000808d6a0",
+        "end": "0xfffffe000808d800",
+        "words": 88
+      },
+      {
+        "entry": "0xfffffe000802dc10",
+        "end": "0xfffffe000802dcbc",
+        "words": 43
+      },
+      {
+        "entry": "0xfffffe0007fc0c00",
+        "end": "0xfffffe0007fc0c80",
+        "words": 32
+      },
+      {
+        "entry": "0xfffffe000808838c",
+        "end": "0xfffffe0008088518",
+        "words": 99
+      },
+      {
+        "entry": "0xfffffe0007fc6720",
+        "end": "0xfffffe0007fc6800",
+        "words": 56
+      }
+    ],
+    "vnode-pagein-r73-a2": [
+      {
+        "entry": "0xfffffe00084fc60c",
+        "end": "0xfffffe00084fcbe0",
+        "words": 373
+      },
+      {
+        "entry": "0xfffffe00081a8edc",
+        "end": "0xfffffe00081a8f78",
+        "words": 39
+      },
+      {
+        "entry": "0xfffffe00081a8f78",
+        "end": "0xfffffe00081a9050",
+        "words": 54
+      },
+      {
+        "entry": "0xfffffe0008090af4",
+        "end": "0xfffffe0008090b88",
+        "words": 37
+      },
+      {
+        "entry": "0xfffffe00080ffd54",
+        "end": "0xfffffe00081006c8",
+        "words": 605
+      },
+      {
+        "entry": "0xfffffe00080f96a8",
+        "end": "0xfffffe00080f9834",
+        "words": 99
+      },
+      {
+        "entry": "0xfffffe00084af634",
+        "end": "0xfffffe00084af69c",
+        "words": 26
+      },
+      {
+        "entry": "0xfffffe00084af4fc",
+        "end": "0xfffffe00084af634",
+        "words": 78
+      },
+      {
+        "entry": "0xfffffe0008100e80",
+        "end": "0xfffffe0008100f70",
+        "words": 60
+      },
+      {
+        "entry": "0xfffffe000802ca00",
+        "end": "0xfffffe000802cb98",
+        "words": 102
+      },
+      {
+        "entry": "0xfffffe000819e554",
+        "end": "0xfffffe000819e840",
+        "words": 187
+      },
+      {
+        "entry": "0xfffffe000819e1b4",
+        "end": "0xfffffe000819e554",
+        "words": 232
+      },
+      {
+        "entry": "0xfffffe000819f2d8",
+        "end": "0xfffffe000819f814",
+        "words": 335
+      },
+      {
+        "entry": "0xfffffe00084179d4",
+        "end": "0xfffffe0008417efc",
+        "words": 330
+      },
+      {
+        "entry": "0xfffffe00080f9ab0",
+        "end": "0xfffffe00080fabb4",
+        "words": 1089
+      },
+      {
+        "entry": "0xfffffe0007fc0c80",
+        "end": "0xfffffe0007fc1000",
+        "words": 224
+      },
+      {
+        "entry": "0xfffffe00080fe5b0",
+        "end": "0xfffffe00080ffc30",
+        "words": 1440
+      },
+      {
+        "entry": "0xfffffe00080275fc",
+        "end": "0xfffffe000802764c",
+        "words": 20
+      },
+      {
+        "entry": "0xfffffe00080e9f58",
+        "end": "0xfffffe00080e9fe4",
+        "words": 35
+      },
+      {
+        "entry": "0xfffffe000810b0b0",
+        "end": "0xfffffe000810b388",
+        "words": 182
+      },
+      {
+        "entry": "0xfffffe000811097c",
+        "end": "0xfffffe0008110e08",
+        "words": 291
+      },
+      {
+        "entry": "0xfffffe00080e8418",
+        "end": "0xfffffe00080e8e20",
+        "words": 642
+      },
+      {
+        "entry": "0xfffffe000802e72c",
+        "end": "0xfffffe000802e8ac",
+        "words": 96
+      },
+      {
+        "entry": "0xfffffe000808d6a0",
+        "end": "0xfffffe000808d800",
+        "words": 88
+      },
+      {
+        "entry": "0xfffffe00080271b4",
+        "end": "0xfffffe00080272f0",
+        "words": 79
+      },
+      {
+        "entry": "0xfffffe00080f9834",
+        "end": "0xfffffe00080f9ab0",
+        "words": 159
+      },
+      {
+        "entry": "0xfffffe000802fb84",
+        "end": "0xfffffe000802fbd0",
+        "words": 19
+      },
+      {
+        "entry": "0xfffffe0007fc0c00",
+        "end": "0xfffffe0007fc0c80",
+        "words": 32
+      },
+      {
+        "entry": "0xfffffe000808838c",
+        "end": "0xfffffe0008088518",
+        "words": 99
+      },
+      {
+        "entry": "0xfffffe00080fabb4",
+        "end": "0xfffffe00080fae00",
+        "words": 147
+      },
+      {
+        "entry": "0xfffffe0008088eb0",
+        "end": "0xfffffe0008089050",
+        "words": 104
+      },
+      {
+        "entry": "0xfffffe000810c2f0",
+        "end": "0xfffffe000810cba8",
+        "words": 558
+      },
+      {
+        "entry": "0xfffffe0008107f68",
+        "end": "0xfffffe0008108548",
+        "words": 376
+      },
+      {
+        "entry": "0xfffffe000848001c",
+        "end": "0xfffffe00084800fc",
+        "words": 56
+      },
+      {
+        "entry": "0xfffffe000802dc10",
+        "end": "0xfffffe000802dcbc",
+        "words": 43
+      },
+      {
+        "entry": "0xfffffe000810a688",
+        "end": "0xfffffe000810a8ec",
+        "words": 153
+      },
+      {
+        "entry": "0xfffffe000810f2b4",
+        "end": "0xfffffe000810f590",
+        "words": 183
+      },
+      {
+        "entry": "0xfffffe00081088dc",
+        "end": "0xfffffe0008108f78",
+        "words": 423
+      },
+      {
+        "entry": "0xfffffe000810e20c",
+        "end": "0xfffffe000810e8dc",
+        "words": 436
+      },
+      {
+        "entry": "0xfffffe000802d490",
+        "end": "0xfffffe000802d550",
+        "words": 48
+      },
+      {
+        "entry": "0xfffffe000802dcbc",
+        "end": "0xfffffe000802dd54",
+        "words": 38
+      },
+      {
+        "entry": "0xfffffe000810b388",
+        "end": "0xfffffe000810b548",
+        "words": 112
+      },
+      {
+        "entry": "0xfffffe00080e8e20",
+        "end": "0xfffffe00080e9118",
+        "words": 190
+      },
+      {
+        "entry": "0xfffffe00080e7f84",
+        "end": "0xfffffe00080e8418",
+        "words": 293
+      },
+      {
+        "entry": "0xfffffe000808c2dc",
+        "end": "0xfffffe000808c3e4",
+        "words": 66
+      },
+      {
+        "entry": "0xfffffe00080272f0",
+        "end": "0xfffffe0008027410",
+        "words": 72
+      },
+      {
+        "entry": "0xfffffe000872fd08",
+        "end": "0xfffffe000872fd90",
+        "words": 34
+      },
+      {
+        "entry": "0xfffffe000802bc84",
+        "end": "0xfffffe000802bd6c",
+        "words": 58
+      },
+      {
+        "entry": "0xfffffe0008026c54",
+        "end": "0xfffffe0008026e40",
+        "words": 123
+      },
+      {
+        "entry": "0xfffffe0007fc6720",
+        "end": "0xfffffe0007fc6800",
+        "words": 56
+      },
+      {
+        "entry": "0xfffffe0008726ff8",
+        "end": "0xfffffe00087270fc",
+        "words": 65
+      },
+      {
+        "entry": "0xfffffe0008726e18",
+        "end": "0xfffffe0008726fa4",
+        "words": 99
+      },
+      {
+        "entry": "0xfffffe00080912fc",
+        "end": "0xfffffe000809138c",
+        "words": 36
+      },
+      {
+        "entry": "0xfffffe000810e8dc",
+        "end": "0xfffffe000810eba4",
+        "words": 178
+      },
+      {
+        "entry": "0xfffffe00081490f0",
+        "end": "0xfffffe000814a1b4",
+        "words": 1073
+      },
+      {
+        "entry": "0xfffffe00080ea78c",
+        "end": "0xfffffe00080ea8f4",
+        "words": 90
+      },
+      {
+        "entry": "0xfffffe00080f78bc",
+        "end": "0xfffffe00080f7e3c",
+        "words": 352
+      },
+      {
+        "entry": "0xfffffe0008489b88",
+        "end": "0xfffffe0008489c78",
+        "words": 60
+      },
+      {
+        "entry": "0xfffffe0008109fb8",
+        "end": "0xfffffe000810a188",
+        "words": 116
+      },
+      {
+        "entry": "0xfffffe000810a8ec",
+        "end": "0xfffffe000810a9f8",
+        "words": 67
+      },
+      {
+        "entry": "0xfffffe000802b7f4",
+        "end": "0xfffffe000802b874",
+        "words": 32
+      },
+      {
+        "entry": "0xfffffe000810a9f8",
+        "end": "0xfffffe000810ae7c",
+        "words": 289
+      },
+      {
+        "entry": "0xfffffe00080e9118",
+        "end": "0xfffffe00080e987c",
+        "words": 473
+      },
+      {
+        "entry": "0xfffffe00080e7bf8",
+        "end": "0xfffffe00080e7f74",
+        "words": 223
+      },
+      {
+        "entry": "0xfffffe000872fd90",
+        "end": "0xfffffe000872fe8c",
+        "words": 63
+      },
+      {
+        "entry": "0xfffffe0008726c8c",
+        "end": "0xfffffe0008726d1c",
+        "words": 36
+      },
+      {
+        "entry": "0xfffffe000813c03c",
+        "end": "0xfffffe000813c104",
+        "words": 50
+      },
+      {
+        "entry": "0xfffffe00080e987c",
+        "end": "0xfffffe00080e9a14",
+        "words": 102
+      },
+      {
+        "entry": "0xfffffe00081983cc",
+        "end": "0xfffffe0008198414",
+        "words": 18
+      }
+    ]
+  },
+  "c_source": {
+    "session": "/mnt/c/Users/Color_Fox/.codex/sessions/2026/12/04/rollout-2026-12-04T11-41-29-01a240db-ff74-79f3-ba4b-43dd9b49cc53.jsonl",
+    "read_row": 50,
+    "original_source_edit_rows": [
+      55,
+      88,
+      111,
+      486,
+      1208,
+      677
+    ],
+    "description": "Exact complete map.h/map.c stdout and original source transforms; kernel base/boundaries only",
+    "format_note": "R35 pathlib normalizes LF; R37 row677 changes boundary comment and PowerShell Set-Content appends CRLF. Exact reconstructed map.c/map.h bytes match published historical hashes."
+  },
+  "historical_pins": {
+    "session": "/mnt/c/Users/Color_Fox/.codex/sessions/2026/12/05/rollout-2026-12-05T10-33-47-01a245c4-62c0-72b0-97bf-54559258311e.jsonl",
+    "files": {
+      "map.c": {
+        "sha256": "25e1e43e05fe7082f6c5a640e471090cb2c690df74a53895e8dc0467940534ef",
+        "row": 4182,
+        "stage": "pre-parent-callers"
+      },
+      "map.h": {
+        "sha256": "9ffb6821eb859d9f29f66e2dc43cac0c735a0af216aa95337033914bae56b2d3",
+        "row": 4182,
+        "stage": "pre-parent-callers"
+      },
+      "lifted.inc": {
+        "sha256": "eec24aa84097793f5a19f652de818854b1ed4b9900793bc60db1b230d9187102",
+        "row": 4182,
+        "stage": "pre-parent-callers"
+      },
+      "map.so": {
+        "sha256": "7239159a658d4f8816880ebfbf896a1839f65bb578f921b0f4bc2d6635dc4741",
+        "row": 4677,
+        "stage": "final-parent-callers"
+      },
+      "source-receipt.json": {
+        "sha256": "6f0d3402845cd36bd9100623b437f791cbeb5c06e1c6a0649b21994b08f1631f",
+        "row": 4677,
+        "stage": "final-parent-callers"
+      }
+    }
+  }
+}

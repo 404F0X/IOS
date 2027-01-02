@@ -1,0 +1,62 @@
+[
+  {
+    "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/src/arm_cpu_regs.h",
+    "excerpts": [
+      {
+        "start": 248,
+        "text": "#define SCTLR_BT0      BIT(35)\n#define SCTLR_EnIA     BIT(31)\n#define SCTLR_EnIB     BIT(30)\n#define SCTLR_LSMAOE   BIT(29)\n#define SCTLR_nTLSMD   BIT(28)\n#define SCTLR_EnDA     BIT(27)\n#define SCTLR_UCI      BIT(26)\n#define SCTLR_EE       BIT(25)\n#define SCTLR_E0E      BIT(24)\n#define SCTLR_SPAN     BIT(23)\n#define SCTLR_EIS      BIT(22)\n#define SCTLR_IESB     BIT(21)\n#define SCTLR_TSCXT    BIT(20)\n#define SCTLR_WXN      BIT(19)\n#define SCTLR_nTWE     BIT(18)\n#define SCTLR_nTWI     BIT(16)\n#define SCTLR_UCT      BIT(15)\n#define SCTLR_DZE      BIT(14)\n#define SCTLR_EnDB     BIT(13)\n#define SCTLR_I        BIT(12)"
+      }
+    ]
+  },
+  {
+    "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/src/cpu_regs.h",
+    "excerpts": [
+      {
+        "start": 697,
+        "text": "/* SPRR and GXF registers */\n#define SYS_IMP_APL_SPRR_CONFIG_EL1  sys_reg(3, 6, 15, 1, 0)\n#define SPRR_CONFIG_EN               BIT(0)\n#define SPRR_CONFIG_LOCK_CONFIG      BIT(1)\n#define SPRR_CONFIG_LOCK_PERM        BIT(4)\n#define SPRR_CONFIG_LOCK_KERNEL_PERM BIT(5)\n\n#define SYS_IMP_APL_GXF_CONFIG_EL1 sys_reg(3, 6, 15, 1, 2)\n#define GXF_CONFIG_EN              BIT(0)\n\n#define SYS_IMP_APL_GXF_STATUS_EL1 sys_reg(3, 6, 15, 8, 0)\n#define GXF_STATUS_GUARDED         BIT(0)\n\n#define SYS_IMP_APL_GXF_ABORT_EL1 sys_reg(3, 6, 15, 8, 2)\n#define SYS_IMP_APL_GXF_ENTER_EL1 sys_reg(3, 6, 15, 8, 1)\n\n#define SYS_IMP_APL_GXF_ABORT_EL12 sys_reg(3, 6, 15, 15, 3)\n#define SYS_IMP_APL_GXF_ENTER_EL12 sys_reg(3, 6, 15, 15, 2)\n\n#define SYS_IMP_APL_SPRR_PERM_EL0  sys_reg(3, 6, 15, 1, 5)\n#define SYS_IMP_APL_SPRR_PERM_EL1  sys_reg(3, 6, 15, 1, 6)\n#define SYS_IMP_APL_SPRR_PERM_EL02 sys_reg(3, 4, 15, 5, 2)"
+      },
+      {
+        "start": 724,
+        "text": "#define SYS_IMP_APL_SPSR_GL1  sys_reg(3, 6, 15, 10, 3)\n#define SYS_IMP_APL_ASPSR_GL1 sys_reg(3, 6, 15, 10, 4)\n#define ASPSR_GUARDED         BIT(0)\n#define SYS_IMP_APL_ESR_GL1   sys_reg(3, 6, 15, 10, 5)"
+      },
+      {
+        "start": 748,
+        "text": "\n#define APCTL_APPLE_MODE BIT(0)\n#define APCTL_ENABLE_EL0 BIT(2)\n#define APCTL_ENABLE_EL1 BIT(3)\n"
+      }
+    ]
+  },
+  {
+    "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/src/hv/hv_sprr.c",
+    "excerpts": [
+      {
+        "start": 55,
+        "text": "{\n    return cpu->context != HV_SPRR_XNU;\n}\n\n/*\n * XNU and SPTM run at EL1/GL1 but we want to pretend they are actually running at\n * EL2/GL2. cL4 runs at EL1 which already looks like GL1 in SPSR so there's nothing\n * we need to change there.\n */\nstatic u64 sprr_virtual_pstate(struct hv_sprr_cpu *cpu, u64 pstate)\n{\n    if (cpu->context == HV_SPRR_CL4)\n        return pstate;\n\n    switch (pstate & SPSR_M) {\n        case SPSR_M_EL1T:\n            return (pstate & ~SPSR_M) | SPSR_M_EL2T;\n        case SPSR_M_EL1H:\n            return (pstate & ~SPSR_M) | SPSR_M_EL2H;\n        default:\n            return pstate;\n    }\n}\n\nstatic u64 sprr_physical_pstate(u64 pstate)\n{\n    switch (pstate & SPSR_M) {"
+      },
+      {
+        "start": 218,
+        "text": "static void sprr_update_pac(u64 pstate)\n{\n    struct hv_sprr_cpu *cpu = hv_sprr_this();\n\n    if (hv_sptm_mode != SPTM_EMULATION)\n        return;\n\n    u64 enable = 0;\n    if ((pstate & SPSR_M) == SPSR_M_EL0)\n        enable = APCTL_ENABLE_EL0;\n    else\n        enable = APCTL_ENABLE_EL1;\n\n    /*\n     * On real hardware, APCTL enables an additional key for the selected exception level.\n     * Since we can't emulate that we just enable all keys in SCTRL which looks the same\n     * to the guest since the keys are opaque anyway and all that matters is that some key\n     * is used and that PAC is enabled.\n     */\n    u64 pac = cpu->mmu->sctlr & SCTRL_PAC_BITS;\n    if ((cpu->mmu->apctl & APCTL_APPLE_MODE) && (cpu->mmu->apctl & enable))\n        pac |= SCTRL_PAC_BITS;\n\n    u64 sctlr = mrs(SYS_SCTLR_EL12);\n    sctlr &= ~SCTRL_PAC_BITS;\n    sctlr |= pac;\n    msr(SYS_SCTLR_EL12, sctlr);\n    sysop(\"isb\");\n}\n\nstatic const u8 sprr_lvl_off[4] = {47, 36, 25, 14};\n\nstatic int sprr_start_level(u32 va_bits)"
+      },
+      {
+        "start": 1276,
+        "text": "static void sprr_save_keys(struct hv_sprr_mmu *mmu)\n{\n    mmu->pac_keys[0] = mrs(APIAKEYLO_EL1);\n    mmu->pac_keys[1] = mrs(APIAKEYHI_EL1);\n    mmu->pac_keys[2] = mrs(APIBKEYLO_EL1);\n    mmu->pac_keys[3] = mrs(APIBKEYHI_EL1);\n    mmu->pac_keys[4] = mrs(APDAKEYLO_EL1);\n    mmu->pac_keys[5] = mrs(APDAKEYHI_EL1);\n    mmu->pac_keys[6] = mrs(APDBKEYLO_EL1);\n    mmu->pac_keys[7] = mrs(APDBKEYHI_EL1);\n    mmu->pac_keys[8] = mrs(APGAKEYLO_EL1);\n    mmu->pac_keys[9] = mrs(APGAKEYHI_EL1);\n}\n\nstatic void sprr_restore_keys(struct hv_sprr_mmu *mmu)\n{\n    msr(APIAKEYLO_EL1, mmu->pac_keys[0]);\n    msr(APIAKEYHI_EL1, mmu->pac_keys[1]);\n    msr(APIBKEYLO_EL1, mmu->pac_keys[2]);\n    msr(APIBKEYHI_EL1, mmu->pac_keys[3]);\n    msr(APDAKEYLO_EL1, mmu->pac_keys[4]);\n    msr(APDAKEYHI_EL1, mmu->pac_keys[5]);\n    msr(APDBKEYLO_EL1, mmu->pac_keys[6]);\n    msr(APDBKEYHI_EL1, mmu->pac_keys[7]);\n    msr(APGAKEYLO_EL1, mmu->pac_keys[8]);\n    msr(APGAKEYHI_EL1, mmu->pac_keys[9]);\n}"
+      },
+      {
+        "start": 1336,
+        "text": "static void hv_sprr_switch_world(struct exc_info *ctx, struct hv_sprr_cpu *cpu,\n                                 enum hv_sprr_context context)\n{\n    struct hv_sprr_exc_regs *from = &cpu->exc[cpu->context];\n    struct hv_sprr_exc_regs *to = &cpu->exc[context];\n\n    from->sp = ctx->sp[1];\n    ctx->sp[1] = to->sp;\n    cpu->context = context;\n\n    struct hv_sprr_mmu *mmu = context == HV_SPRR_CL4 ? &cpu->mmu_el10 : &cpu->mmu_el20;\n    if (cpu->mmu != mmu) {\n        if (context == HV_SPRR_CL4) {\n            cpu->tpidr_el2 = mrs(TPIDR_EL1);\n            msr(TPIDR_EL1, cpu->tpidr_el1);\n        } else {\n            cpu->tpidr_el1 = mrs(TPIDR_EL1);\n            msr(TPIDR_EL1, cpu->tpidr_el2);\n        }\n        sprr_switch_mmu(ctx, cpu, mmu);\n    } else {\n        hv_sprr_switch_tables(cpu, false);\n    }\n}\n\nstatic void hv_gxf_genter(struct exc_info *ctx, u8 imm)\n{\n    struct hv_sprr_cpu *cpu = hv_sprr_this();\n    u64 link_pstate = sprr_virtual_pstate(cpu, ctx->spsr);\n    u64 link_pc = ctx->elr;\n\n    // genter from GL is weird but allowed \u00af\\_(\u30c4)_/\u00af\n    bool from_guarded = sprr_guarded(cpu);\n\n    cpu->exc[HV_SPRR_SPTM].spsr = link_pstate;\n    cpu->exc[HV_SPRR_SPTM].elr = link_pc;\n    cpu->exc[HV_SPRR_SPTM].esr = HV_GXF_ESR_GENTER | FIELD_PREP(HV_HVC_GENTER_IMM, imm);\n    if (from_guarded)\n        cpu->exc[HV_SPRR_SPTM].aspsr |= ASPSR_GUARDED;\n    else\n        cpu->exc[HV_SPRR_SPTM].aspsr &= ~ASPSR_GUARDED;\n\n    if (!from_guarded)\n        hv_sprr_switch_world(ctx, cpu, HV_SPRR_SPTM);\n\n    ctx->elr = cpu->gxf_enter;\n    ctx->spsr = (link_pstate | SPSR_D | SPSR_A | SPSR_I | SPSR_F) & ~SPSR_M;\n    // genter automatically sets SPSel = 1\n    ctx->spsr |= FIELD_PREP(SPSR_M, SPSR_M_EL1H);\n    sprr_update_pac(ctx->spsr);\n}"
+      }
+    ]
+  },
+  {
+    "url": "https://github.com/AsahiLinux/m1n1/blob/1c6e5d8914628250709350418546f6bdc426f8cd/src/hv/hv_sprr.h",
+    "excerpts": [
+      {
+        "start": 326,
+        "text": "/* ESR_GL1 = HV_GXF_ESR_GENTER | (imm & 0xf) on genter (EC 0x3f). */\n#define HV_GXF_ESR_GENTER 0xfe010000\n"
+      },
+      {
+        "start": 364,
+        "text": "enum hv_sprr_context {\n    HV_SPRR_XNU,\n    HV_SPRR_SPTM,\n    HV_SPRR_CL4,\n};\n\nstruct hv_sprr_exc_regs {\n    u64 spsr, elr, esr, far, afsr1, sp;\n    u64 vbar, aspsr;\n};\n\nstruct hv_sprr_mmu {\n    bool sprr_en;\n    u64 gxf_config;\n    u64 apctl;\n    u64 sctlr, tcr, mair, cntkctl, mdscr;\n    u64 cpacr; /* EL2&0 VHE CPTR or EL1&0 CPACR. */\n    u64 smcr;\n    u64 pac_keys[10];\n    u64 sprr_config;\n    u64 sprr_perm_el0, sprr_perm_el1;\n    u64 sprr_umprr, sprr_pmprr, sprr_amrange;\n    u64 sprr_pperm_sh1, sprr_pperm_sh2, sprr_pperm_sh3;\n    u64 sprr_uperm_sh1, sprr_uperm_sh2, sprr_uperm_sh3;\n    u64 guest_ttbr[2];\n};\n\nstruct hv_sprr_cpu {\n    bool user;\n    enum hv_sprr_context context;\n    bool initialized;\n    struct hv_sprr_mmu mmu_el20, mmu_el10;\n    struct hv_sprr_mmu *mmu;"
+      }
+    ]
+  }
+]

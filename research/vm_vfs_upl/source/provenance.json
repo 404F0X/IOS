@@ -1,0 +1,17 @@
+[
+  {
+    "revision": "bbb1b6f9e71b8cdde6e5cd6f4841f207dee3d828",
+    "url": "https://raw.githubusercontent.com/apple-oss-distributions/xnu/bbb1b6f9e71b8cdde6e5cd6f4841f207dee3d828/bsd/vfs/vfs_cluster.c",
+    "sha256": "56f0d4c3158ff67ae9aa460a29b24adec0b5d5a7a7911346ad75dc4f194a512b"
+  },
+  {
+    "revision": "d8b80295118ef25ac3a784134bcf95cd8e88109f",
+    "url": "https://raw.githubusercontent.com/apple-oss-distributions/xnu/d8b80295118ef25ac3a784134bcf95cd8e88109f/bsd/vfs/vfs_cluster.c",
+    "sha256": "e73503e471742162513d2dbc7ecf891a0e560612168b946080860b170786da3e"
+  },
+  {
+    "revision": "f6217f891ac0bb64f3d375211650a4c1ff8ca1ea",
+    "url": "https://raw.githubusercontent.com/apple-oss-distributions/xnu/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/vfs/vfs_cluster.c",
+    "sha256": "3d210d3c725d63f11f85b774ec9ea77b80125a39333ed96c561a99157b930289"
+  }
+]

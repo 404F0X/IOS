@@ -1,0 +1,31 @@
+{
+  "before": {
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/runtime/txm-context-parser-r173/integration-r1/build.py": "d7fefbc91b93ab4509bfa1b173dbd25bfb30e953a3390ff9efa30dbc3acafa13",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/build.py": "70624744d9b6d34c56f89edccc5788a49c18d887f4d5cb8a436236da08b0a1ff",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/map.c": "25e1e43e05fe7082f6c5a640e471090cb2c690df74a53895e8dc0467940534ef",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/map.h": "9ffb6821eb859d9f29f66e2dc43cac0c735a0af216aa95337033914bae56b2d3",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/vm-vfs-upl/evidence/target/r40-upl-fault-return/lift.py": "ef7e46b2734e768b4b33bd8f4f437aad353b9551e80fff7fbcfc54e1faacbb13"
+  },
+  "after": {
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/runtime/txm-context-parser-r173/integration-r1/build.py": "d7fefbc91b93ab4509bfa1b173dbd25bfb30e953a3390ff9efa30dbc3acafa13",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/build.py": "70624744d9b6d34c56f89edccc5788a49c18d887f4d5cb8a436236da08b0a1ff",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/map.c": "25e1e43e05fe7082f6c5a640e471090cb2c690df74a53895e8dc0467940534ef",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/map.h": "9ffb6821eb859d9f29f66e2dc43cac0c735a0af216aa95337033914bae56b2d3",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/vm-vfs-upl/evidence/target/r40-upl-fault-return/lift.py": "ef7e46b2734e768b4b33bd8f4f437aad353b9551e80fff7fbcfc54e1faacbb13"
+  },
+  "argv": [
+    "cc",
+    "-shared",
+    "-fPIC",
+    "-O0",
+    "-o",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/runtime/txm-context-parser-r173/integration-r1/map.so",
+    "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/runtime/txm-context-parser-r173/integration-r1/map.c"
+  ],
+  "returncode": 0,
+  "stdout": "",
+  "stderr": "",
+  "words": 1014,
+  "unsupported": [],
+  "ELF_sha256": "b601a0626e69513cde7072490de2b8265fa5fca771a01bd9911c483d057030c5"
+}

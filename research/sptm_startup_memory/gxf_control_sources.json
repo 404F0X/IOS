@@ -1,0 +1,124 @@
+{
+  "full_download_receipt": "runs/sptm-gxf-control/source/primary-source-downloads.json",
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/src/cpu_regs.h",
+      "path": "src/cpu_regs.h",
+      "snippets": [
+        {
+          "first": 697,
+          "last": 725,
+          "text": "/* SPRR and GXF registers */\n#define SYS_IMP_APL_SPRR_CONFIG_EL1  sys_reg(3, 6, 15, 1, 0)\n#define SPRR_CONFIG_EN               BIT(0)\n#define SPRR_CONFIG_LOCK_CONFIG      BIT(1)\n#define SPRR_CONFIG_LOCK_PERM        BIT(4)\n#define SPRR_CONFIG_LOCK_KERNEL_PERM BIT(5)\n\n#define SYS_IMP_APL_GXF_CONFIG_EL1 sys_reg(3, 6, 15, 1, 2)\n#define GXF_CONFIG_EN              BIT(0)\n\n#define SYS_IMP_APL_GXF_STATUS_EL1 sys_reg(3, 6, 15, 8, 0)\n#define GXF_STATUS_GUARDED         BIT(0)\n\n#define SYS_IMP_APL_GXF_ABORT_EL1 sys_reg(3, 6, 15, 8, 2)\n#define SYS_IMP_APL_GXF_ENTER_EL1 sys_reg(3, 6, 15, 8, 1)\n\n#define SYS_IMP_APL_GXF_ABORT_EL12 sys_reg(3, 6, 15, 15, 3)\n#define SYS_IMP_APL_GXF_ENTER_EL12 sys_reg(3, 6, 15, 15, 2)\n\n#define SYS_IMP_APL_SPRR_PERM_EL0  sys_reg(3, 6, 15, 1, 5)\n#define SYS_IMP_APL_SPRR_PERM_EL1  sys_reg(3, 6, 15, 1, 6)\n#define SYS_IMP_APL_SPRR_PERM_EL02 sys_reg(3, 4, 15, 5, 2)\n#define SYS_IMP_APL_SPRR_PERM_EL12 sys_reg(3, 6, 15, 15, 7)\n\n#define SYS_IMP_APL_TPIDR_GL1 sys_reg(3, 6, 15, 10, 1)\n#define SYS_IMP_APL_TPIDR_GL2 sys_reg(3, 6, 15, 11, 1)\n#define SYS_IMP_APL_VBAR_GL1  sys_reg(3, 6, 15, 10, 2)\n#define SYS_IMP_APL_SPSR_GL1  sys_reg(3, 6, 15, 10, 3)\n#define SYS_IMP_APL_ASPSR_GL1 sys_reg(3, 6, 15, 10, 4)"
+        }
+      ]
+    },
+    {
+      "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/src/hv/hv_sprr.c",
+      "path": "src/hv/hv_sprr.c",
+      "snippets": [
+        {
+          "first": 1486,
+          "last": 1494,
+          "text": "        MMU_REG(CNTKCTL_EL1, CNTKCTL_EL12, cntkctl);\n        MMU_REG(APCTL_EL1, APCTL_EL12, apctl);\n        MMU_REG(SPRR_CONFIG_EL1, SPRR_CONFIG_EL12, sprr_config);\n        MMU_REG(GXF_CONFIG_EL1, GXF_CONFIG_EL12, gxf_config);\n        MMU_REG(SPRR_PERM_EL0, SPRR_UPERM_EL02, sprr_perm_el0);\n        MMU_REG(SPRR_PERM_EL1, SPRR_PPERM_EL12, sprr_perm_el1);\n        MMU_REG(SPRR_AMRANGE_EL1, SPRR_AMRANGE_EL12, sprr_amrange);\n        MMU_REG(SPRR_UMPRR_EL1, SPRR_UMPRR_EL12, sprr_umprr);\n        MMU_REG(SPRR_PMPRR_EL1, SPRR_PMPRR_EL12, sprr_pmprr);"
+        },
+        {
+          "first": 1515,
+          "last": 1533,
+          "text": "        return MMU_SYSREG_HANDLED;\n    }\n    u64 old = *reg;\n    u64 val = ctx->regs[rt];\n    /*\n     * XNU rewrites these with the value they already hold on all the time but we only care\n     * if it writes a new value which would change the way we need to shadow perms.\n     */\n    if (old == val && (vreg == HV_VREG_SPRR_PERM_EL0 || vreg == HV_VREG_SPRR_UPERM_EL02 ||\n                       vreg == HV_VREG_SPRR_PERM_EL1 || vreg == HV_VREG_SPRR_PPERM_EL12))\n        return MMU_SYSREG_HANDLED;\n    if (!locked)\n        return MMU_SYSREG_RETRY_LOCKED;\n\n    *reg = val;\n    if (vreg == HV_VREG_SPRR_CONFIG_EL1 || vreg == HV_VREG_SPRR_CONFIG_EL12)\n        mmu->sprr_en = val & SPRR_CONFIG_EN;\n    if (mmu != cpu->mmu)\n        return MMU_SYSREG_HANDLED;"
+        },
+        {
+          "first": 1573,
+          "last": 1589,
+          "text": "            sprr_update_pac(ctx->spsr);\n            break;\n        case HV_VREG_SPRR_CONFIG_EL1:\n        case HV_VREG_SPRR_CONFIG_EL12:\n            if (!(old & SPRR_CONFIG_EN) && mmu->sprr_en)\n                hv_sprr_activate(ctx, cpu);\n            else if ((old & SPRR_CONFIG_EN) && !mmu->sprr_en)\n                hv_sprr_deactivate(cpu);\n            break;\n        case HV_VREG_SPRR_PERM_EL0:\n        case HV_VREG_SPRR_UPERM_EL02:\n        case HV_VREG_SPRR_PERM_EL1:\n        case HV_VREG_SPRR_PPERM_EL12:\n            if (old != val)\n                hv_sprr_rebuild(ctx, cpu);\n            break;\n    }"
+        },
+        {
+          "first": 1637,
+          "last": 1642,
+          "text": "        VREG_EL10_KEY(APGAKEYHI, 9);\n        VREG_STORED(HV_VREG_GXF_ENTER_EL1, gxf_enter);\n        VREG_STORED(HV_VREG_GXF_ABORT_EL1, gxf_abort);\n        VREG_STORED(HV_VREG_TPIDR_GL1, tpidr_gl1);\n        VREG_STORED(HV_VREG_ASPSR_GL1, exc[guarded_context].aspsr);\n        /* ASPSR_EL1 always describes unguarded exception state and must thus belong to XNU */"
+        },
+        {
+          "first": 1361,
+          "last": 1388,
+          "text": "static void hv_gxf_genter(struct exc_info *ctx, u8 imm)\n{\n    struct hv_sprr_cpu *cpu = hv_sprr_this();\n    u64 link_pstate = sprr_virtual_pstate(cpu, ctx->spsr);\n    u64 link_pc = ctx->elr;\n\n    // genter from GL is weird but allowed \u00af\\_(\u30c4)_/\u00af\n    bool from_guarded = sprr_guarded(cpu);\n\n    cpu->exc[HV_SPRR_SPTM].spsr = link_pstate;\n    cpu->exc[HV_SPRR_SPTM].elr = link_pc;\n    cpu->exc[HV_SPRR_SPTM].esr = HV_GXF_ESR_GENTER | FIELD_PREP(HV_HVC_GENTER_IMM, imm);\n    if (from_guarded)\n        cpu->exc[HV_SPRR_SPTM].aspsr |= ASPSR_GUARDED;\n    else\n        cpu->exc[HV_SPRR_SPTM].aspsr &= ~ASPSR_GUARDED;\n\n    if (!from_guarded)\n        hv_sprr_switch_world(ctx, cpu, HV_SPRR_SPTM);\n\n    ctx->elr = cpu->gxf_enter;\n    ctx->spsr = (link_pstate | SPSR_D | SPSR_A | SPSR_I | SPSR_F) & ~SPSR_M;\n    // genter automatically sets SPSel = 1\n    ctx->spsr |= FIELD_PREP(SPSR_M, SPSR_M_EL1H);\n    sprr_update_pac(ctx->spsr);\n}\n\nstatic bool hv_gxf_gexit(struct exc_info *ctx)"
+        }
+      ]
+    },
+    {
+      "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/proxyclient/m1n1/hv/sprr.py",
+      "path": "proxyclient/m1n1/hv/sprr.py",
+      "snippets": [
+        {
+          "first": 311,
+          "last": 317,
+          "text": "\nGENTER = 0x00201420\nGEXIT = 0x00201400\nGXF_TLBI_ALL = 0x00201401\nGXF_TLBI_WITH_ARG = 0x00201300\nGXF_TLBI_WITH_ARG_MASK = 0xffffffc0\nGXF_TLBI_WITH_ARG2 = 0x00201340"
+        },
+        {
+          "first": 345,
+          "last": 354,
+          "text": "    for i, w in enumerate(a):\n        if i % 0x4000 == 0:\n            progress.update(i * 100 // len(a))\n        if w & 0xfffffff0 == GENTER:\n            a[i] = _hvc(w & 0xffff)\n        elif (w == GXF_TLBI_ALL or w & GXF_TLBI_WITH_ARG_MASK == GXF_TLBI_WITH_ARG or\n              w & GXF_TLBI_WITH_ARG2_MASK == GXF_TLBI_WITH_ARG2):\n            a[i] = _hvc(w & 0xffff)\n        elif w == GEXIT:\n            a[i] = _hvc(GEXIT & 0xffff)"
+        }
+      ]
+    },
+    {
+      "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/src/gxf_asm.S",
+      "path": "src/gxf_asm.S",
+      "snippets": [
+        {
+          "first": 1,
+          "last": 39,
+          "text": "/* SPDX-License-Identifier: GPL-2.0-or-later */\n\n#include \"gxf.h\"\n#include \"cpu_regs.h\"\n#include \"exception.h\"\n\n#define genter .long 0x00201420\n#define gexit .long 0x00201400\n\n.global _gxf_init\n.type _gxf_init, @function\n_gxf_init:\n    str x30, [sp, #-16]!\n    mov x5, x0\n    mov x6, x1\n    mov x0, 1\n    msr SYS_IMP_APL_SPRR_CONFIG_EL1, x0\n    isb\n    msr SYS_IMP_APL_GXF_CONFIG_EL1, x0\n    isb\n    ldr x0, =_gxf_setup\n    msr SYS_IMP_APL_GXF_ENTER_EL1, x0\n    isb\n    genter\n    msr SYS_IMP_APL_GXF_CONFIG_EL1, xzr\n    isb\n    msr SYS_IMP_APL_SPRR_CONFIG_EL1, xzr\n    isb\n    ldr x30, [sp], #16\n    ret\n\n.globl gxf_enter\n.type gxf_enter, @function\ngxf_enter:\n    genter\n    ret\n\n_gxf_setup:\n    mov sp, x5"
+        }
+      ]
+    },
+    {
+      "url": "https://raw.githubusercontent.com/qemu/qemu/v9.2.0/target/arm/helper.c",
+      "path": "qemu-v9.2.0/target/arm/helper.c",
+      "snippets": [
+        {
+          "first": 4993,
+          "last": 5012,
+          "text": "static void tlbi_aa64_vmalle1is_write(CPUARMState *env, const ARMCPRegInfo *ri,\n                                      uint64_t value)\n{\n    CPUState *cs = env_cpu(env);\n    int mask = vae1_tlbmask(env);\n\n    tlb_flush_by_mmuidx_all_cpus_synced(cs, mask);\n}\n\nstatic void tlbi_aa64_vmalle1_write(CPUARMState *env, const ARMCPRegInfo *ri,\n                                    uint64_t value)\n{\n    CPUState *cs = env_cpu(env);\n    int mask = vae1_tlbmask(env);\n\n    if (tlb_force_broadcast(env)) {\n        tlb_flush_by_mmuidx_all_cpus_synced(cs, mask);\n    } else {\n        tlb_flush_by_mmuidx(cs, mask);\n    }"
+        }
+      ]
+    },
+    {
+      "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/proxyclient/m1n1/apple_regs.json",
+      "path": "proxyclient/m1n1/apple_regs.json",
+      "facts": [
+        {
+          "name": "SPRR_UPERM_EL0",
+          "encoding": [
+            3,
+            6,
+            15,
+            1,
+            5
+          ],
+          "width": 64
+        },
+        {
+          "name": "SPRR_PPERM_EL1",
+          "encoding": [
+            3,
+            6,
+            15,
+            1,
+            6
+          ],
+          "width": 64
+        },
+        {
+          "name": "SPRR_PMPRR_EL1",
+          "encoding": [
+            3,
+            6,
+            15,
+            3,
+            1
+          ],
+          "width": 32
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "commit": "1c6e5d8914628250709350418546f6bdc426f8cd",
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/src/hv/hv_sprr.c",
+      "excerpts": [
+        {
+          "start": 108,
+          "text": "static u64 apple_timer_now(void)\n{\n    return mrs(SYS_IMP_APL_CNTVCT_ALIAS_EL0);\n}\n\nu64 *hv_sprr_mdscr(void)\n{\n    return &hv_sprr_this()->mmu->mdscr;\n}\n\nbool hv_sprr_timer_pending(void)\n{\n    struct hv_sprr_cpu *cpu = hv_sprr_this();\n\n    if (hv_sptm_mode != SPTM_EMULATION)\n        return false;\n    if (!(cpu->shadow[HV_VREG_APL_CNTV_CTL_EL0] & CNTx_CTL_ENABLE))\n        return false;\n    if (cpu->shadow[HV_VREG_APL_CNTV_CTL_EL0] & CNTx_CTL_IMASK)\n        return false;\n\n    return (s64)(cpu->timer_deadline - apple_timer_now()) <= 0;\n}\n\nvoid hv_sprr_timer_arm(void)\n{\n    struct hv_sprr_cpu *cpu = hv_sprr_this();\n\n    if (hv_sptm_mode != SPTM_EMULATION)\n        return;\n    if (!(cpu->shadow[HV_VREG_APL_CNTV_CTL_EL0] & CNTx_CTL_ENABLE))\n        return;\n    if (cpu->shadow[HV_VREG_APL_CNTV_CTL_EL0] & CNTx_CTL_IMASK)\n        return;\n\n    /* Check if the guest's timer has already expired */\n    s64 apple_delta = cpu->timer_deadline - apple_timer_now();\n    if (apple_delta <= 0) {\n        hv_update_fiq();\n        return;\n    }\n\n    /* Scale the guest's Apple timer (24 MHz on M4 Pro) to host timer ticks (1GHz on M4 Pro) */\n    u64 host_ticks = DIV_ROUND_UP(apple_delta * mrs(CNTFRQ_EL0), mrs(SYS_IMP_APL_CNTFRQ_EL0));\n    u64 host_now = mrs(CNTPCT_EL0);\n    s64 host_remaining = mrs(CNTP_CVAL_EL0) - host_now;\n\n    /* Make sure we don't postpone m1n1's timer */\n    if (host_remaining <= 0)\n        return;\n    if (host_ticks >= (u64)host_remaining)\n        return;\n    msr(CNTP_CVAL_EL0, host_now + host_ticks);\n    sysop(\"isb\");"
+        },
+        {
+          "start": 1482,
+          "text": "        MMU_REG(SCTLR_EL1, SCTLR_EL12, sctlr);\n        MMU_REG(MAIR_EL1, MAIR_EL12, mair);\n        MMU_REG(CPACR_EL1, CPACR_EL12, cpacr);\n        MMU_REG(SMCR_EL1, SMCR_EL12, smcr);\n        MMU_REG(CNTKCTL_EL1, CNTKCTL_EL12, cntkctl);\n        MMU_REG(APCTL_EL1, APCTL_EL12, apctl);\n        MMU_REG(SPRR_CONFIG_EL1, SPRR_CONFIG_EL12, sprr_config);\n        MMU_REG(GXF_CONFIG_EL1, GXF_CONFIG_EL12, gxf_config);"
+        },
+        {
+          "start": 1564,
+          "text": "        case HV_VREG_SMCR_EL2:\n            msr(SYS_SMCR_EL12, val);\n            break;\n        case HV_VREG_CNTKCTL_EL1:\n        case HV_VREG_CNTKCTL_EL12:\n            msr(CNTKCTL_EL12, val);\n            break;\n        case HV_VREG_APCTL_EL1:\n        case HV_VREG_APCTL_EL12:"
+        },
+        {
+          "start": 1740,
+          "text": "        case HV_VREG_CURRENTEL:\n            rval = sprr_virtual_pstate(cpu, ctx->spsr) & 0xc;\n            break;\n        case HV_VREG_GXF_STATUS_EL1:\n            if (is_read)\n                rval = sprr_guarded(cpu) ? GXF_STATUS_GUARDED : 0;\n            break;\n        case HV_VREG_VBAR_EL1:\n            if (is_read) {\n                rval = cpu->exc[HV_SPRR_XNU].vbar;\n            } else {\n                cpu->exc[HV_SPRR_XNU].vbar = wval;\n                if (!cpu->mmu->sprr_en)\n                    sprr_update_vbar(cpu);\n            }\n            break;"
+        },
+        {
+          "start": 1764,
+          "text": "        case HV_VREG_APL_CNTV_CTL_EL0:\n            if (is_read) {\n                rval = cpu->shadow[HV_VREG_APL_CNTV_CTL_EL0];\n                if ((rval & CNTx_CTL_ENABLE) && (s64)(cpu->timer_deadline - apple_timer_now()) <= 0)\n                    rval |= CNTx_CTL_ISTATUS;\n            } else {\n                cpu->shadow[vreg] = wval & (CNTx_CTL_ENABLE | CNTx_CTL_IMASK);\n                hv_update_fiq();\n                hv_sprr_timer_arm();\n            }\n            break;\n        case HV_VREG_APL_CNTV_TVAL_EL0:\n            if (is_read) {\n                rval = (u32)(cpu->timer_deadline - apple_timer_now());\n            } else {\n                cpu->timer_deadline = apple_timer_now() + (s32)wval;\n                hv_update_fiq();\n                hv_sprr_timer_arm();\n            }\n            break;\n\n        case HV_VREG_TAGOFFSET_EL2:\n            if (!is_read)\n                return false;\n            rval = mrs(SYS_IMP_APL_TAGOFFSET_EL2);\n            break;\n\n        default:\n            if (vreg >= HV_VREG_MAX)\n                panic(\"hv_sprr: unknown vreg %d\", vreg);\n            if (is_read)\n                rval = cpu->shadow[vreg];\n            else\n                cpu->shadow[vreg] = wval;\n            break;\n    }\n\n    if (is_read)\n        ctx->regs[rt] = rval;"
+        }
+      ]
+    },
+    {
+      "url": "https://github.com/AsahiLinux/m1n1/blob/1c6e5d8914628250709350418546f6bdc426f8cd/src/hv/hv_sprr.h#L152",
+      "start": 152,
+      "text": "    HV_VREG_AGTCNTRDIR_EL1,\n    HV_VREG_AGTCNTRDIR_EL12,\n    HV_VREG_APL_CNTV_CTL_EL0,\n    HV_VREG_APL_CNTV_TVAL_EL0,\n    HV_VREG_CNTKCTL_EL1,\n    HV_VREG_CNTKCTL_EL12,\n    HV_VREG_CNTVOFF_EL2,\n    HV_VREG_VM_TMR_FIQ_ENA_EL2,"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/proxyclient/m1n1/apple_regs.json",
+      "registers": [
+        {
+          "index": 0,
+          "name": "AGTCNTRDIR_EL1",
+          "fullname": "AGT Counter Redirect Register (EL1)",
+          "enc": [
+            3,
+            1,
+            15,
+            1,
+            5
+          ],
+          "width": 64
+        },
+        {
+          "index": 0,
+          "name": "AGTCNTRDIR_EL12",
+          "fullname": "AGT Counter Redirect Register (EL12)",
+          "enc": [
+            3,
+            4,
+            15,
+            14,
+            6
+          ],
+          "width": 64
+        }
+      ]
+    }
+  ]
+}

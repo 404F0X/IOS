@@ -1,0 +1,98 @@
+{
+  "commit": "1c6e5d8914628250709350418546f6bdc426f8cd",
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/src/hv/hv_exc.c",
+      "excerpts": [
+        {
+          "start": 561,
+          "text": "            hv_wdt_breadcrumb('m');\n            handled = hv_handle_msr_unlocked(ctx, FIELD_GET(ESR_ISS, ctx->esr));\n            break;\n        case ESR_EC_IMPDEF:\n            hv_wdt_breadcrumb('a');\n            switch (FIELD_GET(ESR_ISS, ctx->esr)) {\n                case ESR_ISS_IMPDEF_MSR:\n                    handled = hv_handle_msr_unlocked(ctx, ctx->afsr1);\n                    break;\n            }\n            break;\n        case ESR_EC_HVC:\n            hv_wdt_breadcrumb('h');\n            if (hv_hvc_dispatch_unlocked(ctx, FIELD_GET(ESR_ISS, ctx->esr))) {\n                hv_wdt_breadcrumb('s');\n                return do_gexit;\n            }\n            break;\n    }\n\n    if (handled) {\n        hv_wdt_breadcrumb('#');\n\n        /* A trapped ERET already contains the right target address in ELR */\n        if (ec != ESR_EC_ERET) {\n            ctx->elr += 4;\n            hv_set_elr(ctx->elr);\n        }\n\n        hv_update_fiq();\n        hv_wdt_breadcrumb('s');"
+        },
+        {
+          "start": 619,
+          "text": "                case ESR_ISS_IMPDEF_MSR:\n                    handled = hv_handle_msr(ctx, ctx->afsr1);\n                    break;\n                case ESR_ISS_IMPDEF_GEXIT:\n                    handled = do_gexit = protect_elr = hv_handle_nested_eret(ctx, true);\n                    break;\n                case ESR_ISS_IMPDEF_GENTER:\n                    if (!hv_genter_trap_enabled)\n                        handled = protect_elr = true;\n            }\n            break;\n        case ESR_EC_HVC:\n            hv_wdt_breadcrumb('H');\n            handled = hv_hvc_dispatch(ctx, FIELD_GET(ESR_ISS, ctx->esr));\n            protect_elr = true; // HVC alread leaves ELR past the instruction\n            break;\n    }\n\n    if (handled) {\n        hv_wdt_breadcrumb('+');\n        if (!protect_elr)\n            ctx->elr += 4;\n    } else {\n        hv_wdt_breadcrumb('-');\n        // VM code can forward a nested SError exception here\n        if (FIELD_GET(ESR_EC, ctx->esr) == ESR_EC_SERROR) {\n            hv_dump_serror(ctx);\n            hv_exc_proxy(ctx, START_EXCEPTION_LOWER, EXC_SERROR, NULL);\n        } else\n            hv_exc_proxy(ctx, START_EXCEPTION_LOWER, EXC_SYNC, NULL);\n    }"
+        },
+        {
+          "start": 478,
+          "text": "static void hv_exc_entry(void)\n{\n    // Enable SErrors in the HV, but only if not already pending\n    if (!(mrs(ISR_EL1) & 0x100))\n        sysop(\"msr daifclr, 4\");\n\n    __atomic_and_fetch(&hv_cpus_in_guest, ~BIT(smp_id()), __ATOMIC_ACQUIRE);\n    spin_lock(&bhl);\n    hv_wdt_breadcrumb('X');\n    exc_entry_time = mrs(CNTPCT_EL0);\n    /* disable PMU counters in the hypervisor */\n    u64 pmcr0 = mrs(SYS_IMP_APL_PMCR0);\n    PERCPU(exc_entry_pmcr0_cnt) = pmcr0 & PMCR0_CNT_MASK;\n    msr(SYS_IMP_APL_PMCR0, pmcr0 & ~PMCR0_CNT_MASK);\n}\n\nstatic void hv_exc_exit(struct exc_info *ctx)\n{\n    hv_wdt_breadcrumb('x');\n    hv_update_fiq();\n    hv_sprr_timer_arm();\n    /* reenable PMU counters */\n    reg_set(SYS_IMP_APL_PMCR0, PERCPU(exc_entry_pmcr0_cnt));\n    msr(CNTVOFF_EL2, stolen_time);\n    spin_unlock(&bhl);\n    hv_maybe_exit();"
+        },
+        {
+          "start": 591,
+          "text": "        hv_wdt_breadcrumb('s');\n        return do_gexit;\n    }\n\n    hv_exc_entry();\n\n    bool protect_elr = false;\n\n    switch (ec) {\n        case ESR_EC_DABORT_LOWER:"
+        }
+      ]
+    },
+    {
+      "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/src/hv/hv_sprr.c",
+      "excerpts": [
+        {
+          "start": 14,
+          "text": "\n// only 16K granule is supported, no Rosetta under this emulation\n#define SPRR_PAGE_SHIFT 14\n#define SPRR_PT_ENTRIES 2048\n#define SPRR_OA_MASK    GENMASK(47, SPRR_PAGE_SHIFT)\n\n#define SPRR_IDX_PXN    BIT(0)\n#define SPRR_IDX_UXN    BIT(1)\n#define SPRR_IDX_AP_EL0 BIT(2)\n#define SPRR_IDX_AP_RO  BIT(3)\n\nstatic u8 sprr_perm_nibble(u64 perm, u32 index)\n{\n    return (perm >> (index * 4)) & 0xf;\n}\n"
+        },
+        {
+          "start": 594,
+          "text": "\n#define SPRR_R BIT(2)\n#define SPRR_W BIT(1)\n#define SPRR_X BIT(0)\n\n/* clang-format off */\nstatic const u8 sprr_el_rwx[16] = {\n    0,               SPRR_R | SPRR_X, SPRR_R,          SPRR_R | SPRR_W,\n    0,               SPRR_R | SPRR_X, SPRR_R,          0,\n    0,               SPRR_X,          SPRR_R,          SPRR_R | SPRR_W,\n    0,               SPRR_R | SPRR_X, SPRR_R,          SPRR_R | SPRR_W,\n};\n\nstatic const u8 sprr_gl_rwx[16] = {\n    0,               0,               0,               0,\n    SPRR_R | SPRR_X, SPRR_R | SPRR_X, SPRR_R | SPRR_X, SPRR_R | SPRR_X,\n    SPRR_R,          SPRR_R,          SPRR_R,          SPRR_R,\n    SPRR_R | SPRR_W, SPRR_R | SPRR_W, SPRR_R | SPRR_W, SPRR_R | SPRR_W,\n};\n/* clang-format on */\n\n/* Common execution and EL0-access bits; the selected view sets AP_RO below. */\nstatic u64 sprr_leaf_bits(u8 k, u8 u)\n{\n    u64 bits = 0;"
+        },
+        {
+          "start": 631,
+          "text": "\nstatic void sprr_leaf_init(struct hv_sprr_shadow *sh)\n{\n    for (u32 guarded = 0; guarded < 2; guarded++) {\n        const u8 *tbl = guarded ? sprr_gl_rwx : sprr_el_rwx;\n\n        for (u32 index = 0; index < SPRR_N_INDICES; index++) {\n            u8 k = tbl[sprr_perm_nibble(sh->perm_el1, index)];\n            u8 u = tbl[sprr_perm_nibble(sh->perm_el0, index)];\n\n            // no access from either kernel or userspace -> only way to express it is to just not\n            // map it\n            if (!(sh->user ? u : k)) {\n                sh->leaf[guarded][index] = HV_SPRR_NO_ACCESS;\n                continue;\n            }\n\n            sh->leaf[guarded][index] = sprr_leaf_bits(k, u);\n            /* AP_RO is shared by EL0/EL1. Select it for the level about to run. */\n            sh->leaf[guarded][index] &= ~PTE_AP_RO;\n            if (!((sh->user ? u : k) & SPRR_W))\n                sh->leaf[guarded][index] |= PTE_AP_RO;\n        }\n    }\n}\n\nstatic bool pte_contains_vector_page(struct sprr_mirror *mirror, u64 va)\n{"
+        },
+        {
+          "start": 858,
+          "text": "static void hv_sprr_switch_tables(struct hv_sprr_cpu *cpu, bool locked)\n{\n    if (!cpu->mmu->sprr_en)\n        return;\n    for (int i = 0; i < 2; i++) {\n        struct hv_sprr_shadow *sh = cpu->cur[i];\n        if (!sh)\n            continue;\n        u64 top_pa = (u64)(sprr_guarded(cpu) ? sh->top->gl : sh->top->el);\n        // the el/gl trees share the guest ASID but have different permissions while CPUs run in\n        // different worlds -> disallow CnP\n        sprr_write_hw_ttbr(i, (cpu->mmu->guest_ttbr[i] & ~(SPRR_OA_MASK | TTBR_CNP)) |\n                                  (top_pa & SPRR_OA_MASK));\n    }\n\n    // the trees have different perms but the same ASID so we need to invalidate here\n    sysop(\"dsb ishst\");\n    sysop(\"tlbi vmalle1\");\n    sysop(\"dsb nsh\");\n    sysop(\"isb\");\n    /* GENTER/GEXIT can reach this path without the big hypervisor lock. */\n    if (locked)\n        sprr_pool_release_retired(BIT(smp_id()));\n}"
+        },
+        {
+          "start": 1081,
+          "text": "static void hv_sprr_rebuild(struct exc_info *ctx, struct hv_sprr_cpu *cpu)\n{\n    if (!cpu->mmu->sprr_en)\n        return;\n    if (sprr_mmu_on()) {\n        hv_sprr_build(ctx, cpu);\n        sprr_update_vbar(cpu);\n    }\n}\n"
+        },
+        {
+          "start": 1471,
+          "text": "};\nstatic enum mmu_sysreg_result hv_sprr_emulate_mmu_sysreg(struct exc_info *ctx,\n                                                         struct hv_sprr_cpu *cpu, u32 vreg,\n                                                         bool is_read, u32 rt, bool locked)\n{\n    struct hv_sprr_mmu *mmu = cpu->mmu;\n    u64 *reg;\n    switch (vreg) {\n        MMU_REG(TTBR0_EL1, TTBR0_EL12, guest_ttbr[0]);\n        MMU_REG(TTBR1_EL1, TTBR1_EL12, guest_ttbr[1]);\n        MMU_REG(TCR_EL1, TCR_EL12, tcr);\n        MMU_REG(SCTLR_EL1, SCTLR_EL12, sctlr);\n        MMU_REG(MAIR_EL1, MAIR_EL12, mair);\n        MMU_REG(CPACR_EL1, CPACR_EL12, cpacr);\n        MMU_REG(SMCR_EL1, SMCR_EL12, smcr);\n        MMU_REG(CNTKCTL_EL1, CNTKCTL_EL12, cntkctl);\n        MMU_REG(APCTL_EL1, APCTL_EL12, apctl);\n        MMU_REG(SPRR_CONFIG_EL1, SPRR_CONFIG_EL12, sprr_config);\n        MMU_REG(GXF_CONFIG_EL1, GXF_CONFIG_EL12, gxf_config);\n        MMU_REG(SPRR_PERM_EL0, SPRR_UPERM_EL02, sprr_perm_el0);\n        MMU_REG(SPRR_PERM_EL1, SPRR_PPERM_EL12, sprr_perm_el1);\n        MMU_REG(SPRR_AMRANGE_EL1, SPRR_AMRANGE_EL12, sprr_amrange);\n        MMU_REG(SPRR_UMPRR_EL1, SPRR_UMPRR_EL12, sprr_umprr);\n        MMU_REG(SPRR_PMPRR_EL1, SPRR_PMPRR_EL12, sprr_pmprr);\n        MMU_REG(SPRR_PPERM_SH1_EL1, SPRR_PPERM_SH1_EL12, sprr_pperm_sh1);\n        MMU_REG(SPRR_PPERM_SH2_EL1, SPRR_PPERM_SH2_EL12, sprr_pperm_sh2);\n        MMU_REG(SPRR_PPERM_SH3_EL1, SPRR_PPERM_SH3_EL12, sprr_pperm_sh3);\n        MMU_REG(SPRR_UPERM_SH1_EL1, SPRR_UPERM_SH1_EL12, sprr_uperm_sh1);\n        MMU_REG(SPRR_UPERM_SH2_EL1, SPRR_UPERM_SH2_EL12, sprr_uperm_sh2);\n        MMU_REG(SPRR_UPERM_SH3_EL1, SPRR_UPERM_SH3_EL12, sprr_uperm_sh3);\n        case HV_VREG_SMCR_EL2:\n            mmu = &cpu->mmu_el20;\n            reg = &mmu->smcr;\n            break;\n        case HV_VREG_CPTR_EL2:\n            mmu = &cpu->mmu_el20;\n            reg = &mmu->cpacr;\n            break;\n        default:\n            return MMU_SYSREG_UNHANDLED;\n    }\n\n    if (is_read) {\n        ctx->regs[rt] = *reg;\n        return MMU_SYSREG_HANDLED;\n    }\n    u64 old = *reg;\n    u64 val = ctx->regs[rt];\n    /*\n     * XNU rewrites these with the value they already hold on all the time but we only care\n     * if it writes a new value which would change the way we need to shadow perms.\n     */\n    if (old == val && (vreg == HV_VREG_SPRR_PERM_EL0 || vreg == HV_VREG_SPRR_UPERM_EL02 ||\n                       vreg == HV_VREG_SPRR_PERM_EL1 || vreg == HV_VREG_SPRR_PPERM_EL12))\n        return MMU_SYSREG_HANDLED;\n    if (!locked)\n        return MMU_SYSREG_RETRY_LOCKED;\n\n    *reg = val;\n    if (vreg == HV_VREG_SPRR_CONFIG_EL1 || vreg == HV_VREG_SPRR_CONFIG_EL12)\n        mmu->sprr_en = val & SPRR_CONFIG_EN;\n    if (mmu != cpu->mmu)\n        return MMU_SYSREG_HANDLED;\n\n    switch (vreg) {\n        case HV_VREG_TTBR0_EL1:"
+        },
+        {
+          "start": 1575,
+          "text": "        case HV_VREG_SPRR_CONFIG_EL1:\n        case HV_VREG_SPRR_CONFIG_EL12:\n            if (!(old & SPRR_CONFIG_EN) && mmu->sprr_en)\n                hv_sprr_activate(ctx, cpu);\n            else if ((old & SPRR_CONFIG_EN) && !mmu->sprr_en)\n                hv_sprr_deactivate(cpu);\n            break;\n        case HV_VREG_SPRR_PERM_EL0:\n        case HV_VREG_SPRR_UPERM_EL02:\n        case HV_VREG_SPRR_PERM_EL1:\n        case HV_VREG_SPRR_PPERM_EL12:\n            if (old != val)\n                hv_sprr_rebuild(ctx, cpu);\n            break;\n    }\n    return MMU_SYSREG_HANDLED;"
+        },
+        {
+          "start": 1983,
+          "text": "bool hv_hvc_dispatch_unlocked(struct exc_info *ctx, u16 imm)\n{\n    if (hv_sptm_mode != SPTM_EMULATION)\n        return false;\n\n    sprr_prepare_cpu(hv_sprr_this());\n\n    if ((imm & HV_HVC_VECTOR_MASK) == HV_HVC_VECTOR_BASE)\n        return hv_sprr_vector_enter(ctx, imm, false);\n\n    if (imm & HV_HVC_SYSREG_FLAG)\n        return hv_sprr_emulate_sysreg(ctx, FIELD_GET(HV_HVC_SYSREG_VREG, imm),\n                                      imm & HV_HVC_SYSREG_DIR, FIELD_GET(HV_HVC_SYSREG_RT, imm),\n                                      false);\n\n    if ((imm & HV_HVC_GENTER_MASK) == HV_HVC_GENTER_BASE) {\n        if (hv_sprr_this()->context == HV_SPRR_CL4)\n            return false;\n        hv_gxf_genter(ctx, FIELD_GET(HV_HVC_GENTER_IMM, imm));\n    } else if (imm == HV_HVC_GEXIT) {\n        if (!hv_gxf_gexit(ctx))\n            return false;\n    } else {\n        return false;"
+        },
+        {
+          "start": 2016,
+          "text": "{\n    if (hv_sptm_mode != SPTM_EMULATION)\n        return false;\n\n    struct hv_sprr_cpu *cpu = hv_sprr_this();\n    if (imm == 0 && cpu->context == HV_SPRR_CL4) {\n        if ((cpu->shadow[HV_VREG_HCR_EL2] & (HCR_E2H | HCR_TGE | HCR_VM)) != HCR_E2H)\n            return false;\n        sprr_cl4_hvc(ctx, cpu);\n        return true;\n    }\n\n    if ((imm & HV_HVC_VECTOR_MASK) == HV_HVC_VECTOR_BASE)\n        return hv_sprr_vector_enter(ctx, imm, true);\n    if (imm == HV_HVC_GXF_TLBI_ALL || (imm & HV_HVC_GXF_TLBI_MASK) == HV_HVC_GXF_TLBI_ARG ||\n        (imm & HV_HVC_GXF_TLBI_ARG2_MASK) == HV_HVC_GXF_TLBI_ARG2)\n        return hv_sprr_gxf_tlbi();\n\n    if (imm == HV_HVC_TLBI_ALLE1OSNXS) {\n        sysop(\"tlbi alle1osnxs\");\n        return true;\n    }\n\n    if (imm & HV_HVC_SYSREG_FLAG)\n        return hv_sprr_emulate_sysreg(ctx, FIELD_GET(HV_HVC_SYSREG_VREG, imm),\n                                      imm & HV_HVC_SYSREG_DIR, FIELD_GET(HV_HVC_SYSREG_RT, imm),\n                                      true);\n\n    return false;\n}\n\nvoid hv_sprr_init(void)\n{\n    if (hv_sptm_mode != SPTM_EMULATION)\n        return;\n    for (int i = 0; i < MAX_CPUS; i++)"
+        }
+      ]
+    },
+    {
+      "url": "https://raw.githubusercontent.com/AsahiLinux/m1n1/1c6e5d8914628250709350418546f6bdc426f8cd/proxyclient/m1n1/apple_regs.json",
+      "registers": [
+        {
+          "index": 0,
+          "name": "AGTCNTRDIR_EL1",
+          "fullname": "AGT Counter Redirect Register (EL1)",
+          "enc": [
+            3,
+            1,
+            15,
+            1,
+            5
+          ],
+          "width": 64
+        },
+        {
+          "index": 0,
+          "name": "AGTCNTRDIR_EL12",
+          "fullname": "AGT Counter Redirect Register (EL12)",
+          "enc": [
+            3,
+            4,
+            15,
+            14,
+            6
+          ],
+          "width": 64
+        }
+      ]
+    }
+  ]
+}

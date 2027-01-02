@@ -1,0 +1,20 @@
+[
+  {
+    "path": "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/chain.py",
+    "source_session": "/mnt/c/Users/Color_Fox/.codex/sessions/2026/12/05/rollout-2026-12-05T12-08-51-01a2461b-6a2a-7fe0-bea8-0b6e129634b9.jsonl",
+    "tool_call_row": 2579,
+    "tool_output_row": 2584,
+    "method": "complete untruncated Get-Content stdout, returned fewer lines than TotalCount bound",
+    "lines": 143,
+    "read_limit": 145
+  },
+  {
+    "path": "/mnt/c/Users/Color_Fox/apple-research-generated/20261210/source-recovery/recovered-artifacts/reconstruction/firmware-runtime/apfs-vnode-pagein-r77/registration.py",
+    "source_session": "/mnt/c/Users/Color_Fox/.codex/sessions/2026/12/05/rollout-2026-12-05T12-08-51-01a2461b-6a2a-7fe0-bea8-0b6e129634b9.jsonl",
+    "tool_call_row": 2579,
+    "tool_output_row": 2584,
+    "method": "complete untruncated Get-Content stdout, returned fewer lines than TotalCount bound",
+    "lines": 60,
+    "read_limit": 80
+  }
+]
